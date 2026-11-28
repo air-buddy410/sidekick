@@ -23,7 +23,7 @@ struct SidekickApp: App {
       MenuPanel().environment(store)
     } label: {
       HStack(spacing: 2) {
-        Image(nsImage: menuBarImage(glyph, dim: store.checking, problem: store.top != nil, label: a11y))
+        Image(nsImage: menuBarImage(glyph.0, count: glyph.1, dim: store.checking, problem: store.top != nil, label: a11y))
         if store.jobCount > 0 { Text(store.jobCount, format: .number).monospacedDigit() }
       }
       .accessibilityElement(children: .ignore)
@@ -68,11 +68,7 @@ struct SidekickApp: App {
     return max(600, 52 + 48 + 32 + 3 * 16 + topo + 81 + table + 37 + 8)
   }
 
-  private var glyph: [GLink] {
-    store.workers.map { w in
-      switch w.up { case .off: .off; case .down: .down; case .up: .on }  // state only; the path is told in S2/S3 (DBD §5 S1)
-    }
-  }
+  private var glyph: (GLink, Int) { menuBarState(store.workers) }
   private var a11y: String {
     let s = store.checking ? String(localized: "checking") : store.top?.title ?? String(localized: "all normal")
     return String(localized: "Sidekick, \(s), \(store.jobCount) jobs")

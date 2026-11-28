@@ -21,9 +21,10 @@ The screenshots come from the app's demo mode (`-demo 3w-normal`), not from a re
 
 ## Status
 
-The CLI is in daily use on a two-Mac setup. The app is complete for v1 (menu bar, overview, history, tools,
-settings, first-run setup, open at login) and runs from a local build. There is no release download yet: build it
-from source as shown below. Version 0.1 with a downloadable app comes next.
+Version 0.1. The CLI is in daily use on a two-Mac setup. The app has the menu bar, overview, history, tools,
+settings, first-run setup and open at login. Download it from
+[Releases](https://github.com/air-buddy410/sidekick/releases/latest) (zip or dmg, Apple silicon) or build it from
+source as shown below.
 
 ## Requirements
 
@@ -41,7 +42,15 @@ from source as shown below. Version 0.1 with a downloadable app comes next.
 Ask Claude Code, Codex or Gemini CLI on the host to follow [INSTALL-AGENT.md](INSTALL-AGENT.md). The agent stops
 at the steps that need your password or a click in System Settings, and `sidekick doctor` confirms the result.
 
-### By hand
+### Download
+
+Get `Sidekick-<version>.dmg` or `.zip` from [Releases](https://github.com/air-buddy410/sidekick/releases/latest),
+check it against `SHA256SUMS`, and drag Sidekick.app to Applications. The app carries its own copy of the CLI at
+`Sidekick.app/Contents/Resources/sidekick`; link it if you want `sidekick` in your shell:
+`ln -sf /Applications/Sidekick.app/Contents/Resources/sidekick ~/.local/bin/sidekick`.
+The download is not notarized, so see [Opening an app that is not notarized](#opening-an-app-that-is-not-notarized).
+
+### From source
 
 ```sh
 git clone https://github.com/air-buddy410/sidekick.git ~/Sidekick

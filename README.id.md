@@ -21,9 +21,10 @@ Tangkapan layar diambil dari mode demo app (`-demo 3w-normal`), bukan dari penyi
 
 ## Status
 
-CLI sudah dipakai setiap hari pada pasangan dua Mac. App sudah lengkap untuk v1 (menu bar, ringkasan, riwayat, alat,
-pengaturan, penyiapan pertama, buka saat login) dan jalan dari build lokal. Belum ada unduhan rilis: bangun dari
-sumber seperti di bawah. Versi 0.1 dengan app siap unduh menyusul.
+Versi 0.1. CLI sudah dipakai setiap hari pada pasangan dua Mac. App punya menu bar, ringkasan, riwayat, alat,
+pengaturan, penyiapan pertama, dan buka saat login. Unduh dari
+[Releases](https://github.com/air-buddy410/sidekick/releases/latest) (zip atau dmg, Apple silicon) atau bangun dari
+sumber seperti di bawah.
 
 ## Syarat
 
@@ -41,7 +42,15 @@ sumber seperti di bawah. Versi 0.1 dengan app siap unduh menyusul.
 Minta Claude Code, Codex, atau Gemini CLI di host mengikuti [INSTALL-AGENT.md](INSTALL-AGENT.md). Agen berhenti di
 langkah yang butuh sandi atau klik di System Settings, dan `sidekick doctor` memastikan hasilnya.
 
-### Manual
+### Unduh
+
+Ambil `Sidekick-<versi>.dmg` atau `.zip` dari [Releases](https://github.com/air-buddy410/sidekick/releases/latest),
+cocokkan dengan `SHA256SUMS`, lalu seret Sidekick.app ke Applications. App membawa salinan CLI sendiri di
+`Sidekick.app/Contents/Resources/sidekick`; tautkan kalau mau memakai `sidekick` di shell:
+`ln -sf /Applications/Sidekick.app/Contents/Resources/sidekick ~/.local/bin/sidekick`.
+Unduhan ini tidak dinotarisasi, jadi baca [Membuka app yang tidak dinotarisasi](#membuka-app-yang-tidak-dinotarisasi).
+
+### Dari sumber
 
 ```sh
 git clone https://github.com/air-buddy410/sidekick.git ~/Sidekick

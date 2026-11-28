@@ -109,60 +109,33 @@ func drawLink(_ g: inout GraphicsContext, _ a: CGPoint, _ b: CGPoint, _ link: Li
   }
 }
 
-// MARK: S1 glyph 22×16 pt, drawn at draw time. It shows STATE only, never the path (DBD §5 S1, review v3 S1-a):
-// every line is a solid 1 pt rect on whole points, so it lands on whole pixels at 1× and 2×; unreachable = 2 pt gap.
-enum GLink: Equatable { case on, off, down }
-@MainActor func menuBarImage(_ ks: [GLink], dim: Bool, problem: Bool, label: String) -> NSImage {
-  let w: CGFloat = problem ? 29 : 22
-  let img = NSImage(size: NSSize(width: w, height: 16), flipped: true) { _ in
-    // Template = black + alpha (system tints it); with "!" the image is not a template, so draw in labelColor.
-    let base: NSColor = problem ? .labelColor : .black
-    let ink = base.withAlphaComponent(dim ? 0.45 : 1)
-    let faint = base.withAlphaComponent(dim ? 0.2 : 0.4)
-    func fill(_ r: NSRect, _ c: CGFloat, _ col: NSColor) { col.setFill(); NSBezierPath(roundedRect: r, xRadius: c, yRadius: c).fill() }
-    /// Horizontal 1 pt line on row y from x0 to x1; unreachable leaves a 2 pt gap in the middle.
-    func hline(_ x0: CGFloat, _ x1: CGFloat, _ y: CGFloat, down: Bool) {
-      ink.setFill()
-      guard down else { NSRect(x: x0, y: y, width: x1 - x0, height: 1).fill(); return }
-      let m = ((x0 + x1) / 2).rounded(.down)
-      NSRect(x: x0, y: y, width: m - 1 - x0, height: 1).fill(); NSRect(x: m + 1, y: y, width: x1 - m - 1, height: 1).fill()
-    }
-    if ks.count <= 1 {
-      let k = ks.first ?? .on
-      fill(NSRect(x: 0, y: 10, width: 8, height: 5), 1.5, ink)                                 // Mac mini, rows 10–14
-      let lap = k == .off ? faint : ink
-      lap.setStroke()
-      let s = NSBezierPath(roundedRect: NSRect(x: 13.5, y: 2.5, width: 8, height: 7), xRadius: 1.2, yRadius: 1.2)
-      s.lineWidth = 1; s.stroke()                                                               // screen
-      fill(NSRect(x: 12, y: 10, width: 10, height: 2), 1, lap)                                  // base, rows 10–11
-      if k != .off { hline(8, 12, 11, down: k == .down) }                                       // cable: off = no cable
-    } else {
-      // host rows 5–9, trunk on row 7, bus at x 10, one branch per worker on its row; boxes 6×4 on whole points
-      let rows: [CGFloat] = ks.count == 2 ? [3, 11] : [1, 7, 13]
-      fill(NSRect(x: 0, y: 5, width: 8, height: 5), 1.5, ink)
-      let live = zip(ks.prefix(3), rows).filter { $0.0 != .off }.map(\.1)
-      if !live.isEmpty {
-        hline(8, 11, 7, down: false)
-        let top = min(live.min()!, 7), bot = max(live.max()!, 7)
-        ink.setFill(); NSRect(x: 10, y: top, width: 1, height: bot - top + 1).fill()
-      }
-      for (k, y) in zip(ks.prefix(3), rows) {
-        let r = NSRect(x: 16, y: y - 1, width: 6, height: 4)
-        if k == .off {                                                                          // off = outline only
-          faint.setStroke()
-          let o = NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 0.8, yRadius: 0.8); o.lineWidth = 1; o.stroke(); continue
-        }
-        fill(r, 0.9, ink)
-        hline(10, 16, y, down: k == .down)   // gap x 12–14
-      }
-    }
-    if problem {  // only "!" is coloured; the glyph stays label-coloured (DBD §5 S1)
-      let a: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13, weight: .bold), .foregroundColor: NSColor.systemRed]
-      NSAttributedString(string: "!", attributes: a).draw(at: NSPoint(x: 24, y: -1))
-    }
+// MARK: S1 glyph v4 (final 29-11), geometry in MenuBarGlyph.swift. 1 worker: its own link state;
+// 2–3: down wins, then TB, then dots, else off, plus a count badge (handoff glyph-final §Pemetaan).
+func menuBarState(_ ws: [Worker]) -> (GLink, Int) {
+  let ks: [GLink] = ws.map { w in
+    switch w.up { case .off: .off; case .down: .down; case .up: w.path == "cable" ? .tb : .other }  // unknown path = other
+  }
+  guard let k = [GLink.down, .tb, .other].first(where: ks.contains) ?? ks.first else { return (.tb, 1) }  // no workers: as before
+  return (k, min(ks.count, 3))
+}
+@MainActor func menuBarImage(_ k: GLink, count: Int, dim: Bool, problem: Bool, label: String) -> NSImage {
+  // Two bitmap reps at 22×16 pt (README integration notes); black + alpha, macOS tints a template.
+  let mask = NSImage(size: NSSize(width: 22, height: 16))
+  for scale: CGFloat in [1, 2] {
+    let r = ImageRenderer(content: Glyph(k: k, count: count, color: .black.opacity(dim ? 0.45 : 1))); r.scale = scale
+    guard let cg = r.cgImage else { continue }
+    let rep = NSBitmapImageRep(cgImage: cg); rep.size = mask.size; mask.addRepresentation(rep)
+  }
+  mask.isTemplate = true
+  guard problem else { mask.accessibilityDescription = label; return mask }
+  // With "!" the image is not a template, so tint the mask with labelColor at draw time; only "!" is coloured (DBD §5 S1).
+  let img = NSImage(size: NSSize(width: 29, height: 16), flipped: false) { _ in
+    let r = NSRect(x: 0, y: 0, width: 22, height: 16)
+    mask.draw(in: r); NSColor.labelColor.set(); r.fill(using: .sourceIn)
+    let a: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13, weight: .bold), .foregroundColor: NSColor.systemRed]
+    NSAttributedString(string: "!", attributes: a).draw(at: NSPoint(x: 24, y: 0))
     return true
   }
-  img.isTemplate = !problem
   img.accessibilityDescription = label
   return img
 }

@@ -452,7 +452,7 @@ struct Problem: Equatable {
 }
 
 enum SelfCheck {
-  static func run() {
+  @MainActor static func run() {
     let l = """
     {"id":"a","event":"start","ts":"2026-11-27T13:00:00+08:00","cmd":"make","dir":"/w","machine":"macbook","fallback":false}
     {"id":"b","event":"start","ts":"2026-11-27T13:05:00+08:00","cmd":"x","dir":"/w","machine":"host","fallback":true}
@@ -492,6 +492,13 @@ enum SelfCheck {
     precondition(o["dataRoot"] as? String == "/Volumes/W" && o["share"] == nil && o["tools"] == nil, "\(o)")
     precondition(w0["cable"] == nil && w0["tags"] as? [String] == ["a"] && w0["cableHostOverride"] as? String == "x" && w0["id"] == nil, "\(w0)")
     precondition(strings(" a, ,b ") == ["a", "b"] && ports("20128, x, 70000") == [20128] && validName("mac-1") && !validName("Mac"))
+    // menu bar glyph v4 mapping: worker c is Wi-Fi up, a is unreachable, b is off
+    precondition(menuBarState([s.workers[2]]) == (.other, 1) && menuBarState([s.workers[0]]) == (.down, 1) && menuBarState([s.workers[1]]) == (.off, 1))
+    var tb = s.workers[2]; tb.path = "cable"
+    precondition(menuBarState([tb]) == (.tb, 1) && menuBarState([s.workers[2], tb]) == (.tb, 2) && menuBarState(s.workers) == (.down, 3))
+    precondition(menuBarState([s.workers[1], s.workers[1]]) == (.off, 2) && menuBarState([]) == (.tb, 1))
+    let g = menuBarImage(.tb, count: 2, dim: false, problem: false, label: "x")
+    precondition(g.isTemplate && g.size == NSSize(width: 22, height: 16) && g.representations.map(\.pixelsWide) == [22, 44])
     print("selftest ok")
   }
 }

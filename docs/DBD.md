@@ -56,12 +56,12 @@ Tetap v2 (token v2 di `app/Sources/Theme.swift`, tabel kontras di v0.2, semua pa
 
 ## 5. [DESAINER] Komponen & layar
 PNG di `desain/png/v3/` (`terang|gelap` × `en|id`). Ringkas: `00-ringkas-v3.png`. Sumber: `src/v3.swift` (`swift v3.swift`).
-**S1 menu bar** (`S1-menubar-*`): glyph hanya menyatakan KEADAAN, bukan jalur (uji build 27-11: di layar 1× putus-putus
-tidak terbaca dan tampak sama dengan putus). 1 worker = glyph ikon A (Mac mini + kabel utuh + MacBook), off = kabel hilang +
-laptop 40%. 2–3 worker = glyph kipas (host + satu garis utuh 1 pt per worker, titik ujung di piksel utuh; off = simpul garis-luar;
-tak terjangkau = celah 2 px). Jalur (TB/LAN/Wi-Fi/VPN) hanya di S2/S3, yang punya teks.
-Masalah = `!` vermilion; job = angka. Lebar tetap 22×16 pt untuk semua varian (menu bar tidak bergeser).
-Template: `glyph-1worker-template@{1,2,3}x.png`, `glyph-3worker-template@{1,2,3}x.png`.
+**S1 menu bar, v4 FINAL (29-11, menggantikan v3 di bawah):** satu glyph 22×16 pt untuk 1–3 worker: Mac mini kiri-bawah +
+MacBook kanan-atas + satu tautan. Keadaan tautan: TB = kabel utuh; LAN/Wi-Fi/VPN = 4 titik bulat 2×2 px; off = tanpa kabel +
+laptop 40%; terputus = dua ujung berhenti + garis miring 2 pt. 2–3 worker = tautan utama + angka jumlah worker kanan-bawah
+(prioritas: ada terputus → terputus; ada TB → utuh; sisanya titik; semua off → off). Detail per worker di S2/S3.
+Masalah = `!` vermilion; job = angka (tidak berubah). Template + sumber: berkas desain di luar repo; geometri di `app/Sources/MenuBarGlyph.swift`.
+~~v3: glyph hanya KEADAAN; 2–3 worker = glyph kipas; tak terjangkau = celah 2 px.~~
 **S2 menu** (`S2-menu-<keadaan>-*`, keadaan: 1w-normal, 1w-wifi, 1w-vpn, 1w-off, 1w-ssd, 3w-normal, 3w-masalah, 3w-ssd):
 kepala → blok masalah (bila ada) → **pita tautan** (host kiri, baris worker kanan + saklar) → SSD bersama, Proxy model
 (`20128 → <worker>`) → job (baris 1 perintah mono + lama; baris 2 `worker · folder` bila >1 worker atau jalan di host)
@@ -97,3 +97,22 @@ segmen 11–13:1; segmen yang belum dipilih dikenali dari teksnya (WCAG 1.4.11 t
   tetap, 16/32 px + glyph digambar ulang, 3 opsi): "coba rombak sesuai usul mu dulu". Putaran v4 (berkas desain di luar repo).
 - **28-11 kata pemilik** (draf v4 opsi 2 Dekat & 3 Kabel S): "aku suka asset opsi 2, tapi kabelnya aku suka opsi 3" +
   "coba buat color palete yang lain". → gabungan (perangkat opsi 2 + kabel fisik S opsi 3) × 4 palet (berkas desain di luar repo).
+- **28-11 kata pemilik** (papan 4 palet): "aku suka yang no 4" (P4 Kertas Terang), "warna laptop tetap seperti itu" (space black),
+  "warna mac mini ganti ke silver", "peletakannya sesuaikan seperti yang tadi, bentuk S, mac mini di kiri, laptop di kanan".
+  → putaran P4-S (berkas desain di luar repo).
+- **28-11 kata pemilik** (papan P4-S): "nice ini" → versi terang disetujui. "tinggal buat versi dock gelap, pakai kabel warna
+  hijau dan layar jadi hijau? dan macbook dirubah jadi silver". Lalu: "atau buat jadi mac mini di hubungkan 2 macbook?
+  dengan mac mini ditengah" (cocok dengan multi-worker §3). → dua tata letak (1 MacBook / 2 MacBook, Mac mini tengah) ×
+  terang + gelap-hijau, untuk dipilih. Varian gelap = ikon Dark appearance macOS.
+- **28-11 kata pemilik** (banding terang vs gelap-hijau): "bagus ini" → varian gelap (kabel + layar hijau, MacBook silver)
+  DISETUJUI. "aku menunggu yang versi 2 macbook 1 macmini" → varian DUO sedang dibuat.
+- **28-11 kata pemilik** (banding 1 vs 2 MacBook): setuju 1 MacBook untuk ikon app. "aku sudah suka, cuman kurang elegan
+  saja untuk icon apps, kurang dimana ya? ada saran? atau pakai agent reach buat cari referensi".
+- **28-11 kata pemilik** (atas diagnosis + usul A Rapikan / B Tampak depan [rekomendasi desainer] / C Simbol): "aku ikut
+  saran mu" → putaran v5 = A + B, palet terang/gelap tetap (berkas desain di luar repo).
+- **28-11 kata pemilik** (banding v4 / v5 A / v5 B; desainer menilai B paling lemah dan mengusulkan A): "5B gas finalkan"
+  → **v5 B Tampak depan DIPILIH**, terang + gelap. Finalisasi: kabel masuk sisi alas (bukan muka depan), layar terang
+  diredam, Mac mini terpisah jelas dari alas, margin tepi, 16/32 px digambar ulang.
+- **FINAL 28-11 23:30:** ikon v5 B (terang default + gelap), diserahkan ke maintainer untuk dipasang.
+  Berkas desain di luar repo.
+- **29-11 pemilik "gas B":** ikon app = `AppIcon.icon` lewat actool, ikut Dark mode sistem; 16/32 px dirender sistem (sedikit lebih kabur, diterima). Cadangan macOS 14–15: actool hanya membuat .icns sampai 256 px, jadi `CFBundleIconFile` memakai .icns buatan tangan.
