@@ -70,6 +70,7 @@ t "AC7 job 3 falls back to host (all busy)" [ "$(cat "$T/o3")" = "$D/proj" ]
 t "status --json is valid with 2 workers" [ "$(plutil -extract workers raw -o - "$T/st.json")" = 2 ]
 t "status shows both workers busy" [ "$(plutil -extract workers.0.busy raw -o - "$T/st.json")" = true -a "$(plutil -extract workers.1.busy raw -o - "$T/st.json")" = true ]
 t "status lists 2 running jobs" [ "$(plutil -extract jobs raw -o - "$T/st.json")" = 2 ]
+t "running job has startedAt (BSD §2)" plutil -extract jobs.0.startedAt raw -o - "$T/st.json"
 t "locks released after jobs" [ -z "$(ls -A "$SIDEKICK_HOME/state/lock")" ]
 
 touch "$FAKE_ROOT/w1.down"
