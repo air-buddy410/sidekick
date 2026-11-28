@@ -32,7 +32,7 @@ from source as shown below. Version 0.1 with a downloadable app comes next.
 - Remote Login turned on in each worker (System Settings → General → Sharing → Remote Login).
 - An ssh key on the host that logs in to each worker without a password.
 - Your project folder (`dataRoot`) on a drive the workers can reach, usually an SMB share from the host.
-- To build the app: Xcode 26 or later.
+- To build the app: Xcode 27 or later (the Swift compiler in Xcode 26.6 crashes on this code).
 
 ## Install
 

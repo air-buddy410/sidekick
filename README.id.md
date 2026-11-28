@@ -32,7 +32,7 @@ sumber seperti di bawah. Versi 0.1 dengan app siap unduh menyusul.
 - Remote Login menyala di setiap worker (System Settings → General → Sharing → Remote Login).
 - Kunci ssh di host yang bisa masuk ke tiap worker tanpa sandi.
 - Folder proyek (`dataRoot`) ada di drive yang terjangkau worker, biasanya share SMB dari host.
-- Untuk membangun app: Xcode 26 atau lebih baru.
+- Untuk membangun app: Xcode 27 atau lebih baru (compiler Swift di Xcode 26.6 crash pada kode ini).
 
 ## Pasang
 
