@@ -1,0 +1,11 @@
+#!/bin/bash
+# Fake ssh for tests: the host name is a folder under $FAKE_ROOT. "$FAKE_ROOT/<host>.down" = unreachable,
+# "$FAKE_ROOT/<host>.load" = 1-minute load reported by sysctl.
+while [ $# -gt 0 ]; do
+  case $1 in -o | -i | -F | -p | -l) shift 2 ;; -*) shift ;; *) break ;; esac
+done
+h=$1; shift
+[ -f "$FAKE_ROOT/$h.down" ] && exit 255
+mkdir -p "$FAKE_ROOT/$h"
+load=$(cat "$FAKE_ROOT/$h.load" 2>/dev/null || echo 1.00)
+cd "$FAKE_ROOT/$h" && HOME="$FAKE_ROOT/$h" exec /bin/bash -c "sysctl() { echo '{ $load 0.00 0.00 }'; }; caffeinate() { shift; \"\$@\"; }; $*"

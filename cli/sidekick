@@ -1,0 +1,591 @@
+#!/bin/bash
+# sidekick: run heavy jobs on a worker Mac, fall back to the host Mac. Contract: docs/BSD.md.
+# Plain bash 3.2 + macOS built-ins (ssh, rsync, plutil, caffeinate; jq for doctor/mcp). No dependencies.
+set -u
+VERSION=0.1.0
+SK_HOME=${SIDEKICK_HOME:-"$HOME/Library/Application Support/Sidekick"}
+CONF=${SIDEKICK_CONFIG:-"$SK_HOME/config.json"}   # SIDEKICK_CONFIG: the app tests an unsaved draft with doctor
+ST="$SK_HOME/state"
+SSHO=(-o BatchMode=yes -o ConnectTimeout=3 -o ServerAliveInterval=5 -o ServerAliveCountMax=3)
+# Non-interactive ssh does not load the user's shell profile, so Homebrew and ~/.local/bin are missing.
+REMOTE_ENV='[ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"; export PATH="$HOME/.local/bin:$PATH";'
+INVENTORY='export PATH=/opt/homebrew/bin:$HOME/.local/bin:$PATH; echo "#brew"; brew leaves 2>/dev/null; echo "#cask"; brew list --cask -1 2>/dev/null; echo "#npm"; npm ls -g --depth=0 --parseable 2>/dev/null | tail -n +2 | sed "s|.*/node_modules/||"; echo "#uv"; uv tool list 2>/dev/null | grep -v "^-" | cut -d" " -f1'
+
+usage() {
+  cat >&2 <<'EOF'
+sidekick — run heavy jobs on a worker Mac, fall back to the host.
+  sidekick run [--on <worker>] [--tag <tag>] <command...>   run from a folder inside dataRoot
+  sidekick switch <worker> on|off                            worker leaves / comes back
+  sidekick check [<worker>]                                  one line per worker
+  sidekick status [--json]                                   full status as JSON
+  sidekick tools [sync] [--json] [<worker>]                  tool diff host vs worker; sync installs
+  sidekick find-cable <worker>                               rediscover the Thunderbolt address
+  sidekick remount <worker>                                  mount the shared drive on the worker again
+  sidekick doctor [--json]                                   check every prerequisite, one fix per failure
+  sidekick config set < new.json                             validate, back up to config.json.bak, replace atomically
+  sidekick ssh-test <alias>                                  ssh BatchMode to one alias, JSON with a fix on failure
+  sidekick mcp                                               MCP server on stdio (status, check, switch, run, tools)
+Config: $SIDEKICK_HOME/config.json (default ~/Library/Application Support/Sidekick).
+EOF
+  exit 2
+}
+
+die() { echo "sidekick: $2" >&2; exit "$1"; }
+cfg() { plutil -extract "$1" raw -o - "$CONF" 2>/dev/null; }
+cfglist() {
+  local n i
+  n=$(cfg "$1") || return 0
+  case $n in '' | *[!0-9]*) return 0 ;; esac
+  for ((i = 0; i < n; i++)); do cfg "$1.$i"; done
+}
+now() { local t; t=$(date ${1:+-r "$1"} +%Y-%m-%dT%H:%M:%S%z); echo "${t%??}:${t#"${t%??}"}"; }
+# shortcut: escapes \ " \n \t \r only; other control characters in a command make that JSON line invalid.
+js() { local s=$1; s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\n'/\\n}; s=${s//$'\t'/\\t}; s=${s//$'\r'/\\r}; printf '"%s"' "$s"; }
+jsn() { if [ -n "${1:-}" ]; then js "$1"; else printf null; fi; }
+num() { case ${1:-} in '' | *[!0-9.]*) printf null ;; *) printf %s "$1" ;; esac; }
+kv() { printf '%s\n' "$2" | sed -n "s/^$1=//p" | head -1; }
+rec() { printf '%s\n' "$1" >> "$ST/jobs.jsonl"; }
+
+load_conf() {
+  [ -f "$CONF" ] || die 2 "no config at $CONF (see config.example.json)"
+  cfg version >/dev/null || die 2 "config is not valid JSON or has no version"
+  ROLE=$(cfg role) || die 2 "config: role is required"
+  case $ROLE in host | worker) ;; *) die 2 "config: role must be host or worker" ;; esac
+  DATA=$(cfg dataRoot) || die 2 "config: dataRoot is required"
+  NW=0
+  if [ "$ROLE" = host ]; then
+    NW=$(cfg workers) || NW=0
+    [ "$NW" -gt 0 ] 2>/dev/null || die 2 "config: a host needs at least one worker"
+    local i n seen=" "
+    for ((i = 0; i < NW; i++)); do
+      n=$(cfg "workers.$i.name") || die 2 "config: workers[$i].name is required"
+      [[ $n =~ ^[a-z0-9-]+$ ]] || die 2 "config: worker name '$n' may only use a-z 0-9 -"
+      case $seen in *" $n "*) die 2 "config: duplicate worker name '$n'" ;; esac
+      cfg "workers.$i.lan" >/dev/null || die 2 "config: workers[$i].lan is required"
+      seen="$seen$n "
+    done
+  fi
+  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable"
+}
+
+wname() { cfg "workers.$1.name"; }
+widx() { local i; for ((i = 0; i < NW; i++)); do [ "$(wname $i)" = "$1" ] && { echo $i; return 0; }; done; return 1; }
+wlist() { if [ $# -gt 0 ]; then widx "$1" || die 2 "unknown worker: $1"; else seq 0 $((NW - 1)); fi; }
+has_tag() { cfglist "workers.$1.tags" | grep -qxF -- "$2"; }
+excludes() { local x; x=$(cfglist syncExclude); printf '%s\n' "${x:-$(printf 'node_modules\n.DS_Store')}"; }
+
+# Find a live path to worker $1: cable, then LAN, then VPN. Sets W_PATH, W_HOST, W_OPT.
+reach() {
+  local i=$1 p a ov
+  for p in cable lan vpn; do
+    a=$(cfg "workers.$i.$p") || continue
+    W_OPT=""
+    [ $p = cable ] && ov=$(cat "$ST/cable/$(wname "$i")" 2>/dev/null) && W_OPT="-o HostName=$ov"
+    # W_OPT is unquoted on purpose: empty must expand to nothing (bash 3.2 + set -u rejects empty arrays).
+    if ssh "${SSHO[@]}" $W_OPT "$a" true 2>/dev/null; then
+      W_PATH=$p W_HOST=$a
+      [ $p = lan ] && recable "$i"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Thunderbolt Bridge addresses are link-local and change on every replug or reboot (R14).
+recable() {
+  local i=$1 a ip
+  a=$(cfg "workers.$i.cable") || return 1
+  ip=$(ssh "${SSHO[@]}" "$W_HOST" "ifconfig bridge0 2>/dev/null | awk '/inet /{print \$2; exit}'" 2>/dev/null)
+  [ -n "$ip" ] && [ "$ip" != "$(cat "$ST/cable/$(wname "$i")" 2>/dev/null)" ] || return 1
+  ssh "${SSHO[@]}" -o "HostName=$ip" "$a" true 2>/dev/null || return 1
+  echo "$ip" > "$ST/cable/$(wname "$i")"
+  W_PATH=cable W_HOST=$a W_OPT="-o HostName=$ip"
+}
+
+# Updates worker $1's switch file. Sets W_STATE: "on <path>" | "off manual" | "off unreachable <since>".
+# A manual off stays off; an unreachable worker turns itself back on once it answers.
+wstate() {
+  local i=$1 f s r
+  f="$ST/switch/$(wname "$i")"
+  s=$(sed -n 1p "$f" 2>/dev/null); r=$(sed -n 2p "$f" 2>/dev/null)
+  if [ "$s" = off ] && [ "$r" = manual ]; then W_STATE="off manual"; return 1; fi
+  if reach "$i"; then echo on > "$f"; W_STATE="on $W_PATH"; return 0; fi
+  case $r in unreachable*) ;; *) r="unreachable $(now)" ;; esac
+  printf 'off\n%s\n' "$r" > "$f"
+  W_STATE="off $r"
+  return 1
+}
+
+# Lock = symlink whose target is the owner pid; ln -s is atomic.
+# shortcut: two runs clearing the same stale lock at once can both win; needs a crashed run first. Add flock if seen.
+lock() {
+  ln -s "$$" "$ST/lock/$1" 2>/dev/null && return 0
+  locked "$1" && return 1
+  rm -f "$ST/lock/$1"
+  ln -s "$$" "$ST/lock/$1" 2>/dev/null
+}
+locked() { local p; p=$(readlink "$ST/lock/$1" 2>/dev/null) && kill -0 "$p" 2>/dev/null; }
+unlock() { [ "$(readlink "$ST/lock/$1" 2>/dev/null)" = "$$" ] && rm -f "$ST/lock/$1"; }
+
+# Sets PICK (worker index, -1 = host) and WHY (jobs.jsonl "pick"). Order: --on, --tag, idle with lowest load.
+pick() {
+  local i c="" l why ranked="" seen_on=0
+  if [ -n "$ON" ]; then
+    i=$(widx "$ON") || die 2 "unknown worker: $ON"
+    c=$i why=on
+  elif [ -n "$TAG" ]; then
+    for ((i = 0; i < NW; i++)); do has_tag $i "$TAG" && c="$c $i"; done
+    [ -n "$c" ] || die 2 "no worker has tag '$TAG'"
+    why="tag:$TAG"
+  else
+    c=$(seq 0 $((NW - 1))) why=idle-load
+  fi
+  for i in $c; do
+    locked "$(wname $i)" && { seen_on=1; continue; }
+    wstate $i || continue
+    seen_on=1
+    l=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "sysctl -n vm.loadavg" 2>/dev/null | awk '{print $2}')
+    ranked="$ranked${l:-99} $i"$'\n'
+  done
+  for i in $(printf '%s' "$ranked" | sort -n | awk '{print $2}'); do
+    lock "$(wname $i)" && wstate $i && { PICK=$i WHY=$why; return; }
+    unlock "$(wname $i)"
+  done
+  PICK=-1
+  if [ $seen_on = 1 ]; then WHY=all-busy; else WHY=all-off; fi
+}
+
+running_json() {
+  local f p first=1
+  for f in "$ST/running"/*; do
+    [ -f "$f" ] || continue
+    p=$(plutil -extract pid raw -o - "$f" 2>/dev/null)
+    if ! kill -0 "$p" 2>/dev/null; then
+      rm -f "$f"
+      rec "{\"id\":$(js "$(basename "$f")"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"exit\":null,\"durationMs\":null,\"status\":\"interrupted\"}"
+      continue
+    fi
+    [ $first = 1 ] || printf ,
+    first=0
+    cat "$f"
+  done
+}
+
+prune() {
+  local j="$ST/jobs.jsonl"
+  if [ -f "$j" ] && [ "$(stat -f %z "$j")" -gt 1048576 ]; then tail -n 2000 "$j" > "$j.tmp" && mv "$j.tmp" "$j"; fi
+  find "$ST/logs" -type f -mtime +30 -delete 2>/dev/null
+}
+
+finish() {
+  rm -f "$ST/running/$JOB_ID"
+  [ "$MACHINE" != host ] && unlock "$MACHINE"
+  [ "$JOB_DONE" = 1 ] && return
+  rec "{\"id\":$(js "$JOB_ID"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"exit\":null,\"durationMs\":$((($(date +%s) - T0) * 1000)),\"status\":\"interrupted\"}"
+}
+
+cmd_run() {
+  ON="" TAG=""
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --on) [ $# -ge 2 ] || usage; ON=$2; shift 2 ;;
+      --tag) [ $# -ge 2 ] || usage; TAG=$2; shift 2 ;;
+      --) shift; break ;;
+      *) break ;;
+    esac
+  done
+  [ $# -gt 0 ] || usage
+  local src root inside=0 fallback=false rp="" b keep="" x rc st log sshe start
+  src=$(pwd -P)
+  JOB_ID=$(uuidgen | tr 'A-Z' 'a-z') T0=$(date +%s) JOB_DONE=0 MACHINE=host
+  root=$(cd "$DATA" 2>/dev/null && pwd -P) || root=""
+  [ -n "$root" ] && case "$src/" in "$root"/*) inside=1 ;; esac
+  if [ $inside = 0 ] || [ ! -w "$src" ]; then
+    rec "{\"id\":$(js "$JOB_ID"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"cmd\":$(js "$*"),\"dir\":$(js "$src"),\"machine\":null,\"exit\":3,\"durationMs\":0,\"status\":\"rejected\"}"
+    die 3 "$src is outside dataRoot ($DATA) or not writable; move the project there first"
+  fi
+
+  EX=()
+  while IFS= read -r x; do [ -n "$x" ] && EX+=(--exclude "$x") && keep="$keep ! -name $(printf %q "$x")"; done < <(excludes)
+  if [ "$ROLE" = host ]; then pick; else PICK=-1 WHY=local; fi
+  if [ "$PICK" -ge 0 ]; then
+    MACHINE=$(wname "$PICK")
+    b=$(basename "$src"); b=${b//[^A-Za-z0-9._-]/_}
+    rp=".sidekick/work/$b-$(md5 -q -s "$src" | cut -c1-8)"
+    sshe="ssh ${SSHO[*]} $W_OPT"
+    if ! { ssh "${SSHO[@]}" $W_OPT "$W_HOST" "mkdir -p ~/$rp" && rsync -a --delete "${EX[@]}" -e "$sshe" "$src/" "$W_HOST:$rp/"; }; then
+      unlock "$MACHINE"
+      MACHINE=host PICK=-1 WHY=sync-failed
+      echo "sidekick: sync failed, running on this Mac" >&2
+    fi
+  fi
+  [ "$PICK" -lt 0 ] && [ "$ROLE" = host ] && fallback=true
+  [ "$PICK" -lt 0 ] && [ "$WHY" != local ] && echo "sidekick: no worker available ($WHY), running on this Mac" >&2
+
+  prune
+  log="$ST/logs/$JOB_ID.log"
+  start="{\"id\":$(js "$JOB_ID"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "$*"),\"dir\":$(js "$src"),\"machine\":$(js "$MACHINE"),\"fallback\":$fallback,\"pick\":$(js "$WHY")"
+  rec "$start}"
+  printf '%s,"pid":%s}' "$start" $$ > "$ST/running/$JOB_ID"
+  trap finish EXIT
+  trap 'exit 130' INT TERM HUP
+
+  if [ "$MACHINE" = host ]; then
+    (cd "$src" && exec "$@") > >(tee -a "$log") 2> >(tee -a "$log" >&2)
+    rc=$?
+    st=ok; [ $rc = 0 ] || st=failed
+  else
+    ssh -n "${SSHO[@]}" $W_OPT "$W_HOST" "cd ~/$rp && $REMOTE_ENV caffeinate -i $(printf '%q ' "$@")" \
+      > >(tee -a "$log") 2> >(tee -a "$log" >&2)
+    rc=$?
+    # shortcut: ssh reports a dropped connection as 255, so a command that itself exits 255 is logged as interrupted.
+    st=ok; [ $rc = 0 ] || st=failed; [ $rc = 255 ] && st=interrupted
+    # -u: never overwrite a host file that is newer than the worker copy.
+    if rsync -a -u "${EX[@]}" -e "$sshe" "$W_HOST:$rp/" "$src/"; then
+      ssh "${SSHO[@]}" $W_OPT "$W_HOST" "cd ~/$rp && find . -mindepth 1 -maxdepth 1$keep -exec rm -rf {} +" 2>/dev/null
+    else
+      [ $st = interrupted ] || st=pull-failed
+      echo "sidekick: could not pull results; they are still on $MACHINE:~/$rp" >&2
+    fi
+  fi
+  # shortcut: durationMs has one-second resolution (bash 3.2 has no sub-second clock).
+  rec "{\"id\":$(js "$JOB_ID"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"exit\":$rc,\"durationMs\":$((($(date +%s) - T0) * 1000)),\"status\":\"$st\"}"
+  JOB_DONE=1
+  exit $rc
+}
+
+cmd_switch() {
+  [ $# = 2 ] || usage
+  widx "$1" >/dev/null || die 2 "unknown worker: $1"
+  case $2 in
+    on) echo on > "$ST/switch/$1" ;;
+    off) printf 'off\nmanual\n' > "$ST/switch/$1" ;;
+    *) usage ;;
+  esac
+  echo "$1: $2"
+}
+
+cmd_check() {
+  local i any=1
+  for i in $(wlist "$@"); do
+    wstate "$i" && any=0
+    echo "$(wname "$i") $W_STATE"
+  done
+  return $any
+}
+
+# Printed by every node (worker over ssh, host locally) as key=value lines for metrics_json. Raw numbers; the app formats.
+METRICS=$(cat <<'EOF2'
+echo load=$(sysctl -n vm.loadavg | awk '{print $2}')
+echo mem=$(memory_pressure -Q 2>/dev/null | awk -F': ' '/percentage/{print $2+0}')
+echo memb=$(sysctl -n hw.memsize)
+echo disk=$(df -h / | awk 'NR==2{print $4}')
+echo diskk=$(df -k / | awk 'NR==2{print $4}')
+echo cpu=$(ps -A -o %cpu= | awk -v n="$(sysctl -n hw.ncpu)" '{s+=$1} END{if (n+0 > 0) printf "%.0f", s/n}')
+i=$(route -n get "${SSH_CONNECTION%% *}" 2>/dev/null | awk '/interface:/{print $2}')
+[ -n "$i" ] && echo iface=$(networksetup -listallhardwareports | awk -v d="Device: $i" '/^Hardware Port:/{p=substr($0,16)} $0==d{print p}')
+true
+EOF2
+)
+metrics_cmd() {
+  local p s=""
+  cfg share.url >/dev/null && s="mount | grep -qF -- $(printf %q " on $DATA ") && echo ssd=1 || echo ssd=0;"
+  for p in $(cfglist forwardPorts); do
+    case $p in *[!0-9]*) continue ;; esac
+    s="$s nc -z -G2 127.0.0.1 $p >/dev/null 2>&1 && echo port$p=1 || echo port$p=0;"
+  done
+  printf '%s\n%s' "$s" "$METRICS"
+}
+metrics_json() {
+  local out=$1 p ports="" ssd mb pct dk
+  for p in $(cfglist forwardPorts); do
+    case $p in *[!0-9]*) continue ;; esac
+    [ -z "$ports" ] || ports="$ports,"
+    case $(kv "port$p" "$out") in 1) ports="$ports\"$p\":true" ;; 0) ports="$ports\"$p\":false" ;; *) ports="$ports\"$p\":null" ;; esac
+  done
+  case $(kv ssd "$out") in 1) ssd=true ;; 0) ssd=false ;; *) ssd=null ;; esac
+  mb=$(num "$(kv memb "$out")") pct=$(num "$(kv mem "$out")") dk=$(num "$(kv diskk "$out")")
+  case "$mb$pct" in *null* | *.*) mb=null ;; *) mb=$((mb * pct / 100)) ;; esac
+  case $dk in null | *.*) ;; *) dk=$((dk * 1024)) ;; esac
+  printf '"ssd":%s,"ports":{%s},"load":%s,"memFreePct":%s,"diskFree":%s,"cpuPct":%s,"memFreeBytes":%s,"diskFreeBytes":%s,"iface":%s' \
+    "$ssd" "$ports" "$(num "$(kv load "$out")")" "$pct" "$(jsn "$(kv disk "$out")")" "$(num "$(kv cpu "$out")")" "$mb" "$dk" "$(jsn "$(kv iface "$out")")"
+}
+
+wjson() {
+  local i=$1 n busy=false out h lat
+  n=$(wname "$i")
+  locked "$n" && busy=true
+  wstate "$i"
+  set -- $W_STATE
+  printf '{"name":%s,"kind":%s,"switch":"%s",' "$(js "$n")" "$(jsn "$(cfg "workers.$i.kind")")" "$1"
+  if [ "$1" = on ]; then
+    out=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(metrics_cmd)" 2>/dev/null)
+    h=$(ssh -G $W_OPT "$W_HOST" 2>/dev/null | awk '/^hostname /{print $2; exit}')
+    lat=$([ -n "$h" ] && ping -c1 -t2 -q "$h" 2>/dev/null | awk -F/ '/round-trip/{print $5}')
+    printf '"reason":null,"since":null,"path":"%s","latencyMs":%s,%s,' "$2" "$(num "$lat")" "$(metrics_json "$out")"
+  else
+    [ "$2" = manual ] && set -- "$1" "$2" "$(now "$(stat -f %m "$ST/switch/$n")")"
+    printf '"reason":"%s","since":%s,"path":null,"latencyMs":null,"ssd":null,"ports":{},"load":null,"memFreePct":null,"diskFree":null,"cpuPct":null,"memFreeBytes":null,"diskFreeBytes":null,"iface":null,' "$2" "$(jsn "${3:-}")"
+  fi
+  printf '"busy":%s}' $busy
+}
+
+cmd_status() {
+  local i tmp
+  if [ "$ROLE" != host ]; then
+    printf '{"ts":%s,"role":"%s",%s,"jobs":[' "$(js "$(now)")" "$ROLE" "$(metrics_json "$(bash -c "$(metrics_cmd)" 2>/dev/null)")"
+    ps -Ao etime=,args= | awk '$2 ~ /caffeinate$/ && $3 == "-i"' | while read -r t _ _ c; do
+      printf '%s{"cmd":%s,"elapsed":%s}' "${sep:-}" "$(js "$c")" "$(js "$t")"; sep=,
+    done
+    printf ']}\n'
+    return
+  fi
+  tmp=$(mktemp -d)
+  # nothing here may read inside dataRoot: from the app that would raise a removable-volume privacy prompt and block
+  for ((i = 0; i < NW; i++)); do wjson $i > "$tmp/$i" & done
+  bash -c "$(metrics_cmd)" > "$tmp/host" 2>/dev/null &
+  system_profiler SPHardwareDataType 2>/dev/null | awk -F': ' '/Model Name/{print $2; exit}' > "$tmp/kind" &
+  wait
+  printf '{"ts":%s,"role":"host","dataRoot":%s,"dataFreeBytes":%s,"host":{"kind":%s,%s},"workers":[' "$(js "$(now)")" "$(js "$DATA")" \
+    "$(num "$(df -k | awk -v m="$DATA/" 'index(m, $NF "/") == 1 && length($NF) > l {l = length($NF); f = $4 * 1024} END {print f}')")" "$(jsn "$(cat "$tmp/kind")")" "$(metrics_json "$(cat "$tmp/host")")"
+  for ((i = 0; i < NW; i++)); do [ $i = 0 ] || printf ,; cat "$tmp/$i"; done
+  printf '],"jobs":['; running_json; printf ']}\n'
+  rm -rf "$tmp"
+}
+
+section() { printf '%s\n' "$2" | awk -v k="#$1" '/^#/{on=($0==k);next} on' | sort -u; }
+cmd_tools() {
+  local sync=0 json=0 i n host w k miss inst ex first=1 cats
+  [ "${1:-}" = sync ] && { sync=1; shift; }
+  [ "${1:-}" = --json ] && { json=1; shift; }
+  host=$(bash -c "$INVENTORY")
+  ex=$(cfglist tools.exclude)
+  [ $json = 1 ] && printf '{"workers":['
+  for i in $(wlist "$@"); do
+    n=$(wname "$i")
+    if ! wstate "$i"; then
+      if [ $json = 1 ]; then [ $first = 1 ] || printf ,; first=0; printf '{"name":%s,"state":%s,"missing":null}' "$(js "$n")" "$(js "$W_STATE")"
+      else echo "$n: $W_STATE, skipped"; fi
+      continue
+    fi
+    w=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$INVENTORY" 2>/dev/null)
+    [ $json = 1 ] || echo "$n"
+    inst="" cats=""
+    for k in brew cask npm uv; do
+      miss=$(comm -23 <(section $k "$host") <(section $k "$w") | grep -vxF -f <(printf '%s\n' "$ex") | tr '\n' ' ')
+      if [ $json = 1 ]; then
+        [ -z "$cats" ] || cats="$cats,"
+        cats="$cats\"$k\":[$(for m in $miss; do printf '%s,' "$(js "$m")"; done | sed 's/,$//')]"
+      else printf '  %-5s %s\n' "$k:" "${miss:--}"; fi
+      [ -n "$miss" ] || continue
+      case $k in
+        brew) inst="$inst brew install $miss;" ;;
+        cask) inst="$inst brew install --cask $miss;" ;;
+        npm) inst="$inst npm i -g $miss;" ;;
+        uv) inst="$inst for t in $miss; do uv tool install \$t; done;" ;;
+      esac
+    done
+    [ $json = 1 ] && { [ $first = 1 ] || printf ,; first=0; printf '{"name":%s,"state":%s,"missing":{%s}}' "$(js "$n")" "$(js "$W_STATE")" "$cats"; }
+    [ $sync = 1 ] && [ -n "$inst" ] && ssh "${SSHO[@]}" $W_OPT "$W_HOST" "export PATH=/opt/homebrew/bin:\$HOME/.local/bin:\$PATH; $inst" 2>&1
+  done
+  [ $json = 1 ] && printf ']}\n'
+  return 0
+}
+
+cmd_remount() {
+  [ $# = 1 ] || usage
+  local i url
+  i=$(widx "$1") || die 2 "unknown worker: $1"
+  url=$(cfg share.url) || die 2 "config: share.url is not set"
+  wstate "$i" || die 1 "$1 is $W_STATE"
+  ssh "${SSHO[@]}" $W_OPT "$W_HOST" "osascript -e $(printf %q "mount volume \"$url\"") >/dev/null; mount | grep -qF -- $(printf %q " on $DATA ")" \
+    || die 1 "$1: share is still not mounted"
+  echo "$1: mounted"
+}
+
+cmd_find_cable() {
+  [ $# = 1 ] || usage
+  local i
+  i=$(widx "$1") || die 2 "unknown worker: $1"
+  cfg "workers.$i.cable" >/dev/null || die 1 "$1 has no cable alias in config"
+  W_HOST=$(cfg "workers.$i.lan")
+  ssh "${SSHO[@]}" "$W_HOST" true 2>/dev/null || die 1 "$1 is not reachable over LAN"
+  rm -f "$ST/cable/$1"
+  recable "$i" || die 1 "no working Thunderbolt address found for $1"
+  cat "$ST/cable/$1"
+}
+
+# The app's only way to write config: an invalid file never replaces a working one.
+cmd_config() {
+  [ "${1:-}" = set ] && [ $# = 1 ] || usage
+  local new="$CONF.baru" err
+  mkdir -p "$(dirname "$CONF")" && cat > "$new" || die 1 "cannot write $new"
+  if ! err=$( (CONF=$new; load_conf) 2>&1); then rm -f "$new"; die 2 "${err#sidekick: }"; fi
+  if [ -f "$CONF" ]; then cp -p "$CONF" "$CONF.bak" || { rm -f "$new"; die 1 "cannot back up $CONF"; }; fi
+  mv -f "$new" "$CONF" || die 1 "cannot replace $CONF"
+  echo "saved $CONF"
+}
+
+# One fix for a failed `ssh <alias> true`, from its error text.
+sshfix() {
+  case $3 in
+    *"Permission denied"*) echo "(user) ssh-copy-id $1" ;;
+    *"Host key verification"*) echo "(user) ssh $1 true" ;;
+    *"Could not resolve"*) echo "(user) add Host $1 to ~/.ssh/config" ;;
+    *) echo "(user) on $2: System Settings > General > Sharing > Remote Login on" ;;
+  esac
+}
+# ssh-test: one alias, no config needed (the app's Test button in setup and settings).
+cmd_ssh_test() {
+  [ $# = 1 ] || usage
+  local e
+  if e=$(ssh "${SSHO[@]}" "$1" true 2>&1); then printf '{"alias":%s,"ok":true,"error":null,"fix":null}\n' "$(js "$1")"; return 0; fi
+  printf '{"alias":%s,"ok":false,"error":%s,"fix":%s}\n' "$(js "$1")" "$(js "$(printf '%s\n' "$e" | tr -d '\r' | grep . | tail -1)")" "$(js "$(sshfix "$1" "$1" "$e")")"
+  return 1
+}
+
+# doctor: one row per prerequisite. DOC lines: <0 ok|1 fail> TAB target TAB check TAB fix.
+# A fix starting with "(user)" needs a password, sudo or a System Settings click: agents must hand it to the user.
+DOC=""
+dck() { DOC="$DOC$1	$2	$3	${4:-}"$'\n'; }
+cmd_doctor() {
+  local json=0 err i n lan e out p url f first=1 bad=0 ok tg ck fx
+  [ "${1:-}" = --json ] && json=1
+  for p in rsync jq; do command -v $p >/dev/null; dck $? host "$p" "(user) update macOS to 15 or later"; done
+  if err=$( (load_conf) 2>&1); then
+    load_conf
+    dck 0 host config
+    case $DATA in /Volumes/*) f="diskutil mount \"$(echo "$DATA" | cut -d/ -f3)\"" ;; *) f="mkdir -p $(printf %q "$DATA")" ;; esac
+    [ -d "$DATA" ] && [ -w "$DATA" ]
+    dck $? host "dataRoot $DATA" "$f"
+    # Workers open their port tunnels back to this Mac over ssh.
+    if [ "$ROLE" = host ] && [ -n "$(cfglist forwardPorts)" ]; then
+      nc -z -G2 127.0.0.1 22 >/dev/null 2>&1
+      dck $? host "remote login" "(user) sudo systemsetup -setremotelogin on"
+    fi
+    for ((i = 0; i < NW; i++)); do
+      n=$(wname $i) lan=$(cfg "workers.$i.lan")
+      if ! reach $i; then
+        dck 1 "$n" ssh "$(sshfix "$lan" "$n" "$(ssh "${SSHO[@]}" "$lan" true 2>&1)")"
+        continue
+      fi
+      dck 0 "$n" "ssh ($W_PATH)"
+      out=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "for t in rsync caffeinate; do command -v \$t >/dev/null && echo has\$t=1; done; $(metrics_cmd)" 2>/dev/null)
+      for p in rsync caffeinate; do [ "$(kv has$p "$out")" = 1 ]; dck $? "$n" "$p" "(user) update macOS on $n"; done
+      if url=$(cfg share.url); then
+        [ "$(kv ssd "$out")" = 1 ]; dck $? "$n" "mount $DATA" "(user) ssh $W_HOST \"open '$url'\""
+      fi
+      for p in $(cfglist forwardPorts); do
+        case $p in *[!0-9]*) continue ;; esac
+        [ "$(kv port$p "$out")" = 1 ]
+        dck $? "$n" "port $p" "ssh $W_HOST 'ssh -fN -L 127.0.0.1:$p:127.0.0.1:$p $(scutil --get LocalHostName 2>/dev/null || hostname -s).local'"
+      done
+    done
+  else
+    dck 1 host "config: ${err#sidekick: }" "cp cli/config.example.json $(printf %q "$CONF")  # then edit it"
+  fi
+  [ $json = 1 ] && printf '{"checks":['
+  while IFS=$'\t' read -r ok tg ck fx; do
+    [ "$ok" = 0 ] || bad=1
+    if [ $json = 1 ]; then
+      [ $first = 1 ] || printf ,; first=0
+      printf '{"target":%s,"check":%s,"ok":%s,"fix":%s}' "$(js "$tg")" "$(js "$ck")" "$([ "$ok" = 0 ] && echo true || echo false)" "$([ "$ok" = 0 ] && echo null || js "$fx")"
+    elif [ "$ok" = 0 ]; then printf 'ok    %-10s %s\n' "$tg" "$ck"
+    else printf 'FAIL  %-10s %s\n      fix: %s\n' "$tg" "$ck" "$fx"; fi
+  done <<< "${DOC%$'\n'}"
+  [ $json = 1 ] && printf '],"ok":%s}\n' "$([ $bad = 0 ] && echo true || echo false)"
+  return $bad
+}
+
+# mcp: MCP server over stdio, one JSON-RPC 2.0 message per line. bash + /usr/bin/jq (macOS 15+) so every tool
+# calls this same script and keeps its guards (dataRoot exit 3, worker locks); Swift would add a second binary.
+MCP_TOOLS=$(cat <<'EOF'
+{"tools":[
+{"name":"status","description":"Full Sidekick status as JSON: each worker's switch, path (cable/lan/vpn), shared SSD mount, forwarded ports, load, free RAM/disk, busy flag, plus running jobs.","inputSchema":{"type":"object","properties":{}},"annotations":{"readOnlyHint":true,"openWorldHint":true}},
+{"name":"check","description":"One line per worker: '<name> on <path>' or '<name> off manual|unreachable <since>'. Error result when no worker is on.","inputSchema":{"type":"object","properties":{"worker":{"type":"string","description":"Worker name from status, e.g. 'macbook'. Omit for all."}}},"annotations":{"readOnlyHint":true,"openWorldHint":true}},
+{"name":"switch","description":"Take a worker out of rotation (off) or put it back (on). A manual off stays off until switched on.","inputSchema":{"type":"object","properties":{"worker":{"type":"string"},"state":{"type":"string","enum":["on","off"]}},"required":["worker","state"]},"annotations":{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
+{"name":"run","description":"Run a heavy, rerunnable command on the least-loaded free worker (falls back to this Mac) and sync results back into dir. dir must be inside dataRoot, otherwise the call is refused. Returns the last 20000 characters of output.","inputSchema":{"type":"object","properties":{"dir":{"type":"string","description":"Absolute project folder inside dataRoot, e.g. /Volumes/Work/my-video"},"command":{"type":"array","items":{"type":"string"},"minItems":1,"description":"argv, e.g. [\"npx\",\"hyperframes\",\"render\",\".\"]"},"on":{"type":"string","description":"Force this worker"},"tag":{"type":"string","description":"Only workers with this tag"},"timeoutSeconds":{"type":"integer","minimum":1,"maximum":86400,"default":600}},"required":["dir","command"]},"annotations":{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":true}},
+{"name":"tools","description":"Per worker: brew/cask/npm/uv tools installed on this Mac but missing on the worker. Read-only; installing is 'sidekick tools sync' in a terminal.","inputSchema":{"type":"object","properties":{"worker":{"type":"string"}}},"annotations":{"readOnlyHint":true,"openWorldHint":true}}
+]}
+EOF
+)
+rpc() { printf '{"jsonrpc":"2.0","id":%s,"result":%s}\n' "$1" "$2"; }
+rpc_err() { printf '{"jsonrpc":"2.0","id":%s,"error":{"code":%s,"message":%s}}\n' "$1" "$2" "$(js "$3")"; }
+# Builds argv for one tools/call from the request; jq error = bad arguments.
+MCP_ARGV='.params as $p | ($p.arguments // {}) as $a | def s: if type == "string" then . else error("\(.) must be a string") end;
+  if $p.name == "status" then ["status", "--json"]
+  elif $p.name == "check" then ["check"] + [$a.worker | strings]
+  elif $p.name == "tools" then ["tools"] + [$a.worker | strings]
+  elif $p.name == "switch" then ["switch", ($a.worker | s), ($a.state | s)]
+  elif $p.name == "run" then
+    if ($a.dir | type) != "string" then error("run needs dir (absolute folder inside dataRoot)")
+    elif ($a.command | type) != "array" or ($a.command | length) == 0 then error("run needs command: a non-empty array of strings")
+    else ["run"] + (if $a.on then ["--on", ($a.on | s)] else [] end) + (if $a.tag then ["--tag", ($a.tag | s)] else [] end) + ["--"] + [$a.command[] | s] end
+  else error("unknown tool: \($p.name)") end | .[]'
+mcp_call() {
+  local id=$1 l=$2 a=() x dir="" to=120 o p w rc note=""
+  o=$(mktemp)
+  if ! jq --raw-output0 "$MCP_ARGV" <<< "$l" > "$o" 2> "$o.e"; then
+    rpc_err "$id" -32602 "$(sed 's/^jq: error (at [^)]*): //' "$o.e" | head -1)"; rm -f "$o" "$o.e"; return
+  fi
+  while IFS= read -r -d '' x; do a+=("$x"); done < "$o"
+  if [ "${a[0]}" = run ]; then
+    dir=$(jq -r '.params.arguments.dir' <<< "$l")
+    to=$(jq -r '.params.arguments.timeoutSeconds // 600' <<< "$l")
+    case $to in '' | *[!0-9]* | 0) rpc_err "$id" -32602 "timeoutSeconds must be a whole number >= 1"; rm -f "$o" "$o.e"; return ;; esac
+  fi
+  # Own process group so a timeout kills the job and its children; sidekick run's trap records it as interrupted.
+  # shortcut: a remote command whose ssh is killed may keep running on the worker; add a remote pkill if that bites.
+  set -m
+  (if [ -n "$dir" ]; then cd "$dir" || exit 3; fi; exec "$SELF" "${a[@]}") < /dev/null > "$o" 2>&1 &
+  p=$!
+  set +m
+  (sleep "$to"; kill -TERM -$p) 2>/dev/null &
+  w=$!
+  wait $p; rc=$?
+  if kill -0 $w 2>/dev/null; then pkill -P $w; kill $w 2>/dev/null; else note=$'\n'"sidekick: timed out after ${to}s"; fi
+  wait $w 2>/dev/null
+  [ $rc = 0 ] || note="$note"$'\n'"(exit $rc)"
+  { tail -c 20000 "$o"; printf '%s' "$note"; } > "$o.e"
+  rpc "$id" "$(jq -c -Rs --argjson e "$([ $rc = 0 ] && echo false || echo true)" '{content: [{type: "text", text: .}], isError: $e}' < "$o.e")"
+  rm -f "$o" "$o.e"
+}
+cmd_mcp() {
+  local l id m
+  command -v jq >/dev/null || die 1 "sidekick mcp needs /usr/bin/jq (macOS 15 or later)"
+  SELF=$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")
+  MCP_TOOLS=$(jq -c . <<< "$MCP_TOOLS")
+  while IFS= read -r l || [ -n "$l" ]; do
+    [ -n "$l" ] || continue
+    id=$(jq -c 'if type == "object" then .id // null else error end' <<< "$l" 2>/dev/null) || { rpc_err null -32700 "parse error"; continue; }
+    m=$(jq -r '.method // ""' <<< "$l")
+    case $m in
+      initialize) rpc "$id" "$(jq -c --arg v "$VERSION" '{protocolVersion: (.params.protocolVersion // "2025-06-18"), capabilities: {tools: {}}, serverInfo: {name: "sidekick", version: $v}}' <<< "$l")" ;;
+      ping) rpc "$id" '{}' ;;
+      tools/list) rpc "$id" "$MCP_TOOLS" ;;
+      tools/call) mcp_call "$id" "$l" ;;
+      *) [ "$id" = null ] || rpc_err "$id" -32601 "method not found: $m" ;;
+    esac
+  done
+}
+
+case ${1:-} in
+  version | --version) echo "sidekick $VERSION"; exit 0 ;;
+  doctor) shift; cmd_doctor "$@"; exit ;;
+  mcp) cmd_mcp; exit ;;
+  config) shift; cmd_config "$@"; exit ;;
+  ssh-test) shift; cmd_ssh_test "$@"; exit ;;
+  run | switch | check | status | tools | find-cable | remount) CMD=$1; shift ;;
+  *) usage ;;
+esac
+load_conf
+[ "$CMD" = status ] || [ "$CMD" = run ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"
+case $CMD in
+  run) cmd_run "$@" ;;
+  switch) cmd_switch "$@" ;;
+  check) cmd_check "$@" ;;
+  status) cmd_status ;;
+  tools) cmd_tools "$@" ;;
+  find-cable) cmd_find_cable "$@" ;;
+  remount) cmd_remount "$@" ;;
+esac

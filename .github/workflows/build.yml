@@ -1,0 +1,19 @@
+# GitHub-hosted runner only: never a self-hosted runner on this repo (it is meant to be public).
+# Image: macos-26 = macOS 26 arm64 with Xcode 26.6 (macOS 26 SDK) as default, per
+# https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md (read 2026-11-28).
+name: build
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: xcrun --show-sdk-version && swift --version
+      - name: CLI tests
+        run: bash cli/tests/cli.sh
+      - name: App build + selftest
+        run: app/build.sh

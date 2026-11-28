@@ -1,0 +1,99 @@
+# DBD — Sidekick
+
+- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 0.3 · 2026-11-27 · Status: **draft v3, ikon A dipilih pemilik; logo v4 berjalan**
+- Disusun bersama agen LLM (Claude Opus 5.5).
+- 2026-11-27: arah v1 "panel instrumen yang diam" (monokrom sistem, ikon grafit + kotak hijau) DITOLAK pemilik ("masih AI-SLOP",
+  "icon aku kurang suka", "color palete terlalu basic"). §3–6 di bawah = v2 dan sesudahnya. Arsip v1 dan bahan desain
+  (referensi, PNG, sumber mockup) disimpan desainer di luar repo.
+- 2026-11-27 v3: pemilik "aku suka logo A", "warna aku suka tapi kurang dikit aja, coba biar bisa keliatan macbook dan macmini nya
+  tersambung"; multi-worker MASUK v1 (1 host + 1–N worker, dirancang sampai 3, saklar per worker). Bahan mockup di luar repo.
+
+## 1. Batas yang sudah pasti (teknis, bukan selera)
+- Platform: macOS 14+, SwiftUI; menu bar (`MenuBarExtra`, gaya `.window`) + satu jendela (sidebar 4 bagian: Ringkasan,
+  Riwayat, Alat, Pengaturan).
+- Ikon menu bar: template image monokrom (mengikuti terang/gelap menu bar), lebar ≤ 22 pt; status warna hanya untuk
+  merah (gagal). Angka job sebagai teks di samping ikon.
+- Ikon status di dalam app: SF Symbols (sudah dipakai prototipe: `laptopcomputer`, `cable.connector`, `wifi`,
+  `externaldrive.fill`, `bolt.horizontal.fill`, `gauge`, `gearshape.2`).
+- Terang & gelap wajib; mengikuti sistem.
+- Dua bahasa: Inggris (dasar) + Indonesia (pemilik 27-11). Tata letak harus muat teks Indonesia yang ±30% lebih panjang.
+- Aksesibilitas: kontras teks ≥ 4.5:1 (cek `antislop-human` contrast-check.py); status tidak hanya dengan warna
+  (selalu ada teks/ikon); semua tombol bisa dicapai keyboard dan berlabel VoiceOver.
+- Rasa native: ikuti `apple-hig-rasa`; jangan meniru gaya web (kartu bayangan tebal, gradien).
+
+## 2. Referensi fungsi (prototipe yang sudah jalan)
+- Prototipe menu bar SwiftBar di host (plugin `*.30s.sh`, satu ssh per siklus) dan di worker (status lokal).
+Isi dan urutan baris di prototipe = isi minimum S2 (AFD.md).
+
+## 3. [DESAINER] Arah visual v3 (Tinta & Petrol + tautan terlihat)
+- Palet, tipografi, dan aturan v2 tetap. Tambahan v3: **tautan host ↔ worker digambar sebagai kabel sungguhan** di S1, S2, S3,
+  dengan gambar perangkat yang sama dengan ikon A (Mac mini slab, MacBook layar + alas, Mac Studio kubus).
+- **Bahasa garis** (satu sistem di semua layar):
+  - Gaya garis = jalur: Thunderbolt utuh · LAN putus panjang · Wi-Fi titik · VPN putus-titik.
+  - Warna = keadaan: petrol hidup · abu dimatikan (saklar off) · vermilion tak terjangkau (saklar on, putus).
+  - Tidak tersambung = celah di tengah garis + perangkat redup + teks keadaan + jam. Tidak pernah hanya warna.
+  - Garis dari Mac mini disebar per worker (asal tidak bertumpuk), berakhir di colokan sisi kiri perangkat.
+- **Multi-worker:** satu host kiri, 1–3 worker kanan, satu baris per worker berisi nama, jalur · latensi, beban, dan
+  **saklar sendiri** (`Toggle(.switch)` tint petrol; off = worker dilepas). 1 worker = keadaan utama dan tetap rapi.
+- **Gerak:** garis berganti gaya/warna dengan crossfade 200 ms saat keadaan berubah; tanpa denyut dekoratif. Reduce Motion = statis.
+- Dibuang dari v2 (review maintainer): sparkline 10 menit, titik petrol di tiap job, latar failBg di baris tabel.
+
+## 4. [DESAINER] Token
+Tetap v2 (token v2 di `app/Sources/Theme.swift`, tabel kontras di v0.2, semua pasangan ≥ 4,5:1). Perubahan v3:
+- Header kolom tabel & "Semua normal." pakai `text` (bukan `text2`) supaya kontras tinggi di semua latar.
+- Saklar off: track `text2` 75% (terang, #848891 = 3,38:1 ke surface) / 70% (gelap, #757A84 = 3,79:1) supaya lolos 3:1
+  (WCAG 1.4.11; 55% lama = 2,32:1, gagal); on = `accent`. Toggle native tidak mewarnai track off, jadi pakai ToggleStyle sendiri
+  (tetap `Toggle`, peran AX checkbox). Review build 27-11.
+  On di gelap: track = AccentColor gelap #2F7772, bukan token `accent` #79B7B2 (knob putih di #79B7B2 = 2,28:1, gagal;
+  di #2F7772 = 5,25:1, track 3,11:1 ke surface). Terang tetap #2B6B66 (knob 6,18:1). Review v3b 27-11.
+- Release (konfirmasi Lepas) = `.borderedProminent` native, terisi AccentColor selama app aktif: gelap #307772 teks putih
+  5,24:1, terang #2C6B66 6,17:1. Abu #303136 di bukti v3b berasal dari alat uji: `cua-driver press_key` mode foreground
+  mengembalikan app depan sebelumnya setelah tiap tombol (AXFrontmost true→false; panel tetap keyWindow), dan AppKit menggambar prominent di app tidak aktif
+  dengan abu. Dibuka dengan klik (jalur pengguna) tetap terisi. Tidak diubah. Bukti: build-review/2026-11-27-v3d/r2/. Review v3b R-2.
+- Garis tautan: S2 2,5 pt, S3 3,5 pt; colokan 2,2× lebar garis.
+- Lama job ditulis kata (EN "3 min 12 s", ID "3 mnt 12 dtk") agar tidak tertukar dengan jam mulai (hh:mm).
+- Data mockup konsisten: SSD putus 14:30 di semua layar; mulai + lama = jam cek 14:32.
+
+## 5. [DESAINER] Komponen & layar
+PNG di `desain/png/v3/` (`terang|gelap` × `en|id`). Ringkas: `00-ringkas-v3.png`. Sumber: `src/v3.swift` (`swift v3.swift`).
+**S1 menu bar** (`S1-menubar-*`): glyph hanya menyatakan KEADAAN, bukan jalur (uji build 27-11: di layar 1× putus-putus
+tidak terbaca dan tampak sama dengan putus). 1 worker = glyph ikon A (Mac mini + kabel utuh + MacBook), off = kabel hilang +
+laptop 40%. 2–3 worker = glyph kipas (host + satu garis utuh 1 pt per worker, titik ujung di piksel utuh; off = simpul garis-luar;
+tak terjangkau = celah 2 px). Jalur (TB/LAN/Wi-Fi/VPN) hanya di S2/S3, yang punya teks.
+Masalah = `!` vermilion; job = angka. Lebar tetap 22×16 pt untuk semua varian (menu bar tidak bergeser).
+Template: `glyph-1worker-template@{1,2,3}x.png`, `glyph-3worker-template@{1,2,3}x.png`.
+**S2 menu** (`S2-menu-<keadaan>-*`, keadaan: 1w-normal, 1w-wifi, 1w-vpn, 1w-off, 1w-ssd, 3w-normal, 3w-masalah, 3w-ssd):
+kepala → blok masalah (bila ada) → **pita tautan** (host kiri, baris worker kanan + saklar) → SSD bersama, Proxy model
+(`20128 → <worker>`) → job (baris 1 perintah mono + lama; baris 2 `worker · folder` bila >1 worker atau jalan di host)
+→ Buka/Segarkan/Keluar. Semua worker off = "n berjalan di host" amber.
+**S3 Ringkasan** (`S3-ringkasan-<keadaan>-*`): panel topologi = host (nama + CPU/RAM/disk) dengan garis ke tiap worker; baris
+worker: nama, jalur · latensi, jumlah job, CPU/RAM/disk (off = "–"), saklar. Panel layanan; tabel job (Perintah, Folder,
+Worker [hanya >1 worker], Mulai, Lama). Tinggi jendela mengikuti isi (sepertiga bawah kosong v2 dibuang).
+**S4 Riwayat:** tetap v2; perbaikan: header kolom `text`, baris `exit 1` di log pakai `fail` gelap `#FF7A6B` di atas `raised`.
+**S5–S7, mode worker:** tetap seperti v0.2; S6 Pengaturan menambah daftar worker (tambah/hapus, alias kabel/LAN/VPN, Uji).
+Build T6 (28-11, review desainer 28-11: belum lulus A-1..5; perbaikan T6b `434d5ca` lulus; berkas review di luar repo). Diterima desainer: ↑/↓ bukan
+seret; daftar kecuali alat = satu field S6 (bukan toggle per baris S5); "Pasang n di <Mac>" menggantikan "Samakan"; notifikasi R9
+tanpa toggle per jenis (R9 wajib); S7 tetap 560×620. Saklar di Form (buka saat login) juga `Switch` §4, bukan Toggle native.
+S5 = segmented per worker + panel per kategori + tombol "Pasang n di <worker>" + log berjalan;
+S6 = `Form(.grouped)`, simpan lewat `sidekick config set` (.bak + atomik), urutkan dengan tombol ↑/↓ (bukan seret, WCAG 2.5.7);
+S7 = jendela 560 pt, 5 langkah (worker: 3), Lanjut aktif setelah Uji LAN lulus / doctor folder lulus. Teks sekunder Form diberi token
+`text2` (sistem secondary di kanvas krem terukur 3,87:1).
+Peran di S7 (T7a, 28-11): `Picker(.segmented)` Host/Worker + satu baris penjelas `text2` di bawahnya, menggantikan
+`.radioGroup`. Alasan: lingkar radio yang belum dipilih terukur 1,24:1 (terang) / 1,34:1 (gelap) ke kartu dan tidak bisa
+diwarnai tanpa meniru kontrol sistem. Segmen terpilih = isian aksen 5,31:1 (terang) / 3,36:1 (gelap) ke kartu, label
+segmen 11–13:1; segmen yang belum dipilih dikenali dari teksnya (WCAG 1.4.11 tidak menuntut batas untuk itu).
+**Mockup ≠ kode:** komponen native wajib (`Table`, `Toggle`, `Picker`); garis tautan = `Canvas`/`Shape` kecil.
+
+## 6. [DESAINER] Logo & ikon app: A Tautan (DIPILIH pemilik 27-11)
+- Master 1024 `ikon-A-1024.png`: badan tinta, MacBook + Mac mini grafit (lebih terang dari v2 agar siluet terbaca), kabel
+  petrol melengkung dengan dua colokan, isi diperkecil 90% ke zona aman.
+- 16/32 px digambar ulang (`ikon-A-16.png`, `ikon-A-32.png`): tanpa colokan/kilap, bentuk lebih besar, kabel tebal.
+  `ikon-A.iconset/` + `ikon-A.icns` siap dipakai. Papan: `ikon-A-papan.png`.
+- **Catatan QA (belum lulus penuh):** 32 px terbaca (dua perangkat + kabel); **16 px masih lemah** (Mac mini menyatu
+  dengan kabel). Sudah 2 putaran; putaran berikut sebaiknya di Icon Composer dengan pixel-snap manual, dan uji di Finder/Dock asli.
+- Wordmark "Sidekick" SF Pro Semibold, tracking −2%. Susun ulang di Icon Composer (latar · perangkat · kabel) untuk Liquid Glass/tinted.
+- **28-11 kata pemilik** (setelah melihat papan v3): "kita revisi lagi yuk"; atas kritik desainer (Mac mini tampak depan mirip SSD,
+  kabel paling menonjol, datar untuk Tahoe, 16 px lemah) + usul v4 (sudut 3/4, satu alas + bayangan, kabel tipis, palet
+  tetap, 16/32 px + glyph digambar ulang, 3 opsi): "coba rombak sesuai usul mu dulu". Putaran v4 (berkas desain di luar repo).
+- **28-11 kata pemilik** (draf v4 opsi 2 Dekat & 3 Kabel S): "aku suka asset opsi 2, tapi kabelnya aku suka opsi 3" +
+  "coba buat color palete yang lain". → gabungan (perangkat opsi 2 + kabel fisik S opsi 3) × 4 palet (berkas desain di luar repo).

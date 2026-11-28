@@ -1,0 +1,497 @@
+import Foundation
+import Observation
+import SwiftUI  // AccessibilityNotification
+import UserNotifications
+
+// Data contract: docs/BSD.md §2–4 (`sidekick status --json`, state/jobs.jsonl). The app only reads and calls the CLI.
+
+struct Metrics: Codable, Hashable {
+  var kind: String?
+  var ssd: Bool?
+  var ports: [String: Bool]?
+  var cpuPct: Double?
+  var memFreeBytes: Int64?
+  var diskFreeBytes: Int64?
+}
+
+struct Worker: Codable, Identifiable, Hashable {
+  var name: String
+  var kind: String?
+  var `switch`: String
+  var reason: String?
+  var since: Date?
+  var path: String?
+  var latencyMs: Double?
+  var ssd: Bool?
+  var ports: [String: Bool]?
+  var cpuPct: Double?
+  var memFreeBytes: Int64?
+  var diskFreeBytes: Int64?
+  var iface: String?
+  var busy: Bool?
+  var id: String { name }
+
+  var title: String { kind ?? name }
+  var up: Up { `switch` == "on" ? .up : (reason == "unreachable" ? .down : .off) }
+  /// Saklar shows intent: an unreachable worker is still switched on.
+  var wanted: Bool { !(`switch` == "off" && reason == "manual") }
+  var link: Link? {
+    switch path {
+    case "cable": .cable
+    case "lan": (iface ?? "").localizedCaseInsensitiveContains("wi-fi") ? .wifi : .lan
+    case "vpn": .vpn
+    default: nil
+    }
+  }
+}
+
+struct RunningJob: Codable, Identifiable, Hashable {
+  var id: String, cmd: String, dir: String, startedAt: Date, machine: String?
+}
+
+struct Status: Codable {
+  var ts: Date
+  var dataRoot: String?
+  var dataFreeBytes: Int64?
+  var host: Metrics?
+  var workers: [Worker]
+  var jobs: [RunningJob]
+
+  static func decode(_ d: Data) throws -> Status {
+    let j = JSONDecoder(); j.dateDecodingStrategy = .iso8601
+    return try j.decode(Status.self, from: d)
+  }
+  func worker(_ n: String?) -> Worker? { workers.first { $0.name == n } }
+  func jobs(on n: String) -> [RunningJob] { jobs.filter { $0.machine == n } }
+  /// The CI supervisor and other tools take a worker's lock without a running/ entry (task T5 note).
+  func usedElsewhere(_ w: Worker) -> Bool { w.busy == true && jobs(on: w.name).isEmpty }
+  var allOff: Bool { workers.allSatisfy { $0.up != .up } }
+}
+
+struct JobRecord: Identifiable, Hashable {
+  let id: String
+  var cmd = "", dir = "", machine: String? = nil, fallback = false
+  var start = Date.distantPast
+  var exit: Int?, durationMs: Int?, status: String?
+
+  enum Outcome { case running, ok, onHost, failed, interrupted, pullFailed, rejected }
+  var outcome: Outcome {
+    switch status {
+    case nil: .running
+    case "ok": fallback ? .onHost : .ok
+    case "interrupted": .interrupted
+    case "pull-failed": .pullFailed
+    case "rejected": .rejected
+    default: exit == 3 ? .rejected : .failed
+    }
+  }
+  var isProblem: Bool { [.failed, .interrupted, .pullFailed, .rejected].contains(outcome) }
+
+  private struct Line: Decodable {
+    let id: String, event: String, ts: Date
+    let cmd: String?, dir: String?, machine: String?, fallback: Bool?
+    let exit: Int?, durationMs: Int?, status: String?
+  }
+
+  /// Merges the start/end lines of each id (BSD §3), newest first.
+  static func parse(_ text: String, keep: Int = 200) -> [JobRecord] {
+    let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
+    var byId: [String: JobRecord] = [:]
+    for raw in text.split(whereSeparator: \.isNewline) {
+      // a half-written line (CLI still appending) is skipped and read on the next cycle
+      guard let l = try? dec.decode(Line.self, from: Data(raw.utf8)) else { continue }
+      var r = byId[l.id] ?? JobRecord(id: l.id)
+      if let v = l.cmd { r.cmd = v }
+      if let v = l.dir { r.dir = v }
+      if let v = l.machine { r.machine = v }
+      if let v = l.fallback { r.fallback = v }
+      if l.event == "start" { r.start = l.ts } else {
+        r.exit = l.exit; r.durationMs = l.durationMs; r.status = l.status ?? "failed"
+        if r.start == .distantPast { r.start = l.ts.addingTimeInterval(-Double(l.durationMs ?? 0) / 1000) }
+      }
+      byId[l.id] = r
+    }
+    return Array(byId.values.sorted { $0.start > $1.start }.prefix(keep))
+  }
+}
+
+enum Paths {
+  static let home: URL = ProcessInfo.processInfo.environment["SIDEKICK_HOME"].map { URL(fileURLWithPath: $0) }
+    ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/Sidekick")
+  static let jobs = home.appending(path: "state/jobs.jsonl")
+  static let config = home.appending(path: "config.json")
+  static func log(_ id: String) -> URL { home.appending(path: "state/logs/\(id).log") }
+  static var cli: String? {
+    let h = FileManager.default.homeDirectoryForCurrentUser.path
+    let c = [Bundle.main.path(forResource: "sidekick", ofType: nil), "\(h)/.local/bin/sidekick", "/opt/homebrew/bin/sidekick", "/usr/local/bin/sidekick"]
+    return c.compactMap { $0 }.first { FileManager.default.isExecutableFile(atPath: $0) }
+  }
+}
+
+struct CLIError: LocalizedError { let errorDescription: String? }
+
+/// Runs the bundled CLI. `input` goes to stdin, `env` is added to the app's environment, `ok` = exit codes that are answers, not errors.
+func runCLI(_ args: [String], input: Data? = nil, env: [String: String] = [:], ok: Set<Int32> = [0]) throws -> Data {
+  guard let exe = Paths.cli else { throw CLIError(errorDescription: String(localized: "The sidekick CLI was not found.")) }
+  let p = Process(), out = Pipe(), err = Pipe(), inp = Pipe()
+  p.executableURL = URL(fileURLWithPath: exe); p.arguments = args
+  p.environment = ProcessInfo.processInfo.environment.merging(env) { $1 }
+  p.standardOutput = out; p.standardError = err; p.standardInput = inp
+  try p.run()
+  // config is a few kB, under the pipe buffer, so writing before reading cannot block
+  if let input { inp.fileHandleForWriting.write(input) }
+  try? inp.fileHandleForWriting.close()
+  let d = out.fileHandleForReading.readDataToEndOfFile()
+  let e = err.fileHandleForReading.readDataToEndOfFile()
+  p.waitUntilExit()
+  guard ok.contains(p.terminationStatus) else {
+    let msg = String(decoding: e, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    throw CLIError(errorDescription: msg.isEmpty ? "exit \(p.terminationStatus)" : msg.replacingOccurrences(of: "sidekick: ", with: ""))
+  }
+  return d
+}
+func cli(_ args: [String], input: Data? = nil, env: [String: String] = [:], ok: Set<Int32> = [0]) async throws -> Data {
+  try await Task.detached { try runCLI(args, input: input, env: env, ok: ok) }.value
+}
+func decode<D: Decodable>(_ t: D.Type, _ d: Data) throws -> D { try JSONDecoder().decode(t, from: d) }
+
+/// Streams one CLI run into `log` line by line (S5 tools sync, review: the user sees brew working, not a frozen button).
+@MainActor @Observable final class LiveRun {
+  var log = ""
+  var running = false
+  var exit: Int32?
+  func run(_ args: [String]) async {
+    log = ""; exit = nil; running = true
+    defer { running = false }
+    guard let exe = Paths.cli else { log = String(localized: "The sidekick CLI was not found."); exit = -1; return }
+    let p = Process(), pipe = Pipe()
+    p.executableURL = URL(fileURLWithPath: exe); p.arguments = args
+    p.standardOutput = pipe; p.standardError = pipe
+    pipe.fileHandleForReading.readabilityHandler = { h in
+      let d = h.availableData
+      guard !d.isEmpty else { return }
+      let s = String(decoding: d, as: UTF8.self)
+      Task { @MainActor in self.log += s }
+    }
+    exit = await withCheckedContinuation { c in
+      p.terminationHandler = { c.resume(returning: $0.terminationStatus) }
+      do { try p.run() } catch { c.resume(returning: -1) }
+    }
+    pipe.fileHandleForReading.readabilityHandler = nil
+    let rest = pipe.fileHandleForReading.readDataToEndOfFile()
+    if !rest.isEmpty { log += String(decoding: rest, as: UTF8.self) }
+  }
+  /// Demo: prints the given lines with a pause, so the running state can be seen and captured.
+  func demo(_ lines: [String]) async {
+    log = ""; exit = nil; running = true
+    for l in lines { try? await Task.sleep(for: .milliseconds(400)); log += l + "\n" }
+    exit = 0; running = false
+  }
+}
+
+// MARK: config.json (BSD §1). The app edits it; `sidekick config set` validates, backs up and replaces it.
+struct Config: Codable, Equatable {
+  struct Worker: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var name = "", kind: String?, tags: [String]?, cable: String?, lan = "", vpn: String?, cableHostOverride: String?
+    enum CodingKeys: String, CodingKey { case name, kind, tags, cable, lan, vpn, cableHostOverride }
+  }
+  struct Share: Codable, Equatable { var url: String? }
+  struct Notify: Codable, Equatable { var longJobSeconds = 60 }
+  struct Tools: Codable, Equatable { var exclude: [String]? }
+  var version = 1, role = "host", dataRoot = ""
+  var share: Share?, forwardPorts: [Int]?
+  var pollSeconds = 30, notify = Notify()
+  var syncExclude: [String]?, tools: Tools?, workers: [Worker]?
+
+  /// Trimmed, empty optionals dropped, so the file only holds what the user filled in.
+  func cleaned() -> Config {
+    func t(_ s: String?) -> String? { let v = s?.trimmingCharacters(in: .whitespaces) ?? ""; return v.isEmpty ? nil : v }
+    func l(_ a: [String]?) -> [String]? { let v = (a ?? []).compactMap(t); return v.isEmpty ? nil : v }
+    var c = self
+    c.dataRoot = t(dataRoot) ?? ""
+    c.share = t(share?.url).map { Share(url: $0) }
+    c.syncExclude = l(syncExclude)
+    c.tools = l(tools?.exclude).map { Tools(exclude: $0) }
+    c.forwardPorts = (forwardPorts ?? []).isEmpty ? nil : forwardPorts
+    c.workers = workers?.map { w in
+      var w = w
+      w.name = t(w.name) ?? ""; w.lan = t(w.lan) ?? ""; w.kind = t(w.kind); w.tags = l(w.tags); w.cable = t(w.cable); w.vpn = t(w.vpn)
+      return w
+    }
+    return c
+  }
+  func encoded() throws -> Data {
+    let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+    return try e.encode(cleaned())
+  }
+}
+
+struct SSHResult: Codable, Equatable { var alias: String, ok: Bool, error: String? = nil, fix: String? = nil }
+struct DoctorCheck: Codable, Identifiable, Hashable { var target: String, check: String, ok: Bool, fix: String?; var id: String { target + "/" + check } }
+struct Doctor: Codable { var checks: [DoctorCheck], ok: Bool }
+struct ToolsReport: Codable {
+  struct W: Codable, Identifiable { var name: String, state: String, missing: [String: [String]]?; var id: String { name } }
+  var workers: [W]
+}
+
+/// The one problem worth showing first, with the single action that fixes it (DBD §5: one button, top problem only).
+struct Problem: Equatable {
+  enum Kind: Equatable { case setup, cli, unreachable, ssd, port }
+  let kind: Kind, worker: String?, title: String, body: String, button: String, args: [String]?
+  var key: String { "\(kind)-\(worker ?? "")" }
+}
+
+@MainActor @Observable final class Store {
+  var status: Status?
+  var cliError: String?
+  var actionError: String?
+  var checkedAt: Date?
+  var history: [JobRecord] = []
+  var pending: Set<String> = []          // actions the CLI is running now (key = args joined)
+  var pollSeconds = 30
+  var role: String?
+  var sshResults: [String: SSHResult] = [:]
+  var sshTesting: Set<String> = []
+  var demoSynced: Set<String> = []
+  var openSettings = 0                   // bumped by ⌘, (HIG, review T6 B-10)
+  var settingsDraft: Config?             // S6 unsaved edits, kept across page switches (review T6 A-3)
+  var setupRequested = 0                 // bumped to open the S7 window (the menu bar label view watches it)
+  var longJobSeconds = 60
+  var seenFailuresAt: Date
+  let demo = UserDefaults.standard.string(forKey: "demo")
+  @ObservationIgnored private var lastLink: [String: Link] = [:]
+  @ObservationIgnored private var firstSeen: [String: Date] = [:]
+  @ObservationIgnored private var notified: Set<String> = []
+  @ObservationIgnored private var knownEnds: Set<String>?
+  @ObservationIgnored private var loop: Task<Void, Never>?
+
+  init() {
+    seenFailuresAt = demo == nil ? (UserDefaults.standard.object(forKey: "seenFailuresAt") as? Date ?? .distantPast) : Demo.seenFailuresAt
+    if demo == nil { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
+    loop = Task { [weak self] in
+      while let self, !Task.isCancelled {
+        await self.refresh()
+        try? await Task.sleep(for: .seconds(self.pollSeconds))
+      }
+    }
+  }
+
+  var now: Date { demo == nil ? .now : Demo.now }
+  var checking: Bool { status == nil && cliError == nil }
+  var workers: [Worker] { status?.workers ?? [] }
+  var jobCount: Int { status?.jobs.count ?? 0 }
+  func title(_ machine: String?) -> String {
+    guard let m = machine, m != "host" else { return String(localized: "Mac mini") }
+    return status?.worker(m)?.title ?? m
+  }
+  var hostTitle: String { status?.host?.kind ?? String(localized: "Host") }
+
+  func refresh() async {
+    if let demo { if status == nil { status = Demo.status(demo) }; history = Demo.history; checkedAt = Demo.now; return }
+    if let d = try? Data(contentsOf: Paths.config),
+       let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
+      if let s = o["pollSeconds"] as? Int { pollSeconds = min(max(s, 10), 300) }
+      role = o["role"] as? String
+      if let n = o["notify"] as? [String: Any], let s = n["longJobSeconds"] as? Int { longJobSeconds = s }
+    }
+    do { status = try Status.decode(try await cli(["status", "--json"])); cliError = nil }
+    catch { cliError = error.localizedDescription }
+    checkedAt = .now
+    history = JobRecord.parse((try? String(contentsOf: Paths.jobs, encoding: .utf8)) ?? "")
+    for w in workers { if let l = w.link { lastLink[w.name] = l } }
+    notify()
+  }
+
+  var hasConfig: Bool { FileManager.default.fileExists(atPath: Paths.config.path) }
+  func loadConfig() -> Config? {
+    if demo != nil { return Demo.config(workers.map(\.name)) }
+    return (try? Data(contentsOf: Paths.config)).flatMap { try? decode(Config.self, $0) }
+  }
+  /// Saves through the CLI (validate, `.bak`, atomic replace), then reads status again.
+  func save(_ c: Config) async throws {
+    if demo != nil { try await Task.sleep(for: .milliseconds(600)); return }
+    _ = try await cli(["config", "set"], input: try c.encoded())
+    await refresh()
+  }
+  /// `sidekick doctor --json`; with a draft, the CLI reads the draft instead of the saved file (S7 before saving).
+  func doctor(_ draft: Config? = nil) async throws -> Doctor {
+    if demo != nil { try await Task.sleep(for: .milliseconds(800)); return Demo.doctor(draft ?? loadConfig()) }
+    var env: [String: String] = [:]
+    if let draft {
+      let f = FileManager.default.temporaryDirectory.appending(path: "sidekick-draft-\(UUID().uuidString).json")
+      try draft.encoded().write(to: f)
+      env["SIDEKICK_CONFIG"] = f.path
+      defer { try? FileManager.default.removeItem(at: f) }
+      return try decode(Doctor.self, try await cli(["doctor", "--json"], env: env, ok: [0, 1]))
+    }
+    return try decode(Doctor.self, try await cli(["doctor", "--json"], ok: [0, 1]))
+  }
+  func sshTest(_ alias: String) async {
+    let a = alias.trimmingCharacters(in: .whitespaces)
+    guard !a.isEmpty, !sshTesting.contains(a) else { return }
+    sshTesting.insert(a); defer { sshTesting.remove(a) }
+    if demo != nil {
+      try? await Task.sleep(for: .milliseconds(700))
+      sshResults[a] = a.hasSuffix("-vpn") && a.hasPrefix("air")
+        ? SSHResult(alias: a, ok: false, error: "ssh: connect to host air-vpn port 22: Operation timed out", fix: "(user) on air: System Settings > General > Sharing > Remote Login on")
+        : SSHResult(alias: a, ok: true)
+      return
+    }
+    do { sshResults[a] = try decode(SSHResult.self, try await cli(["ssh-test", a], ok: [0, 1])) }
+    catch { sshResults[a] = SSHResult(alias: a, ok: false, error: error.localizedDescription, fix: nil) }
+  }
+  func tools() async throws -> ToolsReport {
+    if demo != nil { try await Task.sleep(for: .milliseconds(900)); return Demo.tools(status, synced: demoSynced) }
+    return try decode(ToolsReport.self, try await cli(["tools", "--json"]))
+  }
+
+  func link(_ w: Worker) -> Link { w.link ?? lastLink[w.name] ?? .lan }
+
+  /// Runs one CLI action; the control shows progress while `pending` holds it (review #7).
+  func act(_ args: [String]) {
+    let key = args.joined(separator: " ")
+    guard !pending.contains(key) else { return }
+    pending.insert(key); actionError = nil
+    Task {
+      if demo != nil {
+        try? await Task.sleep(for: .milliseconds(1500))  // long enough to see the button progress state
+        status = Demo.apply(args, to: status)
+      } else {
+        do { _ = try await cli(args) } catch { actionError = error.localizedDescription }
+        await refresh()
+      }
+      pending.remove(key)
+      announce(args)
+    }
+  }
+  /// VoiceOver: the state changes without focus moving, so say what happened (review v3 L-2, HIG).
+  private func announce(_ args: [String]) {
+    let w = args.count > 1 ? title(args[1]) : ""
+    let msg: String
+    if let e = actionError { msg = e }
+    else {
+      switch args.first {
+      case "switch": msg = args.last == "off" ? String(localized: "\(w) released") : String(localized: "\(w) is a worker again")
+      case "remount": msg = String(localized: "Shared SSD connected again")
+      case "check": msg = status?.worker(args[1])?.up == .up ? String(localized: "\(w) reachable again") : String(localized: "\(w) still unreachable")
+      default: return
+      }
+    }
+    AccessibilityNotification.Announcement(msg).post()
+  }
+  func setWorker(_ w: Worker, on: Bool) { act(["switch", w.name, on ? "on" : "off"]) }
+  func isPending(_ args: [String]) -> Bool { pending.contains(args.joined(separator: " ")) }
+
+  /// First time a problem was seen, so the UI can say "since 14:30" without the CLI storing it.
+  private func since(_ key: String) -> Date { if let d = firstSeen[key] { return d }; firstSeen[key] = now; return now }
+
+  var problems: [Problem] {
+    var out: [Problem] = []
+    if demo == nil && !hasConfig {
+      return [Problem(kind: .setup, worker: nil, title: String(localized: "Sidekick is not set up yet"),
+                      body: String(localized: "Answer a few questions so Sidekick knows your workers and data folder."),
+                      button: String(localized: "Set up Sidekick"), args: nil)]
+    }
+    if let e = cliError {
+      out.append(Problem(kind: .cli, worker: nil, title: String(localized: "The sidekick CLI is not answering"), body: e,
+                         button: String(localized: "Refresh"), args: nil))
+    }
+    guard let s = status else { return out }
+    let others = s.workers.filter { $0.up == .up }.count > 0
+    for w in s.workers where w.up == .down {
+      out.append(Problem(kind: .unreachable, worker: w.name, title: String(localized: "\(w.title) unreachable"),
+                         body: others ? String(localized: "New jobs go to the other workers.") : String(localized: "New jobs run on this Mac."),
+                         button: String(localized: "Try again"), args: ["check", w.name]))
+    }
+    for w in s.workers where w.up == .up && w.ssd == false {
+      out.append(Problem(kind: .ssd, worker: w.name, title: String(localized: "Shared SSD disconnected"),
+                         body: String(localized: "\(w.title) cannot open files on the shared drive until it is back."),
+                         button: String(localized: "Reconnect SSD"), args: ["remount", w.name]))
+    }
+    for w in s.workers where w.up == .up {
+      for (p, ok) in (w.ports ?? [:]).sorted(by: { $0.key < $1.key }) where !ok {
+        out.append(Problem(kind: .port, worker: w.name, title: String(localized: "Model proxy down on \(w.title)"),
+                           body: String(localized: "Port \(p) is not forwarded, so jobs there cannot reach the proxy on the host."),
+                           button: String(localized: "Refresh"), args: nil))
+      }
+    }
+    return out
+  }
+  var top: Problem? { problems.first }
+  func ssdSince(_ w: Worker) -> Date { demo != nil ? Demo.ssdLost : since("ssd-\(w.name)") }
+  func run(_ p: Problem) {
+    if p.kind == .setup { setupRequested += 1 } else if let a = p.args { act(a) } else { Task { await refresh() } }
+  }
+
+  var unseenFailures: Int { history.filter { $0.isProblem && $0.start > seenFailuresAt }.count }
+  func markFailuresSeen() {
+    seenFailuresAt = now
+    if demo == nil { UserDefaults.standard.set(seenFailuresAt, forKey: "seenFailuresAt") }
+  }
+
+  /// R9 / AC5: one notification when a problem appears, not one per poll; plus failed and long jobs.
+  private func notify() {
+    let keys = Set(problems.map(\.key))
+    for p in problems where !notified.contains(p.key) { post(p.key, p.title, p.body) }
+    notified = notified.intersection(keys).union(keys)
+    firstSeen = firstSeen.filter { keys.contains($0.key) }
+    let ends = Set(history.filter { $0.status != nil }.map(\.id))
+    if let known = knownEnds {
+      for r in history where ends.contains(r.id) && !known.contains(r.id) {
+        if r.isProblem { post(r.id, String(localized: "Job failed: \(r.cmd)"), shortDir(r.dir, root: status?.dataRoot)) }
+        else if (r.durationMs ?? 0) / 1000 >= longJobSeconds { post(r.id, String(localized: "Job finished: \(r.cmd)"), fmtDur((r.durationMs ?? 0) / 1000)) }
+      }
+    }
+    knownEnds = ends
+  }
+  private func post(_ id: String, _ title: String, _ body: String) {
+    let c = UNMutableNotificationContent(); c.title = title; c.body = body
+    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: nil))
+  }
+}
+
+enum SelfCheck {
+  static func run() {
+    let l = """
+    {"id":"a","event":"start","ts":"2026-11-27T13:00:00+08:00","cmd":"make","dir":"/w","machine":"macbook","fallback":false}
+    {"id":"b","event":"start","ts":"2026-11-27T13:05:00+08:00","cmd":"x","dir":"/w","machine":"host","fallback":true}
+    {"id":"a","event":"end","ts":"2026-11-27T13:01:00+08:00","exit":1,"durationMs":60000,"status":"failed"}
+    {"id":"b","event":"end","ts":"2026-11-27T13:06:00+08:00","exit":0,"durationMs":1000,"status":"ok"}
+    {"id":"c","event":"end","ts":"2026-11-27T13:10:00+08:00","cmd":"y","machine":null,"exit":3,"durationMs":0,"status":"rejected"}
+    {"id":"d","event":"start","ts":"2026-11-27T13:20:00+08:00","cmd":"z"}
+    {"id":"e","event":"sta
+    """
+    let r = JobRecord.parse(l)
+    precondition(r.map(\.id) == ["d", "c", "b", "a"], "order/merge: \(r.map(\.id))")
+    precondition(r.map(\.outcome) == [.running, .rejected, .onHost, .failed])
+    precondition(r[3].cmd == "make" && r[3].durationMs == 60000 && r[3].machine == "macbook")
+    precondition(JobRecord.parse(l, keep: 2).count == 2)
+    let s = try! Status.decode(Data(#"""
+    {"ts":"2026-11-27T13:45:00+08:00","role":"host","dataRoot":"/Volumes/W","dataFreeBytes":1000,
+     "host":{"kind":"Mac mini","ssd":true,"ports":{"20128":true},"load":1,"memFreePct":50,"diskFree":"1Gi","cpuPct":40,"memFreeBytes":5,"diskFreeBytes":6,"iface":null},
+     "workers":[{"name":"a","kind":"MacBook Air","switch":"off","reason":"unreachable","since":"2026-11-27T13:40:00+08:00","path":null,"latencyMs":null,"ssd":null,"ports":{},"busy":false},
+                {"name":"b","kind":null,"switch":"off","reason":"manual","since":null,"path":null,"busy":false},
+                {"name":"c","switch":"on","reason":null,"path":"lan","iface":"Wi-Fi","latencyMs":4.2,"ssd":false,"ports":{"20128":false},"busy":true}],
+     "jobs":[{"id":"j","cmd":"x","dir":"/Volumes/W/p","startedAt":"2026-11-27T13:44:00+08:00","machine":"host","pid":1}]}
+    """#.utf8))
+    precondition(s.workers.map(\.up) == [.down, .off, .up] && s.workers.map(\.wanted) == [true, false, true])
+    precondition(s.workers[2].link == .wifi && s.usedElsewhere(s.workers[2]) && !s.usedElsewhere(s.workers[0]))
+    precondition(shortDir("/Volumes/W/p/q", root: "/Volumes/W") == "p/q")
+    // 3 significant digits, max 1 decimal (review v3 S3-b); the decimal mark follows the locale, so compare without it
+    let b: [(Int64, String)] = [(12_440_000_000, "12.4 GB"), (318_200_000_000, "318 GB"), (1_210_000_000_000, "1.2 TB"), (999_700_000_000, "1 TB"),
+                                (99_970_000_000, "100 GB"), (5, "5 B")]
+    for (v, s) in b { precondition(fmtBytes(v)?.replacingOccurrences(of: ",", with: ".") == s, "\(v) → \(fmtBytes(v) ?? "nil")") }
+    for k in Demo.scenes.dropFirst() { precondition(Demo.status(k) != nil, k) }
+    precondition(Demo.apply(["switch", "macbook", "off"], to: Demo.status("1w-normal"))?.workers[0].up == .off)
+    // config round trip: fields the app does not edit survive, empty optionals are dropped (S6 writes the user's file)
+    let raw = #"{"version":1,"role":"host","dataRoot":" /Volumes/W ","pollSeconds":30,"notify":{"longJobSeconds":60},"tools":{"exclude":[]},"share":{"url":""},"workers":[{"name":"mb","lan":"mb-lan","cable":"","tags":["a"," "],"cableHostOverride":"x"}]}"#
+    let c = try! JSONDecoder().decode(Config.self, from: Data(raw.utf8))
+    let o = try! JSONSerialization.jsonObject(with: try! c.encoded()) as! [String: Any]
+    let w0 = (o["workers"] as! [[String: Any]])[0]
+    precondition(o["dataRoot"] as? String == "/Volumes/W" && o["share"] == nil && o["tools"] == nil, "\(o)")
+    precondition(w0["cable"] == nil && w0["tags"] as? [String] == ["a"] && w0["cableHostOverride"] as? String == "x" && w0["id"] == nil, "\(w0)")
+    precondition(strings(" a, ,b ") == ["a", "b"] && ports("20128, x, 70000") == [20128] && validName("mac-1") && !validName("Mac"))
+    print("selftest ok")
+  }
+}
