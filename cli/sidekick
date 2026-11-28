@@ -226,7 +226,7 @@ cmd_run() {
   log="$ST/logs/$JOB_ID.log"
   start="{\"id\":$(js "$JOB_ID"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "$*"),\"dir\":$(js "$src"),\"machine\":$(js "$MACHINE"),\"fallback\":$fallback,\"pick\":$(js "$WHY")"
   rec "$start}"
-  printf '%s,"pid":%s}' "$start" $$ > "$ST/running/$JOB_ID"
+  printf '%s,"startedAt":%s,"pid":%s}' "$start" "$(js "$(now)")" $$ > "$ST/running/$JOB_ID"   # BSD §2: the app needs startedAt
   trap finish EXIT
   trap 'exit 130' INT TERM HUP
 
