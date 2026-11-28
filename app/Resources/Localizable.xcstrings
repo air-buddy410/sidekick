@@ -1,0 +1,2293 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    " · %@ free": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · sisa %@"
+          }
+        }
+      }
+    },
+    " · Host": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · Host"
+          }
+        }
+      }
+    },
+    "%@ cannot open files on the shared drive until it is back.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tidak bisa membuka berkas di drive bersama sampai tersambung lagi."
+          }
+        }
+      }
+    },
+    "%@ is %@, so its tools cannot be read.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ is %2$@, so its tools cannot be read."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sedang %@, jadi alatnya tidak bisa dibaca."
+          }
+        }
+      }
+    },
+    "%@ is a worker again": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ jadi worker lagi"
+          }
+        }
+      }
+    },
+    "%@ reachable again": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ terjangkau lagi"
+          }
+        }
+      }
+    },
+    "%@ released": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dilepas"
+          }
+        }
+      }
+    },
+    "%@ still unreachable": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ masih tak terjangkau"
+          }
+        }
+      }
+    },
+    "%@ unreachable": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tak terjangkau"
+          }
+        }
+      }
+    },
+    "%@ · in use by another process": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · dipakai proses lain"
+          }
+        }
+      }
+    },
+    "%@ · lost %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · lost %2$@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · putus %@"
+          }
+        }
+      }
+    },
+    "%@, %lld failed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@, %2$lld failed"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %lld gagal"
+          }
+        }
+      }
+    },
+    "%@, worker active": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, worker aktif"
+          }
+        }
+      }
+    },
+    "%@, worker released": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, worker dilepas"
+          }
+        }
+      }
+    },
+    "%lld h %lld min": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld h %2$lld min"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld j %lld mnt"
+          }
+        }
+      }
+    },
+    "%lld jobs running": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld job running"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld jobs running"
+                }
+              }
+            }
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld job berjalan"
+          }
+        }
+      }
+    },
+    "%lld min %lld s": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld min %2$lld s"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld mnt %lld dtk"
+          }
+        }
+      }
+    },
+    "%lld missing": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld missing"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld missing"
+                }
+              }
+            }
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld belum ada"
+          }
+        }
+      }
+    },
+    "%lld running": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld berjalan"
+          }
+        }
+      }
+    },
+    "%lld running on host": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld berjalan di host"
+          }
+        }
+      }
+    },
+    "%lld s": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld dtk"
+          }
+        }
+      }
+    },
+    "%lld tools missing": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tool missing"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tools missing"
+                }
+              }
+            }
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld alat belum ada"
+          }
+        }
+      }
+    },
+    "%lld workers": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld worker"
+          }
+        }
+      }
+    },
+    "A port that fails here usually needs its tunnel started; the last step shows the command.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port yang gagal di sini biasanya perlu tunnel-nya dijalankan; langkah terakhir menampilkan perintahnya."
+          }
+        }
+      }
+    },
+    "Add a worker in Settings first.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tambahkan worker di Pengaturan dulu."
+          }
+        }
+      }
+    },
+    "Add another worker": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tambah worker lain"
+          }
+        }
+      }
+    },
+    "Add worker": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tambah worker"
+          }
+        }
+      }
+    },
+    "Aliases are Host names from ~/.ssh/config. Sidekick stores only the names, never keys. Each path is tried Thunderbolt, then LAN, then VPN.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alias adalah nama Host di ~/.ssh/config. Sidekick hanya menyimpan namanya, tidak pernah kunci. Jalur dicoba Thunderbolt, lalu LAN, lalu VPN."
+          }
+        }
+      }
+    },
+    "All": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semua"
+          }
+        }
+      }
+    },
+    "All normal.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semua normal."
+          }
+        }
+      }
+    },
+    "Answer a few questions so Sidekick knows your workers and data folder.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jawab beberapa pertanyaan supaya Sidekick tahu worker dan folder data Anda."
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kembali"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batal"
+          }
+        }
+      }
+    },
+    "Check again": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periksa lagi"
+          }
+        }
+      }
+    },
+    "Check and save": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periksa dan simpan"
+          }
+        }
+      }
+    },
+    "Check every": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periksa tiap"
+          }
+        }
+      }
+    },
+    "Checked %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicek %@"
+          }
+        }
+      }
+    },
+    "Checking…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memeriksa…"
+          }
+        }
+      }
+    },
+    "Checks and notifications": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pemeriksaan dan notifikasi"
+          }
+        }
+      }
+    },
+    "Choose…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilih…"
+          }
+        }
+      }
+    },
+    "Command": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perintah"
+          }
+        }
+      }
+    },
+    "Compare again": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandingkan lagi"
+          }
+        }
+      }
+    },
+    "Comparing tools on each worker…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Membandingkan alat di tiap worker…"
+          }
+        }
+      }
+    },
+    "Connected": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tersambung"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lanjut"
+          }
+        }
+      }
+    },
+    "Copied": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disalin"
+          }
+        }
+      }
+    },
+    "Copy command": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salin perintah"
+          }
+        }
+      }
+    },
+    "Copy fix": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salin perbaikan"
+          }
+        }
+      }
+    },
+    "Could not compare tools": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alat tidak bisa dibandingkan"
+          }
+        }
+      }
+    },
+    "Data": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data"
+          }
+        }
+      }
+    },
+    "Data folder": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder data"
+          }
+        }
+      }
+    },
+    "Disconnected %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terputus %@"
+          }
+        }
+      }
+    },
+    "Disconnected on %@ %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Disconnected on %1$@ %2$@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terputus di %@ %@"
+          }
+        }
+      }
+    },
+    "Disk free": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disk bebas"
+          }
+        }
+      }
+    },
+    "Duration": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durasi"
+          }
+        }
+      }
+    },
+    "Each forwarded port on this Mac is reachable as 127.0.0.1:<port> on the workers.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiap port yang diteruskan dari Mac ini bisa dipakai di worker sebagai 127.0.0.1:<port>."
+          }
+        }
+      }
+    },
+    "Everything passed. Save to finish.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semua lulus. Simpan untuk menyelesaikan."
+          }
+        }
+      }
+    },
+    "Everything passed. Sidekick is ready.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semua lulus. Sidekick siap dipakai."
+          }
+        }
+      }
+    },
+    "Exit %lld": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kode %lld"
+          }
+        }
+      }
+    },
+    "Failed": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gagal"
+          }
+        }
+      }
+    },
+    "Failed %lld": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gagal %lld"
+          }
+        }
+      }
+    },
+    "Failed · exit %lld": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gagal · kode %lld"
+          }
+        }
+      }
+    },
+    "Filter": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saring"
+          }
+        }
+      }
+    },
+    "Finished": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selesai"
+          }
+        }
+      }
+    },
+    "Finished on host": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selesai di host"
+          }
+        }
+      }
+    },
+    "Fix the items marked above, or save now and fix them later.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perbaiki butir yang ditandai di atas, atau simpan sekarang dan perbaiki nanti."
+          }
+        }
+      }
+    },
+    "Folder": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder"
+          }
+        }
+      }
+    },
+    "Forwarded ports": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port diteruskan"
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Umum"
+          }
+        }
+      }
+    },
+    "Give every worker its own name first.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beri tiap worker nama sendiri dulu."
+          }
+        }
+      }
+    },
+    "History": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riwayat"
+          }
+        }
+      }
+    },
+    "Host": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host"
+          }
+        }
+      }
+    },
+    "Host: sends jobs to workers": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host: mengirim job ke worker"
+          }
+        }
+      }
+    },
+    "Install %lld on %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Install %1$lld on %2$@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasang %lld di %@"
+          }
+        }
+      }
+    },
+    "Install failed": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pemasangan gagal"
+          }
+        }
+      }
+    },
+    "Install finished": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pemasangan selesai"
+          }
+        }
+      }
+    },
+    "Install on %@ failed · exit %d": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Install on %1$@ failed · exit %2$d"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pemasangan di %@ gagal · kode %d"
+          }
+        }
+      }
+    },
+    "Installed on %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terpasang di %@"
+          }
+        }
+      }
+    },
+    "Installing on %@…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memasang di %@…"
+          }
+        }
+      }
+    },
+    "Interrupted": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terputus di tengah"
+          }
+        }
+      }
+    },
+    "Job failed: %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job gagal: %@"
+          }
+        }
+      }
+    },
+    "Job finished: %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job selesai: %@"
+          }
+        }
+      }
+    },
+    "Jobs already running on %@ keep running until they finish. New jobs go to the host or another worker.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job yang sedang jalan di %@ diteruskan sampai selesai. Job baru dikirim ke host atau worker lain."
+          }
+        }
+      }
+    },
+    "Jobs only run from inside the data folder. Workers mount the shared drive at the same path.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job hanya jalan dari dalam folder data. Worker memasang drive bersama di path yang sama."
+          }
+        }
+      }
+    },
+    "Jobs only run from inside this folder, so results always land on the drive you choose. Workers need the same path.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job hanya jalan dari dalam folder ini, jadi hasilnya selalu tersimpan di drive pilihan Anda. Worker butuh path yang sama."
+          }
+        }
+      }
+    },
+    "Jobs sent with `sidekick run` appear here when they start.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job yang dikirim dengan `sidekick run` muncul di sini saat mulai."
+          }
+        }
+      }
+    },
+    "LAN alias (required)": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alias LAN (wajib)"
+          }
+        }
+      }
+    },
+    "Last 200 jobs kept": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "200 job terakhir disimpan"
+          }
+        }
+      }
+    },
+    "Locked by another process": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dikunci proses lain"
+          }
+        }
+      }
+    },
+    "Lost %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Putus %@"
+          }
+        }
+      }
+    },
+    "Lost workers, a lost shared drive and failed jobs always notify once.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worker putus, drive bersama putus, dan job gagal selalu diberi tahu sekali."
+          }
+        }
+      }
+    },
+    "Mac": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac"
+          }
+        }
+      }
+    },
+    "Mac mini": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac mini"
+          }
+        }
+      }
+    },
+    "Model proxy": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy model"
+          }
+        }
+      }
+    },
+    "Model proxy down on %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy model mati di %@"
+          }
+        }
+      }
+    },
+    "Mounted at ": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terpasang di "
+          }
+        }
+      }
+    },
+    "Mounted · %@ free": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terpasang · sisa %@"
+          }
+        }
+      }
+    },
+    "Move %@ down": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pindahkan %@ ke bawah"
+          }
+        }
+      }
+    },
+    "Move %@ up": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pindahkan %@ ke atas"
+          }
+        }
+      }
+    },
+    "Move down": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ke bawah"
+          }
+        }
+      }
+    },
+    "Move up": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ke atas"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nama"
+          }
+        }
+      }
+    },
+    "New jobs go to the other workers.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job baru dikirim ke worker lain."
+          }
+        }
+      }
+    },
+    "New jobs run on this Mac.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job baru jalan di Mac ini."
+          }
+        }
+      }
+    },
+    "New worker": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worker baru"
+          }
+        }
+      }
+    },
+    "No connection": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak tersambung"
+          }
+        }
+      }
+    },
+    "No jobs": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada job"
+          }
+        }
+      }
+    },
+    "No jobs match this filter.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada job yang cocok dengan saringan ini."
+          }
+        }
+      }
+    },
+    "No jobs running": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada job berjalan"
+          }
+        }
+      }
+    },
+    "No jobs running.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada job berjalan."
+          }
+        }
+      }
+    },
+    "No jobs yet": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum ada job"
+          }
+        }
+      }
+    },
+    "No log was saved for this job.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job ini tidak menyimpan log."
+          }
+        }
+      }
+    },
+    "No status": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status tidak terbaca"
+          }
+        }
+      }
+    },
+    "No workers": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum ada worker"
+          }
+        }
+      }
+    },
+    "Not set": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum diisi"
+          }
+        }
+      }
+    },
+    "Not set up yet": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum disiapkan"
+          }
+        }
+      }
+    },
+    "Nothing ran, so there is no log.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada yang dijalankan, jadi tidak ada log."
+          }
+        }
+      }
+    },
+    "Notify when a job ran longer than": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beri tahu bila job jalan lebih dari"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lulus"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimatikan"
+          }
+        }
+      }
+    },
+    "Off since %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimatikan %@"
+          }
+        }
+      }
+    },
+    "On host": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di host"
+          }
+        }
+      }
+    },
+    "On host %lld": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di host %lld"
+          }
+        }
+      }
+    },
+    "One block per worker. Each alias is a Host in ~/.ssh/config with key login. The LAN alias is required and must pass Test.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Satu blok per worker. Tiap alias adalah Host di ~/.ssh/config dengan login kunci. Alias LAN wajib dan harus lulus Uji."
+          }
+        }
+      }
+    },
+    "Open Login Items": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka Item Login"
+          }
+        }
+      }
+    },
+    "Open Sidekick": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka Sidekick"
+          }
+        }
+      }
+    },
+    "Open Sidekick at login": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka Sidekick saat login"
+          }
+        }
+      }
+    },
+    "Open full log": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka log lengkap"
+          }
+        }
+      }
+    },
+    "Optional. Ports on this Mac that jobs on a worker should reach as 127.0.0.1, for example a local model proxy.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opsional. Port di Mac ini yang perlu dijangkau job di worker sebagai 127.0.0.1, misalnya proxy model lokal."
+          }
+        }
+      }
+    },
+    "Order is the tie-break when two workers are equally loaded.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Urutan menentukan pilihan bila beban dua worker sama."
+          }
+        }
+      }
+    },
+    "Overview": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ringkasan"
+          }
+        }
+      }
+    },
+    "Port %@ is not forwarded, so jobs there cannot reach the proxy on the host.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port %@ tidak diteruskan, jadi job di sana tidak bisa memakai proxy di host."
+          }
+        }
+      }
+    },
+    "Ports and tools": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port dan alat"
+          }
+        }
+      }
+    },
+    "Quit": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keluar"
+          }
+        }
+      }
+    },
+    "RAM free": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RAM bebas"
+          }
+        }
+      }
+    },
+    "Reconnect SSD": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sambung ulang SSD"
+          }
+        }
+      }
+    },
+    "Refresh": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segarkan"
+          }
+        }
+      }
+    },
+    "Rejected": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ditolak"
+          }
+        }
+      }
+    },
+    "Rejected · folder outside the data root": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ditolak · folder di luar akar data"
+          }
+        }
+      }
+    },
+    "Release": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lepas"
+          }
+        }
+      }
+    },
+    "Release %@?": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lepas %@?"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hapus"
+          }
+        }
+      }
+    },
+    "Remove %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hapus %@"
+          }
+        }
+      }
+    },
+    "Result": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasil"
+          }
+        }
+      }
+    },
+    "Results not pulled": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasil tidak ditarik"
+          }
+        }
+      }
+    },
+    "Revert": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batalkan perubahan"
+          }
+        }
+      }
+    },
+    "Run:": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jalankan:"
+          }
+        }
+      }
+    },
+    "Running": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berjalan"
+          }
+        }
+      }
+    },
+    "Running for": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lama"
+          }
+        }
+      }
+    },
+    "Running sidekick doctor…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menjalankan sidekick doctor…"
+          }
+        }
+      }
+    },
+    "Runs jobs from a host.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menjalankan job dari host."
+          }
+        }
+      }
+    },
+    "Same as this Mac": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sama dengan Mac ini"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simpan"
+          }
+        }
+      }
+    },
+    "Save and check": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simpan dan periksa"
+          }
+        }
+      }
+    },
+    "Saved %@. The previous file is kept as config.json.bak.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disimpan %@. Berkas sebelumnya disimpan sebagai config.json.bak."
+          }
+        }
+      }
+    },
+    "Saved. Fix the items marked above, then check again.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tersimpan. Perbaiki butir yang ditandai di atas, lalu periksa lagi."
+          }
+        }
+      }
+    },
+    "Saved. Some checks failed.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tersimpan. Beberapa pemeriksaan gagal."
+          }
+        }
+      }
+    },
+    "Search command or folder": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cari perintah atau folder"
+          }
+        }
+      }
+    },
+    "Send a job: ": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kirim job: "
+          }
+        }
+      }
+    },
+    "Sends jobs to workers.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mengirim job ke worker."
+          }
+        }
+      }
+    },
+    "Set up Sidekick": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siapkan Sidekick"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pengaturan"
+          }
+        }
+      }
+    },
+    "Settings saved": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pengaturan disimpan"
+          }
+        }
+      }
+    },
+    "Settings…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pengaturan…"
+          }
+        }
+      }
+    },
+    "Shared SSD": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSD bersama"
+          }
+        }
+      }
+    },
+    "Shared SSD connected again": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSD bersama tersambung lagi"
+          }
+        }
+      }
+    },
+    "Shared SSD disconnected": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSD bersama terputus"
+          }
+        }
+      }
+    },
+    "Shared drive (SMB)": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drive bersama (SMB)"
+          }
+        }
+      }
+    },
+    "Show in Finder": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tampilkan di Finder"
+          }
+        }
+      }
+    },
+    "Sidekick could not read `sidekick status --json`. Check that the CLI is installed and the config exists, then refresh.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick tidak bisa membaca `sidekick status --json`. Pastikan CLI terpasang dan config ada, lalu segarkan."
+          }
+        }
+      }
+    },
+    "Sidekick has no config file yet. Setup asks for your workers and data folder.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick belum punya berkas config. Penyiapan menanyakan worker dan folder data Anda."
+          }
+        }
+      }
+    },
+    "Sidekick is not set up yet": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick belum disiapkan"
+          }
+        }
+      }
+    },
+    "Sidekick is ready": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick siap"
+          }
+        }
+      }
+    },
+    "Sidekick saves the config, then runs `sidekick doctor`. Anything that fails comes with one fix.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick menyimpan config, lalu menjalankan `sidekick doctor`. Tiap yang gagal disertai satu perbaikan."
+          }
+        }
+      }
+    },
+    "Sidekick, %@, %lld jobs": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sidekick, %@, %lld job"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sidekick, %@, %lld jobs"
+                }
+              }
+            }
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick, %@, %lld job"
+          }
+        }
+      }
+    },
+    "Skip when copying": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lewati saat menyalin"
+          }
+        }
+      }
+    },
+    "Started": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mulai"
+          }
+        }
+      }
+    },
+    "Step %lld of %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Step %1$lld of %2$lld"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Langkah %lld dari %lld"
+          }
+        }
+      }
+    },
+    "Tags": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tag"
+          }
+        }
+      }
+    },
+    "Test": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uji"
+          }
+        }
+      }
+    },
+    "Test LAN alias": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uji alias LAN"
+          }
+        }
+      }
+    },
+    "Test Thunderbolt alias": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uji alias Thunderbolt"
+          }
+        }
+      }
+    },
+    "Test VPN alias": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uji alias VPN"
+          }
+        }
+      }
+    },
+    "Test folder": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uji folder"
+          }
+        }
+      }
+    },
+    "Test ports": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uji port"
+          }
+        }
+      }
+    },
+    "Test the LAN alias of %@ first.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uji dulu alias LAN %@."
+          }
+        }
+      }
+    },
+    "Test the folder first.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uji folder dulu."
+          }
+        }
+      }
+    },
+    "Testing…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menguji…"
+          }
+        }
+      }
+    },
+    "The host is the Mac you work on. It sends heavy jobs to the workers and takes them back when a worker leaves.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host adalah Mac tempat Anda bekerja. Host mengirim job berat ke worker dan mengambilnya kembali saat worker pergi."
+          }
+        }
+      }
+    },
+    "The sidekick CLI is not answering": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLI sidekick tidak menjawab"
+          }
+        }
+      }
+    },
+    "The sidekick CLI was not found.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLI sidekick tidak ditemukan."
+          }
+        }
+      }
+    },
+    "This Mac is": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ini adalah"
+          }
+        }
+      }
+    },
+    "Thunderbolt alias": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alias Thunderbolt"
+          }
+        }
+      }
+    },
+    "Tools": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alat"
+          }
+        }
+      }
+    },
+    "Tools installed on this Mac but missing on a worker, from `sidekick tools`. Tools in the skip list (Settings) are left out.": {
+      "extractionState": "stale",
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alat yang terpasang di Mac ini tapi belum ada di worker, dari `sidekick tools`. Alat di daftar pengecualian (Pengaturan) tidak dihitung."
+          }
+        }
+      }
+    },
+    "Tools installed on this Mac but missing on a worker, from `sidekick tools`. Tools listed in Settings > Tools not to install are left out.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alat yang terpasang di Mac ini tapi belum ada di worker, dari `sidekick tools`. Alat di Pengaturan > Alat yang tidak dipasang tidak dihitung."
+          }
+        }
+      }
+    },
+    "Tools not to install": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alat yang tidak dipasang"
+          }
+        }
+      }
+    },
+    "Try again": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coba sambung lagi"
+          }
+        }
+      }
+    },
+    "Unsaved changes": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada perubahan belum disimpan"
+          }
+        }
+      }
+    },
+    "Use %@ again": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pakai %@ lagi"
+          }
+        }
+      }
+    },
+    "Use lowercase letters, digits and - only.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pakai huruf kecil, angka, dan - saja."
+          }
+        }
+      }
+    },
+    "VPN alias": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alias VPN"
+          }
+        }
+      }
+    },
+    "Which Mac is this?": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ini yang mana?"
+          }
+        }
+      }
+    },
+    "Worker": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worker"
+          }
+        }
+      }
+    },
+    "Worker %lld": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worker %lld"
+          }
+        }
+      }
+    },
+    "Worker: runs jobs from a host": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worker: menjalankan job dari host"
+          }
+        }
+      }
+    },
+    "Workers": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worker"
+          }
+        }
+      }
+    },
+    "You:": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda:"
+          }
+        }
+      }
+    },
+    "all normal": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "semua normal"
+          }
+        }
+      }
+    },
+    "checking": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "memeriksa"
+          }
+        }
+      }
+    },
+    "has every tool this Mac has": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "punya semua alat yang ada di Mac ini"
+          }
+        }
+      }
+    },
+    "macOS is waiting for your approval in System Settings > General > Login Items.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS menunggu persetujuan Anda di Pengaturan Sistem > Umum > Item Login."
+          }
+        }
+      }
+    },
+    "released": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dilepas"
+          }
+        }
+      }
+    },
+    "sidekick doctor": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sidekick doctor"
+          }
+        }
+      }
+    },
+    "sidekick run <command>": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sidekick run <perintah>"
+          }
+        }
+      }
+    },
+    "unreachable": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tak terjangkau"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

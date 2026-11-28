@@ -1,0 +1,145 @@
+#!/bin/bash
+# CLI tests without a second Mac: tests/fake-bin maps each worker to a local folder. Covers PRD AC2, AC3, AC4, AC7.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+SK="$HERE/../sidekick"
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+export SIDEKICK_HOME="$T/home" FAKE_ROOT="$T/remote" PATH="$HERE/fake-bin:$PATH"
+mkdir -p "$SIDEKICK_HOME" "$FAKE_ROOT" "$T/data/proj"
+D=$(cd "$T/data" && pwd -P)
+J="$SIDEKICK_HOME/state/jobs.jsonl"
+cat > "$SIDEKICK_HOME/config.json" <<EOF
+{"version":1,"role":"host","dataRoot":"$D","pollSeconds":30,"forwardPorts":[1],
+ "workers":[{"name":"w1","kind":"MacBook Air","lan":"w1","tags":["render"]},
+            {"name":"w2","kind":"Mac mini","lan":"w2"}]}
+EOF
+fail=0
+t() { local name=$1; shift; if "$@"; then echo "ok   $name"; else echo "FAIL $name"; fail=1; fi; }
+field() { plutil -extract "$2" raw -o - - <<< "$1" 2>/dev/null; }
+last() { tail -1 "$J"; }
+starts() { grep '"event":"start"' "$J" | tail -1; }
+cd "$D/proj"
+
+(cd /tmp && "$SK" run true 2>/dev/null); rc=$?
+t "AC3 outside dataRoot exits 3" [ $rc = 3 ]
+t "AC3 rejected job is recorded" [ "$(field "$(last)" status)" = rejected ]
+
+"$SK" switch w1 off >/dev/null; "$SK" switch w2 off >/dev/null
+out=$("$SK" run pwd 2>/dev/null)
+t "AC2 all off -> runs on host" [ "$out" = "$D/proj" ]
+t "AC4 fallback recorded" [ "$(field "$(starts)" fallback)" = true -a "$(field "$(starts)" pick)" = all-off ]
+"$SK" switch w1 on >/dev/null; "$SK" switch w2 on >/dev/null
+
+out=$("$SK" run pwd)
+t "AC2 on -> runs on first idle worker" [ "${out#"$FAKE_ROOT/w1/.sidekick/work/proj-"}" != "$out" ]
+t "AC4 ok recorded" [ "$(field "$(last)" status)" = ok -a "$(field "$(starts)" machine)" = w1 ]
+
+"$SK" run sh -c 'echo hasil > out.txt; mkdir -p node_modules; touch node_modules/x'
+t "results pulled back to host" [ "$(cat out.txt 2>/dev/null)" = hasil ]
+t "node_modules not pulled" [ ! -e node_modules ]
+t "worker copy cleaned except node_modules" [ "$(ls -A "$FAKE_ROOT"/w1/.sidekick/work/proj-*)" = node_modules ]
+
+"$SK" run false; rc=$?
+t "AC4 failure exit code passed through" [ $rc = 1 -a "$(field "$(last)" status)" = failed ]
+
+echo 5.0 > "$FAKE_ROOT/w1.load"; echo 0.5 > "$FAKE_ROOT/w2.load"
+out=$("$SK" run pwd)
+t "lowest load wins" [ "${out#"$FAKE_ROOT/w2/"}" != "$out" ]
+out=$("$SK" run --tag render pwd)
+t "--tag beats load" [ "${out#"$FAKE_ROOT/w1/"}" != "$out" ]
+out=$("$SK" run --on w1 pwd)
+t "--on honoured" [ "${out#"$FAKE_ROOT/w1/"}" != "$out" ]
+"$SK" run --tag nope true 2>/dev/null; rc=$?
+t "unknown tag exits 2" [ $rc = 2 ]
+"$SK" run --on nope true 2>/dev/null; rc=$?
+t "unknown worker exits 2" [ $rc = 2 ]
+rm -f "$FAKE_ROOT"/*.load
+
+# wait for the locks, not a fixed sleep: under CPU load a fixed 1 s let job 2 start late (flaky AC7)
+locks() { for _ in $(seq 1 100); do [ "$(ls -A "$SIDEKICK_HOME/state/lock" 2>/dev/null | wc -l)" -ge "$1" ] && return; sleep 0.1; done; }
+"$SK" run sh -c 'sleep 5; pwd' > "$T/o1" &
+locks 1
+"$SK" run sh -c 'sleep 5; pwd' > "$T/o2" &
+locks 2
+"$SK" status --json > "$T/st.json"
+"$SK" run pwd > "$T/o3" 2>/dev/null
+wait
+t "AC7 job 1 on a worker" grep -q "$FAKE_ROOT/w" "$T/o1"
+t "AC7 job 2 on the other worker" [ "$(cut -d/ -f1-$(($(echo "$FAKE_ROOT" | tr -cd / | wc -c) + 2)) "$T/o1")" != "$(cut -d/ -f1-$(($(echo "$FAKE_ROOT" | tr -cd / | wc -c) + 2)) "$T/o2")" ] && grep -q "$FAKE_ROOT/w" "$T/o2"
+t "AC7 job 3 falls back to host (all busy)" [ "$(cat "$T/o3")" = "$D/proj" ]
+t "status --json is valid with 2 workers" [ "$(plutil -extract workers raw -o - "$T/st.json")" = 2 ]
+t "status shows both workers busy" [ "$(plutil -extract workers.0.busy raw -o - "$T/st.json")" = true -a "$(plutil -extract workers.1.busy raw -o - "$T/st.json")" = true ]
+t "status lists 2 running jobs" [ "$(plutil -extract jobs raw -o - "$T/st.json")" = 2 ]
+t "locks released after jobs" [ -z "$(ls -A "$SIDEKICK_HOME/state/lock")" ]
+
+touch "$FAKE_ROOT/w1.down"
+t "unreachable worker forced off" [ "$("$SK" check w1 | cut -d' ' -f2-3)" = "off unreachable" ]
+rm "$FAKE_ROOT/w1.down"
+t "unreachable worker comes back on by itself" [ "$("$SK" check w1)" = "w1 on lan" ]
+"$SK" switch w1 off >/dev/null
+t "manual off stays off while reachable" [ "$("$SK" check w1)" = "w1 off manual" ]
+"$SK" status --json > "$T/st2.json"
+t "status reports manual off" [ "$(plutil -extract workers.0.reason raw -o - "$T/st2.json")" = manual ]
+t "manual off has a since time" plutil -extract workers.0.since raw -o - "$T/st2.json" >/dev/null
+t "status has host metrics and data root" plutil -extract host.cpuPct raw -o - "$T/st2.json" >/dev/null && [ "$(plutil -extract dataRoot raw -o - "$T/st2.json")" = "$D" ]
+
+# doctor with fake workers: w1 manual-off still has to pass; w2 down must fail with one fix line.
+"$SK" switch w1 on >/dev/null
+nc() { return 0; }; export -f nc
+"$SK" doctor --json > "$T/dr.json"; rc=$?
+t "doctor ok with fake workers exits 0" [ $rc = 0 -a "$(plutil -extract ok raw -o - "$T/dr.json")" = true ]
+touch "$FAKE_ROOT/w2.down"
+out=$("$SK" doctor); rc=$?
+t "doctor fails when a worker is down" [ $rc = 1 ]
+t "doctor: one FAIL row for w2 with a user fix" [ "$(echo "$out" | grep -A1 '^FAIL' | grep -c -e '^FAIL  w2  *ssh$' -e 'fix: (user)')" = 2 ]
+rm "$FAKE_ROOT/w2.down"
+SIDEKICK_HOME="$T/none" "$SK" doctor --json > "$T/dr2.json"; rc=$?
+t "doctor without config fails with a fix" [ $rc = 1 -a "$(plutil -extract checks.2.fix raw -o - "$T/dr2.json" | cut -c1-2)" = cp ]
+unset -f nc
+
+# config set (the app's writer): bad input leaves the old file alone, good input keeps a .bak.
+C="$SIDEKICK_HOME/config.json"; old=$(cat "$C")
+echo '{"version":1,"role":"host","dataRoot":"/x","workers":[]}' | "$SK" config set 2>/dev/null; rc=$?
+t "config set rejects host without workers" [ $rc = 2 -a "$(cat "$C")" = "$old" -a ! -e "$C.baru" ]
+echo '{"version":1,"role":"boss","dataRoot":"/x"}' | "$SK" config set 2>/dev/null; rc=$?
+t "config set rejects unknown role" [ $rc = 2 -a "$(cat "$C")" = "$old" ]
+echo "$old" | sed 's/"pollSeconds":30/"pollSeconds":45/' | "$SK" config set >/dev/null; rc=$?
+t "config set saves and backs up" [ $rc = 0 -a "$(cat "$C.bak")" = "$old" -a "$(plutil -extract pollSeconds raw -o - "$C")" = 45 ]
+echo "$old" > "$C"
+SIDEKICK_CONFIG="$T/none.json" "$SK" doctor --json > "$T/dr3.json"
+t "SIDEKICK_CONFIG points doctor at a draft" [ "$(plutil -extract ok raw -o - "$T/dr3.json")" = false ]
+
+"$SK" ssh-test w1 > "$T/st.json"; rc=$?
+t "ssh-test ok" [ $rc = 0 -a "$(plutil -extract ok raw -o - "$T/st.json")" = true ]
+touch "$FAKE_ROOT/w1.down"; "$SK" ssh-test w1 > "$T/st.json"; rc=$?; mv "$FAKE_ROOT/w1.down" "$T/w1.was-down"
+t "ssh-test down gives a user fix" [ $rc = 1 -a "$(plutil -extract fix raw -o - "$T/st.json" | cut -c1-6)" = "(user)" ]
+"$SK" switch w2 off >/dev/null
+t "tools --json: one entry per worker, off has no list" [ "$("$SK" tools --json | jq -c '[.workers[] | [.name, (.missing | type)]]')" = '[["w1","object"],["w2","null"]]' ]
+"$SK" switch w2 on >/dev/null
+
+# MCP over stdio.
+mcp() { printf '%s\n' "$@" | (cd /tmp && "$SK" mcp); }
+req() { local p=${3:-}; printf '{"jsonrpc":"2.0","id":%s,"method":"%s","params":%s}' "$1" "$2" "${p:-"{}"}"; }
+out=$(mcp "$(req 1 initialize '{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}')" \
+  '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(req 2 tools/list)" \
+  "$(req 3 tools/call '{"name":"status","arguments":{}}')" \
+  "$(req 4 tools/call '{"name":"run","arguments":{"dir":"/tmp","command":["true"]}}')" \
+  "$(req 5 tools/call "$(printf '{"name":"run","arguments":{"dir":"%s/proj","command":["sh","-c","sleep 5"],"timeoutSeconds":1}}' "$D")")" \
+  "$(req 6 tools/call '{"name":"run","arguments":{"dir":"/tmp"}}')")
+r() { echo "$out" | jq -r "select(.id == $1) | $2"; }
+t "MCP answers 6 requests, not the notification" [ "$(echo "$out" | wc -l | tr -d ' ')" = 6 ]
+t "MCP initialize" [ "$(r 1 .result.serverInfo.name)" = sidekick -a "$(r 1 .result.protocolVersion)" = 2025-06-18 ]
+t "MCP tools/list has 5 tools" [ "$(r 2 '[.result.tools[].name] | sort | join(",")')" = check,run,status,switch,tools ]
+t "MCP status returns status JSON" [ "$(r 3 '.result.content[0].text | fromjson | .workers | length')" = 2 -a "$(r 3 .result.isError)" = false ]
+has() { r "$1" '.result.content[0].text' | grep -q -- "$2"; }
+t "MCP run outside dataRoot refused (exit 3)" [ "$(r 4 .result.isError)" = true ]
+t "MCP refusal says why and exit 3" eval "has 4 'outside dataRoot' && has 4 'exit 3'"
+
+t "MCP run timeout" has 5 'timed out after 1s'
+t "MCP bad arguments -> -32602" [ "$(r 6 .error.code)" = -32602 ]
+t "locks released after MCP timeout" [ -z "$(ls -A "$SIDEKICK_HOME/state/lock")" ]
+
+t "every jobs.jsonl line is valid JSON" sh -c "while IFS= read -r l; do printf '%s' \"\$l\" | plutil -extract id raw -o - - >/dev/null || exit 1; done < '$J'"
+
+[ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
+exit $fail

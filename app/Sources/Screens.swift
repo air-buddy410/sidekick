@@ -1,0 +1,687 @@
+import SwiftUI
+import AppKit
+import ServiceManagement
+
+// S5 Tools, S6 Settings, S7 first-run setup (AFD §2, DBD v1 §5). Every action is a CLI call; the app keeps no logic of its own.
+
+let macKinds = ["MacBook Air", "MacBook Pro", "Mac mini", "Mac Studio", "iMac", "Mac Pro"]
+let toolKinds = ["brew", "cask", "npm", "uv"]
+func validName(_ s: String) -> Bool { !s.isEmpty && s.range(of: "^[a-z0-9-]+$", options: .regularExpression) != nil }
+
+/// Comma-separated list field. The text stays as typed while editing; the bound array follows it, and a revert outside resets the text.
+struct ListField<V: Equatable>: View {
+  let title: LocalizedStringKey, prompt: String
+  @Binding var value: V
+  let parse: (String) -> V, format: (V) -> String
+  @State private var text = ""
+  var body: some View {
+    TextField(title, text: $text, prompt: Text(verbatim: prompt)).accessibilityLabel(Text(title))
+      .onAppear { text = format(value) }
+      .onChange(of: text) { let v = parse(text); if v != value { value = v } }
+      .onChange(of: value) { if parse(text) != value { text = format(value) } }
+  }
+}
+func strings(_ s: String) -> [String]? {
+  let v = s.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+  return v.isEmpty ? nil : v
+}
+func ports(_ s: String) -> [Int]? {
+  let v = s.split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }.filter { (1...65535).contains($0) }
+  return v.isEmpty ? nil : v
+}
+
+/// Result of one ssh test: icon + word, never colour alone; the fix is selectable so it can be pasted into Terminal.
+struct SSHBadge: View {
+  @Environment(Store.self) private var store
+  let alias: String?, t: T
+  var body: some View {
+    let a = (alias ?? "").trimmingCharacters(in: .whitespaces)
+    if store.sshTesting.contains(a) {
+      HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Testing…").foregroundStyle(t.text2) }.font(.system(size: 12))
+    } else if let r = store.sshResults[a] {
+      if r.ok {
+        Label { Text("Connected") } icon: { Image(systemName: "checkmark.circle.fill") }.font(.system(size: 12, weight: .medium)).foregroundStyle(t.text)
+      } else {
+        VStack(alignment: .leading, spacing: 2) {
+          Label { Text("No connection") } icon: { Image(systemName: "xmark.octagon.fill") }.font(.system(size: 12, weight: .medium)).foregroundStyle(t.fail)
+          if let e = r.error { Text(verbatim: e).font(.system(size: 12)).foregroundStyle(t.text2).fixedSize(horizontal: false, vertical: true) }
+          if let f = r.fix { FixLine(fix: f, t: t) }
+        }
+      }
+    }
+  }
+}
+
+/// A fix from the CLI. "(user)" = needs a password, sudo or a System Settings click (INSTALL-AGENT.md), so it is said in words.
+struct FixLine: View {
+  let fix: String, t: T
+  @State private var copied = false
+  var body: some View {
+    let user = fix.hasPrefix("(user) ")
+    let cmd = user ? String(fix.dropFirst(7)) : fix
+    HStack(alignment: .firstTextBaseline, spacing: 6) {
+      Text(user ? "You:" : "Run:").font(.system(size: 12, weight: .medium)).foregroundStyle(t.text2)
+      Text(verbatim: cmd).font(mono(12)).foregroundStyle(t.text).textSelection(.enabled).multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+      Spacer(minLength: 8)
+      Button {   // checkmark for 1.5 s + VoiceOver, so the copy is seen (review T6 B-9)
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(cmd, forType: .string)
+        copied = true; AccessibilityNotification.Announcement(String(localized: "Copied")).post()
+        Task { try? await Task.sleep(for: .seconds(1.5)); copied = false }
+      } label: {
+        Image(systemName: copied ? "checkmark" : "doc.on.doc").frame(width: 16).accessibilityLabel(Text("Copy fix"))
+      }.buttonStyle(.borderless).help(Text("Copy fix"))
+    }
+  }
+}
+
+/// One worker's fields, shared by S6 and S7: name, Mac, tags, the three ssh aliases each with Test.
+struct WorkerFields: View {
+  @Environment(Store.self) private var store
+  @Binding var w: Config.Worker
+  let t: T
+  var example = "macbook"   // 2nd worker on: "studio", so a new block does not read as a copy of the first (review T6 B-3)
+  var body: some View {
+    TextField("Name", text: $w.name, prompt: Text(verbatim: example)).accessibilityLabel(Text("Name"))
+    if !w.name.isEmpty && !validName(w.name) {
+      Text("Use lowercase letters, digits and - only.").font(.system(size: 12)).foregroundStyle(t.fail)
+    }
+    Picker("Mac", selection: Binding(get: { w.kind ?? "" }, set: { w.kind = $0.isEmpty ? nil : $0 })) {
+      Text("Not set").tag("")
+      ForEach(macKinds, id: \.self) { Text(verbatim: $0).tag($0) }
+    }
+    ListField(title: "Tags", prompt: "render, 3d", value: $w.tags, parse: strings, format: { ($0 ?? []).joined(separator: ", ") })
+    let n = w.name.isEmpty ? example : w.name   // example alias follows the worker's own name
+    alias("Thunderbolt alias", String(localized: "Test Thunderbolt alias"), Binding(get: { w.cable ?? "" }, set: { w.cable = $0 }), "\(n)-cable")
+    alias("LAN alias (required)", String(localized: "Test LAN alias"), $w.lan, "\(n)-lan")
+    alias("VPN alias", String(localized: "Test VPN alias"), Binding(get: { w.vpn ?? "" }, set: { w.vpn = $0 }), "\(n)-vpn")
+  }
+  @ViewBuilder func alias(_ title: LocalizedStringKey, _ a11y: String, _ v: Binding<String>, _ prompt: String) -> some View {
+    LabeledContent(title) {
+      HStack {
+        TextField(title, text: v, prompt: Text(verbatim: prompt)).labelsHidden().font(mono(13))
+        Button("Test") { Task { await store.sshTest(v.wrappedValue) } }
+          .disabled(v.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty)
+          .accessibilityLabel(Text(verbatim: a11y))
+      }
+    }
+    // result = its own row, left-aligned with the label, same place for pass and fail (review T6 A-2)
+    let a = v.wrappedValue.trimmingCharacters(in: .whitespaces)
+    if store.sshTesting.contains(a) || store.sshResults[a] != nil {
+      SSHBadge(alias: a, t: t).frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
+    }
+  }
+}
+
+// MARK: S5 Tools
+struct ToolsPage: View {
+  @Environment(Store.self) private var store
+  @Environment(\.colorScheme) private var scheme
+  @State private var report: ToolsReport?
+  @State private var error: String?
+  @State private var loading = false
+  @State private var worker: String?
+  @State private var live = LiveRun()
+  @State private var syncing = ""
+
+  private var current: ToolsReport.W? { report?.workers.first { $0.name == worker } ?? report?.workers.first }
+  private func count(_ w: ToolsReport.W) -> Int { (w.missing ?? [:]).values.reduce(0) { $0 + $1.count } }
+
+  var body: some View {
+    let t = T(scheme)
+    ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
+        HStack(spacing: 12) {
+          Text("Tools").font(.system(size: 22, weight: .semibold)).foregroundStyle(t.text)
+          Spacer()
+          if let w = current, w.missing != nil, count(w) > 0 {
+            Button { sync(w.name) } label: {
+              ZStack {
+                Text("Install \(count(w)) on \(store.title(w.name))").opacity(live.running ? 0 : 1)
+                if live.running { ProgressView().controlSize(.small) }
+              }
+            }
+            .buttonStyle(.borderedProminent).disabled(live.running || loading)
+          }
+        }
+        .frame(minHeight: 32)
+        Text("Tools installed on this Mac but missing on a worker, from `sidekick tools`. Tools listed in Settings > Tools not to install are left out.")
+          .font(.system(size: 13)).foregroundStyle(t.text2)
+
+        if let r = report, r.workers.count > 1 {
+          Picker("Worker", selection: Binding(get: { current?.name ?? "" }, set: { worker = $0 })) {
+            ForEach(r.workers) { w in Text(verbatim: w.missing == nil ? store.title(w.name) : "\(store.title(w.name)) (\(count(w)))").tag(w.name) }
+          }
+          .pickerStyle(.segmented).labelsHidden().fixedSize()
+        }
+
+        if loading && report == nil {
+          HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Comparing tools on each worker…").foregroundStyle(t.text2) }
+            .font(.system(size: 14)).frame(maxWidth: .infinity, minHeight: 150)
+        } else if let e = error {
+          ContentUnavailableView {
+            Label("Could not compare tools", systemImage: "exclamationmark.triangle")
+          } description: { Text(verbatim: e) } actions: { Button("Try again") { Task { await load() } } }
+        } else if let w = current {
+          Panel(t: t) { diff(w, t) }
+        } else if report != nil {
+          ContentUnavailableView { Label("No workers", systemImage: "laptopcomputer") } description: { Text("Add a worker in Settings first.") }
+        }
+
+        if live.running || live.exit != nil {
+          VStack(alignment: .leading, spacing: 8) {
+            HStack {
+              Text(live.running ? "Installing on \(syncing)…" : live.exit == 0 ? "Installed on \(syncing)" : "Install on \(syncing) failed · exit \(live.exit ?? 1)")
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(live.exit.map { $0 == 0 ? t.text : t.fail } ?? t.text)
+              Spacer()
+            }
+            ScrollViewReader { sp in
+              ScrollView {
+                Text(verbatim: live.log.isEmpty ? " " : live.log).font(mono(12)).foregroundStyle(t.text).textSelection(.enabled)
+                  .frame(maxWidth: .infinity, alignment: .leading).id("end")
+              }
+              .frame(height: 180)
+              .onChange(of: live.log) { sp.scrollTo("end", anchor: .bottom) }
+            }
+            .padding(12).background(RoundedRectangle(cornerRadius: 8).fill(t.raised))
+          }
+          .padding(16).background(RoundedRectangle(cornerRadius: 10).fill(t.surface))
+          .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.line, lineWidth: 1))
+        }
+      }
+      .padding(24)
+    }
+    .background(t.canvas)
+    .toolbar {
+      Button { Task { await load() } } label: { Label("Compare again", systemImage: "arrow.clockwise") }.keyboardShortcut("r").disabled(loading || live.running)
+    }
+    .task { if report == nil { await load() } }
+  }
+
+  @ViewBuilder func diff(_ w: ToolsReport.W, _ t: T) -> some View {
+    if let m = w.missing {
+      VStack(spacing: 0) {
+        HStack(alignment: .firstTextBaseline) {
+          Text(verbatim: store.title(w.name)).font(.system(size: 15, weight: .semibold)).foregroundStyle(t.text)
+          Text(count(w) == 0 ? String(localized: "has every tool this Mac has") : String(localized: "\(count(w)) tools missing"))
+            .font(.system(size: 13)).foregroundStyle(t.text2)
+          Spacer()
+        }
+        .padding(.horizontal, 20).padding(.vertical, 12)
+        if count(w) > 0 {   // nothing missing: the head already says so (review T6 B-6)
+        Hair(t: t)
+        ForEach(Array(toolKinds.enumerated()), id: \.element) { i, k in
+          if i > 0 { Hair(t: t) }
+          HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(verbatim: k).font(mono(13)).foregroundStyle(t.text).frame(width: 60, alignment: .leading)
+            let names = m[k] ?? []
+            if names.isEmpty {
+              Text("Same as this Mac").font(.system(size: 13)).foregroundStyle(t.text2)
+            } else {
+              VStack(alignment: .leading, spacing: 6) {
+                Text("\(names.count) missing").font(.system(size: 13, weight: .medium)).foregroundStyle(t.text)
+                Text(verbatim: names.joined(separator: "  ")).font(mono(13)).foregroundStyle(t.text).textSelection(.enabled)
+                  .fixedSize(horizontal: false, vertical: true)
+              }
+            }
+            Spacer()
+          }
+          .padding(.horizontal, 20).padding(.vertical, 12)
+          .accessibilityElement(children: .combine)
+        }
+        }
+      }
+    } else {
+      // AFD §4: a released worker comes back with one click, an unreachable one is checked again (review T6 B-5)
+      let released = w.state.hasPrefix("off manual")
+      let args = released ? ["switch", w.name, "on"] : ["check", w.name]
+      HStack(spacing: 12) {
+        Text("\(store.title(w.name)) is \(stateWords(w.state)), so its tools cannot be read.").font(.system(size: 13)).foregroundStyle(t.text)
+        Spacer()
+        Button { revive(args) } label: {
+          ZStack {
+            Text(released ? String(localized: "Use \(store.title(w.name)) again") : String(localized: "Check again")).opacity(store.isPending(args) ? 0 : 1)
+            if store.isPending(args) { ProgressView().controlSize(.small) }
+          }
+        }
+        .disabled(store.isPending(args))
+      }.padding(20)
+    }
+  }
+  func revive(_ args: [String]) {
+    store.act(args)
+    Task { while store.isPending(args) { try? await Task.sleep(for: .milliseconds(200)) }; await load() }
+  }
+  func stateWords(_ s: String) -> String {
+    s.hasPrefix("off manual") ? String(localized: "released") : String(localized: "unreachable")
+  }
+
+  func load() async {
+    loading = true; defer { loading = false }
+    do { report = try await store.tools(); error = nil } catch { self.error = error.localizedDescription }
+  }
+  func sync(_ name: String) {
+    syncing = store.title(name)
+    Task {
+      if store.demo != nil { await live.demo(Demo.syncLog); store.demoSynced.insert(name) }
+      else { await live.run(["tools", "sync", name]) }
+      await load()
+      AccessibilityNotification.Announcement(live.exit == 0 ? String(localized: "Install finished") : String(localized: "Install failed")).post()
+    }
+  }
+}
+
+// MARK: S6 Settings
+struct SettingsPage: View {
+  @Environment(Store.self) private var store
+  @Environment(\.colorScheme) private var scheme
+  @State private var saved: Config?
+  @State private var draft = Config()
+  @State private var saving = false
+  @State private var error: String?
+  @State private var savedAt: Date?
+  @State private var login = false
+  @State private var loginNote: String?
+
+  var body: some View {
+    let t = T(scheme)
+    VStack(spacing: 0) {
+      if saved == nil && store.demo == nil && !store.hasConfig {
+        ContentUnavailableView {
+          Label("Not set up yet", systemImage: "gearshape")
+        } description: { Text("Sidekick has no config file yet. Setup asks for your workers and data folder.") } actions: {
+          Button("Set up Sidekick") { store.setupRequested += 1 }.buttonStyle(.borderedProminent)
+        }
+      } else {
+        form(t)
+        Divider()
+        footer(t)
+      }
+    }
+    .background(t.canvas)
+    .onAppear(perform: load)
+    .onChange(of: draft) { if saved != nil { store.settingsDraft = draft == saved ? nil : draft } }
+  }
+
+  @ViewBuilder func form(_ t: T) -> some View {
+    Form {
+      Section {
+        Picker("This Mac is", selection: $draft.role) {
+          Text("Host: sends jobs to workers").tag("host")
+          Text("Worker: runs jobs from a host").tag("worker")
+        }
+        // DBD §4 switch: the native off track is 1.25:1 on the Form row (review T6 A-1)
+        LabeledContent("Open Sidekick at login") {
+          Toggle("Open Sidekick at login", isOn: Binding(get: { login }, set: setLogin)).toggleStyle(Switch(t: t, big: true)).labelsHidden()
+        }
+        // the Form flattens the custom style to a checkbox without a press action; hand VoiceOver a plain Toggle instead
+        .accessibilityRepresentation { Toggle("Open Sidekick at login", isOn: Binding(get: { login }, set: setLogin)) }
+        if let n = loginNote {
+          HStack { Text(verbatim: n).font(.system(size: 12)).foregroundStyle(t.text2); Spacer()
+            Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() } }
+        }
+      } header: { Text("General").foregroundStyle(t.text) }
+
+      if draft.role == "host" {
+        ForEach(Array((draft.workers ?? []).enumerated()), id: \.element.id) { i, _ in
+          Section {
+            WorkerFields(w: Binding(get: { draft.workers![i] }, set: { draft.workers![i] = $0 }), t: t)
+          } header: {
+            HStack {
+              Text(verbatim: workerHeader(i)).foregroundStyle(t.text)
+              Spacer()
+              // text2 below overrides the disabled colour, so a dead arrow is dimmed by hand (review T6 B-1)
+              let last = i == (draft.workers?.count ?? 1) - 1
+              Button { move(i, -1) } label: { Image(systemName: "chevron.up") }.disabled(i == 0).opacity(i == 0 ? 0.4 : 1)
+                .accessibilityLabel(Text("Move \(workerHeader(i)) up")).help(Text("Move up"))
+              Button { move(i, 1) } label: { Image(systemName: "chevron.down") }.disabled(last).opacity(last ? 0.4 : 1)
+                .accessibilityLabel(Text("Move \(workerHeader(i)) down")).help(Text("Move down"))
+              Button(role: .destructive) { draft.workers?.remove(at: i) } label: { Text("Remove") }
+                .accessibilityLabel(Text("Remove \(workerHeader(i))"))
+            }
+            .buttonStyle(.borderless).foregroundStyle(t.text2)   // system secondary on canvas measured 3.87:1; token text2 = 5.37:1
+          }
+        }
+        Section {
+          Button("Add worker") { draft.workers = (draft.workers ?? []) + [Config.Worker()] }
+        } footer: {
+          VStack(alignment: .leading, spacing: 6) {   // order belongs to the list, not to the first worker (review T6 B-8)
+            if (draft.workers?.count ?? 0) > 1 { Text("Order is the tie-break when two workers are equally loaded.") }
+            Text("Aliases are Host names from ~/.ssh/config. Sidekick stores only the names, never keys. Each path is tried Thunderbolt, then LAN, then VPN.")
+          }.foregroundStyle(t.text2)
+        }
+      }
+
+      Section {
+        LabeledContent("Data folder") {
+          HStack {
+            TextField("Data folder", text: $draft.dataRoot, prompt: Text(verbatim: "/Volumes/Work")).labelsHidden().font(mono(13))
+            Button("Choose…", action: chooseRoot)
+          }
+        }
+        TextField("Shared drive (SMB)", text: Binding(get: { draft.share?.url ?? "" }, set: { draft.share = .init(url: $0) }),
+                  prompt: Text(verbatim: "smb://my-host.local/Work")).font(mono(13)).accessibilityLabel(Text("Shared drive (SMB)"))
+        ListField(title: "Skip when copying", prompt: "node_modules, .DS_Store", value: $draft.syncExclude, parse: strings,
+                  format: { ($0 ?? []).joined(separator: ", ") })
+      } header: { Text("Data").foregroundStyle(t.text) } footer: { Text("Jobs only run from inside the data folder. Workers mount the shared drive at the same path.").foregroundStyle(t.text2) }
+
+      Section {
+        ListField(title: "Forwarded ports", prompt: "20128", value: $draft.forwardPorts, parse: ports,
+                  format: { ($0 ?? []).map(String.init).joined(separator: ", ") }).font(mono(13))
+        ListField(title: "Tools not to install", prompt: "docker, nginx", value: Binding(get: { draft.tools?.exclude }, set: { draft.tools = .init(exclude: $0) }),
+                  parse: strings, format: { ($0 ?? []).joined(separator: ", ") })
+      } header: { Text("Ports and tools").foregroundStyle(t.text) } footer: { Text("Each forwarded port on this Mac is reachable as 127.0.0.1:<port> on the workers.").foregroundStyle(t.text2) }
+
+      Section {
+        Stepper(value: $draft.pollSeconds, in: 10...300, step: 5) {
+          LabeledContent("Check every") { Text("\(draft.pollSeconds) s").monospacedDigit() }
+        }
+        .accessibilityLabel(Text("Check every")).accessibilityValue(Text("\(draft.pollSeconds) s"))
+        Stepper(value: $draft.notify.longJobSeconds, in: 10...3600, step: 10) {
+          LabeledContent("Notify when a job ran longer than") { Text("\(draft.notify.longJobSeconds) s").monospacedDigit() }
+        }
+        .accessibilityLabel(Text("Notify when a job ran longer than")).accessibilityValue(Text("\(draft.notify.longJobSeconds) s"))
+      } header: { Text("Checks and notifications").foregroundStyle(t.text) } footer: {
+        Text("Lost workers, a lost shared drive and failed jobs always notify once.").foregroundStyle(t.text2)
+      }
+    }
+    .formStyle(.grouped)
+    .scrollContentBackground(.hidden)
+  }
+
+  @ViewBuilder func footer(_ t: T) -> some View {
+    HStack(spacing: 12) {
+      if let e = error {
+        Label { Text(verbatim: e).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "xmark.octagon.fill") }
+          .font(.system(size: 13)).foregroundStyle(t.fail)
+      } else if let s = savedAt, saved == draft {
+        Text("Saved \(hm(s)). The previous file is kept as config.json.bak.").font(.system(size: 13)).foregroundStyle(t.text2)
+      } else if saved != draft {
+        Text("Unsaved changes").font(.system(size: 13)).foregroundStyle(t.text2)
+      }
+      Spacer()
+      Button("Revert") { if let s = saved { draft = s }; error = nil }.disabled(saved == draft || saving)
+      Button { save() } label: {
+        ZStack { Text("Save").opacity(saving ? 0 : 1); if saving { ProgressView().controlSize(.small) } }
+      }
+      .buttonStyle(.borderedProminent).keyboardShortcut("s").disabled(saved == draft || saving)
+    }
+    .padding(.horizontal, 20).padding(.vertical, 12)
+    .background(t.surface)
+  }
+
+  func workerHeader(_ i: Int) -> String {
+    let w = draft.workers![i]
+    return w.name.isEmpty ? String(localized: "New worker") : w.kind.map { "\(w.name) · \($0)" } ?? w.name
+  }
+  func move(_ i: Int, _ d: Int) { draft.workers?.swapAt(i, i + d) }
+  func load() {
+    let c = store.loadConfig() ?? Config()
+    saved = c; draft = store.settingsDraft ?? c   // an unsaved edit outlives a page switch (review T6 A-3)
+    login = store.demo != nil ? true : SMAppService.mainApp.status == .enabled
+    noteLogin()
+  }
+  func save() {
+    saving = true; error = nil
+    Task {
+      do {
+        try await store.save(draft)
+        saved = store.loadConfig() ?? draft; draft = saved!; savedAt = store.now
+        AccessibilityNotification.Announcement(String(localized: "Settings saved")).post()
+      } catch { self.error = error.localizedDescription }
+      saving = false
+    }
+  }
+  func chooseRoot() {
+    let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
+    if p.runModal() == .OK, let u = p.url { draft.dataRoot = u.path }
+  }
+  func setLogin(_ on: Bool) {
+    guard store.demo == nil else { login = on; return }
+    do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
+    catch { loginNote = error.localizedDescription }
+    login = SMAppService.mainApp.status == .enabled
+    noteLogin()
+  }
+  func noteLogin() {
+    if store.demo == nil, SMAppService.mainApp.status == .requiresApproval {
+      loginNote = String(localized: "macOS is waiting for your approval in System Settings > General > Login Items.")
+    } else if loginNote != nil && login { loginNote = nil }
+  }
+}
+
+// MARK: S7 first-run setup
+struct SetupView: View {
+  @Environment(Store.self) private var store
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.dismissWindow) private var dismissWindow
+  @Environment(\.openWindow) private var openWindow
+  enum Step: Hashable { case role, workers, data, ports, done }
+  @State private var step = Step.role
+  @State private var draft: Config
+  @State private var doctor: Doctor?
+  @State private var testing = false
+  @State private var error: String?
+  @State private var saved = false
+
+  init(step: String? = nil) {
+    var c = Config(); c.workers = [Config.Worker()]
+    _draft = State(initialValue: c)
+    _step = State(initialValue: [.role, .workers, .data, .ports, .done].first { "\($0)" == step } ?? .role)
+  }
+  var steps: [Step] { draft.role == "host" ? [.role, .workers, .data, .ports, .done] : [.role, .data, .done] }
+  var index: Int { steps.firstIndex(of: step) ?? 0 }
+
+  var body: some View {
+    let t = T(scheme)
+    VStack(alignment: .leading, spacing: 0) {
+      VStack(alignment: .leading, spacing: 6) {
+        Text("Step \(index + 1) of \(steps.count)").font(.system(size: 12, weight: .medium)).foregroundStyle(t.text2)
+        Text(title).font(.system(size: 20, weight: .semibold)).foregroundStyle(t.text)
+        Text(lead).font(.system(size: 13)).foregroundStyle(t.text2).fixedSize(horizontal: false, vertical: true)
+      }
+      .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 8)
+      ScrollViewReader { sp in
+        Form { content(t) }.formStyle(.grouped).scrollContentBackground(.hidden)
+          .onChange(of: draft.workers?.count) { o, n in   // a new block can land under the fold (review T6 B-2)
+            if (n ?? 0) > (o ?? 0), let id = draft.workers?.last?.id { withAnimation { sp.scrollTo(id, anchor: .top) } }
+          }
+      }
+      Divider()
+      HStack(spacing: 12) {
+        if let e = error { Text(verbatim: e).font(.system(size: 12)).foregroundStyle(t.fail).lineLimit(3) }
+        else if let b = blocker { Text(b).font(.system(size: 12)).foregroundStyle(t.text2).lineLimit(2) }   // why Continue is off (B-2)
+        Spacer()
+        if index > 0 && !saved { Button("Back") { go(-1) } }
+        if step == .done {
+          if saved && doctor?.ok == true {
+            Button("Open Sidekick") { openWindow(id: "main", value: "ringkasan"); dismissWindow(id: "setup") }
+              .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+          } else if saved {
+            Button("Check again") { Task { await check() } }.buttonStyle(.borderedProminent).disabled(testing).keyboardShortcut(.defaultAction)
+          } else {
+            Button("Save and check") { Task { await saveAndCheck() } }.buttonStyle(.borderedProminent).disabled(testing).keyboardShortcut(.defaultAction)
+          }
+        } else {
+          Button("Continue") { go(1) }.buttonStyle(.borderedProminent).disabled(!canContinue).keyboardShortcut(.defaultAction)
+        }
+      }
+      .padding(.horizontal, 20).padding(.vertical, 12)
+    }
+    .frame(width: 560, height: 620)
+    .background(t.canvas)
+    .onChange(of: step) { doctor = nil; error = nil }
+    .task {
+      // review/screenshots: demo opens S7 filled in, as if the user had typed it
+      if store.demo != nil {
+        draft = Demo.config(["macbook"]); draft.forwardPorts = [20128]
+        if step == .workers { await store.sshTest("macbook-lan") }
+        if step == .data || step == .done { await check() }
+      }
+    }
+  }
+
+  var title: LocalizedStringKey {
+    switch step {
+    case .role: "Which Mac is this?"
+    case .workers: "Workers"
+    case .data: "Data folder"
+    case .ports: "Forwarded ports"
+    case .done: "Check and save"
+    }
+  }
+  var lead: LocalizedStringKey {
+    switch step {
+    case .role: "The host is the Mac you work on. It sends heavy jobs to the workers and takes them back when a worker leaves."
+    case .workers: "One block per worker. Each alias is a Host in ~/.ssh/config with key login. The LAN alias is required and must pass Test."
+    case .data: "Jobs only run from inside this folder, so results always land on the drive you choose. Workers need the same path."
+    case .ports: "Optional. Ports on this Mac that jobs on a worker should reach as 127.0.0.1, for example a local model proxy."
+    case .done: "Sidekick saves the config, then runs `sidekick doctor`. Anything that fails comes with one fix."
+    }
+  }
+
+  @ViewBuilder func content(_ t: T) -> some View {
+    switch step {
+    case .role:
+      Section {   // no label: the step title asks the question; vertical in both languages (review T6 B-4)
+        Picker("This Mac is", selection: $draft.role) {
+          Text("Host").tag("host")
+          Text("Worker").tag("worker")
+        }
+        // segmented, not radio: the unselected radio ring is 1.24:1 and cannot be restyled; a segment is named by its text
+        // (WCAG 1.4.11 needs no outline then) and the selected one carries the accent fill
+        .pickerStyle(.segmented).labelsHidden()
+        Text(draft.role == "host" ? "Sends jobs to workers." : "Runs jobs from a host.").font(.system(size: 12)).foregroundStyle(t.text2)
+      }
+    case .workers:
+      ForEach(Array((draft.workers ?? []).enumerated()), id: \.element.id) { i, w in
+        Section {
+          WorkerFields(w: Binding(get: { draft.workers![i] }, set: { draft.workers![i] = $0 }), t: t, example: i == 0 ? "macbook" : "studio")
+        } header: {
+          HStack {
+            Text(verbatim: w.name.isEmpty ? String(localized: "Worker \(i + 1)") : w.name).foregroundStyle(t.text)
+            Spacer()
+            if (draft.workers?.count ?? 0) > 1 {
+              Button(role: .destructive) { draft.workers?.remove(at: i) } label: { Text("Remove") }.buttonStyle(.borderless).foregroundStyle(t.text2)
+            }
+          }
+        }
+        .id(w.id)
+      }
+      Section { Button("Add another worker") { draft.workers?.append(Config.Worker()) } }
+    case .data:
+      Section {
+        LabeledContent("Data folder") {
+          HStack {
+            TextField("Data folder", text: $draft.dataRoot, prompt: Text(verbatim: "/Volumes/Work")).labelsHidden().font(mono(13))
+            Button("Choose…") {
+              let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
+              if p.runModal() == .OK, let u = p.url { draft.dataRoot = u.path }
+            }
+          }
+        }
+        if draft.role == "host" {
+          TextField("Shared drive (SMB)", text: Binding(get: { draft.share?.url ?? "" }, set: { draft.share = .init(url: $0) }),
+                    prompt: Text(verbatim: "smb://my-host.local/Work")).font(mono(13)).accessibilityLabel(Text("Shared drive (SMB)"))
+        }
+        testRow(t, label: "Test folder")
+      }
+      checks(t, only: { $0.target == "host" && $0.check.hasPrefix("dataRoot") })
+    case .ports:
+      Section {
+        ListField(title: "Forwarded ports", prompt: "20128", value: $draft.forwardPorts, parse: ports,
+                  format: { ($0 ?? []).map(String.init).joined(separator: ", ") }).font(mono(13))
+        if !(draft.forwardPorts ?? []).isEmpty { testRow(t, label: "Test ports") }
+      } footer: { Text("A port that fails here usually needs its tunnel started; the last step shows the command.").foregroundStyle(t.text2) }
+      checks(t, only: { $0.check.hasPrefix("port ") || $0.check == "remote login" })
+    case .done:
+      if testing && doctor == nil {
+        Section { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Running sidekick doctor…").foregroundStyle(t.text2) } }
+      }
+      checks(t, only: { _ in true })
+      if let d = doctor {
+        Section {
+          // "ready" only once the file is written (review T6 A-4)
+          Text(d.ok ? (saved ? "Everything passed. Sidekick is ready." : "Everything passed. Save to finish.") : saved ? "Saved. Fix the items marked above, then check again." : "Fix the items marked above, or save now and fix them later.")
+            .font(.system(size: 13, weight: .medium)).foregroundStyle(d.ok ? t.text : t.text2)
+        }
+      }
+    }
+  }
+
+  @ViewBuilder func testRow(_ t: T, label: LocalizedStringKey) -> some View {
+    HStack {
+      Button(label) { Task { await check() } }.disabled(testing || draft.dataRoot.isEmpty)
+      if testing { ProgressView().controlSize(.small) }
+    }
+  }
+  @ViewBuilder func checks(_ t: T, only: @escaping (DoctorCheck) -> Bool) -> some View {
+    if let d = doctor {
+      let rows = d.checks.filter(only)
+      if !rows.isEmpty {
+        Section {
+          ForEach(rows) { c in
+            VStack(alignment: .leading, spacing: 4) {
+              HStack(spacing: 6) {
+                Image(systemName: c.ok ? "checkmark.circle.fill" : "xmark.octagon.fill").foregroundStyle(c.ok ? t.text2 : t.fail).accessibilityHidden(true)
+                // check names are CLI ids, so mono; a long path stays on one line, cut in the middle (review T6 B-11)
+                Text(verbatim: c.target == "host" ? c.check : "\(c.target): \(c.check)").font(mono(12)).foregroundStyle(t.text)
+                  .lineLimit(1).truncationMode(.middle).help(c.check)
+                Spacer()
+                Text(c.ok ? "OK" : "Failed").font(.system(size: 12, weight: .medium)).foregroundStyle(c.ok ? t.text2 : t.fail)
+              }
+              if let f = c.fix { FixLine(fix: f, t: t) }
+            }
+            .accessibilityElement(children: .combine)
+          }
+        } header: { Text("sidekick doctor").foregroundStyle(t.text) }
+      }
+    }
+  }
+
+  /// One line next to Continue when it is off, so the user knows what is missing.
+  var blocker: LocalizedStringKey? {
+    guard !canContinue else { return nil }
+    switch step {
+    case .workers:
+      let ws = draft.workers ?? []
+      let names = ws.map { $0.name.trimmingCharacters(in: .whitespaces) }
+      if names.contains(where: { !validName($0) }) || Set(names).count != names.count { return "Give every worker its own name first." }
+      return ws.first { store.sshResults[$0.lan.trimmingCharacters(in: .whitespaces)]?.ok != true }.map { "Test the LAN alias of \($0.name) first." }
+    case .data: return "Test the folder first."
+    default: return nil
+    }
+  }
+  /// Continue needs the step's test to be green (DBD v1 §5 S7); ports are optional.
+  var canContinue: Bool {
+    switch step {
+    case .role: return true
+    case .workers:
+      let ws = draft.workers ?? []
+      let names = ws.map { $0.name.trimmingCharacters(in: .whitespaces) }
+      return !ws.isEmpty && Set(names).count == names.count && ws.allSatisfy {
+        validName($0.name.trimmingCharacters(in: .whitespaces)) && store.sshResults[$0.lan.trimmingCharacters(in: .whitespaces)]?.ok == true
+      }
+    case .data: return doctor?.checks.contains { $0.target == "host" && $0.check.hasPrefix("dataRoot") && $0.ok } == true
+    case .ports, .done: return true
+    }
+  }
+  func go(_ d: Int) {
+    let i = index + d
+    guard steps.indices.contains(i) else { return }
+    step = steps[i]
+    if step == .done { Task { await check() } }
+  }
+  func check() async {
+    testing = true; error = nil; defer { testing = false }
+    do { doctor = try await store.doctor(saved ? nil : finalDraft) } catch { self.error = error.localizedDescription }
+  }
+  var finalDraft: Config { var c = draft; if c.role != "host" { c.workers = nil; c.share = nil }; return c }
+  func saveAndCheck() async {
+    testing = true; error = nil
+    do { try await store.save(finalDraft); saved = true; doctor = nil } catch { self.error = error.localizedDescription; testing = false; return }
+    testing = false
+    await check()
+    AccessibilityNotification.Announcement(doctor?.ok == true ? String(localized: "Sidekick is ready") : String(localized: "Saved. Some checks failed.")).post()
+  }
+}

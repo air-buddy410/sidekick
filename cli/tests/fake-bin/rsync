@@ -1,0 +1,15 @@
+#!/bin/bash
+# Fake rsync for tests: "<host>:<path>" becomes "$FAKE_ROOT/<host>/<path>"; -e is ignored.
+a=()
+while [ $# -gt 0 ]; do
+  case $1 in -e) shift 2; continue ;; esac
+  if [[ $1 == *:* && $1 != /* ]]; then
+    h=${1%%:*}
+    [ -f "$FAKE_ROOT/$h.down" ] && exit 12
+    a+=("$FAKE_ROOT/$h/${1#*:}")
+  else
+    a+=("$1")
+  fi
+  shift
+done
+exec /usr/bin/rsync "${a[@]}"
