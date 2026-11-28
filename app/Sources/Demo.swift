@@ -7,7 +7,7 @@ enum Demo {
   static let ssdLost = d("27T14:30:00")
   static let seenFailuresAt = d("27T09:00:00")
   static func d(_ s: String) -> Date { try! Date("2026-11-\(s)+08:00", strategy: .iso8601) }
-  static let scenes = ["checking", "1w-normal", "1w-wifi", "1w-vpn", "1w-off", "1w-ssd", "3w-normal", "3w-masalah", "3w-ssd"]
+  static let scenes = ["checking", "1w-normal", "1w-wifi", "1w-vpn", "1w-off", "1w-down", "1w-ssd", "3w-normal", "3w-masalah", "3w-ssd"]
 
   static let root = "/Volumes/Work"
   static let host = Metrics(kind: "Mac mini", ssd: true, ports: ["20128": true], cpuPct: 41, memFreeBytes: 12_400_000_000, diskFreeBytes: 318_000_000_000)
@@ -45,6 +45,7 @@ enum Demo {
     case "1w-off":
       var j = jUV; j.machine = "host"
       return s([off(mbp, "manual", "27T14:10:00")], [j])
+    case "1w-down": return s([off(mbp, "unreachable", "27T14:21:00")], [])
     case "1w-ssd": return s([ssdOff], [jHF, jUV])
     case "3w-normal": return s([mbp, studio, air], [jHF, jUV, jBL])
     case "3w-masalah": return s([mbp, off(studio, "manual", "27T13:40:00"), off(air, "unreachable", "27T14:21:00")], [jHF, jUV])
