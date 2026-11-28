@@ -12,10 +12,11 @@ swiftc -O -swift-version 6 -parse-as-library -target arm64-apple-macos14.0 \
 xcrun xcstringstool sync Resources/Localizable.xcstrings --stringsdata "$B"/strings/*.stringsdata
 python3 tools/strings-id.py   # fails the build if a new string has no Indonesian translation
 xcrun xcstringstool compile Resources/Localizable.xcstrings -o "$C/Resources"
-xcrun actool Resources/Assets.xcassets --compile "$C/Resources" --platform macosx --minimum-deployment-target 14.0 \
+xcrun actool Resources/Assets.xcassets Resources/AppIcon.icon --app-icon AppIcon --compile "$C/Resources" --platform macosx --minimum-deployment-target 14.0 \
   --output-partial-info-plist "$B/assets.plist" >/dev/null
 cp Resources/Info.plist "$C/"
-[ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$C/Resources/"
+# macOS 14-15 read CFBundleIconFile: actool's fallback .icns stops at 256 px, so ship the hand-drawn one over it
+cp Resources/AppIcon.icns "$C/Resources/"
 # the app runs its own copy of the CLI: a CLI on an external drive would need the removable-volume permission first
 cp ../cli/sidekick "$C/Resources/sidekick"
 codesign --force --sign - --options runtime "$APP"
