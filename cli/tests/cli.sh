@@ -14,6 +14,13 @@ cat > "$SIDEKICK_HOME/config.json" <<EOF
             {"name":"w2","kind":"Mac mini","lan":"w2"}]}
 EOF
 fail=0
+# Fake brew/npm/uv read ~/.fi/* (empty = nothing installed) and log every other call to ~/.fi/log; exported
+# functions beat PATH in bash -c and in fake ssh, so no test ever reads or changes the real tools.
+brew() { case "$*" in leaves) cat ~/.fi/leaves ;; "list --formula --versions") cat ~/.fi/formula ;; "list --cask --versions") cat ~/.fi/cask ;; *) echo "brew $*" >> ~/.fi/log ;; esac; } 2>/dev/null
+npm() { case $1 in ls) printf '/x/lib\n'; cat ~/.fi/npm ;; *) echo "npm $*" >> ~/.fi/log ;; esac; } 2>/dev/null
+uv() { case "$*" in "tool list") cat ~/.fi/uv ;; *) echo "uv $*" >> ~/.fi/log ;; esac; } 2>/dev/null
+fakeagent() { cat ~/.fi/agent 2>/dev/null; }
+export -f brew npm uv fakeagent
 t() { local name=$1; shift; if "$@"; then echo "ok   $name"; else echo "FAIL $name"; fail=1; fi; }
 field() { plutil -extract "$2" raw -o - - <<< "$1" 2>/dev/null; }
 last() { tail -1 "$J"; }
@@ -78,7 +85,7 @@ t "AC7 job 3 falls back to host (all busy)" [ "$(cat "$T/o3")" = "$D/proj" ]
 t "status --json is valid with 2 workers" [ "$(plutil -extract workers raw -o - "$T/st.json")" = 2 ]
 t "status shows both workers busy" [ "$(plutil -extract workers.0.busy raw -o - "$T/st.json")" = true -a "$(plutil -extract workers.1.busy raw -o - "$T/st.json")" = true ]
 t "status lists 2 running jobs" [ "$(plutil -extract jobs raw -o - "$T/st.json")" = 2 ]
-t "running job has startedAt (BSD §2)" plutil -extract jobs.0.startedAt raw -o - "$T/st.json"
+t "running job has startedAt (BSD §2)" plutil -extract jobs.0.startedAt raw -o /dev/null "$T/st.json"
 t "locks released after jobs" [ -z "$(ls -A "$SIDEKICK_HOME/state/lock")" ]
 
 touch "$FAKE_ROOT/w1.down"
@@ -175,6 +182,48 @@ echo "{\"version\":1,\"role\":\"worker\",\"dataRoot\":\"$D\"}" > "$T/wk/config.j
 t "worker status --json shows the label" [ "$(HOME="$FAKE_ROOT/w1" SIDEKICK_HOME="$T/wk" "$SK" status --json | jq -r '.jobs[0].label')" = live ]
 wait
 t "R23 running.json empty after the run" [ "$(jq -c .jobs "$FAKE_ROOT/w1/.sidekick/running.json")" = '[]' ]
+
+# T12 parity (AC13): fake inventories live in ~/.fi of each side (see fake brew/npm/uv at the top).
+H="$T/hosthome"; mkdir -p "$H/.fi" "$FAKE_ROOT/w1/.fi" "$H/.cfg"
+printf 'jq\nfoo/tap/ffmpeg\ngit\n' > "$H/.fi/leaves"; printf 'jq 1.7.1\nffmpeg 7.1\ngit 2.50.0\nlibx 1\n' > "$H/.fi/formula"
+printf 'jq\nfoo/tap/ffmpeg\n' > "$FAKE_ROOT/w1/.fi/leaves"; printf 'jq 1.8.0\nffmpeg 7.0\n' > "$FAKE_ROOT/w1/.fi/formula"
+printf 'iterm2 3.5\n' > "$H/.fi/cask"; : > "$FAKE_ROOT/w1/.fi/cask"
+printf '/x/lib/node_modules/@a/cli:@a/cli@2.10.0:/x\n/x/lib/node_modules/same:same@1.0.0:/x\n' > "$H/.fi/npm"
+printf '/x/lib/node_modules/@a/cli:@a/cli@2.9.1:/x\n/x/lib/node_modules/same:same@1.0.0:/x\n' > "$FAKE_ROOT/w1/.fi/npm"
+printf 'tool-u v0.5.0\n- tool-u\n' > "$H/.fi/uv"; printf 'tool-u v0.6.0\n- tool-u\n' > "$FAKE_ROOT/w1/.fi/uv"
+echo "fakeagent 1.4.2 (build x)" > "$H/.fi/agent"; echo "fakeagent 1.3.9" > "$FAKE_ROOT/w1/.fi/agent"
+echo "same" > "$H/.cfg/a.json"; printf 'per-host\n' > "$H/b-w1"
+mkdir -p "$FAKE_ROOT/w1/.cfg"; echo "old" > "$FAKE_ROOT/w1/.cfg/a.json"
+C2="$T/c2.json"
+jq '. + {tools: {exclude: ["git"], versions: [{check: "fakeagent --version", fix: "echo pin {version} >> ~/.fi/log"}]},
+         files: [{path: "~/.cfg/a.json"}, {path: "~/b", from: "~/b-w1"}]}' "$SIDEKICK_HOME/config.json" > "$C2"
+sk2() { HOME="$H" SIDEKICK_CONFIG="$C2" "$SK" "$@"; }
+tj=$(sk2 tools --json w1)
+t "AC13 tools: missing keeps its v0.1 shape" [ "$(jq -c '.workers[0].missing' <<< "$tj")" = '{"brew":[],"cask":["iterm2"],"npm":[],"uv":[]}' ]
+t "AC13 tools: older brew and npm" [ "$(jq -c '[.workers[0].older[] | select(.kind != "agent") | .name] | sort' <<< "$tj")" = '["@a/cli","foo/tap/ffmpeg"]' ]
+t "AC13 tools: newer brew and uv (2.10 > 2.9, not text order)" [ "$(jq -c '[.workers[0].newer[] | .name] | sort' <<< "$tj")" = '["jq","tool-u"]' ]
+t "AC13 tools: tools.exclude honoured, deps ignored" [ -z "$(jq -r '.. | strings' <<< "$tj" | grep -x -e git -e libx)" ]
+sk2 tools w1 > "$T/tools.txt"
+t "R29 agent CLI older shows in text" grep -q 'older   agent: fakeagent --version (host 1.4.2, worker 1.3.9)' "$T/tools.txt"
+sk2 tools sync w1 > /dev/null 2> "$T/sync.err"; rc=$?
+L=$(cat "$FAKE_ROOT/w1/.fi/log")
+t "AC13 sync: npm older pinned, uv newer pinned down, cask installed, tap brew upgraded" eval \
+  'grep -qxF "npm i -g @a/cli@2.10.0" <<< "$L" && grep -qxF "uv tool install --force tool-u==0.5.0" <<< "$L" && grep -qxF "brew install --cask iterm2" <<< "$L" && grep -qxF "brew upgrade foo/tap/ffmpeg" <<< "$L"'
+t "AC13 sync: newer brew only warns, exit 0" [ $rc = 0 ] && grep -q 'jq is newer on the worker' "$T/sync.err" && ! grep -q 'brew.* jq' <<< "$L"
+t "R29 sync: agent fix gets the host version" grep -qxF "pin 1.4.2" <<< "$L"
+t "host never changed by sync" [ ! -e "$H/.fi/log" ]
+sk2 doctor --json > "$T/dr4.json"
+t "doctor: tool, agent and files rows fail with a fix" [ "$(jq -c '[.checks[] | select(.target == "w1" and .ok == false and (.check | startswith("port") | not)) | .check] | sort' "$T/dr4.json")" = '["agent CLI versions","config files","tool versions"]' ]
+t "files: differs and missing" [ "$(sk2 files --json w1 | jq -c '[.workers[0].files[] | .state]')" = '["differs","missing"]' ]
+sk2 files sync w1 >/dev/null
+t "AC13 files sync: same sha, mode 600, backup kept" [ "$(shasum -a 256 < "$FAKE_ROOT/w1/.cfg/a.json")" = "$(shasum -a 256 < "$H/.cfg/a.json")" -a "$(stat -f %Lp "$FAKE_ROOT/w1/.cfg/a.json")" = 600 -a "$(cat "$FAKE_ROOT/w1/.cfg/a.json.sidekick-bak")" = old ]
+t "files from: host source differs from worker path" [ "$(cat "$FAKE_ROOT/w1/b")" = per-host ]
+t "files: same after sync" [ "$(sk2 files --json w1 | jq -c '[.workers[0].files[] | .state]')" = '["same","same"]' ]
+for bad in '~/../x' '/etc/hosts' '~/a/./b' 'x'; do
+  jq --arg p "$bad" '.files = [{path: $p}]' "$C2" > "$T/c3.json"
+  HOME="$H" SIDEKICK_CONFIG="$T/c3.json" "$SK" files w1 2>/dev/null; rc=$?
+  t "AC13 files: '$bad' rejected, exit 2" [ $rc = 2 ]
+done
 
 # MCP over stdio.
 mcp() { printf '%s\n' "$@" | (cd /tmp && "$SK" mcp); }
