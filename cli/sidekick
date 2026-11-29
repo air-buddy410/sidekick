@@ -595,7 +595,7 @@ def base: (. // "") | split("/") | last // "";
 def card($src; $h): {id: "\($src):\(.id)", source: $src, harness: $h, agent: ((.agent // "") | clean),
   machine: (.machine // "host"), title: ((.title // "") | clean), state,
   since: (if .t == null then null elif (.t | type) == "string" then .t else (.t | iso) end),
-  reason: (.reason // null), open: (.open // null), _last: (.last // null), _dir: (.dir // null)};'
+  reason: (.reason // null), exit: (.exit // null), open: (.open // null), _last: (.last // null), _dir: (.dir // null)};'
 
 # Other tools' databases are only ever opened read-only. mode=ro fails now and then on a busy WAL database
 # (spec §7, 8 of 20); immutable=1 is only safe without WAL content, so it is the fallback for that case alone.
@@ -622,7 +622,7 @@ src_sidekick() {
     [($run[] | {id, agent: (.label // .cmd), title: .cmd, machine, state: "working", t: .startedAt}),
      (jobs[] | select(.e != null and (.e.ts // "")[0:10] == $today and .e.status != "rejected")
        | {id, agent: name, title: (.s.cmd // .e.cmd), machine: (.s.machine // "host"), t: .e.ts}
-         + (if failed then {state: "stuck", reason: "failed"} else {state: "done"} end))]
+         + (if failed then {state: "stuck", reason: "failed", exit: .e.exit} else {state: "done"} end))]
     | map(card("sidekick"; "Sidekick"))' "$ST/jobs.jsonl"
 }
 
@@ -772,7 +772,7 @@ src_antigravity() {
 
 # board_json [<status --json>]: every adaptor at once, 5 s each (R33), then de-duplicate, silence check, exclude, sort.
 board_json() {
-  local tmp s p rc err cards ex wk dog pids="" to=${SIDEKICK_BOARD_TIMEOUT:-5}
+  local tmp s p rc err cards ex mh prev dog pids="" to=${SIDEKICK_BOARD_TIMEOUT:-5}
   tmp=$(mktemp -d)
   NOW=$(date +%s); DAY0=$(date -j -f '%Y-%m-%d %H:%M:%S' "$(date +%Y-%m-%d) 00:00:00" +%s)
   for s in $BOARD_SRCS; do
@@ -797,9 +797,17 @@ board_json() {
     printf '{"name":%s,"ok":%s,"error":%s,"cards":%s}\n' "$(js "$s")" "$([ "$rc" = 0 ] && echo true || echo false)" "$(jsn "${err:0:200}")" "$cards"
   done > "$tmp/all"
   ex=$(cfglist board.exclude | jq -Rsc 'split("\n") | map(select(. != ""))')
-  wk=$(printf '%s' "${1:-}" | jq -c '[.workers[]? | {name, switch, path, busy}]' 2>/dev/null); [ -n "$wk" ] || wk='[]'
+  # title = model name from status (config kind / system_profiler); kind = drawing; up: up | off (manual) | down.
+  mh=$(printf '%s' "${1:-}" | jq -c 'def dk: ascii_downcase | if test("studio") then "studio" elif test("book") then "laptop" else "mini" end;
+    {host: (.host | if . then {title: (.kind // "Host"), kind: ((.kind // "") | dk)} else null end),
+     workers: [.workers[]? | {name, title: (.kind // .name), kind: ((.kind // .name) | dk), switch, path, busy,
+       up: (if .switch == "on" then "up" elif .reason == "manual" then "off" else "down" end)}]}' 2>/dev/null)
+  [ -n "$mh" ] || mh='{"host":null,"workers":[]}'
+  # sources[].since = first failed read, carried over from the last board.json while the source keeps failing.
+  prev=$(jq -c '[.sources[]? | select(.ok == false and .since != null) | {(.name): .since}] | add // {}' "$ST/board.json" 2>/dev/null)
+  [ -n "$prev" ] || prev='{}'
   # Spec §7: a transcript whose folder belongs to a live Orca agent is that agent; Orca's card wins.
-  jq -sc --arg ts "$(now)" --argjson now "$NOW" --argjson ex "$ex" --argjson wk "$wk" '
+  jq -sc --arg ts "$(now)" --argjson now "$NOW" --argjson ex "$ex" --argjson mh "$mh" --argjson prev "$prev" '
     [.[].cards[]] as $all
     | [$all[] | select(.source == "orca" and .state != "done") | ._dir | strings] as $od
     | [$all[] | . as $c
@@ -807,11 +815,12 @@ board_json() {
        | select($ex | any(. == $c.source or . == "\($c.source):\($c.agent)") | not)
        | if .state == "working" and ._last != null and $now - ._last > 7200 then .state = "stuck" | .reason = "silent" else . end
        | del(._last, ._dir)] as $cards
-    | {ts: $ts,
-       sources: [.[] | .name as $n | {name, ok, error, cards: ([$cards[] | select(.source == $n)] | length)}],
+    | {ts: $ts, host: $mh.host,
+       sources: [.[] | .name as $n | {name, ok, error, cards: ([$cards[] | select(.source == $n)] | length),
+         since: (if .ok then null else ($prev[$n] // $ts) end)}],
        cards: (($cards | map(select(.state == "decide")) | sort_by(.since))
                + [("working", "done", "stuck") as $s | $cards | map(select(.state == $s)) | sort_by(.since) | reverse | .[]]),
-       workers: $wk}' "$tmp/all"
+       workers: $mh.workers}' "$tmp/all"
   rc=$?
   rm -rf "$tmp"
   return $rc

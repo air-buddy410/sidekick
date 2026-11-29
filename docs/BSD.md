@@ -101,14 +101,20 @@ Ditulis utuh dan atomik setiap job mulai atau selesai. App mode worker membacany
 
 ### 6.4 `state/board.json`
 ```json
-{"ts":"…","sources":[{"name":"hermes-kanban","ok":true,"error":null,"cards":14}],
+{"ts":"…","host":{"title":"Mac mini","kind":"mini"},
+ "sources":[{"name":"hermes-kanban","ok":true,"error":null,"cards":14,"since":null}],
  "cards":[{"id":"hermes-kanban:t_1a2b","source":"hermes-kanban","harness":"Hermes","agent":"design",
-   "machine":"host","title":"…","state":"decide","since":"…","reason":"needs_input","open":["hermes","kanban","show","t_1a2b"]}],
- "workers":[{"name":"macbook","switch":"on","path":"cable","busy":true}],
+   "machine":"host","title":"…","state":"decide","since":"…","reason":"needs_input","exit":null,"open":["hermes","kanban","show","t_1a2b"]}],
+ "workers":[{"name":"macbook","title":"MacBook Pro","kind":"laptop","switch":"on","path":"cable","busy":true,"up":"up"}],
  "usage":null}
 ```
-`state` salah satu `decide`, `working`, `done`, `stuck`. `reason`: `needs_input` (decide), `blocked`, `silent`
-(tanpa kabar: transkrip 2 jam, heartbeat Kanban 10 menit), `failed` (job Sidekick), atau null. `source` salah satu
+`state` salah satu `decide`, `working`, `done`, `stuck`. `since` = awal keadaan itu; untuk `done` = jam selesai.
+`reason` kode tetap (teks dirakit UI, dua bahasa): `needs_input` (decide), `blocked`, `silent` (tanpa kabar:
+transkrip 2 jam, heartbeat Kanban 10 menit; `since` = catatan terakhir), `failed` (job Sidekick), atau null. `exit`
+= kode keluar job gagal (angka, null kalau tidak tercatat), selain itu null. `host`/`workers[]`: `title` = nama model
+(`workers[].kind` di config, host dari system_profiler), `kind` = gambar `mini`|`laptop`|`studio` (ditebak dari
+title), `up` = `up` (terjangkau), `off` (dimatikan manual), `down` (tak terjangkau). `sources[].since` = jam pertama
+gagal baca (dibawa dari `board.json` sebelumnya selama masih gagal), null kalau `ok`. `source` salah satu
 `sidekick`, `hermes-kanban`, `orca`, `hermes-chat`, `claude-code`, `omp`, `codex`, `opencode`, `antigravity`; sumber
 yang tidak ada di mesin tidak muncul di `sources[]`. `open` larik argv atau null. `usage` berisi
 `{"since","rows":[{provider,model,requests,input,cached,output}]}` kalau 9router ada.

@@ -396,6 +396,16 @@ rm -f "$FAKE_ROOT/orca.sleep"; rm -rf "$B/.gemini" "$B/.codex"
 t "a source not on this Mac is left out of sources[]" eval '! bd | jq -e ".sources[] | select(.name == \"antigravity\" or .name == \"codex\")" >/dev/null'
 rm -f "$SIDEKICK_HOME/state/board.json"; HOME="$B" "$SK" watch --once >/dev/null 2>&1
 t "R32 watch writes state/board.json" jq -e '.cards | arrays' "$SIDEKICK_HOME/state/board.json" >/dev/null
+bj="$SIDEKICK_HOME/state/board.json"
+t "v1.0 workers carry title, kind, up; host carries title" jq -e '(.host.title | strings) and ([.workers[] | (.title | strings) and (.kind | IN("mini", "laptop", "studio")) and (.up | IN("up", "off", "down"))] | length > 0 and all)' "$bj" >/dev/null
+"$SK" switch w1 off >/dev/null; touch "$FAKE_ROOT/w2.down"; rm -f "$bj"; HOME="$B" "$SK" watch --once >/dev/null 2>&1
+t "v1.0 manual off = up off, unreachable = up down" [ "$(jq -c '[.workers[] | [.name, .title, .kind, .up]]' "$bj")" = '[["w1","MacBook Air","laptop","off"],["w2","Mac mini","mini","down"]]' ]
+t "v1.0 failed Sidekick job card has a numeric exit" jq -e '[.cards[] | select(.source == "sidekick" and .reason == "failed") | .exit | numbers] | length > 0' "$bj" >/dev/null
+t "v1.0 reason is one fixed code or null" jq -e '[.cards[].reason] | all(. == null or IN("needs_input", "failed", "blocked", "silent"))' "$bj" >/dev/null
+jq '(.sources[] | select(.name == "opencode")) |= . + {ok: false, since: "2026-01-01T00:00:00+08:00"}' "$bj" > "$bj.x" && mv "$bj.x" "$bj"
+echo garbage > "$B/.local/share/opencode/opencode.db"
+b=$(HOME="$B" SIDEKICK_BOARD_TIMEOUT=1 "$SK" board --json 2>/dev/null)
+t "v1.0 sources since: first failure kept, ok sources null" eval 'jq -e "(.sources[] | select(.name == \"opencode\") | .since == \"2026-01-01T00:00:00+08:00\") and ([.sources[] | select(.ok) | .since] | all(. == null))" <<< "$b" >/dev/null'
 
 t "every jobs.jsonl line is valid JSON" sh -c "while IFS= read -r l; do printf '%s' \"\$l\" | plutil -extract id raw -o - - >/dev/null || exit 1; done < '$J'"
 
