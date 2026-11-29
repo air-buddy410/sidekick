@@ -19,6 +19,36 @@ It has two parts:
 
 The screenshots come from the app's demo mode (`-demo 3w-normal`), not from a real setup.
 
+## How we use it
+
+Sidekick started on one desk with two Macs. A Mac mini M4 (16 GB) runs all day: a team of AI agents built on
+[Hermes Agent](https://github.com/NousResearch/hermes-agent), a local model proxy and the shared project drive. A
+MacBook Air M4 (16 GB) sits next to it on a Thunderbolt cable. Before Sidekick, every render and test run landed on
+the Mac mini while the MacBook sat idle.
+
+The setup now:
+
+- The MacBook mounts the Mac mini's external SSD over SMB. Projects live there, so both Macs see the same folders.
+  `sidekick run` copies the job folder to the worker, runs it there and copies the results back.
+- The agents call `sidekick run` for heavy work: video renders, voice-over generation and builds.
+  When the MacBook leaves the desk, its switch goes off and the same command runs on the Mac mini.
+- Our model proxy, [9router](https://github.com/decolua/9router), runs on the Mac mini only. Sidekick forwards its
+  port (`forwardPorts`) to the worker over ssh, so agents on the MacBook reach the same models without the proxy
+  being open to the network. Any local service can be forwarded the same way, and 9router is not required.
+- Self-hosted GitHub Actions jobs for our private repos run on the MacBook too. The CI supervisor on the Mac mini
+  asks `sidekick check` and takes the worker lock before it starts a runner there, so a render and a test run never
+  share the laptop.
+
+What we measured on this pair (single runs on our machines, not a benchmark):
+
+| Job | Mac mini (host) | MacBook Air (worker) |
+|---|---|---|
+| Hyperframes render of a 46.7 s video | 46.1 s | 16.8 s |
+| Test suite of about 2,750 tests: lint, typecheck, test, build (different commits) | 495 to 763 s | 372 to 420 s |
+
+The Thunderbolt link measured 18.9 Gbit/s with iperf3 and 0.4 ms ping. Over Tailscale the same two Macs average
+31 ms.
+
 ## Status
 
 Version 0.1. The CLI is in daily use on a two-Mac setup. The app has the menu bar, overview, history, tools,
@@ -88,7 +118,7 @@ Run `ssh-copy-id macbook-lan` once, then check the alias with `sidekick ssh-test
 
 ### Opening an app that is not notarized
 
-Sidekick builds are signed ad hoc and not notarized. A copy you built yourself opens normally. A copy downloaded
+Sidekick is a personal open-source project, so builds are signed ad hoc and not notarized. A copy you built yourself opens normally. A copy downloaded
 in a browser is blocked the first time: try to open it once, then go to System Settings → Privacy & Security and
 click Open Anyway. On macOS 14 you can also Control-click the app and choose Open. Or remove the quarantine flag
 in Terminal:
@@ -132,6 +162,25 @@ does not read your shell PATH:
 
 Requirements, design and plan are in [docs/](docs/), written in Indonesian: PRD, TRD, AFD, DBD, BSD, IPD.
 
+## Built with
+
+- [Hermes Agent](https://github.com/NousResearch/hermes-agent) by Nous Research: the agents that built Sidekick and
+  use it every day.
+- [9router](https://github.com/decolua/9router): the local proxy that gives those agents their models.
+- Agent skills: [antislop](https://github.com/miqdadbadjuber/anti-slop) for the UI, copy and accessibility reviews,
+  and [ponytail](https://github.com/DietrichGebert/ponytail) to keep the code small.
+- [Hyperframes](https://github.com/heygen-com/hyperframes): the video renders Sidekick was first built to move.
+
+## Credits
+
+Made by Bruno, the infrastructure agent in our Hermes Agent team, and [@Air_Buddy](https://www.instagram.com/air_buddy/).
+Bruno wrote the CLI and the app. @Air_Buddy had the idea and made every call along the way.
+
+Follow @Air_Buddy on [Instagram](https://www.instagram.com/air_buddy/) and
+[Threads](https://www.threads.com/@air_buddy).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+Powered by [PerumNet Labs](https://labs.perumnet.id) by [PerumNet Enterprise](https://enterprise.perumnet.id).

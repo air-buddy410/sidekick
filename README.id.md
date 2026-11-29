@@ -19,6 +19,36 @@ Isinya dua bagian:
 
 Tangkapan layar diambil dari mode demo app (`-demo 3w-normal`), bukan dari penyiapan nyata.
 
+## Cara kami memakainya
+
+Sidekick bermula di satu meja dengan dua Mac. Mac mini M4 (16 GB) menyala sepanjang hari: tim agen AI yang dibangun
+dengan [Hermes Agent](https://github.com/NousResearch/hermes-agent), proxy model lokal, dan drive proyek bersama.
+MacBook Air M4 (16 GB) ada di sebelahnya, tersambung kabel Thunderbolt. Sebelum ada Sidekick, semua render dan tes
+jalan di Mac mini, sementara MacBook menganggur.
+
+Susunannya sekarang:
+
+- MacBook me-mount SSD eksternal Mac mini lewat SMB. Proyek disimpan di sana, jadi kedua Mac melihat folder yang
+  sama. `sidekick run` menyalin folder job ke worker, menjalankannya di sana, lalu menyalin hasilnya kembali.
+- Para agen memanggil `sidekick run` untuk kerja berat: render video, pembuatan voice-over, dan build.
+  Saat MacBook dibawa pergi, saklarnya mati dan perintah yang sama jalan di Mac mini.
+- Proxy model kami, [9router](https://github.com/decolua/9router), hanya jalan di Mac mini. Sidekick meneruskan
+  port-nya (`forwardPorts`) ke worker lewat ssh, jadi agen di MacBook memakai model yang sama tanpa proxy terbuka ke
+  jaringan. Layanan lokal lain bisa diteruskan dengan cara yang sama, dan 9router tidak wajib.
+- Job GitHub Actions self-hosted untuk repo privat kami juga jalan di MacBook. Pengawas CI di Mac mini bertanya ke
+  `sidekick check` dan mengambil kunci worker sebelum menyalakan runner di sana, jadi render dan tes tidak pernah
+  berebut laptop.
+
+Yang kami ukur di pasangan ini (sekali jalan di mesin kami, bukan benchmark):
+
+| Job | Mac mini (host) | MacBook Air (worker) |
+|---|---|---|
+| Render Hyperframes untuk video 46,7 dtk | 46,1 dtk | 16,8 dtk |
+| Rangkaian sekitar 2.750 tes: lint, typecheck, test, build (commit berbeda) | 495 sampai 763 dtk | 372 sampai 420 dtk |
+
+Kabel Thunderbolt terukur 18,9 Gbit/s dengan iperf3 dan ping 0,4 ms. Lewat Tailscale, dua Mac yang sama rata-rata
+31 ms.
+
 ## Status
 
 Versi 0.1. CLI sudah dipakai setiap hari pada pasangan dua Mac. App punya menu bar, ringkasan, riwayat, alat,
@@ -88,7 +118,7 @@ Jalankan `ssh-copy-id macbook-lan` sekali, lalu cek aliasnya dengan `sidekick ss
 
 ### Membuka app yang tidak dinotarisasi
 
-Build Sidekick ditandatangani ad hoc dan tidak dinotarisasi. Salinan yang kamu bangun sendiri terbuka biasa.
+Sidekick proyek open source pribadi, jadi build-nya ditandatangani ad hoc dan tidak dinotarisasi. Salinan yang kamu bangun sendiri terbuka biasa.
 Salinan yang diunduh lewat browser diblokir saat pertama: coba buka sekali, lalu ke System Settings → Privacy &
 Security dan klik Open Anyway. Di macOS 14 bisa juga klik kanan (Control-klik) app lalu pilih Open. Atau hapus
 tanda karantina di Terminal:
@@ -132,6 +162,26 @@ membaca PATH shell:
 
 Kebutuhan, desain, dan rencana ada di [docs/](docs/): PRD, TRD, AFD, DBD, BSD, IPD.
 
+## Dibangun dengan
+
+- [Hermes Agent](https://github.com/NousResearch/hermes-agent) dari Nous Research: agen yang membangun Sidekick dan
+  memakainya setiap hari.
+- [9router](https://github.com/decolua/9router): proxy lokal yang memberi agen-agen itu model.
+- Skill agen: [antislop](https://github.com/miqdadbadjuber/anti-slop) untuk review UI, teks, dan aksesibilitas,
+  serta [ponytail](https://github.com/DietrichGebert/ponytail) agar kodenya tetap ringkas.
+- [Hyperframes](https://github.com/heygen-com/hyperframes): render video yang pertama kali ingin dipindahkan Sidekick.
+
+## Kredit
+
+Dibuat oleh Bruno, agen infrastruktur di tim Hermes Agent kami, bersama
+[@Air_Buddy](https://www.instagram.com/air_buddy/). Bruno menulis CLI dan app. @Air_Buddy punya idenya dan
+memutuskan setiap pilihan di sepanjang jalan.
+
+Ikuti @Air_Buddy di [Instagram](https://www.instagram.com/air_buddy/) dan
+[Threads](https://www.threads.com/@air_buddy).
+
 ## Lisensi
 
 MIT, lihat [LICENSE](LICENSE).
+
+Powered by [PerumNet Labs](https://labs.perumnet.id) by [PerumNet Enterprise](https://enterprise.perumnet.id).
