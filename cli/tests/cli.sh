@@ -407,6 +407,30 @@ echo garbage > "$B/.local/share/opencode/opencode.db"
 b=$(HOME="$B" SIDEKICK_BOARD_TIMEOUT=1 "$SK" board --json 2>/dev/null)
 t "v1.0 sources since: first failure kept, ok sources null" eval 'jq -e "(.sources[] | select(.name == \"opencode\") | .since == \"2026-01-01T00:00:00+08:00\") and ([.sources[] | select(.ok) | .since] | all(. == null))" <<< "$b" >/dev/null'
 
+# T15 usage (AC17, R36, U10): made-up 9router rows; yesterday's row and the cost column stay out.
+mkdir -p "$B/.9router/db"; UD="$B/.9router/db/data.sqlite"
+d0=$(date -j -f '%Y-%m-%d %H:%M:%S' "$(date +%Y-%m-%d) 00:00:00" +%s)
+sqlite3 "$UD" "create table usageHistory (id integer primary key, timestamp text not null, provider, model,
+  promptTokens integer default 0, completionTokens integer default 0, cost real default 0, status, tokens);
+  insert into usageHistory (timestamp, provider, model, promptTokens, completionTokens, cost, tokens) values
+  ('$(iso $((d0 - 60)))', 'p1', 'm1', 999, 999, 9, '{\"cached_tokens\":999}'),
+  ('$(iso $d0)', 'p1', 'm1', 100, 10, 1, '{\"cached_tokens\":40}'),
+  ('$(iso $((d0 + 1)))', 'p1', 'm1', 50, 5, 1, 'not json'),
+  ('$(iso $((d0 + 2)))', 'p2', 'm2', 7, 3, 1, null)"
+u0=$(shasum -a 256 "$UD")
+u=$(HOME="$B" "$SK" usage --json 2>/dev/null); rc=$?
+t "AC17 usage: today only, per provider+model, cache apart from input, no cost" eval '[ $rc = 0 ] && [ "$(jq -c .rows <<< "$u")" = '\''[{"provider":"p1","model":"m1","requests":2,"input":110,"cached":40,"output":15},{"provider":"p2","model":"m2","requests":1,"input":7,"cached":0,"output":3}]'\'' ] && [ "$(jq -r .since <<< "$u")" = "$(date -r $d0 +%Y-%m-%dT00:00:00)$(date +%z | sed "s/..$/:&/")" ]'
+t "AC17 usage database unchanged (sha256)" [ "$(shasum -a 256 "$UD")" = "$u0" ]
+rm -f "$bj"; HOME="$B" "$SK" watch --once >/dev/null 2>&1
+t "R36 watch puts usage into board.json" [ "$(jq -c '.usage.rows | length' "$bj")" = 2 ]
+sqlite3 "$UD" "alter table usageHistory rename column promptTokens to prompt"
+HOME="$B" "$SK" usage --json >/dev/null 2>&1; rc=$?
+rm -f "$bj"; HOME="$B" "$SK" watch --once >/dev/null 2>&1
+t "AC17 renamed column: usage exits 1, board still written with usage unavailable" eval '[ $rc = 1 ] && jq -e ".usage.rows == null and (.usage.error | length) > 0 and (.cards | arrays)" "$bj" >/dev/null'
+rm -rf "$B/.9router"; HOME="$B" "$SK" usage --json >/dev/null 2>&1; rc=$?
+rm -f "$bj"; HOME="$B" "$SK" watch --once >/dev/null 2>&1
+t "AC17 no 9router: usage exits 1, board.json usage null" eval '[ $rc = 1 ] && jq -e ".usage == null" "$bj" >/dev/null'
+
 t "every jobs.jsonl line is valid JSON" sh -c "while IFS= read -r l; do printf '%s' \"\$l\" | plutil -extract id raw -o - - >/dev/null || exit 1; done < '$J'"
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"

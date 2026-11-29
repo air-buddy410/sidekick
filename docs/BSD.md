@@ -117,7 +117,10 @@ title), `up` = `up` (terjangkau), `off` (dimatikan manual), `down` (tak terjangk
 gagal baca (dibawa dari `board.json` sebelumnya selama masih gagal), null kalau `ok`. `source` salah satu
 `sidekick`, `hermes-kanban`, `orca`, `hermes-chat`, `claude-code`, `omp`, `codex`, `opencode`, `antigravity`; sumber
 yang tidak ada di mesin tidak muncul di `sources[]`. `open` larik argv atau null. `usage` berisi
-`{"since","rows":[{provider,model,requests,input,cached,output}]}` kalau 9router ada.
+`{"since","rows":[{provider,model,requests,input,cached,output}]}` kalau 9router ada. `input` = token prompt dikurangi
+`cached` (dari `tokens.cached_tokens`), jadi `input + cached` = `promptTokens`. Kolom `cost` tidak dibawa. Kalau
+berkas ada tetapi gagal dibaca (mis. kolom berganti nama), `usage` = `{"since":null,"rows":null,"error":"…"}`:
+panel menampilkan "tidak tersedia", papan tetap jalan.
 
 ### 6.5 `config.json` tambahan yang sudah dipakai kode
 `syncExclude[]` (daftar kecuali sinkron job, bawaan `node_modules` dan `.DS_Store`) sudah dibaca CLI tetapi belum

@@ -25,6 +25,7 @@ sidekick — run heavy jobs on a worker Mac, fall back to the host.
   sidekick tools [sync] [--json] [<worker>]                  tool versions host vs worker; sync matches the worker
   sidekick files [sync] [--json] [<worker>]                  config files[] host vs worker; sync copies, keeps a backup
   sidekick board [--json]                                    harness board: agents waiting, working, done, stuck
+  sidekick usage [--json]                                    9router requests and tokens today, per provider and model
   sidekick watch [install|uninstall|--once]                  Telegram + parity loop on the host (LaunchAgent)
   sidekick telegram set|link|test                            bot token (stdin, Keychain), chat id, one test message
   sidekick find-cable <worker>                               rediscover the Thunderbolt address
@@ -832,6 +833,26 @@ cmd_board() {
   board_json "$([ "$ROLE" = host ] && "$SELF" status --json 2>/dev/null)"
 }
 
+# R36: 9router usage since local midnight. input = prompt tokens minus cached ones (U10 shows cache apart);
+# cost is left out, its unit is unknown. Timestamps are UTC ISO with ms, so a string compare uses the index.
+usage_json() {
+  local db="$HOME/.9router/db/data.sqlite" d0 rows
+  [ -f "$db" ] || { echo "9router database not found: $db" >&2; return 1; }
+  d0=$(date -j -f '%Y-%m-%d %H:%M:%S' "$(date +%Y-%m-%d) 00:00:00" +%s)
+  rows=$(sq "$db" "select provider, model, count(*) requests, sum(c) cached, sum(coalesce(promptTokens, 0)) - sum(c) input,
+      sum(coalesce(completionTokens, 0)) output
+    from (select *, coalesce(case when json_valid(tokens) then json_extract(tokens, '\$.cached_tokens') end, 0) c
+          from usageHistory where timestamp >= '$(date -u -r "$d0" +%Y-%m-%dT%H:%M:%S.000Z)')
+    group by provider, model order by requests desc") || return 1
+  jq -c --arg since "$(now "$d0")" '{since: $since, rows: map({provider, model, requests, input, cached, output})}' <<< "$rows"
+}
+
+cmd_usage() {
+  case ${1:-} in --json | '') ;; *) usage ;; esac
+  command -v jq >/dev/null || die 1 "usage needs /usr/bin/jq (macOS 15 or later)"
+  usage_json
+}
+
 # --- notify (R24-R27): `watch` loop on the host, Telegram send-only bot. State lives in $ST/watch. ---
 KC=io.github.sidekick
 TG_API=${SIDEKICK_TELEGRAM_API:-https://api.telegram.org}
@@ -987,13 +1008,16 @@ watch_summary() {
 }
 
 watch_once() {
-  local st
+  local st u
   touch "$ST/watch/parity"
   FIRST=0; [ -f "$ST/watch/seen" ] || { FIRST=1; : > "$ST/watch/seen"; }   # first run: old jobs count as sent
   st=$("$SELF" status --json 2>/dev/null)   # also records jobs whose pid died as interrupted
   # R32: board.json every 60 s, written whole then renamed so the app and the web page never read half a file.
   if [ $(($(date +%s) - $(stat -f %m "$ST/board.json" 2>/dev/null || echo 0))) -ge 60 ]; then
-    board_json "$st" > "$ST/board.json.tmp" && mv -f "$ST/board.json.tmp" "$ST/board.json" || rm -f "$ST/board.json.tmp"
+    # usage: null without 9router; a failed read keeps the board and marks the panel unavailable (AC17).
+    u=null; [ -f "$HOME/.9router/db/data.sqlite" ] && { u=$(usage_json 2> "$ST/watch/usage.err") \
+      || u=$(jq -nc --arg e "$(tail -1 "$ST/watch/usage.err")" '{since: null, rows: null, error: $e}'); }
+    board_json "$st" | jq -c --argjson u "$u" '.usage = $u' > "$ST/board.json.tmp" && mv -f "$ST/board.json.tmp" "$ST/board.json" || rm -f "$ST/board.json.tmp"
   fi
   watch_jobs
   watch_problems "$st"
@@ -1269,11 +1293,11 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
-[ "$CMD" = status ] || [ "$CMD" = run ] || [ "$CMD" = board ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"
+[ "$CMD" = status ] || [ "$CMD" = run ] || [ "$CMD" = board ] || [ "$CMD" = usage ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"
 case $CMD in
   run) cmd_run "$@" ;;
   claim) cmd_claim "$@" ;;
@@ -1288,4 +1312,5 @@ case $CMD in
   find-cable) cmd_find_cable "$@" ;;
   remount) cmd_remount "$@" ;;
   board) cmd_board "$@" ;;
+  usage) cmd_usage "$@" ;;
 esac
