@@ -51,10 +51,23 @@ The Thunderbolt link measured 18.9 Gbit/s with iperf3 and 0.4 ms ping. Over Tail
 
 ## Status
 
-Version 0.1. The CLI is in daily use on a two-Mac setup. The app has the menu bar, overview, history, tools,
-settings, first-run setup and open at login. Download it from
+Version 1.0. The CLI and the app are in daily use on a two-Mac setup. The app has the menu bar, overview, history,
+tools, board, settings, first-run setup and open at login. Download it from
 [Releases](https://github.com/air-buddy410/sidekick/releases/latest) (zip or dmg, Apple silicon) or build it from
 source as shown below.
+
+New in 1.0:
+
+- Job labels (`run --label`), and `claim`/`release` for jobs started by other tools, so the worker lock covers them.
+- Live log tail of the running job in the app and on the worker's own menu bar.
+- `sidekick watch`: a LaunchAgent on the host that sends Telegram messages (job done, failed, worker gone quiet)
+  and a daily summary. The bot token lives in the login Keychain, never in `config.json`.
+- Tool parity: `tools` and `files` compare brew, cask, npm, uv, agent CLI versions and config files between host
+  and worker; `sync` matches them, keeping a backup.
+- Board: `sidekick board` and the Board tab show which agents are waiting for you, working, done or stuck.
+- `sidekick usage`: 9router requests and tokens today, per provider and model.
+- A read-only web page of the board for your phone (`web.port`, bound to 127.0.0.1; put it behind
+  `tailscale serve` to reach it on your tailnet).
 
 ## Requirements
 

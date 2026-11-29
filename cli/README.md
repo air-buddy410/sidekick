@@ -16,6 +16,13 @@ sidekick tools                     # tools missing on each worker; `tools sync` 
 sidekick doctor                    # every prerequisite, with one fix command per failure
 sidekick ssh-test macbook-lan      # one alias, BatchMode, JSON with a fix
 sidekick config set < new.json     # validate, keep config.json.bak, replace atomically (what the app uses)
+sidekick run --label "render teaser" make   # label shown in the app, history and Telegram
+id=$(sidekick claim macbook --label "CI app" --quiet); …; sidekick release "$id" --exit $?
+sidekick files sync macbook        # copy config files[] to the worker, keeping a backup
+sidekick board --json              # agents waiting, working, done, stuck
+sidekick usage                     # 9router requests and tokens today
+sidekick telegram set < token.txt  # bot token into Keychain; then `telegram link` and `telegram test`
+sidekick watch install             # Telegram + parity loop as a LaunchAgent on the host
 sidekick mcp                       # MCP server on stdio (see ../README.md)
 ```
 

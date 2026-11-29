@@ -61,7 +61,18 @@ Run every other fix yourself, then run `doctor` again. Repeat until it exits 0.
 Typical 🔒 USER fixes: mounting the SMB share on the worker (asks for the host password once, saved in
 Keychain), `sudo systemsetup -setremotelogin on`, updating macOS.
 
-## 7. Optional: let the agent use Sidekick (MCP)
+## 7. Optional: Telegram and the watch loop
+🔒 USER: create a bot with @BotFather and pipe its token in without echoing it; the agent never sees the token.
+```sh
+sidekick telegram set            # user pastes the token on stdin; stored in the login Keychain
+sidekick telegram link           # after the user sends the bot one private message
+sidekick telegram test
+sidekick watch install           # LaunchAgent; log at ~/Library/Logs/Sidekick/watch.log
+```
+For the phone board, set `web.port` in config, then the user may run `tailscale serve --bg --https=<port>
+http://127.0.0.1:<port>`.
+
+## 8. Optional: let the agent use Sidekick (MCP)
 ```sh
 claude mcp add sidekick -- sidekick mcp       # Claude Code
 ```

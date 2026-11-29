@@ -51,10 +51,23 @@ Kabel Thunderbolt terukur 18,9 Gbit/s dengan iperf3 dan ping 0,4 ms. Lewat Tails
 
 ## Status
 
-Versi 0.1. CLI sudah dipakai setiap hari pada pasangan dua Mac. App punya menu bar, ringkasan, riwayat, alat,
-pengaturan, penyiapan pertama, dan buka saat login. Unduh dari
+Versi 1.0. CLI dan app sudah dipakai setiap hari pada pasangan dua Mac. App punya menu bar, ringkasan, riwayat,
+alat, papan, pengaturan, penyiapan pertama, dan buka saat login. Unduh dari
 [Releases](https://github.com/air-buddy410/sidekick/releases/latest) (zip atau dmg, Apple silicon) atau bangun dari
 sumber seperti di bawah.
+
+Baru di 1.0:
+
+- Label job (`run --label`), serta `claim`/`release` untuk job yang dimulai alat lain, jadi kunci worker ikut berlaku.
+- Ekor log job yang berjalan, di app dan di menu bar worker itu sendiri.
+- `sidekick watch`: LaunchAgent di host yang mengirim pesan Telegram (job selesai, gagal, worker diam) dan
+  ringkasan harian. Token bot disimpan di Keychain login, tidak pernah di `config.json`.
+- Kesetaraan alat: `tools` dan `files` membandingkan versi brew, cask, npm, uv, CLI agen, dan berkas config antara
+  host dan worker; `sync` menyamakannya dan menyimpan cadangan.
+- Papan: `sidekick board` dan tab Papan menampilkan agen yang menunggu kamu, bekerja, selesai, atau macet.
+- `sidekick usage`: permintaan dan token 9router hari ini, per penyedia dan model.
+- Halaman web papan hanya-baca untuk HP (`web.port`, terikat ke 127.0.0.1; pasang di belakang `tailscale serve`
+  agar terjangkau dari tailnet).
 
 ## Syarat
 
