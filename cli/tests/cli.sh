@@ -258,6 +258,8 @@ lastsent() { cat "$FAKE_TG/$(ls "$FAKE_TG" | grep '^sent-' | tail -1)"; }
 # sentis <count> [<line in the last message>]
 sentis() { [ "$(sent)" = "$1" ] && { [ -z "${2:-}" ] || lastsent | grep -qx -- "$2"; }; }
 wonce() { sk2 watch --once >> "$T/watch.log" 2>&1; }
+# Daily summary (R26) fires at 21:00 real time and would add a message to every count below; pin noon. AC12 sets its own.
+export SIDEKICK_CLOCK="$(date +%Y-%m-%d) 12:00"
 jq 'del(.forwardPorts)' "$C2" > "$C2.t" && mv "$C2.t" "$C2"   # port 1 is never open here: no tunnel messages
 echo 123:bad | sk2 telegram set 2>/dev/null; rc=$?
 t "telegram set: rejected token exits 2, nothing saved" [ $rc = 2 -a ! -e "$FAKE_TG/kc" ]
@@ -322,6 +324,7 @@ HOME="$T/lahome" SIDEKICK_CONFIG="$C2" "$SK" watch install >/dev/null; pl="$T/la
 t "watch install writes a valid LaunchAgent" eval 'plutil -lint "$pl" >/dev/null && [ "$(plutil -extract ProgramArguments.1 raw -o - "$pl")" = watch ] && grep -q bootstrap "$FAKE_TG/launchctl"'
 HOME="$T/lahome" SIDEKICK_CONFIG="$C2" "$SK" watch uninstall >/dev/null
 t "watch uninstall removes it" eval '[ ! -e "$pl" ] && grep -q bootout "$FAKE_TG/launchctl"'
+unset SIDEKICK_CLOCK
 
 # T14 board (AC14, AC15, R32, R33, U9, U14, U15): one made-up fixture per source under a fake HOME.
 B="$T/bh"; N=$(date +%s); iso() { date -u -r "$1" +%Y-%m-%dT%H:%M:%S.000Z; }
