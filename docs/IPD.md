@@ -51,7 +51,7 @@ dokumen ini menggantikannya).
 | ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
 |---|---|---|---|---|---|---|
 | T10 | Revisi enam dokumen ke v1.0 dan brief desain | semua v1.0 | spec disetujui | maintainer | **selesai 29-11** (dokumen ini) | enam dokumen memuat R20–R37 dan AC8–AC19 |
-| T11 | Label pengirim, `claim`/`release`, `running.json` di worker, tes | R20, R21, R23 | T10 | maintainer | belum | AC8, AC9 |
+| T11 | Label pengirim, `claim`/`release`, `running.json` di worker, tes | R20, R21, R23 | T10 | maintainer | **selesai 29-11** (CLI): 25 cek baru di `cli/tests/cli.sh`, semua lulus; tampilan app = T17 | AC8, AC9 (bagian worker) |
 | T12 | Versi alat, versi CLI agen, `files`, cek `doctor`, worker tiruan | R28–R31 | T11 | maintainer | belum | AC13 |
 | T13 | `watch`, Telegram (`set`, `link`, `test`), aturan notifikasi, ringkasan harian | R24–R27 | T11 | maintainer | belum | AC10, AC11, AC12 |
 | T14 | `board --json`, sembilan adaptor, fixture; ubah daftar pola privat (K9b) | R32, R33 | T11 | maintainer | belum | AC14, AC15; `check-private.sh` exit 0 |

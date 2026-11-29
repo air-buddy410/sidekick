@@ -126,6 +126,56 @@ t "ssh-test down gives a user fix" [ $rc = 1 -a "$(plutil -extract fix raw -o - 
 t "tools --json: one entry per worker, off has no list" [ "$("$SK" tools --json | jq -c '[.workers[] | [.name, (.missing | type)]]')" = '[["w1","object"],["w2","null"]]' ]
 "$SK" switch w2 on >/dev/null
 
+# T11: labels, claim/release, running.json on the worker (AC8, R23).
+"$SK" run --label "bruno: render" true
+t "AC8 run --label recorded" [ "$(field "$(starts)" label)" = "bruno: render" -a "$(field "$(starts)" kind)" = run -a "$(field "$(starts)" quiet)" = false ]
+SIDEKICK_LABEL=$(printf 'a\tb\n%090d' 0) "$SK" run true
+l=$(field "$(starts)" label)
+t "SIDEKICK_LABEL: control chars dropped, 80 chars max" [ ${#l} = 80 -a "${l:0:3}" = ab0 ]
+"$SK" run true
+t "no label -> null" [ "$(starts | jq -c .label)" = null ]
+
+sleep 60 & P1=$!
+sleep 60 & P2=$!
+c1=$("$SK" claim w1 --label "ci: repo#12" --cmd "gh run 12" --quiet --pid $P1); rc=$?
+t "claim prints an id" [ $rc = 0 -a -f "$SIDEKICK_HOME/state/running/$c1" ]
+t "claim recorded as external, quiet" [ "$(field "$(starts)" kind)" = external -a "$(field "$(starts)" quiet)" = true -a "$(field "$(starts)" cmd)" = "gh run 12" ]
+"$SK" claim w1 --label again --pid $P2 >/dev/null 2>&1; rc=$?
+t "claim on a busy worker exits 1" [ $rc = 1 ]
+"$SK" claim w1 --pid $P2 >/dev/null 2>&1; rc=$?
+t "claim without --label exits 2" [ $rc = 2 ]
+t "worker running.json lists the claim" [ "$(jq -r '.jobs[0].label' "$FAKE_ROOT/w1/.sidekick/running.json")" = "ci: repo#12" ]
+c2=$("$SK" claim w2 --label second --pid $P2)
+out=$("$SK" run pwd 2>/dev/null)
+t "AC8 both claimed -> run on host, all-busy" [ "$out" = "$D/proj" -a "$(field "$(starts)" pick)" = all-busy ]
+"$SK" status --json > "$T/st3.json"
+t "status jobs carry label and kind" [ "$(jq -c '[.jobs[] | [.label, .kind]] | sort' "$T/st3.json")" = '[["ci: repo#12","external"],["second","external"]]' ]
+"$SK" release "$c1" --exit 1; rc=$?
+t "release frees the lock and records failure" [ $rc = 0 ] && ! [ -e "$SIDEKICK_HOME/state/lock/w1" ] && [ "$(field "$(last)" status)" = failed ]
+t "worker running.json empty after release" [ "$(jq -c .jobs "$FAKE_ROOT/w1/.sidekick/running.json")" = '[]' ]
+"$SK" release "$c1" 2>/dev/null; rc=$?
+t "release of an unknown id exits 2" [ $rc = 2 ]
+"$SK" release "../lock/w2" 2>/dev/null; rc=$?
+t "release rejects a path as id" [ $rc = 2 ]
+kill $P2; wait $P2 2>/dev/null
+out=$("$SK" run --on w2 pwd)
+t "AC8 lock of a dead pid is gone on the next run" [ "${out#"$FAKE_ROOT/w2/"}" != "$out" ]
+"$SK" status --json >/dev/null   # sweeps the dead claim's running file
+t "dead claim recorded as interrupted" grep -q "\"id\":\"$c2\",\"event\":\"end\".*interrupted" "$J"
+c3=$("$SK" claim host --label "on host" --pid $P1)
+t "claim host takes no lock" [ -z "$(ls -A "$SIDEKICK_HOME/state/lock")" -a "$(field "$(starts)" machine)" = host ]
+"$SK" release "$c3"
+kill $P1; wait $P1 2>/dev/null
+
+"$SK" run --on w1 --label "live" sh -c 'sleep 3' &
+for _ in $(seq 1 50); do [ "$(jq -r '.jobs[0].label' "$FAKE_ROOT/w1/.sidekick/running.json" 2>/dev/null)" = live ] && break; sleep 0.1; done
+t "R23 running.json on the worker during run" [ "$(jq -r '.jobs[0].label' "$FAKE_ROOT/w1/.sidekick/running.json")" = live ]
+mkdir -p "$T/wk"
+echo "{\"version\":1,\"role\":\"worker\",\"dataRoot\":\"$D\"}" > "$T/wk/config.json"
+t "worker status --json shows the label" [ "$(HOME="$FAKE_ROOT/w1" SIDEKICK_HOME="$T/wk" "$SK" status --json | jq -r '.jobs[0].label')" = live ]
+wait
+t "R23 running.json empty after the run" [ "$(jq -c .jobs "$FAKE_ROOT/w1/.sidekick/running.json")" = '[]' ]
+
 # MCP over stdio.
 mcp() { printf '%s\n' "$@" | (cd /tmp && "$SK" mcp); }
 req() { local p=${3:-}; printf '{"jsonrpc":"2.0","id":%s,"method":"%s","params":%s}' "$1" "$2" "${p:-"{}"}"; }

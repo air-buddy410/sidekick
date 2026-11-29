@@ -2,7 +2,7 @@
 # sidekick: run heavy jobs on a worker Mac, fall back to the host Mac. Contract: docs/BSD.md.
 # Plain bash 3.2 + macOS built-ins (ssh, rsync, plutil, caffeinate; jq for doctor/mcp). No dependencies.
 set -u
-VERSION=0.1.2
+VERSION=0.2.0-dev
 SK_HOME=${SIDEKICK_HOME:-"$HOME/Library/Application Support/Sidekick"}
 CONF=${SIDEKICK_CONFIG:-"$SK_HOME/config.json"}   # SIDEKICK_CONFIG: the app tests an unsaved draft with doctor
 ST="$SK_HOME/state"
@@ -14,7 +14,9 @@ INVENTORY='export PATH=/opt/homebrew/bin:$HOME/.local/bin:$PATH; echo "#brew"; b
 usage() {
   cat >&2 <<'EOF'
 sidekick — run heavy jobs on a worker Mac, fall back to the host.
-  sidekick run [--on <worker>] [--tag <tag>] <command...>   run from a folder inside dataRoot
+  sidekick run [--on <worker>] [--tag <tag>] [--label <t>] <command...>   run from a folder inside dataRoot
+  sidekick claim <worker|host> --label <t> [--cmd <t>] [--quiet] [--pid <n>]   job run elsewhere; prints its id
+  sidekick release <id> [--exit <n>]                         end a claimed job, free the worker
   sidekick switch <worker> on|off                            worker leaves / comes back
   sidekick check [<worker>]                                  one line per worker
   sidekick status [--json]                                   full status as JSON
@@ -45,6 +47,9 @@ jsn() { if [ -n "${1:-}" ]; then js "$1"; else printf null; fi; }
 num() { case ${1:-} in '' | *[!0-9.]*) printf null ;; *) printf %s "$1" ;; esac; }
 kv() { printf '%s\n' "$2" | sed -n "s/^$1=//p" | head -1; }
 rec() { printf '%s\n' "$1" >> "$ST/jobs.jsonl"; }
+# R20: control characters dropped, at most 80 characters.
+# shortcut: cuts characters only under a UTF-8 locale; in the C locale a multibyte label may be cut mid-character.
+clean_label() { local s; s=$(printf '%s' "$1" | tr -d '\000-\037\177'); printf '%s' "${s:0:80}"; }
 
 load_conf() {
   [ -f "$CONF" ] || die 2 "no config at $CONF (see config.example.json)"
@@ -118,14 +123,32 @@ wstate() {
 
 # Lock = symlink whose target is the owner pid; ln -s is atomic.
 # shortcut: two runs clearing the same stale lock at once can both win; needs a crashed run first. Add flock if seen.
+# $2 = owner pid (claim: the caller), default this process.
 lock() {
-  ln -s "$$" "$ST/lock/$1" 2>/dev/null && return 0
+  ln -s "${2:-$$}" "$ST/lock/$1" 2>/dev/null && return 0
   locked "$1" && return 1
   rm -f "$ST/lock/$1"
-  ln -s "$$" "$ST/lock/$1" 2>/dev/null
+  ln -s "${2:-$$}" "$ST/lock/$1" 2>/dev/null
 }
 locked() { local p; p=$(readlink "$ST/lock/$1" 2>/dev/null) && kill -0 "$p" 2>/dev/null; }
-unlock() { [ "$(readlink "$ST/lock/$1" 2>/dev/null)" = "$$" ] && rm -f "$ST/lock/$1"; }
+unlock() { [ "$(readlink "$ST/lock/$1" 2>/dev/null)" = "${2:-$$}" ] && rm -f "$ST/lock/$1"; }
+
+# R23: the jobs this host has on worker $1, as the worker's ~/.sidekick/running.json (BSD §6.2).
+wrunning() {
+  local f sep=""
+  printf '{"ts":%s,"jobs":[' "$(js "$(now)")"
+  for f in "$ST/running"/*; do
+    [ -f "$f" ] && [ "$(plutil -extract machine raw -o - "$f" 2>/dev/null)" = "$1" ] || continue
+    kill -0 "$(plutil -extract pid raw -o - "$f")" 2>/dev/null || continue
+    printf '%s{"id":%s,"label":%s,"cmd":%s,"since":%s}' "$sep" "$(js "$(basename "$f")")" \
+      "$(jsn "$(plutil -extract label raw -o - "$f" 2>/dev/null)")" "$(js "$(plutil -extract cmd raw -o - "$f")")" "$(js "$(plutil -extract startedAt raw -o - "$f")")"
+    sep=,
+  done
+  printf ']}'
+}
+# Remote shell snippet that replaces the worker's running.json atomically; never fails the command it is part of.
+wput() { printf '(mkdir -p ~/.sidekick && printf %%s %q > ~/.sidekick/running.json.tmp && mv -f ~/.sidekick/running.json.tmp ~/.sidekick/running.json) 2>/dev/null;' "$(wrunning "$1")"; }
+wpush() { ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(wput "$1")" 2>/dev/null; }
 
 # Sets PICK (worker index, -1 = host) and WHY (jobs.jsonl "pick"). Order: --on, --tag, idle with lowest load.
 pick() {
@@ -179,16 +202,17 @@ prune() {
 
 finish() {
   rm -f "$ST/running/$JOB_ID"
-  [ "$MACHINE" != host ] && unlock "$MACHINE"
+  [ "$MACHINE" != host ] && unlock "$MACHINE" && wpush "$MACHINE"
   [ "$JOB_DONE" = 1 ] && return
   rec "{\"id\":$(js "$JOB_ID"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"exit\":null,\"durationMs\":$((($(date +%s) - T0) * 1000)),\"status\":\"interrupted\"}"
 }
 
 cmd_run() {
-  ON="" TAG=""
+  ON="" TAG="" LABEL=${SIDEKICK_LABEL:-}
   while [ $# -gt 0 ]; do
     case $1 in
       --on) [ $# -ge 2 ] || usage; ON=$2; shift 2 ;;
+      --label) [ $# -ge 2 ] || usage; LABEL=$2; shift 2 ;;
       --tag) [ $# -ge 2 ] || usage; TAG=$2; shift 2 ;;
       --) shift; break ;;
       -h | --help) usage ;;
@@ -197,6 +221,7 @@ cmd_run() {
     esac
   done
   [ $# -gt 0 ] || usage
+  LABEL=$(clean_label "$LABEL")
   local src root inside=0 fallback=false rp="" b keep="" x rc st log sshe start
   src=$(pwd -P)
   JOB_ID=$(uuidgen | tr 'A-Z' 'a-z') T0=$(date +%s) JOB_DONE=0 MACHINE=host
@@ -226,7 +251,7 @@ cmd_run() {
 
   prune
   log="$ST/logs/$JOB_ID.log"
-  start="{\"id\":$(js "$JOB_ID"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "$*"),\"dir\":$(js "$src"),\"machine\":$(js "$MACHINE"),\"fallback\":$fallback,\"pick\":$(js "$WHY")"
+  start="{\"id\":$(js "$JOB_ID"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "$*"),\"dir\":$(js "$src"),\"machine\":$(js "$MACHINE"),\"fallback\":$fallback,\"pick\":$(js "$WHY"),\"label\":$(jsn "$LABEL"),\"kind\":\"run\",\"quiet\":false"
   rec "$start}"
   printf '%s,"startedAt":%s,"pid":%s}' "$start" "$(js "$(now)")" $$ > "$ST/running/$JOB_ID"   # BSD §2: the app needs startedAt
   trap finish EXIT
@@ -237,7 +262,7 @@ cmd_run() {
     rc=$?
     st=ok; [ $rc = 0 ] || st=failed
   else
-    ssh -n "${SSHO[@]}" $W_OPT "$W_HOST" "cd ~/$rp && $REMOTE_ENV caffeinate -i $(printf '%q ' "$@")" \
+    ssh -n "${SSHO[@]}" $W_OPT "$W_HOST" "$(wput "$MACHINE") cd ~/$rp && $REMOTE_ENV caffeinate -i $(printf '%q ' "$@")" \
       > >(tee -a "$log") 2> >(tee -a "$log" >&2)
     rc=$?
     # shortcut: ssh reports a dropped connection as 255, so a command that itself exits 255 is logged as interrupted.
@@ -254,6 +279,59 @@ cmd_run() {
   rec "{\"id\":$(js "$JOB_ID"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"exit\":$rc,\"durationMs\":$((($(date +%s) - T0) * 1000)),\"status\":\"$st\"}"
   JOB_DONE=1
   exit $rc
+}
+
+cmd_claim() {
+  local m=${1:-} label="" c="" quiet=false pid=$PPID i id start
+  [ $# -gt 0 ] && shift
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --label) [ $# -ge 2 ] || usage; label=$2; shift 2 ;;
+      --cmd) [ $# -ge 2 ] || usage; c=$2; shift 2 ;;
+      --pid) [ $# -ge 2 ] || usage; pid=$2; shift 2 ;;
+      --quiet) quiet=true; shift ;;
+      *) die 2 "claim: unknown option $1" ;;
+    esac
+  done
+  label=$(clean_label "$label")
+  [ -n "$m" ] && [ -n "$label" ] || die 2 "claim needs <worker|host> and --label"
+  case $pid in '' | *[!0-9]*) die 2 "claim: --pid must be a number" ;; esac
+  # The lock lives as long as this pid; a dead pid frees the worker on the next run or claim.
+  kill -0 "$pid" 2>/dev/null || die 2 "claim: pid $pid is not running"
+  if [ "$m" != host ]; then
+    i=$(widx "$m") || die 2 "unknown worker: $m"
+    lock "$m" "$pid" || die 1 "$m is busy"
+    wstate "$i" || { unlock "$m" "$pid"; die 1 "$m is $W_STATE"; }
+  fi
+  id=$(uuidgen | tr 'A-Z' 'a-z')
+  start="{\"id\":$(js "$id"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "${c:-$label}"),\"dir\":$(js "$(pwd -P)"),\"machine\":$(js "$m"),\"fallback\":false,\"pick\":\"claim\",\"label\":$(js "$label"),\"kind\":\"external\",\"quiet\":$quiet"
+  rec "$start}"
+  printf '%s,"startedAt":%s,"pid":%s}' "$start" "$(js "$(now)")" "$pid" > "$ST/running/$id"
+  [ "$m" = host ] || wpush "$m"
+  echo "$id"
+}
+
+cmd_release() {
+  local id=${1:-} rc=0 f m p st i
+  [ $# -gt 0 ] && shift
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --exit) [ $# -ge 2 ] || usage; rc=$2; shift 2 ;;
+      *) die 2 "release: unknown option $1" ;;
+    esac
+  done
+  case $rc in '' | *[!0-9]*) die 2 "release: --exit must be a number" ;; esac
+  f="$ST/running/$id"
+  case $id in '' | *[!a-z0-9-]*) f=/nonexistent ;; esac
+  [ -f "$f" ] && [ "$(plutil -extract kind raw -o - "$f" 2>/dev/null)" = external ] || die 2 "release: unknown id: $id"
+  m=$(plutil -extract machine raw -o - "$f") p=$(plutil -extract pid raw -o - "$f")
+  st=ok; [ "$rc" = 0 ] || st=failed
+  rec "{\"id\":$(js "$id"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"exit\":$rc,\"durationMs\":$((($(date +%s) - $(stat -f %m "$f")) * 1000)),\"status\":\"$st\"}"
+  rm -f "$f"
+  [ "$m" = host ] && return 0
+  unlock "$m" "$p"
+  i=$(widx "$m") && wstate "$i" && wpush "$m"
+  return 0
 }
 
 cmd_switch() {
@@ -335,7 +413,11 @@ wjson() {
 cmd_status() {
   local i tmp
   if [ "$ROLE" != host ]; then
-    printf '{"ts":%s,"role":"%s",%s,"jobs":[' "$(js "$(now)")" "$ROLE" "$(metrics_json "$(bash -c "$(metrics_cmd)" 2>/dev/null)")"
+    printf '{"ts":%s,"role":"%s",%s,"jobs":' "$(js "$(now)")" "$ROLE" "$(metrics_json "$(bash -c "$(metrics_cmd)" 2>/dev/null)")"
+    # BSD §6.7: the host's list carries id and label; without it (host older than v1.0) fall back to ps.
+    # shortcut: a host that dies mid-job leaves running.json stale until its next job on this worker.
+    if jq -ce '.jobs | arrays' "$HOME/.sidekick/running.json" 2>/dev/null; then printf '}\n'; return; fi
+    printf '['
     ps -Ao etime=,args= | awk '$2 ~ /caffeinate$/ && $3 == "-i"' | while read -r t _ _ c; do
       printf '%s{"cmd":%s,"elapsed":%s}' "${sep:-}" "$(js "$c")" "$(js "$t")"; sep=,
     done
@@ -577,13 +659,15 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | switch | check | status | tools | find-cable | remount) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | find-cable | remount) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
 [ "$CMD" = status ] || [ "$CMD" = run ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"
 case $CMD in
   run) cmd_run "$@" ;;
+  claim) cmd_claim "$@" ;;
+  release) cmd_release "$@" ;;
   switch) cmd_switch "$@" ;;
   check) cmd_check "$@" ;;
   status) cmd_status ;;
