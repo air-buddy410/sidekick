@@ -431,6 +431,22 @@ rm -rf "$B/.9router"; HOME="$B" "$SK" usage --json >/dev/null 2>&1; rc=$?
 rm -f "$bj"; HOME="$B" "$SK" watch --once >/dev/null 2>&1
 t "AC17 no 9router: usage exits 1, board.json usage null" eval '[ $rc = 1 ] && jq -e ".usage == null" "$bj" >/dev/null'
 
+# T16 web (R35, U8, AC16 local part): state/web/ on 127.0.0.1 only; the page itself is checked in a browser.
+jq '.web.port = 80' "$SIDEKICK_HOME/config.json" > "$T/cw.json"
+SIDEKICK_CONFIG="$T/cw.json" "$SK" check >/dev/null 2>&1; rc=$?
+t "web.port below 1024 is a config error (exit 2)" [ $rc = 2 ]
+WP=$((20000 + RANDOM % 20000)); jq --argjson p $WP '.web.port = $p | .pollSeconds = 10' "$SIDEKICK_HOME/config.json" > "$T/cw.json"
+(HOME="$B" SIDEKICK_CONFIG="$T/cw.json" exec "$SK" watch >/dev/null 2>&1) & wpid=$!
+for _ in $(seq 40); do /usr/bin/curl -s -o /dev/null "http://127.0.0.1:$WP/" && break; sleep 0.25; done
+code() { /usr/bin/curl -s -o /dev/null -m 3 -w '%{http_code}' --path-as-is "http://$1:$WP/$2"; }
+t "U8 web: index.html and board.json answer 200 on 127.0.0.1" eval '[ "$(code 127.0.0.1 "")" = 200 -a "$(code 127.0.0.1 board.json)" = 200 ]'
+t "U8 web: board.json is the same board watch wrote" cmp -s "$bj" "$SIDEKICK_HOME/state/web/board.json"
+t "U8 web: ../ outside state/web is refused" eval '[ "$(code 127.0.0.1 ../board.json)" != 200 -a "$(code 127.0.0.1 ../../config.json)" != 200 ]'
+lan=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null)
+t "U8 web: not reachable on the LAN address" eval '[ -z "$lan" ] || [ "$(code "$lan" "")" = 000 ]'
+kill $wpid; wait $wpid 2>/dev/null; sleep 0.5
+t "web server stops with watch" eval '[ "$(code 127.0.0.1 "")" = 000 ]'
+
 t "every jobs.jsonl line is valid JSON" sh -c "while IFS= read -r l; do printf '%s' \"\$l\" | plutil -extract id raw -o - - >/dev/null || exit 1; done < '$J'"
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"

@@ -18,7 +18,7 @@ cp Resources/Info.plist "$C/"
 # macOS 14-15 read CFBundleIconFile: actool's fallback .icns stops at 256 px, so ship the hand-drawn one over it
 cp Resources/AppIcon.icns "$C/Resources/"
 # the app runs its own copy of the CLI: a CLI on an external drive would need the removable-volume permission first
-cp ../cli/sidekick "$C/Resources/sidekick"
+cp ../cli/sidekick "$C/Resources/sidekick"; cp -R ../cli/web "$C/Resources/web"   # watch serves web/index.html next to the CLI
 codesign --force --sign - --options runtime "$APP"
 "$C/MacOS/Sidekick" --selftest
 echo "ok $APP"

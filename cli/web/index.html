@@ -1,0 +1,467 @@
+<!doctype html>
+<!-- Sidekick web board (S9, option B). `sidekick watch` serves this file and board.json from state/web/. Read only. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'">
+<link rel="icon" href="data:,">
+<title>Sidekick</title>
+<style>
+:root{color-scheme:light dark;
+  --canvas:#F3F0E8;--surface:#FBF9F4;--raised:#EAE6DC;--line:#DED9CD;--text:#1A1D23;--text2:#5C6270;
+  --accent:#2B6B66;--warn:#A34A00;--fail:#C2261B;
+  --sans:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;--mono:ui-monospace,'SF Mono',Menlo,monospace;--pad:16px}
+@media (prefers-color-scheme:dark){:root{
+  --canvas:#15171C;--surface:#1D2026;--raised:#2A2E36;--line:#2A2E36;--text:#ECE8DF;--text2:#9BA1AC;
+  --accent:#79B7B2;--warn:#F0A04B;--fail:#FF7A6B}}
+@media (min-width:640px){:root{--pad:24px}}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--canvas);color:var(--text);font:15px/1.45 var(--sans);font-variant-numeric:tabular-nums}
+h1,h2,h3,p,ul,dl,dd,dt{margin:0;padding:0;font-size:inherit;font-weight:inherit}
+ul{list-style:none}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.wrap{max-width:1280px;margin:0 auto;padding:0 var(--pad) 32px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.meta{font-size:13px;color:var(--text2)}
+.mono{font-family:var(--mono)}
+
+/* header */
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:16px 0 12px}
+.top h1{font-size:20px;font-weight:600}
+.banner{display:flex;gap:8px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:8px}
+.banner svg{flex:none;margin-top:2px}
+
+/* symbols */
+.sym{flex:none;display:block}
+.c-decide,.c-warn{color:var(--warn)}.c-working{color:var(--accent)}.c-done{color:var(--text2)}.c-stuck{color:var(--fail)}
+
+/* sections */
+section{margin-top:24px}
+.sh{font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.sh .meta{font-weight:400}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px}
+
+/* machines */
+.machines{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));column-gap:24px;padding:0 12px}
+/* row rules for any column count: the last row's bottom rule is clipped by overflow */
+.machines{overflow:hidden}
+.m{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line);margin-bottom:-1px}
+.m .t{min-width:0}
+.m .name{font-weight:600;line-height:1.25}
+.m .st{font-size:13px;color:var(--text2);line-height:1.3}
+.m .st.down{color:var(--fail)}
+.m.off .name{color:var(--text2)}
+.dev{flex:none;display:block;color:var(--text);--led:var(--accent);--scr:var(--accent);--scro:.3}
+.dev.dim{color:var(--text2);--led:var(--text2);--scro:0}
+.dev.down{--led:var(--text2);--scro:0}
+.lk-up{stroke:var(--accent);fill:var(--accent)}.lk-off{stroke:var(--text2);fill:var(--text2)}.lk-down{stroke:var(--fail);fill:var(--fail)}
+
+/* tab segments */
+.sticky{position:sticky;top:0;z-index:2;background:var(--canvas);margin:16px calc(-1*var(--pad)) 0;padding:8px var(--pad);border-bottom:1px solid var(--line)}
+.tab .n{display:flex;align-items:center;gap:6px;font-size:17px;font-weight:600;line-height:1.2}
+.tab .l{font-size:12px;color:var(--text2);line-height:1.3;white-space:nowrap}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:var(--raised);border-radius:10px;padding:3px}
+.tab{font:inherit;color:var(--text);background:transparent;border:1px solid transparent;border-radius:8px;min-height:56px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;outline-offset:-2px}
+.tab[aria-selected="true"]{background:var(--surface);border-color:var(--line)}
+.tab[aria-selected="true"] .l{color:var(--text);font-weight:600}
+/* dark: surface is darker than raised, so swap them to keep the selected segment lifted */
+@media (prefers-color-scheme:dark){.tabs{background:var(--surface);border:1px solid var(--line)}.tab[aria-selected="true"]{background:var(--raised)}}
+
+/* columns */
+.cols{display:grid;gap:24px;margin-top:8px}
+@media (min-width:960px){.cols .list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.col{margin-top:16px;min-width:0}
+.col[hidden]{display:none}
+.col>.sh{padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.col .sh .t{min-width:0}
+.list{display:grid;gap:8px}
+.grp+.grp{margin-top:16px}
+.gh{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text2);margin-bottom:8px}
+.gh .meta{font-weight:400}
+.empty{font-size:13px;color:var(--text2)}
+.srcfail{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--warn);margin-bottom:12px}
+.srcfail svg{margin-top:1px}
+
+/* cards: never a link or button */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:4px;min-width:0}
+.r1{display:flex;align-items:baseline;gap:8px;min-width:0}
+.r1 .a{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.r1 .h{font-size:13px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 0}
+.r2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.r2.mono{font-size:14px}
+.r3{display:flex;align-items:center;flex-wrap:wrap;column-gap:6px;font-size:13px;color:var(--text2)}
+.r3 .w{color:var(--warn);font-weight:500}.r3 .f{color:var(--fail);font-weight:500}
+
+/* show more */
+details.more{margin-top:8px}
+details.more summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;list-style:none;color:var(--accent);font-weight:500}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary svg{transition:transform .2s;margin-left:-5px}
+details.more[open] summary svg{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){details.more summary svg{transition:none}}
+details.more .list{margin-top:4px}
+
+/* usage */
+.utotal{margin-bottom:8px}
+.ucards{display:grid;gap:8px}
+.ucard{padding:12px}
+.ucard .mh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ucard .mh .mono{font-size:15px}
+.cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.cell{display:flex;flex-direction:column-reverse}
+.cell dd{font-weight:600}
+.cell dt{font-size:12px;color:var(--text2)}
+.utable{width:100%;border-collapse:collapse}
+.uwrap{display:none}
+.utable th,.utable td{padding:10px 12px;text-align:right;border-top:1px solid var(--line)}
+.utable thead th{border-top:0;font-size:13px;font-weight:500;color:var(--text2)}
+.utable th:nth-child(-n+2),.utable td:nth-child(-n+2){text-align:left}
+.utable tfoot td{font-weight:600}
+.utable .p{color:var(--text2);font-size:13px}
+@media (min-width:640px){.ucards{display:none}.uwrap{display:block;padding:0 4px}}
+
+.src{margin-top:24px}
+footer{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- state symbols 16, stroke 1.5 -->
+    <symbol id="s-decide" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="8" cy="8" r="6.25"/><path d="M6.1 6.3a1.95 1.95 0 1 1 2.7 1.8c-.5.2-.8.6-.8 1.1v.4"/><circle cx="8" cy="11.6" r=".9" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="s-working" viewBox="0 0 16 16" fill="currentColor">
+      <circle cx="14" cy="8" r="1.1"/><circle cx="12.24" cy="12.24" r="1.1"/><circle cx="8" cy="14" r="1.1"/><circle cx="3.76" cy="12.24" r="1.1"/>
+      <circle cx="2" cy="8" r="1.1"/><circle cx="3.76" cy="3.76" r="1.1"/><circle cx="8" cy="2" r="1.1"/><circle cx="12.24" cy="3.76" r="1.1"/>
+    </symbol>
+    <symbol id="s-done" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="8" cy="8" r="6.25"/><path d="M5.2 8.3l1.9 1.9 3.8-4"/>
+    </symbol>
+    <symbol id="s-stuck" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 2.1 14.4 13.4H1.6Z"/><path d="M8 6.3v3.3"/><circle cx="8" cy="11.6" r=".9" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="s-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 3.5 10.5 8 6 12.5"/>
+    </symbol>
+    <!-- device drawings (v3): raised fill, text ink, accent LED/screen when on -->
+    <symbol id="d-mini" viewBox="0 0 36 24" overflow="visible">
+      <rect x="2" y="8" width="32" height="12.8" rx="2.6" style="fill:var(--raised);stroke:currentColor;stroke-width:1.5" vector-effect="non-scaling-stroke"/>
+      <circle cx="7.5" cy="14.4" r="1.5" style="fill:var(--led)"/>
+    </symbol>
+    <symbol id="d-laptop" viewBox="0 0 36 24" overflow="visible">
+      <rect x="5" y="2.5" width="26" height="16" rx="1.8" style="fill:var(--raised);stroke:currentColor;stroke-width:1.5" vector-effect="non-scaling-stroke"/>
+      <rect x="8.5" y="6" width="19" height="9" rx=".8" style="fill:var(--scr);fill-opacity:var(--scro)"/>
+      <rect x="1" y="18.5" width="34" height="3" rx="1.5" style="fill:currentColor"/>
+    </symbol>
+    <symbol id="d-studio" viewBox="0 0 36 24" overflow="visible">
+      <rect x="7" y="7" width="22" height="14" rx="2.2" style="fill:var(--raised);stroke:currentColor;stroke-width:1.5" vector-effect="non-scaling-stroke"/>
+      <circle cx="11.5" cy="17" r="1" style="fill:var(--text2)"/><circle cx="15" cy="17" r="1" style="fill:var(--text2)"/>
+      <circle cx="25" cy="17" r="1" style="fill:var(--led)"/>
+    </symbol>
+  </defs>
+</svg>
+<div class="wrap" id="app"></div>
+<div class="vh" aria-live="polite" id="live"></div>
+
+<script>
+'use strict';
+const T = {
+  en: {
+    updated: 'Updated', data: 'Data',
+    stale: (t, ago) => `Data from ${t}, ${ago} ago. The background report on the host may have stopped.`,
+    machines: 'Machines', host: 'Host', nWorking: n => `${n} working`, idle: 'idle', off: 'Switched off', down: 'Unreachable',
+    col: {decide: 'Needs your decision', working: 'Working', done: 'Done today', stuck: 'Stuck or missed'},
+    jump: {decide: 'Decide', working: 'Working', done: 'Done', stuck: 'Stuck'},
+    empty: {decide: 'Nothing is waiting for you.', working: 'No agent or job is working.', done: 'Nothing finished today yet.', stuck: 'Nothing is stuck.'},
+    waiting: d => `waiting ${d}`, since: t => `since ${t}`, doneAt: t => `done ${t}`,
+    failed: c => `Failed · exit ${c}`, blocked: t => `Blocked since ${t}`, silent: t => `No news since ${t}`,
+    more: n => `Show ${n} more from today`,
+    srcFail: (s, t) => t ? `${s} not readable since ${t}` : `${s} not readable`, srcTitle: {'hermes-chat': 'Hermes chat'},
+    usage: '9router usage today', usageSince: t => `since ${t}`,
+    total: (r, i) => `${r} requests · ${i} input`,
+    cells: ['Requests', 'Input', 'Cache', 'Output'], model: 'Model', provider: 'Provider', totalRow: 'Total',
+    srcRead: n => `${n} sources read`, srcNote: 'omp, Codex and Antigravity outside Orca can only report working or done.',
+    foot: 'Read only. Act in each harness.',
+    live: n => n === 1 ? '1 new card needs your decision' : `${n} new cards need your decision`,
+    tabsLabel: 'Board columns', loading: 'Loading the board…',
+    error: 'The board could not be read. Check that sidekick watch runs on the host.', usageNa: 'Not available right now.',
+    h: 'h', min: 'min', K: 'K', M: 'M', loc: 'en-US',
+    paths: {cable: 'Thunderbolt', lan: 'LAN', wifi: 'Wi-Fi', vpn: 'VPN'},
+  },
+  id: {
+    updated: 'Diperbarui', data: 'Data',
+    stale: (t, ago) => `Data dari ${t}, ${ago} lalu. Laporan latar di host mungkin berhenti.`,
+    machines: 'Mesin', host: 'Host', nWorking: n => `${n} kerja`, idle: 'menganggur', off: 'Dimatikan', down: 'Tak terjangkau',
+    col: {decide: 'Perlu keputusanmu', working: 'Sedang kerja', done: 'Selesai hari ini', stuck: 'Macet atau terlewat'},
+    jump: {decide: 'Keputusan', working: 'Kerja', done: 'Selesai', stuck: 'Macet'},
+    empty: {decide: 'Tidak ada yang menunggumu.', working: 'Tidak ada agen atau job yang sedang kerja.', done: 'Belum ada yang selesai hari ini.', stuck: 'Tidak ada yang macet.'},
+    waiting: d => `menunggu ${d}`, since: t => `sejak ${t}`, doneAt: t => `selesai ${t}`,
+    failed: c => `Gagal · kode ${c}`, blocked: t => `Diblokir sejak ${t}`, silent: t => `Tanpa kabar sejak ${t}`,
+    more: n => `Tampilkan ${n} lainnya hari ini`,
+    srcFail: (s, t) => t ? `${s} tidak terbaca sejak ${t}` : `${s} tidak terbaca`, srcTitle: {'hermes-chat': 'Chat Hermes'},
+    usage: 'Pemakaian 9router hari ini', usageSince: t => `sejak ${t}`,
+    total: (r, i) => `${r} request · ${i} input`,
+    cells: ['Request', 'Input', 'Cache', 'Output'], model: 'Model', provider: 'Provider', totalRow: 'Total',
+    srcRead: n => `${n} sumber terbaca`, srcNote: 'omp, Codex, dan Antigravity di luar Orca hanya bisa melapor sedang kerja atau selesai.',
+    foot: 'Hanya membaca. Kerjakan di harness masing-masing.',
+    live: n => `${n} kartu baru perlu keputusanmu`,
+    tabsLabel: 'Kolom papan', loading: 'Memuat papan…',
+    error: 'Papan tidak terbaca. Pastikan sidekick watch jalan di host.', usageNa: 'Sedang tidak tersedia.',
+    h: 'j', min: 'mnt', K: ' rb', M: ' jt', loc: 'id-ID',
+    paths: {cable: 'Thunderbolt', lan: 'LAN', wifi: 'Wi-Fi', vpn: 'VPN'},
+  },
+};
+const LANG = (navigator.language || 'en').toLowerCase().startsWith('id') ? 'id' : 'en';
+const S = T[LANG];
+const COLS = ['decide', 'working', 'done', 'stuck'];
+const NS = 'http://www.w3.org/2000/svg';
+document.documentElement.lang = LANG;
+
+let data = null, failed = false, prevDecide = null, moreOpen = false;
+let tab = 'decide'; // DBD §8: every page load opens Decide; a data refresh keeps the chosen tab
+
+// Every data string goes in through append()/textContent, never innerHTML (AC15).
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null && v !== false) el.setAttribute(k, v === true ? '' : v);
+  el.append(...kids.flat(9).filter(k => k != null && k !== false).map(k => typeof k === 'number' ? String(k) : k));
+  return el;
+}
+function sv(tag, attrs, ...kids) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+  el.append(...kids);
+  return el;
+}
+const sym = (id, cls, w = 16, hh = 16) => sv('svg', {width: w, height: hh, class: 'sym ' + (cls || ''), 'aria-hidden': 'true', focusable: 'false'}, sv('use', {href: '#' + id, width: w, height: hh}));
+const state = k => sym('s-' + k, 'c-' + k);
+
+const pad = n => String(n).padStart(2, '0');
+const toDate = iso => { const d = new Date(iso); return isNaN(d) ? null : d; };
+const hm = iso => { const d = toDate(iso); return d ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : ''; };
+function dur(ms) {
+  const m = Math.max(0, Math.floor(ms / 60000)), hh = Math.floor(m / 60), mm = m % 60;
+  return hh ? (mm ? `${hh} ${S.h} ${mm} ${S.min}` : `${hh} ${S.h}`) : `${mm} ${S.min}`;
+}
+// shortcut: 3 significant digits, so 999.5K reads "1000K"; roll over to M if that ever shows.
+function num(n) {
+  const f = v => new Intl.NumberFormat(S.loc, {maximumSignificantDigits: 3}).format(v);
+  n = Number(n) || 0;
+  return n >= 1e6 ? f(n / 1e6) + S.M : n >= 1e3 ? f(n / 1e3) + S.K : String(n);
+}
+const int = n => new Intl.NumberFormat(S.loc).format(Number(n) || 0);
+const now = () => new Date();
+const str = v => v == null ? '' : String(v);
+
+function workers() { return Array.isArray(data.workers) ? data.workers : []; }
+function kindOf(name) {
+  if (name === 'host') return (data.host && data.host.kind) || 'mini';
+  const w = workers().find(x => x.name === name);
+  const k = (w && w.kind) || '';
+  if (['mini', 'laptop', 'studio'].includes(k)) return k;
+  const n = str(name).toLowerCase(); // no kind: guess from the name
+  return n.includes('studio') ? 'studio' : n.includes('book') ? 'laptop' : 'mini';
+}
+function mTitle(name) {
+  if (name === 'host') return str(data.host && data.host.title) || 'Host';
+  const w = workers().find(x => x.name === name);
+  return str((w && w.title) || name);
+}
+function dev(kind, w, hh, cls) {
+  return sv('svg', {width: w, height: hh, viewBox: '0 0 36 24', class: 'dev ' + (cls || ''), 'aria-hidden': 'true', focusable: 'false'},
+    sv('use', {href: '#d-' + kind, width: 36, height: 24}));
+}
+// Short link line: style = path, colour = state, gap in the middle = not connected.
+const DASH = {cable: null, lan: '8 3', wifi: '0.01 4', vpn: '8 3 2 3'};
+const EDGE = {mini: [1.25, 14.4], laptop: [1, 20], studio: [6.25, 14]}; // left outer edge of the drawing, plug height
+function machineArt(kind, path, st) {
+  const s = sv('svg', {width: 88, height: 32, viewBox: '0 0 88 32', 'aria-hidden': 'true', focusable: 'false', class: 'sym'});
+  if (path) {
+    const [ex, ey] = EDGE[kind], x2 = 48 + ex - 6, y = 4 + ey, x1 = 5;
+    const g = sv('g', {class: 'lk-' + st, 'stroke-width': 2, 'stroke-linecap': path === 'wifi' ? 'round' : 'butt'});
+    const seg = (a, b) => { const l = sv('line', {x1: a, y1: y, x2: b, y2: y, fill: 'none'}); if (DASH[path]) l.setAttribute('stroke-dasharray', DASH[path]); g.append(l); };
+    // S9: switched off = solid text2 line + dim device; unreachable = fail + gap in the middle
+    if (st !== 'down') seg(x1, x2); else { const m = (x1 + x2) / 2; seg(x1, m - 4); seg(m + 4, x2); }
+    g.append(sv('rect', {x: 1.5, y: y - 3, width: 3.5, height: 6, rx: 1, stroke: 'none'}), sv('rect', {x: x2, y: y - 3, width: 3.5, height: 6, rx: 1, stroke: 'none'}));
+    s.append(g);
+  }
+  const cls = st === 'off' ? 'dim' : st === 'down' ? 'down' : '';
+  s.append(sv('g', {class: 'dev ' + cls}, sv('use', {href: '#d-' + kind, x: 48, y: 4, width: 36, height: 24})));
+  return s;
+}
+
+function cardsBy(st) {
+  const cs = (Array.isArray(data.cards) ? data.cards : []).filter(c => c && c.state === st);
+  const t = c => (toDate(c.since) || 0) - 0;
+  return cs.sort((a, b) => st === 'decide' ? t(a) - t(b) : t(b) - t(a)); // decide: oldest first (U9)
+}
+function when(c) {
+  const ts = toDate(data.ts) || now(), t = hm(c.since);
+  switch (c.state) {
+    case 'decide': return h('span', {class: 'w'}, S.waiting(dur(ts - (toDate(c.since) || ts))));
+    case 'working': return h('span', {}, S.since(t));
+    case 'done': return h('span', {}, S.doneAt(t));
+    default: {
+      const r = c.reason === 'failed' ? S.failed(str(c.exit ?? '?')) : c.reason === 'blocked' ? S.blocked(t) : S.silent(t);
+      return h('span', {class: 'f'}, r);
+    }
+  }
+}
+function card(c, showMachine) {
+  const sk = c.harness === 'Sidekick';
+  return h('li', {class: 'card'},
+    h('p', {class: 'r1'}, h('span', {class: 'a'}, str(c.agent)), h('span', {class: 'h'}, str(c.harness))),
+    h('p', {class: sk ? 'r2 mono' : 'r2'}, str(c.title)),
+    h('p', {class: 'r3'}, showMachine ? [dev(kindOf(c.machine), 18, 12), h('span', {}, mTitle(c.machine)), h('span', {'aria-hidden': 'true'}, '·')] : null, when(c)));
+}
+
+function colBody(k, cs) {
+  const out = [];
+  if (k === 'stuck') for (const s of (data.sources || []).filter(s => s && s.ok === false)) {
+    const c = (data.cards || []).find(c => c && c.source === s.name);
+    out.push(h('p', {class: 'srcfail'}, sym('s-stuck', 'c-warn'), h('span', {}, S.srcFail(str(S.srcTitle[s.name] || (c ? c.harness : s.name)), hm(s.since)))));
+  }
+  if (!cs.length) { out.push(h('p', {class: 'empty'}, S.empty[k])); return out; }
+  if (k === 'working') {
+    const order = ['host', ...workers().map(w => w.name)];
+    for (const c of cs) if (!order.includes(c.machine)) order.push(c.machine);
+    for (const m of order) {
+      const g = cs.filter(c => c.machine === m);
+      if (!g.length) continue;
+      out.push(h('div', {class: 'grp'},
+        h('h3', {class: 'gh'}, dev(kindOf(m), 22, 15), h('span', {}, mTitle(m)), h('span', {class: 'meta'}, g.length)),
+        h('ul', {class: 'list'}, g.map(c => card(c, false)))));
+    }
+    return out;
+  }
+  const shown = k === 'done' ? cs.slice(0, 5) : cs, rest = k === 'done' ? cs.slice(5) : [];
+  out.push(h('ul', {class: 'list'}, shown.map(c => card(c, true))));
+  if (rest.length) {
+    const d = h('details', {class: 'more', open: moreOpen},
+      h('summary', {'data-k': 'more'}, sym('s-chev', ''), h('span', {}, S.more(rest.length))),
+      h('ul', {class: 'list'}, rest.map(c => card(c, true))));
+    d.addEventListener('toggle', () => { moreOpen = d.open; });
+    out.push(d);
+  }
+  return out;
+}
+
+function build() {
+  const out = [];
+  if (!data) {
+    out.push(h('header', {class: 'top'}, h('h1', {}, 'Sidekick')));
+    out.push(failed ? h('div', {class: 'banner', role: 'alert'}, sym('s-stuck', 'c-warn'), h('p', {}, S.error)) : h('p', {class: 'meta', role: 'status'}, S.loading));
+    out.push(h('footer', {}, h('p', {class: 'meta'}, S.foot)));
+    return out;
+  }
+  const ts = toDate(data.ts), n = now(), stale = ts && n - ts > 3 * 60000, t = hm(data.ts);
+  out.push(h('header', {class: 'top'}, h('h1', {}, 'Sidekick'), h('p', {class: 'meta'}, `${stale ? S.data : S.updated} ${t}`)));
+  if (stale) out.push(h('div', {class: 'banner', role: 'status'}, sym('s-stuck', 'c-warn'), h('p', {}, S.stale(t, dur(n - ts)))));
+
+  // Machines
+  const by = COLS.reduce((o, k) => (o[k] = cardsBy(k), o), {});
+  const busy = m => by.working.filter(c => c.machine === m).length;
+  const rows = [];
+  const hn = busy('host');
+  rows.push(h('li', {class: 'm'}, machineArt(kindOf('host'), null, 'up'),
+    h('div', {class: 't'}, h('p', {class: 'name'}, mTitle('host')), h('p', {class: 'st'}, `${S.host} · ${hn ? S.nWorking(hn) : S.idle}`))));
+  for (const w of workers()) {
+    const st = w.switch === 'off' || w.up === 'off' ? 'off' : w.up === 'down' ? 'down' : 'up';
+    const path = Object.hasOwn(S.paths, w.path) ? w.path : 'cable';
+    const bn = busy(w.name);
+    const txt = st === 'off' ? S.off : st === 'down' ? S.down : `${S.paths[path]} · ${bn ? S.nWorking(bn) : S.idle}`;
+    rows.push(h('li', {class: 'm' + (st === 'off' ? ' off' : '')}, machineArt(kindOf(w.name), path, st),
+      h('div', {class: 't'}, h('p', {class: 'name'}, mTitle(w.name)), h('p', {class: 'st' + (st === 'down' ? ' down' : '')}, txt))));
+  }
+  out.push(h('section', {'aria-labelledby': 'h-m'}, h('h2', {class: 'sh', id: 'h-m'}, S.machines), h('ul', {class: 'panel machines'}, rows)));
+
+  // Column tabs
+  // DBD §8: a Stuck count above 0 is fail so it is not missed; every other count stays text.
+  const hot = k => k === 'stuck' && by[k].length > 0;
+  const cell = k => [h('span', {class: 'n'}, state(k), h('span', {class: hot(k) ? 'c-stuck' : null}, by[k].length)), h('span', {class: 'l'}, S.jump[k])];
+    const tl = h('div', {class: 'tabs', role: 'tablist', 'aria-label': S.tabsLabel},
+      COLS.map(k => h('button', {type: 'button', class: 'tab', role: 'tab', id: 'tab-' + k, 'data-k': 'tab-' + k, 'aria-controls': 'col-' + k,
+        'aria-selected': String(k === tab), tabindex: k === tab ? '0' : '-1', 'aria-label': `${S.col[k]}, ${by[k].length}`}, cell(k))));
+    tl.addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (b) select(b.id.slice(4), false); });
+    tl.addEventListener('keydown', e => {
+      const i = COLS.indexOf(tab), j = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: 3}[e.key];
+      if (j === undefined) return;
+      e.preventDefault(); select(COLS[(j + 4) % 4], true);
+    });
+    out.push(h('div', {class: 'sticky'}, tl));
+
+  // Columns
+  out.push(h('div', {class: 'cols'}, COLS.map(k => {
+    return h('section', {class: 'col', id: 'col-' + k, role: 'tabpanel', 'aria-labelledby': 'tab-' + k, tabindex: '0', 'data-k': 'p-' + k, hidden: k !== tab},
+      h('h2', {class: 'sh', id: 'h-' + k}, state(k), h('span', {class: 't'}, S.col[k]), h('span', {class: 'meta'}, by[k].length)),
+      colBody(k, by[k]));
+  })));
+
+  // Usage (gone without 9router, "not available" on a failed read)
+  const u = data.usage;
+  if (u && !Array.isArray(u.rows)) out.push(h('section', {'aria-labelledby': 'h-u'},
+    h('h2', {class: 'sh', id: 'h-u'}, h('span', {}, S.usage)), h('p', {class: 'meta'}, S.usageNa)));
+  if (u && Array.isArray(u.rows) && u.rows.length) {
+    const sum = f => u.rows.reduce((a, r) => a + (Number(r[f]) || 0), 0);
+    const F = ['requests', 'input', 'cached', 'output'], fmt = (f, v) => f === 'requests' ? int(v) : num(v);
+    out.push(h('section', {'aria-labelledby': 'h-u'},
+      h('h2', {class: 'sh', id: 'h-u'}, h('span', {}, S.usage), h('span', {class: 'meta'}, S.usageSince(hm(u.since)))),
+      h('p', {class: 'utotal'}, S.total(int(sum('requests')), num(sum('input')))),
+      h('ul', {class: 'ucards'}, u.rows.map(r => h('li', {class: 'panel ucard'},
+        h('p', {class: 'mh'}, h('span', {class: 'mono'}, str(r.model)), h('span', {class: 'meta'}, str(r.provider))),
+        h('dl', {class: 'cells'}, F.map((f, i) => h('div', {class: 'cell'}, h('dt', {}, S.cells[i]), h('dd', {}, fmt(f, r[f])))))))),
+      h('div', {class: 'panel uwrap'}, h('table', {class: 'utable'},
+        h('thead', {}, h('tr', {}, [S.model, S.provider, ...S.cells].map(x => h('th', {scope: 'col'}, x)))),
+        h('tbody', {}, u.rows.map(r => h('tr', {}, h('td', {class: 'mono'}, str(r.model)), h('td', {class: 'p'}, str(r.provider)), F.map(f => h('td', {}, fmt(f, r[f])))))),
+        h('tfoot', {}, h('tr', {}, h('td', {}, S.totalRow), h('td', {}), F.map(f => h('td', {}, fmt(f, sum(f))))))))));
+  }
+
+  // Sources + footer
+  const ok = (data.sources || []).filter(s => s && s.ok).length;
+  out.push(h('div', {class: 'src'}, h('p', {class: 'meta'}, `${S.srcRead(ok)} · ${S.srcNote}`)));
+  out.push(h('footer', {}, h('p', {class: 'meta'}, S.foot)));
+
+  // aria-live: only when the decide count grows
+  const dn = by.decide.length;
+  if (prevDecide != null && dn > prevDecide) document.getElementById('live').textContent = S.live(dn - prevDecide);
+  prevDecide = dn;
+  return out;
+}
+
+function select(k, focus) {
+  tab = k;
+  for (const c of COLS) {
+    const b = document.getElementById('tab-' + c), p = document.getElementById('col-' + c);
+    b.setAttribute('aria-selected', String(c === k)); b.tabIndex = c === k ? 0 : -1; p.hidden = c !== k;
+  }
+  if (focus) document.getElementById('tab-' + k).focus();
+}
+function render() {
+  const root = document.getElementById('app');
+  const keep = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.k;
+  root.replaceChildren(...build());
+  const el = keep && root.querySelector(`[data-k="${keep}"]`);
+  if (el) el.focus({preventScroll: true});
+}
+async function refresh() {
+  try {
+    const r = await fetch('board.json', {cache: 'no-store'});
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json();
+    failed = false;
+  } catch (e) {
+    failed = true; // keep the last data: the stale banner shows its age; no data yet = error state
+  }
+  render();
+}
+refresh();
+setInterval(refresh, 30000);
+</script>
+</body>
+</html>

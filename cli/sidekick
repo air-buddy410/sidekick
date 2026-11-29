@@ -77,6 +77,9 @@ load_conf() {
       seen="$seen$n "
     done
   fi
+  WEB_PORT=$(cfg web.port) || WEB_PORT=""
+  [ -z "$WEB_PORT" ] || { [[ $WEB_PORT =~ ^[0-9]+$ ]] && [ "$WEB_PORT" -ge 1024 ] && [ "$WEB_PORT" -le 65535 ]; } \
+    || die 2 "config: web.port must be a number 1024-65535"
   mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable" "$ST/watch/outbox"
 }
 
@@ -1019,6 +1022,7 @@ watch_once() {
       || u=$(jq -nc --arg e "$(tail -1 "$ST/watch/usage.err")" '{since: null, rows: null, error: $e}'); }
     board_json "$st" | jq -c --argjson u "$u" '.usage = $u' > "$ST/board.json.tmp" && mv -f "$ST/board.json.tmp" "$ST/board.json" || rm -f "$ST/board.json.tmp"
   fi
+  [ -z "$WEB_PORT" ] || web_serve
   watch_jobs
   watch_problems "$st"
   watch_parity
@@ -1045,6 +1049,26 @@ watch_uninstall() {
   echo "watch removed"
 }
 
+# R35/U8: the web page is a static file server on 127.0.0.1 over state/web/ only (index.html + a copy of board.json).
+# Tailscale is the only way in; Sidekick never changes Tailscale settings (doctor prints the serve command).
+WEB_SRC=$(dirname "$SELF")/web/index.html
+web_serve() {
+  mkdir -p "$ST/web"
+  cmp -s "$WEB_SRC" "$ST/web/index.html" || cp -f "$WEB_SRC" "$ST/web/index.html"
+  # a copy, not a link: the server must never follow a path out of state/web/
+  if [ -f "$ST/board.json" ] && ! cmp -s "$ST/board.json" "$ST/web/board.json"; then
+    cp -f "$ST/board.json" "$ST/web/board.json.tmp" && mv -f "$ST/web/board.json.tmp" "$ST/web/board.json"
+  fi
+  [ -n "${WEB_PID:-}" ] && kill -0 "$WEB_PID" 2>/dev/null && return
+  if [ -x /usr/bin/ruby ]; then
+    /usr/bin/ruby -run -e httpd -- --bind-address=127.0.0.1 --port="$WEB_PORT" --do-not-reverse-lookup "$ST/web" >> "$ST/watch/web.log" 2>&1 &
+  else
+    python3 -m http.server --bind 127.0.0.1 --directory "$ST/web" "$WEB_PORT" >> "$ST/watch/web.log" 2>&1 &
+  fi
+  WEB_PID=$!
+  wlog "web page on 127.0.0.1:$WEB_PORT (pid $WEB_PID)"
+}
+
 cmd_watch() {
   local once=0 p
   case ${1:-} in
@@ -1060,7 +1084,7 @@ cmd_watch() {
     p=$(readlink "$ST/watch/pid") && kill -0 "$p" 2>/dev/null && die 1 "watch is already running (pid $p)"
     rm -f "$ST/watch/pid"; ln -s $$ "$ST/watch/pid" || die 1 "cannot take $ST/watch/pid"
   fi
-  trap 'rm -f "$ST/watch/pid"' EXIT
+  trap 'rm -f "$ST/watch/pid"; [ -z "${WEB_PID:-}" ] || kill "$WEB_PID" 2>/dev/null' EXIT
   trap 'exit 0' INT TERM HUP
   [ $once = 1 ] || wlog "watch started (pid $$)"
   while :; do
@@ -1168,6 +1192,12 @@ cmd_doctor() {
     if [ "$ROLE" = host ] && [ -n "$(cfglist forwardPorts)" ]; then
       nc -z -G2 127.0.0.1 22 >/dev/null 2>&1
       dck $? host "remote login" "(user) sudo systemsetup -setremotelogin on"
+    fi
+    if [ -n "$WEB_PORT" ]; then
+      [ "$(/usr/bin/curl -s -o /dev/null -m 3 -w '%{http_code}' "http://127.0.0.1:$WEB_PORT/")" = 200 ]
+      dck $? host "web page 127.0.0.1:$WEB_PORT" "sidekick watch install"
+      tailscale serve status 2>/dev/null | grep -qF "127.0.0.1:$WEB_PORT"
+      dck $? host "tailscale serve" "(user) tailscale serve --bg --https=$WEB_PORT http://127.0.0.1:$WEB_PORT"
     fi
     for ((i = 0; i < NW; i++)); do
       n=$(wname $i) lan=$(cfg "workers.$i.lan")
