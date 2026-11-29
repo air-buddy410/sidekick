@@ -261,7 +261,8 @@ struct BoardPage: View {
         Group {
           if machine {
             ViewThatFits(in: .horizontal) {
-              HStack(spacing: 5) { mc; Text(verbatim: "·").foregroundStyle(t.text2); wt }
+              // fixedSize: a compressible row "fits" by truncating the machine name (B-4), so make it report its full width
+              HStack(spacing: 5) { mc; Text(verbatim: "·").foregroundStyle(t.text2); wt }.fixedSize()
               VStack(alignment: .leading, spacing: 2) { mc; wt }
             }
           } else { wt }
