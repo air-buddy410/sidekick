@@ -495,6 +495,16 @@
         }
       }
     },
+    "Asking Telegram…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menghubungi Telegram…"
+          }
+        }
+      }
+    },
     "Back": {
       "localizations": {
         "id": {
@@ -535,6 +545,26 @@
         }
       }
     },
+    "Board and web page": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papan dan halaman web"
+          }
+        }
+      }
+    },
+    "Bot token": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token bot"
+          }
+        }
+      }
+    },
     "Cache": {
       "localizations": {
         "id": {
@@ -551,6 +581,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Batal"
+          }
+        }
+      }
+    },
+    "Chat": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat"
+          }
+        }
+      }
+    },
+    "Chat linked.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat tersambung."
           }
         }
       }
@@ -711,6 +761,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alat tidak bisa dibandingkan"
+          }
+        }
+      }
+    },
+    "Daily summary at": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ringkasan harian pukul"
           }
         }
       }
@@ -961,6 +1021,16 @@
         }
       }
     },
+    "Hide from the board": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sembunyikan dari papan"
+          }
+        }
+      }
+    },
     "History": {
       "localizations": {
         "id": {
@@ -1203,6 +1273,16 @@
         }
       }
     },
+    "Link chat": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sambungkan chat"
+          }
+        }
+      }
+    },
     "Live log · last 5 lines": {
       "localizations": {
         "id": {
@@ -1269,6 +1349,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mac mini"
+          }
+        }
+      }
+    },
+    "Make a bot with @BotFather, save its token, send the bot any message, then press Link chat. The token is kept in the Keychain, not in config.json.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buat bot lewat @BotFather, simpan tokennya, kirim pesan apa saja ke bot, lalu tekan Sambungkan chat. Token disimpan di Keychain, tidak di config.json."
+          }
+        }
+      }
+    },
+    "Message language": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bahasa pesan"
           }
         }
       }
@@ -1539,6 +1639,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sedang tidak tersedia."
+          }
+        }
+      }
+    },
+    "Not linked": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum tersambung"
           }
         }
       }
@@ -2013,6 +2123,16 @@
         }
       }
     },
+    "Save token": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simpan token"
+          }
+        }
+      }
+    },
     "Saved %@. The previous file is kept as config.json.bak.": {
       "localizations": {
         "id": {
@@ -2070,6 +2190,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kirim job: "
+          }
+        }
+      }
+    },
+    "Send test": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kirim uji"
           }
         }
       }
@@ -2318,6 +2448,16 @@
         }
       }
     },
+    "Telegram": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram"
+          }
+        }
+      }
+    },
     "Test": {
       "localizations": {
         "id": {
@@ -2364,6 +2504,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uji folder"
+          }
+        }
+      }
+    },
+    "Test message sent.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesan uji terkirim."
           }
         }
       }
@@ -2438,6 +2588,16 @@
         }
       }
     },
+    "The page is served on 127.0.0.1 only while the background report runs. Your phone reaches it through Tailscale. Hidden entries are a source, or source:agent, and never reach board.json.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halaman disajikan di 127.0.0.1 hanya selama laporan latar jalan. HP membukanya lewat Tailscale. Entri tersembunyi berupa sumber atau sumber:agen, dan tidak pernah masuk board.json."
+          }
+        }
+      }
+    },
     "The sidekick CLI is not answering": {
       "localizations": {
         "id": {
@@ -2484,6 +2644,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alias Thunderbolt"
+          }
+        }
+      }
+    },
+    "Token saved. Send the bot a message, then press Link chat.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token tersimpan. Kirim pesan ke bot, lalu tekan Sambungkan chat."
           }
         }
       }
@@ -2579,6 +2749,26 @@
         }
       }
     },
+    "Use HH:MM, for example 21:00.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pakai JJ:MM, misalnya 21:00."
+          }
+        }
+      }
+    },
+    "Use a port from 1024 to 65535.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pakai port 1024 sampai 65535."
+          }
+        }
+      }
+    },
     "Use lowercase letters, digits and - only.": {
       "localizations": {
         "id": {
@@ -2595,6 +2785,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alias VPN"
+          }
+        }
+      }
+    },
+    "Web page port": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port halaman web"
           }
         }
       }

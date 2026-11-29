@@ -122,6 +122,9 @@ echo '{"version":1,"role":"boss","dataRoot":"/x"}' | "$SK" config set 2>/dev/nul
 t "config set rejects unknown role" [ $rc = 2 -a "$(cat "$C")" = "$old" ]
 echo "$old" | sed 's/"pollSeconds":30/"pollSeconds":45/' | "$SK" config set >/dev/null; rc=$?
 t "config set saves and backs up" [ $rc = 0 -a "$(cat "$C.bak")" = "$old" -a "$(plutil -extract pollSeconds raw -o - "$C")" = 45 ]
+echo "$old" | jq '.telegram.summaryTime = "9pm"' | "$SK" config set 2>/dev/null; rc1=$?
+echo "$old" | jq '.telegram.lang = "fr"' | "$SK" config set 2>/dev/null; rc2=$?
+t "config set rejects a bad telegram.summaryTime or lang" [ $rc1 = 2 -a $rc2 = 2 -a "$(plutil -extract pollSeconds raw -o - "$C")" = 45 ]
 echo "$old" > "$C"
 SIDEKICK_CONFIG="$T/none.json" "$SK" doctor --json > "$T/dr3.json"
 t "SIDEKICK_CONFIG points doctor at a draft" [ "$(plutil -extract ok raw -o - "$T/dr3.json")" = false ]

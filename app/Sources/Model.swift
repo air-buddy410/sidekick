@@ -282,10 +282,14 @@ struct Config: Codable, Equatable {
   struct Share: Codable, Equatable { var url: String? }
   struct Notify: Codable, Equatable { var longJobSeconds = 60 }
   struct Tools: Codable, Equatable { var exclude: [String]? }
+  struct Telegram: Codable, Equatable { var summaryTime: String?, lang: String? }   // chatId belongs to `telegram link`
+  struct BoardOpts: Codable, Equatable { var exclude: [String]? }
+  struct Web: Codable, Equatable { var port: Int? }
   var version = 1, role = "host", dataRoot = ""
   var share: Share?, forwardPorts: [Int]?
   var pollSeconds = 30, notify = Notify()
   var syncExclude: [String]?, tools: Tools?, workers: [Worker]?
+  var telegram: Telegram?, board: BoardOpts?, web: Web?
 
   /// Trimmed, empty optionals dropped, so the file only holds what the user filled in.
   func cleaned() -> Config {
@@ -297,6 +301,10 @@ struct Config: Codable, Equatable {
     c.syncExclude = l(syncExclude)
     c.tools = l(tools?.exclude).map { Tools(exclude: $0) }
     c.forwardPorts = (forwardPorts ?? []).isEmpty ? nil : forwardPorts
+    let tg = Telegram(summaryTime: t(telegram?.summaryTime), lang: t(telegram?.lang))
+    c.telegram = tg == Telegram() ? nil : tg
+    c.board = l(board?.exclude).map { BoardOpts(exclude: $0) }
+    c.web = web?.port.map { Web(port: $0) }
     c.workers = workers?.map { w in
       var w = w
       w.name = t(w.name) ?? ""; w.lan = t(w.lan) ?? ""; w.kind = t(w.kind); w.tags = l(w.tags); w.cable = t(w.cable); w.vpn = t(w.vpn)
@@ -314,7 +322,8 @@ struct Config: Codable, Equatable {
     guard let old, let o = try? JSONSerialization.jsonObject(with: old) as? [String: Any] else { return try encoded() }
     var n = try JSONSerialization.jsonObject(with: encoded()) as! [String: Any]
     let own: [String: Set<String>?] = ["version": nil, "role": nil, "dataRoot": nil, "share": nil, "forwardPorts": nil,
-      "pollSeconds": nil, "syncExclude": nil, "workers": nil, "notify": ["longJobSeconds"], "tools": ["exclude"]]
+      "pollSeconds": nil, "syncExclude": nil, "workers": nil, "notify": ["longJobSeconds"], "tools": ["exclude"],
+      "telegram": ["summaryTime", "lang"], "board": ["exclude"], "web": ["port"]]
     for (k, v) in o {
       guard let sub = own[k] else { n[k] = v; continue }
       guard let sub, let ov = v as? [String: Any] else { continue }
@@ -624,6 +633,14 @@ enum SelfCheck {
     let mt = m["tools"] as? [String: Any]
     precondition((m["telegram"] as? [String: Any])?["chatId"] as? String == "42" && m["files"] != nil && m["share"] == nil, "\(m)")
     precondition(mt?["versions"] != nil && mt?["exclude"] == nil && m["dataRoot"] as? String == "/Volumes/W", "\(m)")
+    // T18 Settings: summaryTime, lang, web.port and board.exclude are the app's; chatId stays the CLI's
+    var c2 = c; c2.telegram = .init(summaryTime: " 07:30 ", lang: nil); c2.web = .init(port: 8765); c2.board = .init(exclude: [" x ", ""])
+    let m2 = try! JSONSerialization.jsonObject(with: try! c2.encoded(keeping: Data(#"{"telegram":{"chatId":"42","lang":"id"},"web":{"port":1}}"#.utf8))) as! [String: Any]
+    precondition(m2["telegram"] as? [String: String] == ["chatId": "42", "summaryTime": "07:30"], "\(m2)")
+    precondition((m2["web"] as? [String: Int])?["port"] == 8765 && (m2["board"] as? [String: [String]])?["exclude"] == ["x"], "\(m2)")
+    var c3 = c2; c3.web = nil; c3.board = nil; c3.telegram = nil
+    let m3 = try! JSONSerialization.jsonObject(with: try! c3.encoded(keeping: Data(#"{"telegram":{"chatId":"42"},"web":{"port":1},"board":{"exclude":["y"]}}"#.utf8))) as! [String: Any]
+    precondition(m3["web"] == nil && m3["board"] == nil && m3["telegram"] as? [String: String] == ["chatId": "42"], "\(m3)")
     precondition(strings(" a, ,b ") == ["a", "b"] && ports("20128, x, 70000") == [20128] && validName("mac-1") && !validName("Mac"))
     // menu bar glyph v4 mapping: worker c is Wi-Fi up, a is unreachable, b is off
     precondition(menuBarState([s.workers[2]]) == (.other, 1) && menuBarState([s.workers[0]]) == (.down, 1) && menuBarState([s.workers[1]]) == (.off, 1))

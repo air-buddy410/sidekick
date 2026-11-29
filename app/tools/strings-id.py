@@ -67,7 +67,19 @@ ID |= {"%@ not readable": "%@ tidak terbaca", "%@ not readable since %@": "%@ ti
          "Papan dimuat langsung selama tab ini terbuka. Telegram dan halaman web berhenti sampai laporan latar jalan lagi.",
        "Total": "Total", "Updated %@": "Diperbarui %@", "Working": "Sedang kerja", "done %@": "selesai %@",
        "omp, Codex and Antigravity outside Orca can only report working or done.": "omp, Codex, dan Antigravity di luar Orca hanya bisa melapor sedang kerja atau selesai.",
-       "since %@": "sejak %@", "waiting %@": "menunggu %@"}
+       "since %@": "sejak %@", "waiting %@": "menunggu %@",
+       "Asking Telegram…": "Menghubungi Telegram…", "Board and web page": "Papan dan halaman web", "Bot token": "Token bot",
+       "Chat": "Chat", "Chat linked.": "Chat tersambung.", "Daily summary at": "Ringkasan harian pukul",
+       "Hide from the board": "Sembunyikan dari papan", "Link chat": "Sambungkan chat", "Message language": "Bahasa pesan",
+       "Make a bot with @BotFather, save its token, send the bot any message, then press Link chat. The token is kept in the Keychain, not in config.json.":
+         "Buat bot lewat @BotFather, simpan tokennya, kirim pesan apa saja ke bot, lalu tekan Sambungkan chat. Token disimpan di Keychain, tidak di config.json.",
+       "Not linked": "Belum tersambung", "Save token": "Simpan token", "Send test": "Kirim uji", "Telegram": "Telegram",
+       "Test message sent.": "Pesan uji terkirim.",
+       "The page is served on 127.0.0.1 only while the background report runs. Your phone reaches it through Tailscale. Hidden entries are a source, or source:agent, and never reach board.json.":
+         "Halaman disajikan di 127.0.0.1 hanya selama laporan latar jalan. HP membukanya lewat Tailscale. Entri tersembunyi berupa sumber atau sumber:agen, dan tidak pernah masuk board.json.",
+       "Token saved. Send the bot a message, then press Link chat.": "Token tersimpan. Kirim pesan ke bot, lalu tekan Sambungkan chat.",
+       "Use HH:MM, for example 21:00.": "Pakai JJ:MM, misalnya 21:00.", "Use a port from 1024 to 65535.": "Pakai port 1024 sampai 65535.",
+       "Web page port": "Port halaman web"}
 # English plurals: "1 job running", not "1 jobs running".
 PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs")}
 d = json.loads(P.read_text())

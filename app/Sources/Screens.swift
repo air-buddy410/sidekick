@@ -272,6 +272,78 @@ struct ToolsPage: View {
 }
 
 // MARK: S6 Settings
+/// Telegram (R25 R26 U12): the token goes to `sidekick telegram set` on stdin and lives only in the Keychain; the app never reads it back.
+struct TelegramSection: View {
+  @Environment(Store.self) private var store
+  @Binding var draft: Config
+  let t: T
+  @State private var token = ""
+  @State private var busy: String?
+  @State private var result: (ok: Bool, text: String)?
+  @State private var chat: String?
+
+  var body: some View {
+    Section {
+      LabeledContent("Bot token") {
+        HStack {
+          SecureField("Bot token", text: $token, prompt: Text(verbatim: "123456:ABC…")).labelsHidden().font(mono(13))
+          Button("Save token") { act("set", input: token) }.disabled(token.isEmpty || busy != nil)
+        }
+      }
+      LabeledContent("Chat") {
+        HStack {
+          Text(verbatim: chat ?? String(localized: "Not linked")).foregroundStyle(chat == nil ? t.text2 : t.text).monospacedDigit()
+          Spacer()
+          Button("Link chat") { act("link") }.disabled(busy != nil)
+          Button("Send test") { act("test") }.disabled(chat == nil || busy != nil)
+        }
+      }
+      if let b = busy {
+        HStack(spacing: 6) { ProgressView().controlSize(.small); Text(verbatim: b).foregroundStyle(t.text2) }.font(.system(size: 12))
+      } else if let r = result {
+        Label { Text(verbatim: r.text).fixedSize(horizontal: false, vertical: true) } icon: {
+          Image(systemName: r.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
+        }.font(.system(size: 12, weight: .medium)).foregroundStyle(r.ok ? t.text : t.fail)
+      }
+      TextField("Daily summary at", text: Binding(get: { draft.telegram?.summaryTime ?? "" },
+                                                 set: { draft.telegram = .init(summaryTime: $0, lang: draft.telegram?.lang) }),
+                prompt: Text(verbatim: "21:00")).font(mono(13)).accessibilityLabel(Text("Daily summary at"))
+      if let s = draft.telegram?.summaryTime, !s.isEmpty, s.range(of: "^([01][0-9]|2[0-3]):[0-5][0-9]$", options: .regularExpression) == nil {
+        Text("Use HH:MM, for example 21:00.").font(.system(size: 12)).foregroundStyle(t.fail)
+      }
+      Picker("Message language", selection: Binding(get: { draft.telegram?.lang ?? "en" },
+                                                   set: { draft.telegram = .init(summaryTime: draft.telegram?.summaryTime, lang: $0 == "en" ? nil : $0) })) {
+        Text(verbatim: "English").tag("en")
+        Text(verbatim: "Bahasa Indonesia").tag("id")
+      }
+    } header: { Text("Telegram").foregroundStyle(t.text) } footer: {
+      Text("Make a bot with @BotFather, save its token, send the bot any message, then press Link chat. The token is kept in the Keychain, not in config.json.").foregroundStyle(t.text2)
+    }
+    .onAppear(perform: readChat)
+  }
+
+  func readChat() {
+    if store.demo != nil { return }
+    chat = (try? Data(contentsOf: Paths.config)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+      .flatMap { ($0["telegram"] as? [String: Any])?["chatId"] as? String }
+  }
+  func act(_ verb: String, input: String? = nil) {
+    busy = String(localized: "Asking Telegram…"); result = nil
+    Task {
+      do {
+        if store.demo != nil { try await Task.sleep(for: .milliseconds(600)); if verb == "link" { chat = "42" } }
+        else { _ = try await cli(["telegram", verb], input: input.map { Data(($0.trimmingCharacters(in: .whitespacesAndNewlines) + "\n").utf8) }) }
+        if verb == "set" { token = "" }
+        readChat()
+        result = (true, verb == "set" ? String(localized: "Token saved. Send the bot a message, then press Link chat.")
+                  : verb == "link" ? String(localized: "Chat linked.") : String(localized: "Test message sent."))
+      } catch { result = (false, error.localizedDescription) }
+      busy = nil
+      AccessibilityNotification.Announcement(result?.text ?? "").post()
+    }
+  }
+}
+
 struct SettingsPage: View {
   @Environment(Store.self) private var store
   @Environment(\.colorScheme) private var scheme
@@ -384,6 +456,8 @@ struct SettingsPage: View {
       } header: { Text("Checks and notifications").foregroundStyle(t.text) } footer: {
         Text("Lost workers, a lost shared drive and failed jobs always notify once.").foregroundStyle(t.text2)
       }
+
+      if draft.role == "host" { TelegramSection(draft: $draft, t: t); boardWeb(t) }
     }
     .formStyle(.grouped)
     .scrollContentBackground(.hidden)
@@ -408,6 +482,24 @@ struct SettingsPage: View {
     }
     .padding(.horizontal, 20).padding(.vertical, 12)
     .background(t.surface)
+  }
+
+  @ViewBuilder func boardWeb(_ t: T) -> some View {
+    Section {
+      TextField("Web page port", text: Binding(get: { draft.web?.port.map(String.init) ?? "" },
+                                                set: { draft.web = Int($0.trimmingCharacters(in: .whitespaces)).map { Config.Web(port: $0) } }),
+                prompt: Text(verbatim: "8765")).font(mono(13)).accessibilityLabel(Text("Web page port"))
+      if let p = draft.web?.port, !(1024...65535).contains(p) {
+        Text("Use a port from 1024 to 65535.").font(.system(size: 12)).foregroundStyle(t.fail)
+      } else if let p = draft.web?.port {
+        FixLine(fix: "(user) tailscale serve --bg --https=\(p) http://127.0.0.1:\(p)", t: t)
+      }
+      ListField(title: "Hide from the board", prompt: "hermes-chat:private, antigravity",
+                value: Binding(get: { draft.board?.exclude }, set: { draft.board = .init(exclude: $0) }),
+                parse: strings, format: { ($0 ?? []).joined(separator: ", ") }).font(mono(13))
+    } header: { Text("Board and web page").foregroundStyle(t.text) } footer: {
+      Text("The page is served on 127.0.0.1 only while the background report runs. Your phone reaches it through Tailscale. Hidden entries are a source, or source:agent, and never reach board.json.").foregroundStyle(t.text2)
+    }
   }
 
   func workerHeader(_ i: Int) -> String {
