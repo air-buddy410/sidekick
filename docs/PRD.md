@@ -1,7 +1,7 @@
 # PRD — Sidekick
 
 - Pemilik: pemilik proyek · Penyusun: maintainer
-- Versi 0.1 · 2026-11-27 · Status: **draft**, belum disetujui pemilik sebagai paket
+- Versi 1.0 · 2026-11-29 · Status: **draft 1.0**, lingkup v1.0 disetujui pemilik (K9); paket enam dokumen menunggu tinjauan
 - Disusun bersama agen LLM (Claude Opus 5.5); keputusan tetap dari pemilik.
 
 ## 1. Masalah
@@ -53,7 +53,7 @@ sendirian".
 ## 5. Lingkup
 - **Masuk:** satu host + satu atau lebih worker (dirancang & diuji sampai 3), macOS 14+, Apple silicon; job sekali
   jalan yang aman diulang.
-- **Di luar lingkup v1:** lebih dari satu host, antrean/penjadwal (semua worker sibuk/off → job jalan di host), pembagian 50:50, pemindahan job yang sedang
+- **Di luar lingkup v0.1:** lebih dari satu host, antrean/penjadwal (semua worker sibuk/off → job jalan di host), pembagian 50:50, pemindahan job yang sedang
   jalan, Linux/Windows, menjalankan layanan 24 jam di worker, App Store.
 
 ## 6. Kriteria penerimaan
@@ -95,3 +95,57 @@ sendirian".
 - Tidak ada yang menahan T2. Persetujuan enam dokumen sebagai paket: menunggu pemilik.
 - Desain v1 ditolak ("masih AI-SLOP bangetc"). v2: "aku suka logo A"; "warna aku suka tapi kurang dikit aja, coba
   biar bisa keliatan macbook dan macmini nya tersambung" → v3 oleh desainer.
+
+## 10. Tujuan tambahan v1.0 (29-11)
+| ID | Tujuan | Ukuran |
+|---|---|---|
+| G5 | Pekerjaan worker terlihat tanpa bertanya | job berjalan menampilkan label pengirim di menu Mac ≤30 dtk setelah mulai, dan di Telegram ≤30 dtk |
+| G6 | Notifikasi lengkap | setiap job mulai dan selesai/gagal menurut aturan R25; ringkasan harian sekali sehari |
+| G7 | Satu papan untuk semua harness | pemilik bisa menjawab empat pertanyaan §11 tanpa bertanya ke bot: worker sedang apa dan untuk siapa, job mana yang gagal, agen mana yang menunggu keputusannya, apa yang macet |
+
+## 11. Empat pertanyaan pemilik (dasar kriteria papan)
+Kata pemilik 29-11: "biar gampang aku track apa yang kelewat dan apa saja yang butuh keputusan dan mereka sedang apa".
+Papan dianggap berguna kalau empat pertanyaan ini bisa dijawab tanpa bertanya ke bot: worker sedang mengerjakan apa
+dan untuk siapa; job mana yang gagal; agen mana yang menunggu keputusan; apa yang macet atau terlewat.
+
+## 12. Kebutuhan v1.0 (lanjutan §4)
+| ID | Kebutuhan | Prioritas |
+|---|---|---|
+| R20 | Label pengirim per job (`--label` atau env), tampil di menu, Ringkasan, Riwayat, notifikasi, papan | wajib |
+| R21 | Job luar (`claim`/`release`) untuk CI, memakai kunci worker yang sama | wajib |
+| R22 | Lima baris terakhir log job berjalan di Ringkasan, diperbarui ≤2 dtk | wajib |
+| R23 | Job yang sedang dijalankan worker tampil di app mode worker | wajib |
+| R24 | `sidekick watch` di host bekerja tanpa app terbuka | wajib |
+| R25 | Telegram: job mulai, selesai, gagal, masalah worker/SSD/tunnel; job luar hanya kalau gagal | wajib |
+| R26 | Ringkasan harian pukul `telegram.summaryTime` | wajib |
+| R27 | Notifikasi macOS mengikuti aturan R25 | wajib |
+| R28 | `sidekick tools` membandingkan versi, bukan hanya nama | wajib |
+| R29 | Versi CLI agen ikut dibandingkan (`tools.versions`) | sebaiknya |
+| R30 | Berkas config agen disalin host ke worker menurut daftar pilihan pengguna | wajib |
+| R31 | Sinkron otomatis saat worker menganggur | sebaiknya |
+| R32 | `board --json`: empat kolom, semua sumber, bentuk satu | wajib |
+| R33 | Sembilan adaptor sumber untuk tujuh harness dan job Sidekick sendiri; satu sumber gagal tidak menghilangkan yang lain | wajib |
+| R34 | Tab Papan di app Mac | wajib |
+| R35 | Papan hanya membaca; tidak ada tombol yang menjalankan atau menjawab | wajib |
+| R36 | Panel pemakaian 9router hari ini per model dan provider | wajib |
+| R37 | Halaman web papan untuk HP, hanya lewat Tailscale | wajib |
+
+Rincian, urutan bangun, dan keputusan turunannya ada di `docs/SPEC-v1.md`; berkas itu dihapus setelah enam dokumen
+ini menggantikannya.
+
+## 13. Lingkup v1.0 (menggantikan §5)
+- **Masuk:** R1–R37; tujuh harness (Hermes Agent lewat Kanban dan chat, Orca, omp, Claude Code, Codex, OpenCode,
+  Antigravity) ditambah job Sidekick sendiri; macOS 15+ untuk fitur v1.0.
+- **Di luar:** menjawab atau menjalankan apa pun dari papan dan Telegram; laporan mingguan; angka "waktu dihemat";
+  notifikasi macOS di worker; log job di web atau Telegram; alat MCP untuk papan dan pemakaian; login web selain
+  Tailscale; antrean job; adaptor untuk harness di luar tujuh itu; upgrade host otomatis.
+
+## 14. Kriteria penerimaan v1.0
+AC1–AC7 tetap. AC8–AC19 ada di `docs/SPEC-v1.md` §11 (label, claim, log langsung, Telegram, ringkasan, kesetaraan
+alat, papan, keamanan, web, 9router, aksesibilitas, siklus `watch`).
+
+## 15. Keputusan v1.0 (29-11)
+- K9 "ikut saran semua" atas lima pertanyaan ringkasan: lingkup penuh dengan pemasangan bertahap di kedua Mac;
+  "Kanban" dan path bawaan Hermes Agent boleh masuk repo; profil pribadi disembunyikan dari papan; pertanyaan chat
+  tanpa tombol tidak masuk v1.0; 15 usulan penyusun diterima.
+- Daftar lengkap dan butir yang masih terbuka: `docs/SPEC-v1.md` §14a.

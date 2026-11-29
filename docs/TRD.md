@@ -1,6 +1,6 @@
 # TRD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 0.1 · 2026-11-27 · Status: **draft**
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.0 · 2026-11-29 · Status: **draft 1.0**
 - Disusun bersama agen LLM (Claude Opus 5.5). Kebutuhan: lihat PRD.md §4.
 
 ## 1. Arsitektur
@@ -18,8 +18,9 @@ Host (Mac mini)                                   Worker (MacBook)
 - **CLI dulu, app membaca.** `sidekick` (bash, turunan langsung `kerja-di-macbook` + `macbook-saklar` +
   `samakan-alat-macbook` yang sudah teruji) yang mengerjakan semua aksi. App hanya membaca status dan memanggil CLI.
   Alasan: bot memakai CLI tanpa UI; logika teruji tidak ditulis ulang; app tetap tipis.
-- **Tanpa daemon baru di host.** Status diambil app lewat satu panggilan ssh per siklus (pola prototipe SwiftBar
-  `macbook.30s.sh`, 0,77 dtk per siklus diukur 27-11).
+- **Tanpa daemon baru di host, sampai v1.0.** Status diambil app lewat satu panggilan ssh per siklus (pola prototipe
+  SwiftBar `macbook.30s.sh`, 0,77 dtk per siklus diukur 27-11). v1.0 menambah satu proses: `watch` (LaunchAgent) yang
+  membaca log job dan berkas harness, menulis `state/board.json`, dan mengirim Telegram.
 - **Banyak worker (R17–R19, Keputusan pemilik 27-11: "untuk case kita memang 1 host tapi ini kan mau aku share free di github, adakan fitur multi workernya".)** Satu host, 1–N worker. Status diambil paralel, satu ssh per worker;
   pemilihan worker dan kunci ada di CLI supaya bot dan app memakai aturan yang sama.
 
@@ -34,7 +35,7 @@ Host (Mac mini)                                   Worker (MacBook)
 | Build/rilis | `app/build.sh` (swiftc + actool + xcstringstool, tanpa proyek Xcode), tanda tangan ad-hoc; CI `.github/workflows/build.yml` di runner GitHub-hosted `xcode-27`, Xcode 27.2 dipatok (SDK macOS 27; sumber: actions/runner-images `xcode-27-arm64-Readme.md`, dibaca 28-11). `macos-26` (Xcode 26.6, Swift 6.3.3) ditolak: compiler crash di IRGen `Screens.swift` (run 46108536446); syarat build = Xcode 27+; rilis zip + DMG (T8) | Q1: tanpa notarisasi (pemilik 27-11). Tanpa runner self-hosted: repo akan publik |
 | Bahasa | String Catalog `Localizable.xcstrings`, en (dasar) + id | Q4 (pemilik 27-11) |
 
-Tanpa dependensi pihak ketiga di v1.
+Tanpa dependensi pihak ketiga di v0.1. v1.0 memakai yang sudah ada di macOS: `sqlite3`, `curl`, `security`, dan `ruby` untuk server berkas lokal (dokumentasi 11).
 
 ## 3. Integrasi
 - **SSH:** memakai `~/.ssh/config` pengguna; Sidekick hanya menyimpan nama alias (`worker-cable`, `worker-lan`,
@@ -81,3 +82,53 @@ Tanpa dependensi pihak ketiga di v1.
   Privacy & Security → Open Anyway (macOS 15+ tidak lagi menerima Control-klik Open). README EN/ID memuat langkahnya.
 - Tutup layar = tidur kecuali `pmset disablesleep 1` (butuh sudo, di luar app; app hanya menampilkan statusnya).
 - Login SMB butuh sandi akun host sekali (Keychain); app tidak meminta atau menyimpannya.
+
+## 8. Arsitektur v1.0
+```
+Host                                                                    Sumber baca-saja
+┌───────────────────────────────────────────────────────────────┐
+│ sidekick CLI (bash, satu berkas)                              │   ~/.hermes/kanban.db, ~/.hermes/profiles/*/state.db
+│  run/claim/release → jobs.jsonl (+ state/running)             │   ~/.claude/projects, ~/.omp/agent/sessions
+│  watch (LaunchAgent, tiap 30 dtk)                             │◀── ~/.codex/sessions, opencode.db
+│    ├ notifikasi + Telegram                                    │   ~/.gemini/antigravity-cli/conversations
+│    ├ board --json → state/board.json                          │   9router usageHistory (mode ro)
+│    └ usage --json → state/usage.json                          │
+│  ruby httpd 127.0.0.1:web.port → state/web/ (index + json)    │
+│ Sidekick.app: Baca state/board.json, atau panggil CLI kalau   │
+│  watch tidak jalan                                            │
+└───────────────────────────────────────────────────────────────┘
+```
+- Satu penulis: hanya `watch` yang menulis `state/board.json` dan `state/usage.json`. App tidak menulis apa pun ke sana.
+- Sumber dibaca hanya-baca: `mode=ro` untuk sqlite, dengan cadangan `immutable=1` hanya kalau berkas `-wal` kosong.
+- Halaman web statis. Tidak ada titik tulis, tidak ada autentikasi di dalam app; jalan masuk satu-satunya
+  `tailscale serve` yang dijalankan pemilik.
+
+## 9. Komponen baru v1.0
+| Bagian | Pilihan | Alasan |
+|---|---|---|
+| `watch` | bash + `launchctl`, satu instans (`mkdir` kunci) | tanpa layanan baru; bisa diuji di bash |
+| Telegram | `curl` ke Bot API, token dari Keychain lewat `security`, dikirim lewat `curl -K -` (stdin) | token tidak pernah di argumen proses |
+| Server web | `/usr/bin/ruby -run -e httpd`, terikat 127.0.0.1, hanya folder `state/web/` | bawaan macOS, tanpa dependensi; `tailscale serve` di macOS Standalone tidak bisa menyajikan berkas |
+| Papan | `jq` + `sqlite3` membaca transkrip dan DB | alat bawaan; sumber pihak ketiga berformat JSONL/sqlite |
+| App | tab Papan baru, dibaca dari `board.json` | app tetap tipis, logika di CLI |
+
+## 10. Keamanan v1.0
+1. Label, judul, dan alasan adalah teks tak tepercaya: di-escape sebagai JSON, di web ditulis sebagai teks, dan
+   perintah `open` dijalankan sebagai argv tanpa shell.
+2. Token Telegram hanya di Keychain; tidak ada di argumen proses, log, config, atau `jobs.jsonl`.
+3. Halaman web statis, 127.0.0.1, tanpa titik tulis. Pembaca dibatasi ACL Tailscale.
+4. Sinkron berkas config hanya menulis di bawah folder rumah worker, mode 600, dengan cadangan `.sidekick-bak`.
+5. Sinkron otomatis memegang kunci worker dan tidak pernah mengubah host.
+6. Sidekick tidak pernah membuka DB atau berkas alat lain dalam mode tulis.
+
+## 11. Kinerja v1.0
+- Siklus `watch` ≤10 dtk. Ukur 29-11: transkrip 1,8 dtk, 9router 1,4 dtk, 13 profil Hermes 0,9 dtk, Orca 0,27 dtk,
+  Kanban 0,09 dtk.
+- Papan digambar ulang tiap 60 dtk; halaman web membaca `board.json` tiap 30 dtk.
+- Lima baris log job dibaca dari berkas log yang sudah ada, tanpa menyalin.
+
+## 12. Batasan tambahan v1.0
+- Fitur v1.0 butuh macOS 15+ di host karena `/usr/bin/jq`. Syarat app v0.1 (macOS 14) tidak berubah.
+- `kind`, `label`, dan `quiet` opsional di `jobs.jsonl`; app versi lama mengabaikannya.
+- Harness di luar tujuh yang disebut PRD §13 tidak punya adaptor.
+- Diagram arsitektur di §1 tetap berlaku untuk jalur job; §8 menambah jalur papan dan notifikasi.

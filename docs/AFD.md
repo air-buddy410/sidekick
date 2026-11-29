@@ -1,6 +1,6 @@
 # AFD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 0.1 · 2026-11-27 · Status: **draft**
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.0 · 2026-11-29 · Status: **draft 1.0**
 - Disusun bersama agen LLM (Claude Opus 5.5). Desain visual: DBD.md.
 
 ## 1. Peran
@@ -59,3 +59,34 @@ dan bisa ditulis; port diuji `curl`.
 - App → `sidekick status --json` (lokal) → JSON status (BSD.md §2) → UI.
 - CLI → `jobs.jsonl` (tambah baris mulai, baris selesai) → app membaca ekor berkas tiap siklus.
 - Tombol → CLI subprocess → selesai → paksa siklus status.
+
+## 6. Layar tambahan v1.0
+| ID | Layar | Isi | Kebutuhan |
+|---|---|---|---|
+| S8 | Jendela: Papan | Empat kolom: Perlu keputusanmu \| Sedang kerja \| Selesai hari ini \| Macet atau terlewat. Kartu: agen, harness, mesin, sedang apa, sejak kapan. Klik kartu membuka harness asalnya | R32–R35 |
+| S9 | Halaman web papan | Isi S8 dalam satu halaman, ditambah keadaan worker dan panel pemakaian. Untuk HP, hanya lewat Tailscale | R36, R37 |
+| S10 | Menu mode worker | Job yang sedang dijalankan worker itu: label, perintah, lama | R23 |
+
+S3 menambah lima baris terakhir log job berjalan (R22). S8 dan S9 memakai kolom yang sama supaya pemilik tidak
+belajar dua tata letak.
+
+## 7. Alur tambahan v1.0
+**A6 Lihat papan.** Menu bar atau S8 → `state/board.json` (kalau `watch` jalan) atau `sidekick board --json` (kalau
+tidak) → empat kolom → klik kartu → harness asalnya terbuka. Tidak ada tombol yang menjawab atau menghentikan.
+
+**A7 Notifikasi.** Job mulai → `watch` membaca `jobs.jsonl` → notifikasi macOS (app di host) dan pesan Telegram →
+job selesai/gagal → pesan kedua. Job `quiet` (CI) hanya saat gagal. Pukul 21:00 → satu ringkasan harian.
+
+**A8 Samakan alat.** `watch` tiap jam → ada selisih, worker hidup dan tidak terkunci → kunci worker → `tools sync`
+dan `files sync` → tercatat sebagai job `sidekick: parity` → lepas kunci.
+
+## 8. Kondisi tambahan v1.0
+| Kondisi | Tampilan | Pemulihan |
+|---|---|---|
+| `watch` tidak jalan | Papan tetap tampil dari `board --json`; S8 menampilkan "laporan latar mati" | tombol pasang `watch` |
+| Satu sumber tidak terbaca | Kolom lain tetap terisi; satu baris kecil "sumber X tidak terbaca sejak hh:mm" | otomatis saat berkasnya kembali |
+| `board.json` lebih tua dari 3 menit | Halaman web menampilkan jam data terakhir | `watch` memperbarui |
+| Telegram belum disetel | Papan dan notifikasi macOS tetap jalan; Pengaturan menampilkan langkah setel | `telegram set`, `telegram link` |
+| 9router tidak ada | Panel pemakaian tidak tampil | (tidak perlu) |
+| Worker menjalankan job | S10 menampilkan label dan lama; Buka Sidekick di worker tetap bisa | (tidak perlu) |
+| Token Telegram ditolak | Pesan "token ditolak" di Pengaturan, tidak ada percobaan ulang berulang | `telegram set` lagi |

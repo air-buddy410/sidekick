@@ -1,6 +1,6 @@
 # DBD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 0.3 · 2026-11-27 · Status: **draft v3, ikon A dipilih pemilik; logo v4 berjalan**
+- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.0 · 2026-11-29 · Status: **draft 1.0; ikon v5B dan glyph v4 FINAL dan terpasang; arah layar baru menunggu desainer**
 - Disusun bersama agen LLM (Claude Opus 5.5).
 - 2026-11-27: arah v1 "panel instrumen yang diam" (monokrom sistem, ikon grafit + kotak hijau) DITOLAK pemilik ("masih AI-SLOP",
   "icon aku kurang suka", "color palete terlalu basic"). §3–6 di bawah = v2 dan sesudahnya. Arsip v1 dan bahan desain
@@ -116,3 +116,25 @@ segmen 11–13:1; segmen yang belum dipilih dikenali dari teksnya (WCAG 1.4.11 t
 - **FINAL 28-11 23:30:** ikon v5 B (terang default + gelap), diserahkan ke maintainer untuk dipasang.
   Berkas desain di luar repo.
 - **29-11 pemilik "gas B":** ikon app = `AppIcon.icon` lewat actool, ikut Dark mode sistem; 16/32 px dirender sistem (sedikit lebih kabur, diterima). Cadangan macOS 14–15: actool hanya membuat .icns sampai 256 px, jadi `CFBundleIconFile` memakai .icns buatan tangan.
+
+## 7. Batas teknis layar v1.0 (bukan selera, jangan diubah)
+Permukaan baru yang perlu arah desainer: tab Papan (S8), halaman web untuk HP (S9), baris log langsung di Ringkasan
+(R22), menu mode worker (S10), dan teks pesan Telegram. Yang sudah pasti secara teknis:
+- Papan: empat kolom, urut tetap Perlu keputusanmu · Sedang kerja · Selesai hari ini · Macet atau terlewat. Kartu
+  berisi agen, harness, mesin, sedang apa, sejak kapan. Kartu tanpa aksi buka tidak bisa diklik. Lebar jendela
+  mengikuti S3; di layar sempit kolom menumpuk.
+- Halaman web: lebar 360–430 px harus enak dibaca (dipakai dari HP), terang dan gelap mengikuti sistem, dua bahasa
+  (Inggris dan Indonesia). Data dibaca dari `board.json`; tidak ada tombol yang menjalankan aksi.
+- Keterbacaan tetap: kontras ≥4,5:1 (cek `antislop-human` contrast-check.py); status tidak hanya dibedakan warna;
+  semua kartu dan tombol bisa dicapai keyboard dan berlabel VoiceOver; Reduce Motion dihormati.
+- Log langsung: lima baris terakhir, font monospace yang sudah dipakai S5, baris yang terpotong diberi elipsis.
+- Pesan Telegram: teks biasa, tanpa markdown; memuat label, mesin, lama, dan kode keluar.
+- Nama worker, jalur (kabel/LAN/VPN), dan angka mengikuti data sungguhan; tidak ada angka contoh di UI.
+
+## 8. Yang belum diputuskan (untuk arah desainer)
+- Posisi tab Papan di sidebar (sebelum atau sesudah Ringkasan).
+- Ikon tab Papan, bentuk kepadatan kartu, dan cara membedakan empat keadaan tanpa warna.
+- Tata letak halaman web: satu kolom bergulir atau tab per kolom; bagaimana panel pemakaian 9router diletakkan.
+- Nada pesan Telegram: panjang maksimum, penggunaan emoji (boleh, tidak wajib).
+- Baris log di Ringkasan: selalu tampil atau hanya saat job berjalan.
+Brief desainer dikirim terpisah bersama permintaan review; isinya tidak disalin ke repo.

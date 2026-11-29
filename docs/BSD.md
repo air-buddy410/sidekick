@@ -1,6 +1,6 @@
 # BSD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 0.1 · 2026-11-27 · Status: **draft**
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.0 · 2026-11-29 · Status: **draft 1.0**
 - Disusun bersama agen LLM (Claude Opus 5.5).
 
 ## 0. Tanpa backend
@@ -74,3 +74,79 @@ Retensi: CLI memangkas ke 1000 job terakhir saat berkas > 1 MB. Ditulis dengan `
 - Dari skrip lama pemilik (kirim job, saklar, samakan alat): pembungkus tipis memanggil `sidekick` dengan argumen
   sama; berkas status saklar lama dibaca sekali sebagai nilai awal `state/switch/<nama>`.
 - Skema naik versi → CLI menulis `config.json.bak-v<n>` sebelum mengubah.
+
+## 6. Perubahan v1.0
+### 6.1 `jobs.jsonl`, baris mulai
+Tiga field opsional baru: `label` (string atau null), `kind` (`"run"` atau `"external"`), `quiet` (bool). Baris lama
+tanpa ketiganya tetap sah. `status --json` → `jobs[]` ikut membawa `label` dan `kind`.
+
+### 6.2 `state/running.json` (di worker, ditulis host)
+```json
+{"ts":"2026-11-29T13:00:00+08:00","jobs":[{"id":"…","label":"bruno: render","cmd":"npx hyperframes render .","since":"…"}]}
+```
+Ditulis utuh dan atomik setiap job mulai atau selesai. App mode worker membacanya; berkas tidak ada = tidak ada job.
+
+### 6.3 `config.json`, kunci baru (semua opsional, `version` tetap 1)
+| Kunci | Tipe | Bawaan | Kebutuhan |
+|---|---|---|---|
+| `telegram.chatId` | string | tidak ada | R25 |
+| `telegram.summaryTime` | `"HH:MM"` | `"21:00"` | R26 |
+| `telegram.lang` | `"en"` atau `"id"` | `"en"` | U12 |
+| `tools.versions[]` | `{check, fix?}` | kosong | R29 |
+| `files[]` | `{path, from?}` | kosong | R30 |
+| `parity.auto` | bool | `false` | R31 |
+| `board.exclude[]` | string | kosong | U15 |
+| `web.port` | int 1024–65535 | tidak ada | R37 |
+
+### 6.4 `state/board.json`
+```json
+{"ts":"…","sources":[{"name":"hermes-kanban","ok":true,"error":null,"cards":14}],
+ "cards":[{"id":"hermes-kanban:t_1a2b","source":"hermes-kanban","harness":"Hermes","agent":"design",
+   "machine":"host","title":"…","state":"decide","since":"…","reason":"needs_input","open":["hermes","kanban","show","t_1a2b"]}],
+ "workers":[{"name":"macbook","switch":"on","path":"cable","busy":true}],
+ "usage":null}
+```
+`state` salah satu `decide`, `working`, `done`, `stuck`. `open` larik argv atau null. `usage` berisi
+`{"since","rows":[{provider,model,requests,input,cached,output}]}` kalau 9router ada.
+
+### 6.5 `config.json` tambahan yang sudah dipakai kode
+`syncExclude[]` (daftar kecuali sinkron job, bawaan `node_modules` dan `.DS_Store`) sudah dibaca CLI tetapi belum
+tercatat di §1; dicatat di sini supaya dokumen sama dengan kode.
+
+### 6.6 Kontrak CLI tambahan
+| Perintah | Keluaran | Kode keluar |
+|---|---|---|
+| `sidekick claim <worker\|host> --label <t> [--cmd <t>] [--quiet] [--pid <n>]` | id job | 0; 1 worker terkunci atau off; 2 salah pakai |
+| `sidekick release <id> [--exit <n>]` | (kosong) | 0; 2 id tak dikenal |
+| `sidekick watch [install\|uninstall]` | log ke `~/Library/Logs/Sidekick/watch.log` | 0 |
+| `sidekick telegram set` | token dibaca dari stdin, tanpa gema | 0; 2 token ditolak |
+| `sidekick telegram link` | chat id dari pesan pribadi pertama | 0; 1 belum ada pesan |
+| `sidekick telegram test` | (kosong) | 0; 1 gagal |
+| `sidekick tools [sync] [--json] [<nama>]` | `missing` + `older` + `newer` | 0 |
+| `sidekick files [sync] [--json] [<nama>]` | per berkas: `same`, `differs`, `synced`, `missing` | 0; 2 path tidak sah |
+| `sidekick board --json` | §6.4 tanpa `usage` | 0 |
+| `sidekick usage --json` | isi `usage` §6.4 | 0; 1 sumber tidak ada |
+
+### 6.7 Status mode worker (melengkapi §2)
+`status --json` di mode worker sekarang: `{ts, role, cpuPct, load, memFreeBytes, memFreePct, diskFree, diskFreeBytes,
+iface, ssd, ports, jobs[]}`, dengan `jobs[]` = `{cmd, elapsed}`. v1.0 menambah `label` dan `id` di tiap job, sumbernya
+`state/running.json` (§6.2). Butir ini juga menutup dua celah dokumen: status `rejected` pada `end` (sudah ditulis
+kode untuk folder di luar `dataRoot`) dan status `pull-failed`.
+
+### 6.8 Sumber luar (baca-saja, bukan milik Sidekick)
+| Sumber | Lokasi bawaan | Cara buka |
+|---|---|---|
+| Kanban Hermes | `~/.hermes/kanban.db` | sqlite `mode=ro`, cadangan `immutable=1` |
+| Chat Hermes | `~/.hermes/profiles/<nama>/state.db` | sama |
+| Claude Code | `~/.claude/projects/**/*.jsonl` | baca 200 baris terakhir |
+| omp | `~/.omp/agent/sessions/**/*.jsonl` | sama |
+| Codex | `~/.codex/sessions/**/rollout-*.jsonl` | sama |
+| OpenCode | `~/.local/share/opencode/opencode.db` | sqlite `mode=ro` |
+| Antigravity | `~/.gemini/antigravity-cli/conversations/*.db` | sqlite `immutable=1` (mode `ro` gagal saat `-wal` kosong) |
+| 9router | `~/.9router/db/data.sqlite`, tabel `usageHistory` | sqlite `mode=ro` |
+
+Sidekick tidak pernah menulis ke sumber ini. Lokasi bisa diganti di config; adaptor mati sendiri kalau berkasnya tidak ada.
+
+### 6.9 Keychain
+Layanan `io.github.sidekick`, akun `telegram-bot-token`. Satu-satunya rahasia yang disimpan Sidekick; tidak pernah
+masuk `config.json`, `jobs.jsonl`, atau log.

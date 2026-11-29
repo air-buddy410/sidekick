@@ -1,8 +1,9 @@
 # IPD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 0.1 · 2026-11-27 · Status: **draft**
+- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.0 · 2026-11-29 · Status: **draft 1.0, lingkup disetujui pemilik (K9); sesi enam dokumen menunggu tinjauan**
 - Disusun bersama agen LLM (Claude Opus 5.5).
-- Gerbang: implementasi T2+ mulai setelah pemilik menyetujui enam dokumen ini; T5 setelah DBD [DESAINER] terisi.
+- Gerbang: T2–T9 selesai dan terkirim di v0.1.x. v1.0: T10 (revisi dokumen dan brief desain) jalan lebih dulu; T14
+  mendapat cek pola privat yang sudah disetujui K9b; T16 dan T18 menunggu arah desainer untuk Papan dan halaman web.
 - Hash commit di tabel (mis. `e7c04cc`) menunjuk riwayat internal sebelum T7a; repo ini mulai dari satu commit akar.
 
 ## Tahap & tugas
@@ -42,3 +43,42 @@ T2 ±9 jam (multi-worker +5) · T3 ±1 · T5 ±15 (multi-worker +5) · T6 ±4 ·
 
 ## Pertanyaan terbuka
 Q1–Q4 terjawab (PRD §8). Sisa gerbang: persetujuan enam dokumen oleh pemilik sebagai paket.
+
+## v1.0 (29-11): tugas T10–T21
+Spesifikasi, kriteria penerimaan, dan keputusan: `docs/SPEC-v1.md` (disetujui pemilik 29-11, dihapus setelah enam
+dokumen ini menggantikannya).
+
+| ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
+|---|---|---|---|---|---|---|
+| T10 | Revisi enam dokumen ke v1.0 dan brief desain | semua v1.0 | spec disetujui | maintainer | **selesai 29-11** (dokumen ini) | enam dokumen memuat R20–R37 dan AC8–AC19 |
+| T11 | Label pengirim, `claim`/`release`, `running.json` di worker, tes | R20, R21, R23 | T10 | maintainer | belum | AC8, AC9 |
+| T12 | Versi alat, versi CLI agen, `files`, cek `doctor`, worker tiruan | R28–R31 | T11 | maintainer | belum | AC13 |
+| T13 | `watch`, Telegram (`set`, `link`, `test`), aturan notifikasi, ringkasan harian | R24–R27 | T11 | maintainer | belum | AC10, AC11, AC12 |
+| T14 | `board --json`, sembilan adaptor, fixture; ubah daftar pola privat (K9b) | R32, R33 | T11 | maintainer | belum | AC14, AC15; `check-private.sh` exit 0 |
+| T15 | `usage --json` dan tes | R36 | T10 | maintainer | belum | AC17 |
+| T16 | Halaman web, server di `watch`, cek `doctor` | R37 | T13, T14, T15, desain | maintainer | belum | AC16, AC18 |
+| T17 | App: label, log langsung, aturan notifikasi, mode worker | R20, R22, R23, R27 | T11 | maintainer | belum | AC9, AC10 |
+| T18 | App: tab Papan, panel pemakaian, Pengaturan baru, dua bahasa | R34, R35, R36 | T14, T15, T17, desain | maintainer | belum | AC18 |
+| T19 | Perbaikan setelah review desainer | semua | T16–T18 | maintainer | belum | review desainer lulus |
+| T20 | Integrasi di mesin pemilik: pengawas CI, label di pembungkus, bot Telegram, `tailscale serve`, config, `board.exclude`, runbook dan jalan mundur | semua | T11–T19 | maintainer | belum | satu job CI dan satu `run` nyata tampil di papan, web, dan Telegram |
+| T21 | Rilis v1.0: README, INSTALL-AGENT, tag, dmg, pasang di kedua Mac | semua | T20 | maintainer | belum | AC19 |
+
+### Pengujian v1.0
+- Fixture baru di `cli/tests/fixtures/`: `kanban.db` kecil, transkrip JSONL karangan untuk Claude Code, omp, Codex,
+  `opencode.db` kecil, dan DB percakapan Antigravity. Tidak ada data sungguhan di repo.
+- Telegram diuji ke endpoint tiruan lokal (`serve` bawaan), bukan bot sungguhan.
+- Worker tiruan = `SIDEKICK_FAKE_WORKER` yang sudah ada, ditambah paket versi berbeda untuk R28.
+- `tools/check-private.sh` wajib exit 0 sebelum setiap push.
+- Target waktu: satu siklus `watch` ≤10 detik (AC19).
+
+### Rilis dan jalan mundur v1.0
+- Tiap modul: commit lokal, pasang di kedua Mac begitus tesnya lulus (K9a); rilis publik v1.0 sekali di akhir.
+- Jalan mundur per modul: pasang ulang app rilis sebelumnya (CLI ikut di dalam bundle), `launchctl bootout` untuk
+  `watch`, dan `config.json.bak-v1` kalau schema config berubah.
+- Urutan pasang: T14 sebelum T16 (papan butuh adaptor), T17 setelah T13 (app butuh `board.json`).
+- CLI yang terpasang di mesin pemilik adalah symlink ke berkas kerja di checkout utama; sebelum modul pertama digabung,
+  symlink dipindah ke CLI di dalam app terpasang (butir ini masuk T11).
+
+### Perkiraan v1.0
+T10 3 · T11 5 · T12 7 · T13 9 · T14 13 · T15 2 · T16 5 · T17 6 · T18 12 · T19 4 · T20 4 · T21 4 = **±74 jam**
+kerja maintainer, di luar waktu desainer.
