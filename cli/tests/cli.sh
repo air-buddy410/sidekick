@@ -213,9 +213,15 @@ sk2 tools sync w1 > /dev/null 2> "$T/sync.err"; rc=$?
 L=$(cat "$FAKE_ROOT/w1/.fi/log")
 t "AC13 sync: npm older pinned, uv newer pinned down, cask installed, tap brew upgraded" eval \
   'grep -qxF "npm i -g @a/cli@2.10.0" <<< "$L" && grep -qxF "uv tool install --force tool-u==0.5.0" <<< "$L" && grep -qxF "brew install --cask iterm2" <<< "$L" && grep -qxF "brew upgrade foo/tap/ffmpeg" <<< "$L"'
-t "AC13 sync: newer brew only warns, exit 0" eval '[ $rc = 0 ] && grep -q "jq is newer on the worker" "$T/sync.err" && ! grep -q "brew.* jq" <<< "$L"'
+t "AC13 sync: newer brew only warns" eval 'grep -q "jq is newer on the worker" "$T/sync.err" && ! grep -q "brew.* jq" <<< "$L"'
+t "sync: fixes that did not take exit 1 and name what is left" eval '[ $rc = 1 ] && grep -q "still differs after sync: .*tool-u" "$T/sync.err" && ! grep -q "still differs.*jq" "$T/sync.err"'
 t "R29 sync: agent fix gets the host version" grep -qxF "pin 1.4.2" <<< "$L"
 t "host never changed by sync" [ ! -e "$H/.fi/log" ]
+cp "$FAKE_ROOT/w1/.fi/npm" "$T/npm.w1"; cp "$FAKE_ROOT/w1/.fi/uv" "$T/uv.w1"; cp "$FAKE_ROOT/w1/.fi/agent" "$T/agent.w1"; cp "$FAKE_ROOT/w1/.fi/formula" "$T/formula.w1"; cp "$FAKE_ROOT/w1/.fi/cask" "$T/cask.w1"
+cp "$H/.fi/npm" "$H/.fi/uv" "$H/.fi/agent" "$H/.fi/cask" "$FAKE_ROOT/w1/.fi/"; printf 'jq 1.8.0\nffmpeg %s\n' "$(awk '$1=="ffmpeg"{print $2}' "$H/.fi/formula")" > "$FAKE_ROOT/w1/.fi/formula"
+sk2 tools sync w1 > /dev/null 2> "$T/sync2.err"; rc=$?
+t "sync: only a newer brew left = exit 0" eval '[ $rc = 0 ] && ! grep -q "still differs" "$T/sync2.err"'
+for f in npm uv agent formula cask; do cp "$T/$f.w1" "$FAKE_ROOT/w1/.fi/$f"; done
 sk2 doctor --json > "$T/dr4.json"
 t "doctor: tool, agent and files rows fail with a fix" [ "$(jq -c '[.checks[] | select(.target == "w1" and .ok == false and (.check | startswith("port") | not)) | .check] | sort' "$T/dr4.json")" = '["agent CLI versions","config files","tool versions"]' ]
 t "files: differs and missing" [ "$(sk2 files --json w1 | jq -c '[.workers[0].files[] | .state]')" = '["differs","missing"]' ]

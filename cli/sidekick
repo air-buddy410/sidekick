@@ -495,7 +495,7 @@ tfix() {
   esac
 }
 cmd_tools() {
-  local sync=0 json=0 i n host w first=1 d st k p hv wv miss older newer inst
+  local sync=0 json=0 i n host w first=1 d st k p hv wv miss older newer inst left rc=0
   [ "${1:-}" = sync ] && { sync=1; shift; }
   [ "${1:-}" = --json ] && { json=1; shift; }
   host=$(bash -c "$INVENTORY")
@@ -534,10 +534,15 @@ cmd_tools() {
       printf '},"older":[%s],"newer":[%s]}' "${older#,}" "${newer#,}"
     fi
     inst=$(printf '%s' "$inst" | tr -s ' ')
-    [ $sync = 1 ] && [ -n "${inst// /}" ] && ssh "${SSHO[@]}" $W_OPT "$W_HOST" "export PATH=/opt/homebrew/bin:\$HOME/.local/bin:\$PATH; $inst" 2>&1 < /dev/null
+    [ $sync = 1 ] && [ -n "${inst// /}" ] || continue
+    ssh "${SSHO[@]}" $W_OPT "$W_HOST" "export PATH=/opt/homebrew/bin:\$HOME/.local/bin:\$PATH; $inst" 2>&1 < /dev/null
+    # The fixes run as one ';' chain, so its exit says nothing; compare again. A newer brew/cask is only a warning.
+    left=$(tdiff "$host" "$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$INVENTORY" 2>/dev/null < /dev/null)" \
+      | awk -F'\t' '$1 == "missing" || $1 == "older" || ($1 == "newer" && $2 != "brew" && $2 != "cask") {print $2 ": " $3}')
+    [ -z "$left" ] || { printf 'sidekick: %s: still differs after sync: %s\n' "$n" "$(printf %s "$left" | tr "\n" " ")" >&2; rc=1; }
   done
   [ $json = 1 ] && printf ']}\n'
-  return 0
+  return $rc
 }
 
 # R30: a files[] entry as a path relative to home; "~/" only, no "." or ".." parts. Sets F_REL (worker) and F_SRC (host).

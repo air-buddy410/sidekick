@@ -135,7 +135,7 @@ tercatat di §1; dicatat di sini supaya dokumen sama dengan kode.
 | `sidekick telegram set` | token dibaca dari stdin, tanpa gema | 0; 2 token ditolak |
 | `sidekick telegram link` | chat id dari pesan pribadi pertama | 0; 1 belum ada pesan |
 | `sidekick telegram test` | (kosong) | 0; 1 gagal |
-| `sidekick tools [sync] [--json] [<nama>]` | `missing` (bentuk v0.1: `{brew,cask,npm,uv: [nama]}`) + `older`/`newer` (`[{kind,name,host,worker}]`, `kind` termasuk `agent`) | 0 |
+| `sidekick tools [sync] [--json] [<nama>]` | `missing` (bentuk v0.1: `{brew,cask,npm,uv: [nama]}`) + `older`/`newer` (`[{kind,name,host,worker}]`, `kind` termasuk `agent`) | 0; `sync` 1 bila sesudah sync masih ada selisih selain brew/cask yang lebih baru (dicetak ke stderr) |
 | `sidekick files [sync] [--json] [<nama>]` | `{workers:[{name,state,files:[{path,state}]}]}`; `state`: `same`, `differs`, `synced`, `missing`, `no-source` (tidak ada di host) | 0; 2 path tidak sah |
 | `sidekick board --json` | §6.4 tanpa `usage` | 0 |
 | `sidekick usage --json` | isi `usage` §6.4 | 0; 1 sumber tidak ada |
