@@ -3,6 +3,7 @@
 # Plain bash 3.2 + macOS built-ins (ssh, rsync, plutil, caffeinate; jq for doctor/mcp). No dependencies.
 set -u
 VERSION=0.2.0-dev
+SELF=$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")
 SK_HOME=${SIDEKICK_HOME:-"$HOME/Library/Application Support/Sidekick"}
 CONF=${SIDEKICK_CONFIG:-"$SK_HOME/config.json"}   # SIDEKICK_CONFIG: the app tests an unsaved draft with doctor
 ST="$SK_HOME/state"
@@ -23,6 +24,8 @@ sidekick — run heavy jobs on a worker Mac, fall back to the host.
   sidekick status [--json]                                   full status as JSON
   sidekick tools [sync] [--json] [<worker>]                  tool versions host vs worker; sync matches the worker
   sidekick files [sync] [--json] [<worker>]                  config files[] host vs worker; sync copies, keeps a backup
+  sidekick watch [install|uninstall|--once]                  Telegram + parity loop on the host (LaunchAgent)
+  sidekick telegram set|link|test                            bot token (stdin, Keychain), chat id, one test message
   sidekick find-cable <worker>                               rediscover the Thunderbolt address
   sidekick remount <worker>                                  mount the shared drive on the worker again
   sidekick doctor [--json]                                   check every prerequisite, one fix per failure
@@ -72,7 +75,7 @@ load_conf() {
       seen="$seen$n "
     done
   fi
-  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable"
+  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable" "$ST/watch/outbox"
 }
 
 wname() { cfg "workers.$1.name"; }
@@ -253,7 +256,7 @@ cmd_run() {
 
   prune
   log="$ST/logs/$JOB_ID.log"
-  start="{\"id\":$(js "$JOB_ID"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "$*"),\"dir\":$(js "$src"),\"machine\":$(js "$MACHINE"),\"fallback\":$fallback,\"pick\":$(js "$WHY"),\"label\":$(jsn "$LABEL"),\"kind\":\"run\",\"quiet\":false"
+  start="{\"id\":$(js "$JOB_ID"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "$*"),\"dir\":$(js "$src"),\"machine\":$(js "$MACHINE"),\"fallback\":$fallback,\"pick\":$(js "$WHY"),\"label\":$(jsn "$LABEL"),\"kind\":\"run\",\"quiet\":false,\"path\":$(jsn "$([ "$MACHINE" = host ] || echo "${W_PATH:-}")")"
   rec "$start}"
   printf '%s,"startedAt":%s,"pid":%s}' "$start" "$(js "$(now)")" $$ > "$ST/running/$JOB_ID"   # BSD §2: the app needs startedAt
   trap finish EXIT
@@ -306,7 +309,7 @@ cmd_claim() {
     wstate "$i" || { unlock "$m" "$pid"; die 1 "$m is $W_STATE"; }
   fi
   id=$(uuidgen | tr 'A-Z' 'a-z')
-  start="{\"id\":$(js "$id"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "${c:-$label}"),\"dir\":$(js "$(pwd -P)"),\"machine\":$(js "$m"),\"fallback\":false,\"pick\":\"claim\",\"label\":$(js "$label"),\"kind\":\"external\",\"quiet\":$quiet"
+  start="{\"id\":$(js "$id"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "${c:-$label}"),\"dir\":$(js "$(pwd -P)"),\"machine\":$(js "$m"),\"fallback\":false,\"pick\":\"claim\",\"label\":$(js "$label"),\"kind\":\"external\",\"quiet\":$quiet,\"path\":$(jsn "$([ "$m" = host ] || echo "${W_PATH:-}")")"
   rec "$start}"
   printf '%s,"startedAt":%s,"pid":%s}' "$start" "$(js "$(now)")" "$pid" > "$ST/running/$id"
   [ "$m" = host ] || wpush "$m"
@@ -578,6 +581,244 @@ cmd_files() {
   return 0
 }
 
+# --- notify (R24-R27): `watch` loop on the host, Telegram send-only bot. State lives in $ST/watch. ---
+KC=io.github.sidekick
+TG_API=${SIDEKICK_TELEGRAM_API:-https://api.telegram.org}
+WATCH_ID=io.github.sidekick.watch
+# Message texts (U12). Every jq program below starts with these defs.
+TXT='def T: {en: {start: "Job started", done: "Job finished", failed: "Job failed", machine: "Machine", time: "Time",
+  exit: "Exit", cmd: "Command", off: "is unreachable since", ssd: "shared SSD disconnected", port: "tunnel down, port",
+  sum: "Sidekick daily summary", jobs: "Jobs", none: "none", fail: "Failed", longest: "Longest", ext: "External jobs",
+  extfail: "failed", tools: "Tools", same: "same", differ: "differ", offw: "off", decide: "Needs your decision",
+  oldest: "oldest", test: "Sidekick test message from"},
+ id: {start: "Job mulai", done: "Job selesai", failed: "Job gagal", machine: "Mesin", time: "Lama", exit: "Kode keluar",
+  cmd: "Perintah", off: "tidak terjangkau sejak", ssd: "SSD bersama terputus", port: "tunnel mati, port",
+  sum: "Ringkasan harian Sidekick", jobs: "Job", none: "tidak ada", fail: "Gagal", longest: "Terlama", ext: "Job luar",
+  extfail: "gagal", tools: "Alat", same: "sama", differ: "selisih", offw: "mati", decide: "Perlu keputusanmu",
+  oldest: "tertua", test: "Pesan uji Sidekick dari"}} | .[$lang] // .en;
+def dur: floor | if . >= 3600 then "\(./3600|floor)h \(.%3600/60|floor)m" elif . >= 60 then "\(./60|floor)m \(.%60)s" else "\(.)s" end;
+def jobs: [inputs | fromjson? | objects | select(.id | type == "string")] | group_by(.id)
+  | map({id: .[0].id, s: (map(select(.event == "start")) | first), e: (map(select(.event == "end")) | first)});
+def failed: .e != null and (.e.status | IN("ok", "rejected") | not);
+def name: .s.label // .e.label // ((.s.cmd // .e.cmd // "")[0:80]);
+def out: gsub("\n"; "\u001e");'
+
+wlog() { echo "$(now) $*"; }
+kc_get() { security find-generic-password -s "$KC" -a telegram-bot-token -w 2>/dev/null; }
+# The token reaches security and curl on stdin only, never in argv (spec §8.2). Callers validate it first.
+kc_put() { printf 'add-generic-password -U -s %s -a telegram-bot-token -w %s\n' "$KC" "$1" | security -i >/dev/null 2>&1; }
+cq() { local s=${1//\\/\\\\}; printf '"%s"' "${s//\"/\\\"}"; }   # curl config quoting
+# tg <token> <method> [curl config lines...]: prints Telegram's JSON answer.
+tg() { { printf 'url = %s\n' "$(cq "$TG_API/bot$1/$2")"; shift 2; [ $# = 0 ] || printf '%s\n' "$@"; } | curl -sS -m 10 -K - 2>/dev/null; }
+tg_ok() { jq -e '.ok == true' >/dev/null 2>&1; }
+tg_send() { tg "$1" sendMessage "data = $(cq "chat_id=$2")" "data-urlencode = $(cq "text@$3")" | tg_ok; }
+lang() { local l; l=$(cfg telegram.lang) || l=en; echo "$l"; }
+
+# Outbox: one file per message, sent oldest first, deleted only after Telegram said ok (AC11: no doubles, none lost).
+QN=0
+queue() {
+  local f
+  printf -v f '%s/watch/outbox/%010d-%05d-%03d.%s' "$ST" "$(date +%s)" $$ $((QN++)) "$1"
+  printf '%s' "$2" | tr '\036' '\n' > "$f.tmp" && mv "$f.tmp" "$f"
+}
+flush() {
+  local chat tok f age max n=0 t
+  chat=$(cfg telegram.chatId) && tok=$(kc_get) || return 0
+  t=$(date +%s)
+  # names start with the queue time, so the glob order is the send order
+  for f in "$ST/watch/outbox"/*.info "$ST/watch/outbox"/*.fail; do [ -f "$f" ] && echo "$f"; done | sort | while IFS= read -r f; do
+    age=$((t - $(stat -f %m "$f"))) max=3600
+    [ "${f##*.}" = fail ] && max=86400
+    if [ $age -gt $max ]; then rm -f "$f"; wlog "dropped a message older than ${max}s"; continue; fi
+    # shortcut: a send that times out after Telegram got it is sent again (one double); needs a message id to fix.
+    tg_send "$tok" "$chat" "$f" || { wlog "telegram send failed, will retry"; break; }
+    rm -f "$f"
+  done
+}
+
+# R24 R25 U1 U2: one pass over jobs.jsonl, tracked per id (prune cuts the file). Seen = every event in the file now.
+watch_jobs() {
+  local w="$ST/watch" L k a b o
+  L=$(cfg notify.longJobSeconds) || L=60
+  case $L in '' | *[!0-9]*) L=60 ;; esac
+  [ -f "$ST/jobs.jsonl" ] || touch "$ST/jobs.jsonl"
+  o=$(jq -Rnr --rawfile seen "$w/seen" --argjson L "$L" --arg lang "$(lang)" "$TXT"'
+    T as $t | ($seen | split("\n") | map(select(. != "")) | INDEX(.)) as $S
+    | jobs[] | . as $j
+    | ([if .s then "s" else empty end, if .e then "e" else empty end]) as $evs
+    | ($evs | map(select($S["\($j.id) \(.)"] == null))) as $new
+    | ($evs[] | "S\u001f\($j.id) \(.)"),
+      ($new[] | . as $ev | ($j.s.quiet // false) as $q
+        | select(if $ev == "s" then ($new | index("e") | not) and $L == 0 and ($q | not)
+                 else ($j | failed) or (($q | not) and $j.e.status == "ok" and ($L == 0 or ($j.e.durationMs // 0) / 1000 >= $L)) end)
+        | (if $ev == "s" then "start" elif ($j | failed) then "failed" else "done" end) as $k
+        | "N\u001f\(if $k == "failed" then "fail" else "info" end)\u001f" + ([
+            "\($t[$k]) · \($j | name)",
+            "\($t.machine): \($j.s.machine // $j.e.machine // "host")\(if $j.s.path then " (\($j.s.path))" else "" end)",
+            (if $ev == "e" and $j.e.durationMs != null then "\($t.time): \($j.e.durationMs / 1000 | dur)" else empty end),
+            (if $ev == "e" and $j.e.exit != null then "\($t.exit): \($j.e.exit)" else empty end),
+            "\($t.cmd): \(($j.s.cmd // $j.e.cmd // "")[0:80])"] | join("\n") | out))' "$ST/jobs.jsonl" 2>/dev/null) \
+    || { wlog "jobs.jsonl unreadable, nothing sent"; return 0; }   # an empty seen list would resend every job
+  : > "$w/seen.new"
+  while IFS=$'\037' read -r k a b; do
+    case $k in S) echo "$a" >> "$w/seen.new" ;; N) [ "$FIRST" = 1 ] || { queue "$a" "$b"; wlog "queued: ${b%%$'\036'*}"; } ;; esac
+  done <<< "$o"
+  mv -f "$w/seen.new" "$w/seen"
+}
+
+# R25: worker unreachable, SSD off, tunnel down: once per occurrence (as R9). A manual off is not a problem.
+watch_problems() {
+  local w="$ST/watch" k b
+  [ -n "$1" ] || return 0   # no status this cycle: keep the old list, or every problem would be sent again
+  jq -r --arg lang "$(lang)" "$TXT"'T as $t | .workers[]? | .name as $n
+    | (select(.switch == "off" and .reason != "manual") | "\($n):off\u001f\($n) \($t.off) \(.since // "?")"),
+      (select(.ssd == false) | "\($n):ssd\u001f\($n): \($t.ssd)"),
+      (.ports // {} | to_entries[] | select(.value == false) | "\($n):port\(.key)\u001f\($n): \($t.port) \(.key)")' <<< "$1" 2>/dev/null \
+  | { : > "$w/problems.new"
+      while IFS=$'\037' read -r k b; do
+        echo "$k" >> "$w/problems.new"
+        grep -qxF -- "$k" "$w/problems" 2>/dev/null || { queue fail "$b"; wlog "queued: $b"; }
+      done
+      mv -f "$w/problems.new" "$w/problems"; }
+}
+
+# R31 U6 U7: hourly. Records per worker how many things differ (R26 reads it); with parity.auto, a free worker is
+# claimed as a quiet external job and synced. claim refuses a locked or off worker, so a busy worker is never touched.
+watch_parity() {
+  local w="$ST/watch" i n t f c id rc
+  [ $(($(date +%s) - $(cat "$w/parity-at" 2>/dev/null || echo 0))) -ge 3600 ] || return 0
+  date +%s > "$w/parity-at"
+  : > "$w/parity.new"
+  for ((i = 0; i < NW; i++)); do
+    n=$(wname $i)
+    t=$("$SELF" tools --json "$n" 2>/dev/null) || t='{}'
+    f=$("$SELF" files --json "$n" 2>/dev/null) || f='{}'
+    c=$(printf '%s\n%s\n' "$t" "$f" | jq -rs '(.[0].workers[0] // {}) as $t | (.[1].workers[0] // {}) as $f
+      | if $t.missing == null then "off" else ([$t.missing[][]] | length) + ($t.older | length)
+          + ([$t.newer[] | select(.kind | IN("npm", "uv", "agent"))] | length)
+          + ([$f.files[]? | select(.state | IN("missing", "differs"))] | length) end' 2>/dev/null)
+    echo "$n ${c:-off}" >> "$w/parity.new"
+    [ "$(cfg parity.auto)" = true ] && [ "${c:-off}" != off ] && [ "$c" -gt 0 ] || continue
+    id=$("$SELF" claim "$n" --label "sidekick: parity" --quiet --pid $$ 2>/dev/null) || { wlog "parity: $n busy or off, skipped"; continue; }
+    "$SELF" tools sync "$n" >/dev/null 2>&1; rc=$?
+    "$SELF" files sync "$n" >/dev/null 2>&1 || rc=1
+    "$SELF" release "$id" --exit $rc
+    wlog "parity: $n synced ($c differed, exit $rc)"
+  done
+  mv -f "$w/parity.new" "$w/parity"
+}
+
+# R26 U13: once a day at telegram.summaryTime. SIDEKICK_CLOCK="YYYY-MM-DD HH:MM" fakes the clock in tests.
+watch_summary() {
+  local w="$ST/watch" at clock day dn=0 dage=-1 o
+  at=$(cfg telegram.summaryTime) || at=21:00
+  [[ $at =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || at=21:00
+  clock=${SIDEKICK_CLOCK:-$(date '+%Y-%m-%d %H:%M')} day=${clock% *}
+  [[ ! "${clock#* }" < "$at" ]] && [ "$(cat "$w/summary-day" 2>/dev/null)" != "$day" ] || return 0
+  if [ -f "$ST/board.json" ]; then
+    dn=$(jq '[.cards[]? | select(.state == "decide")] | length' "$ST/board.json" 2>/dev/null || echo 0)
+    o=$(jq -r '[.cards[]? | select(.state == "decide") | .since // empty] | min // empty' "$ST/board.json" 2>/dev/null)
+    o=$(date -j -f %Y-%m-%dT%H:%M:%S%z "${o%:*}${o##*:}" +%s 2>/dev/null) && dage=$(($(date +%s) - o))
+  fi
+  echo "$day" > "$w/summary-day"
+  o=$(jq -Rnr --arg day "$day" --arg lang "$(lang)" --rawfile par "$w/parity" --argjson dn "$dn" --argjson dage "$dage" "$TXT"'
+    T as $t | [jobs[] | select(((.s.ts // .e.ts) // "")[0:10] == $day and .e.status != "rejected")] as $J
+    | [$J[] | select(failed)] as $F | [$J[] | select(.e.durationMs != null)] as $D | [$J[] | select(.s.kind == "external")] as $X
+    | ($par | split("\n") | map(select(. != "") | split(" ") | "\(.[0]) \(if .[1] == "off" then $t.offw elif .[1] == "0" then $t.same else "\(.[1]) \($t.differ)" end)")) as $P
+    | ["\($t.sum) \($day)",
+       "\($t.jobs): \([$J | group_by(.s.machine // .e.machine // "host")[] | "\(.[0].s.machine // .[0].e.machine // "host") \(length)"] | join(", ") | if . == "" then $t.none else . end)",
+       "\($t.fail): \($F | length)\(if $F == [] then "" else " (\([$F[] | name] | join(", ")))" end)",
+       (if $D == [] then empty else ($D | max_by(.e.durationMs)) as $l | "\($t.longest): \($l | name) (\($l.e.durationMs / 1000 | dur), \($l.s.machine // "host"))" end),
+       "\($t.ext): \($X | length), \($t.extfail) \([$X[] | select(failed)] | length)",
+       (if $P == [] then empty else "\($t.tools): \($P | join(", "))" end),
+       (if $dn > 0 then "\($t.decide): \($dn)\(if $dage >= 0 then ", \($t.oldest) \($dage | dur)" else "" end)" else empty end)]
+    | join("\n") | out' "$ST/jobs.jsonl" 2>/dev/null) && queue info "$o" && wlog "queued: daily summary $day"
+}
+
+watch_once() {
+  local st
+  touch "$ST/watch/parity"
+  FIRST=0; [ -f "$ST/watch/seen" ] || { FIRST=1; : > "$ST/watch/seen"; }   # first run: old jobs count as sent
+  st=$("$SELF" status --json 2>/dev/null)   # also records jobs whose pid died as interrupted
+  watch_jobs
+  watch_problems "$st"
+  watch_parity
+  watch_summary
+  flush
+}
+
+watch_install() {
+  local pl="$HOME/Library/LaunchAgents/$WATCH_ID.plist" lg="$HOME/Library/Logs/Sidekick" k v
+  mkdir -p "$(dirname "$pl")" "$lg" || die 1 "cannot create $lg"
+  plutil -create xml1 "$pl.tmp" && plutil -insert Label -string "$WATCH_ID" "$pl.tmp" \
+    && plutil -insert ProgramArguments -json "$(printf '[%s,"watch"]' "$(js "$SELF")")" "$pl.tmp" \
+    && plutil -insert EnvironmentVariables -json "$(printf '{"SIDEKICK_HOME":%s,"PATH":"/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin"}' "$(js "$SK_HOME")")" "$pl.tmp" \
+    && plutil -insert RunAtLoad -bool true "$pl.tmp" && plutil -insert KeepAlive -bool true "$pl.tmp" \
+    && plutil -insert StandardOutPath -string "$lg/watch.log" "$pl.tmp" && plutil -insert StandardErrorPath -string "$lg/watch.log" "$pl.tmp" \
+    && mv -f "$pl.tmp" "$pl" || { rm -f "$pl.tmp"; die 1 "cannot write $pl"; }
+  launchctl bootout "gui/$(id -u)/$WATCH_ID" 2>/dev/null
+  launchctl bootstrap "gui/$(id -u)" "$pl" || die 1 "launchctl bootstrap failed; see $lg/watch.log"
+  echo "watch installed: $pl"
+}
+watch_uninstall() {
+  launchctl bootout "gui/$(id -u)/$WATCH_ID" 2>/dev/null
+  rm -f "$HOME/Library/LaunchAgents/$WATCH_ID.plist"
+  echo "watch removed"
+}
+
+cmd_watch() {
+  local once=0 p
+  case ${1:-} in
+    install) watch_install; return ;;
+    uninstall) watch_uninstall; return ;;
+    --once) once=1 ;;
+    '') ;;
+    *) usage ;;
+  esac
+  command -v jq >/dev/null || die 1 "watch needs /usr/bin/jq (macOS 15 or later)"
+  # One instance: same pid-symlink lock as workers, outside $ST/lock so it never looks like a worker.
+  if ! ln -s $$ "$ST/watch/pid" 2>/dev/null; then
+    p=$(readlink "$ST/watch/pid") && kill -0 "$p" 2>/dev/null && die 1 "watch is already running (pid $p)"
+    rm -f "$ST/watch/pid"; ln -s $$ "$ST/watch/pid" || die 1 "cannot take $ST/watch/pid"
+  fi
+  trap 'rm -f "$ST/watch/pid"' EXIT
+  trap 'exit 0' INT TERM HUP
+  [ $once = 1 ] || wlog "watch started (pid $$)"
+  while :; do
+    watch_once
+    [ $once = 1 ] && return 0
+    sleep "$(cfg pollSeconds 2>/dev/null || echo 30)"
+  done
+}
+
+cmd_telegram() {
+  local tok r id chat f
+  case ${1:-} in
+    set)
+      if [ -t 0 ]; then read -rsp "Bot token from @BotFather: " tok; echo >&2; else IFS= read -r tok; fi
+      [[ $tok =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] || die 2 "that is not a bot token (digits:letters)"
+      r=$(tg "$tok" getMe)
+      tg_ok <<< "$r" || die 2 "Telegram rejected the token"
+      kc_put "$tok" && [ "$(kc_get)" = "$tok" ] || die 1 "cannot save the token in the Keychain"
+      echo "saved. Send any message to @$(jq -r '.result.username' <<< "$r"), then run: sidekick telegram link" ;;
+    link)
+      tok=$(kc_get) || die 1 "no token yet: sidekick telegram set"
+      id=$(tg "$tok" getUpdates | jq -r '[.result[]? | (.message // .edited_message) | select(.chat.type == "private") | .chat.id] | first // empty' 2>/dev/null)
+      [[ $id =~ ^[0-9]+$ ]] || die 1 "no private message to the bot yet; send it one, then run this again"
+      jq --arg c "$id" '.telegram.chatId = $c' "$CONF" | "$SELF" config set >/dev/null || die 1 "cannot save telegram.chatId"
+      echo "linked chat $id" ;;
+    test)
+      tok=$(kc_get) || die 1 "no token yet: sidekick telegram set"
+      chat=$(cfg telegram.chatId) || die 1 "no chat yet: sidekick telegram link"
+      f=$(mktemp)
+      jq -nr --arg lang "$(lang)" --arg h "$(scutil --get ComputerName 2>/dev/null || hostname -s)" "$TXT"'T.test + " " + $h' > "$f"
+      tg_send "$tok" "$chat" "$f"; r=$?
+      rm -f "$f"
+      [ $r = 0 ] || die 1 "sending failed (no network, or the bot was blocked)" ;;
+    *) usage ;;
+  esac
+}
+
 cmd_remount() {
   [ $# = 1 ] || usage
   local i url
@@ -752,7 +993,6 @@ mcp_call() {
 cmd_mcp() {
   local l id m
   command -v jq >/dev/null || die 1 "sidekick mcp needs /usr/bin/jq (macOS 15 or later)"
-  SELF=$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")
   MCP_TOOLS=$(jq -c . <<< "$MCP_TOOLS")
   while IFS= read -r l || [ -n "$l" ]; do
     [ -n "$l" ] || continue
@@ -774,7 +1014,7 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | claim | release | switch | check | status | tools | files | find-cable | remount) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
@@ -788,6 +1028,8 @@ case $CMD in
   status) cmd_status ;;
   tools) cmd_tools "$@" ;;
   files) cmd_files "$@" ;;
+  watch) cmd_watch "$@" ;;
+  telegram) cmd_telegram "$@" ;;
   find-cable) cmd_find_cable "$@" ;;
   remount) cmd_remount "$@" ;;
 esac

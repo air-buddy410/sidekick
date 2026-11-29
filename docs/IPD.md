@@ -53,7 +53,7 @@ dokumen ini menggantikannya).
 | T10 | Revisi enam dokumen ke v1.0 dan brief desain | semua v1.0 | spec disetujui | maintainer | **selesai 29-11** (dokumen ini) | enam dokumen memuat R20–R37 dan AC8–AC19 |
 | T11 | Label pengirim, `claim`/`release`, `running.json` di worker, tes | R20, R21, R23 | T10 | maintainer | **selesai 29-11** (CLI): 25 cek baru di `cli/tests/cli.sh`, semua lulus; tampilan app = T17 | AC8, AC9 (bagian worker) |
 | T12 | Versi alat, versi CLI agen, `files`, cek `doctor`, worker tiruan | R28–R31 | T11 | maintainer | **selesai 29-11** (R28–R30): 21 cek baru, semua lulus; `tools --json` ke MacBook nyata = angka §5.3 spec; sinkron otomatis R31 ikut `watch` (T13) | AC13 (kecuali "tidak jalan saat terkunci", di T13) |
-| T13 | `watch`, Telegram (`set`, `link`, `test`), aturan notifikasi, ringkasan harian | R24–R27 | T11 | maintainer | belum | AC10, AC11, AC12 |
+| T13 | `watch`, Telegram (`set`, `link`, `test`), aturan notifikasi, ringkasan harian | R24–R27 | T11 | maintainer | **selesai 29-11** (CLI, R24–R26, R31): 28 cek baru dengan Telegram, Keychain, dan launchd tiruan; satu siklus di config pemilik 8,0 dtk (pertama, termasuk cek kesetaraan per jam) lalu 0,5 dtk; R27 notifikasi macOS ikut T17 | AC10, AC11, AC12, AC13 sisa |
 | T14 | `board --json`, sembilan adaptor, fixture; ubah daftar pola privat (K9b) | R32, R33 | T11 | maintainer | belum | AC14, AC15; `check-private.sh` exit 0 |
 | T15 | `usage --json` dan tes | R36 | T10 | maintainer | belum | AC17 |
 | T16 | Halaman web, server di `watch`, cek `doctor` | R37 | T13, T14, T15, desain | maintainer | belum | AC16, AC18 |

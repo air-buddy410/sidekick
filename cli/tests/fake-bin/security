@@ -1,0 +1,7 @@
+#!/bin/bash
+# Fake Keychain for tests: one file per service/account under $FAKE_TG/kc; never touches the real Keychain.
+mkdir -p "$FAKE_TG/kc"
+case $1 in
+  -i) read -r _ _ _ s _ a _ w; printf %s "$w" > "$FAKE_TG/kc/$s.$a" ;;
+  find-generic-password) cat "$FAKE_TG/kc/$3.$5" 2>/dev/null || exit 44 ;;
+esac

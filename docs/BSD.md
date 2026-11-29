@@ -77,7 +77,8 @@ Retensi: CLI memangkas ke 1000 job terakhir saat berkas > 1 MB. Ditulis dengan `
 
 ## 6. Perubahan v1.0
 ### 6.1 `jobs.jsonl`, baris mulai
-Tiga field opsional baru: `label` (string atau null), `kind` (`"run"` atau `"external"`), `quiet` (bool). Baris lama
+Empat field opsional baru: `label` (string atau null), `kind` (`"run"` atau `"external"`), `quiet` (bool), `path`
+(`cable`/`lan`/`vpn`, null di host; isi baris "Mesin" di pesan Telegram). Baris lama
 tanpa ketiganya tetap sah. `status --json` → `jobs[]` ikut membawa `label` dan `kind`.
 
 ### 6.2 `state/running.json` (di worker, ditulis host)
@@ -118,7 +119,7 @@ tercatat di §1; dicatat di sini supaya dokumen sama dengan kode.
 |---|---|---|
 | `sidekick claim <worker\|host> --label <t> [--cmd <t>] [--quiet] [--pid <n>]` | id job | 0; 1 worker terkunci atau off; 2 salah pakai |
 | `sidekick release <id> [--exit <n>]` | (kosong) | 0; 2 id tak dikenal |
-| `sidekick watch [install\|uninstall]` | log ke `~/Library/Logs/Sidekick/watch.log` | 0 |
+| `sidekick watch [install\|uninstall\|--once]` | log ke `~/Library/Logs/Sidekick/watch.log` | 0; 1 sudah ada `watch` lain |
 | `sidekick telegram set` | token dibaca dari stdin, tanpa gema | 0; 2 token ditolak |
 | `sidekick telegram link` | chat id dari pesan pribadi pertama | 0; 1 belum ada pesan |
 | `sidekick telegram test` | (kosong) | 0; 1 gagal |
@@ -146,6 +147,19 @@ kode untuk folder di luar `dataRoot`) dan status `pull-failed`.
 | 9router | `~/.9router/db/data.sqlite`, tabel `usageHistory` | sqlite `mode=ro` |
 
 Sidekick tidak pernah menulis ke sumber ini. Lokasi bisa diganti di config; adaptor mati sendiri kalau berkasnya tidak ada.
+
+### 6.10 `state/watch/` (milik `watch`, T13)
+| Berkas | Isi |
+|---|---|
+| `pid` | symlink ke pid `watch` yang jalan (satu instans; pid mati = boleh diambil alih) |
+| `seen` | satu baris `<id> s` atau `<id> e` per kejadian job yang sudah diproses; berkas tidak ada = jalan pertama, semua job lama dianggap terkirim |
+| `outbox/<epoch>-<pid>-<n>.info\|fail` | satu pesan per berkas, dihapus setelah Telegram menjawab `ok`; `.info` dibuang setelah 1 jam, `.fail` setelah 24 jam |
+| `problems` | kunci masalah yang sedang terjadi (`<worker>:off`, `:ssd`, `:port<n>`); pesan hanya untuk kunci baru |
+| `parity`, `parity-at` | `<worker> <jumlah selisih\|off>` dari cek per jam, dan waktu cek terakhir (epoch) |
+| `summary-day` | tanggal ringkasan harian terakhir yang diantre |
+`watch install` menulis `~/Library/LaunchAgents/io.github.sidekick.watch.plist` (KeepAlive, log ke
+`~/Library/Logs/Sidekick/watch.log`); `watch --once` = satu siklus lalu keluar (tes dan diagnosa). App menyimpan config
+dengan mempertahankan kunci yang tidak ia sunting (`telegram`, `files`, `parity`, `tools.versions`, `board`, `web`).
 
 ### 6.9 Keychain
 Layanan `io.github.sidekick`, akun `telegram-bot-token`. Satu-satunya rahasia yang disimpan Sidekick; tidak pernah

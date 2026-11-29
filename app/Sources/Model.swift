@@ -225,6 +225,22 @@ struct Config: Codable, Equatable {
     let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
     return try e.encode(cleaned())
   }
+  /// encoded(), plus every key of the saved file the app does not edit (telegram, files, parity, tools.versions…),
+  /// so saving Settings never wipes what the CLI wrote.
+  func encoded(keeping old: Data?) throws -> Data {
+    guard let old, let o = try? JSONSerialization.jsonObject(with: old) as? [String: Any] else { return try encoded() }
+    var n = try JSONSerialization.jsonObject(with: encoded()) as! [String: Any]
+    let own: [String: Set<String>?] = ["version": nil, "role": nil, "dataRoot": nil, "share": nil, "forwardPorts": nil,
+      "pollSeconds": nil, "syncExclude": nil, "workers": nil, "notify": ["longJobSeconds"], "tools": ["exclude"]]
+    for (k, v) in o {
+      guard let sub = own[k] else { n[k] = v; continue }
+      guard let sub, let ov = v as? [String: Any] else { continue }
+      var nv = n[k] as? [String: Any] ?? [:]
+      for (sk, sv) in ov where !sub.contains(sk) { nv[sk] = sv }
+      if !nv.isEmpty { n[k] = nv }
+    }
+    return try JSONSerialization.data(withJSONObject: n, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+  }
 }
 
 struct SSHResult: Codable, Equatable { var alias: String, ok: Bool, error: String? = nil, fix: String? = nil }
@@ -311,7 +327,7 @@ struct Problem: Equatable {
   /// Saves through the CLI (validate, `.bak`, atomic replace), then reads status again.
   func save(_ c: Config) async throws {
     if demo != nil { try await Task.sleep(for: .milliseconds(600)); return }
-    _ = try await cli(["config", "set"], input: try c.encoded())
+    _ = try await cli(["config", "set"], input: try c.encoded(keeping: try? Data(contentsOf: Paths.config)))
     await refresh()
   }
   /// `sidekick doctor --json`; with a draft, the CLI reads the draft instead of the saved file (S7 before saving).
@@ -491,6 +507,11 @@ enum SelfCheck {
     let w0 = (o["workers"] as! [[String: Any]])[0]
     precondition(o["dataRoot"] as? String == "/Volumes/W" && o["share"] == nil && o["tools"] == nil, "\(o)")
     precondition(w0["cable"] == nil && w0["tags"] as? [String] == ["a"] && w0["cableHostOverride"] as? String == "x" && w0["id"] == nil, "\(w0)")
+    let old = #"{"telegram":{"chatId":"42"},"files":[{"path":"~/a"}],"tools":{"exclude":["z"],"versions":[{"check":"c"}]},"share":{"url":"smb://x"}}"#
+    let m = try! JSONSerialization.jsonObject(with: try! c.encoded(keeping: Data(old.utf8))) as! [String: Any]
+    let mt = m["tools"] as? [String: Any]
+    precondition((m["telegram"] as? [String: Any])?["chatId"] as? String == "42" && m["files"] != nil && m["share"] == nil, "\(m)")
+    precondition(mt?["versions"] != nil && mt?["exclude"] == nil && m["dataRoot"] as? String == "/Volumes/W", "\(m)")
     precondition(strings(" a, ,b ") == ["a", "b"] && ports("20128, x, 70000") == [20128] && validName("mac-1") && !validName("Mac"))
     // menu bar glyph v4 mapping: worker c is Wi-Fi up, a is unreachable, b is off
     precondition(menuBarState([s.workers[2]]) == (.other, 1) && menuBarState([s.workers[0]]) == (.down, 1) && menuBarState([s.workers[1]]) == (.off, 1))

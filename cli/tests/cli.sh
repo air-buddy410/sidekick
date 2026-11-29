@@ -4,8 +4,8 @@ set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 SK="$HERE/../sidekick"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-export SIDEKICK_HOME="$T/home" FAKE_ROOT="$T/remote" PATH="$HERE/fake-bin:$PATH"
-mkdir -p "$SIDEKICK_HOME" "$FAKE_ROOT" "$T/data/proj"
+export SIDEKICK_HOME="$T/home" FAKE_ROOT="$T/remote" FAKE_TG="$T/tg" PATH="$HERE/fake-bin:$PATH"
+mkdir -p "$SIDEKICK_HOME" "$FAKE_ROOT" "$FAKE_TG" "$T/data/proj"
 D=$(cd "$T/data" && pwd -P)
 J="$SIDEKICK_HOME/state/jobs.jsonl"
 cat > "$SIDEKICK_HOME/config.json" <<EOF
@@ -80,7 +80,8 @@ locks 2
 "$SK" run pwd > "$T/o3" 2>/dev/null
 wait
 t "AC7 job 1 on a worker" grep -q "$FAKE_ROOT/w" "$T/o1"
-t "AC7 job 2 on the other worker" [ "$(cut -d/ -f1-$(($(echo "$FAKE_ROOT" | tr -cd / | wc -c) + 2)) "$T/o1")" != "$(cut -d/ -f1-$(($(echo "$FAKE_ROOT" | tr -cd / | wc -c) + 2)) "$T/o2")" ] && grep -q "$FAKE_ROOT/w" "$T/o2"
+wk() { cut -d/ -f1-$(($(echo "$FAKE_ROOT" | tr -cd / | wc -c) + 2)) "$1"; }
+t "AC7 job 2 on the other worker" eval '[ "$(wk "$T/o1")" != "$(wk "$T/o2")" ] && grep -q "$FAKE_ROOT/w" "$T/o2"'
 t "AC7 job 3 falls back to host (all busy)" [ "$(cat "$T/o3")" = "$D/proj" ]
 t "status --json is valid with 2 workers" [ "$(plutil -extract workers raw -o - "$T/st.json")" = 2 ]
 t "status shows both workers busy" [ "$(plutil -extract workers.0.busy raw -o - "$T/st.json")" = true -a "$(plutil -extract workers.1.busy raw -o - "$T/st.json")" = true ]
@@ -97,7 +98,7 @@ t "manual off stays off while reachable" [ "$("$SK" check w1)" = "w1 off manual"
 "$SK" status --json > "$T/st2.json"
 t "status reports manual off" [ "$(plutil -extract workers.0.reason raw -o - "$T/st2.json")" = manual ]
 t "manual off has a since time" plutil -extract workers.0.since raw -o - "$T/st2.json" >/dev/null
-t "status has host metrics and data root" plutil -extract host.cpuPct raw -o - "$T/st2.json" >/dev/null && [ "$(plutil -extract dataRoot raw -o - "$T/st2.json")" = "$D" ]
+t "status has host metrics and data root" eval 'plutil -extract host.cpuPct raw -o - "$T/st2.json" >/dev/null && [ "$(plutil -extract dataRoot raw -o - "$T/st2.json")" = "$D" ]'
 
 # doctor with fake workers: w1 manual-off still has to pass; w2 down must fail with one fix line.
 "$SK" switch w1 on >/dev/null
@@ -158,7 +159,7 @@ t "AC8 both claimed -> run on host, all-busy" [ "$out" = "$D/proj" -a "$(field "
 "$SK" status --json > "$T/st3.json"
 t "status jobs carry label and kind" [ "$(jq -c '[.jobs[] | [.label, .kind]] | sort' "$T/st3.json")" = '[["ci: repo#12","external"],["second","external"]]' ]
 "$SK" release "$c1" --exit 1; rc=$?
-t "release frees the lock and records failure" [ $rc = 0 ] && ! [ -e "$SIDEKICK_HOME/state/lock/w1" ] && [ "$(field "$(last)" status)" = failed ]
+t "release frees the lock and records failure" [ $rc = 0 -a ! -e "$SIDEKICK_HOME/state/lock/w1" -a "$(field "$(last)" status)" = failed ]
 t "worker running.json empty after release" [ "$(jq -c .jobs "$FAKE_ROOT/w1/.sidekick/running.json")" = '[]' ]
 "$SK" release "$c1" 2>/dev/null; rc=$?
 t "release of an unknown id exits 2" [ $rc = 2 ]
@@ -209,7 +210,7 @@ sk2 tools sync w1 > /dev/null 2> "$T/sync.err"; rc=$?
 L=$(cat "$FAKE_ROOT/w1/.fi/log")
 t "AC13 sync: npm older pinned, uv newer pinned down, cask installed, tap brew upgraded" eval \
   'grep -qxF "npm i -g @a/cli@2.10.0" <<< "$L" && grep -qxF "uv tool install --force tool-u==0.5.0" <<< "$L" && grep -qxF "brew install --cask iterm2" <<< "$L" && grep -qxF "brew upgrade foo/tap/ffmpeg" <<< "$L"'
-t "AC13 sync: newer brew only warns, exit 0" [ $rc = 0 ] && grep -q 'jq is newer on the worker' "$T/sync.err" && ! grep -q 'brew.* jq' <<< "$L"
+t "AC13 sync: newer brew only warns, exit 0" eval '[ $rc = 0 ] && grep -q "jq is newer on the worker" "$T/sync.err" && ! grep -q "brew.* jq" <<< "$L"'
 t "R29 sync: agent fix gets the host version" grep -qxF "pin 1.4.2" <<< "$L"
 t "host never changed by sync" [ ! -e "$H/.fi/log" ]
 sk2 doctor --json > "$T/dr4.json"
@@ -246,6 +247,78 @@ t "MCP refusal says why and exit 3" eval "has 4 'outside dataRoot' && has 4 'exi
 t "MCP run timeout" has 5 'timed out after 1s'
 t "MCP bad arguments -> -32602" [ "$(r 6 .error.code)" = -32602 ]
 t "locks released after MCP timeout" [ -z "$(ls -A "$SIDEKICK_HOME/state/lock")" ]
+
+# T13 notify (AC10-AC12, R24-R26, R31): fake Telegram = fake-bin/curl, fake Keychain = fake-bin/security.
+W="$SIDEKICK_HOME/state/watch"
+sent() { ls "$FAKE_TG" | grep -c '^sent-'; }
+lastsent() { cat "$FAKE_TG/$(ls "$FAKE_TG" | grep '^sent-' | tail -1)"; }
+# sentis <count> [<line in the last message>]
+sentis() { [ "$(sent)" = "$1" ] && { [ -z "${2:-}" ] || lastsent | grep -qx -- "$2"; }; }
+wonce() { sk2 watch --once >> "$T/watch.log" 2>&1; }
+jq 'del(.forwardPorts)' "$C2" > "$C2.t" && mv "$C2.t" "$C2"   # port 1 is never open here: no tunnel messages
+echo 123:bad | sk2 telegram set 2>/dev/null; rc=$?
+t "telegram set: rejected token exits 2, nothing saved" [ $rc = 2 -a ! -e "$FAKE_TG/kc" ]
+echo 'not a token' | sk2 telegram set 2>/dev/null; rc=$?
+t "telegram set: malformed token exits 2" [ $rc = 2 ]
+echo 123:good | sk2 telegram set >/dev/null; rc=$?
+t "telegram set saves the token in the Keychain" [ $rc = 0 -a "$(cat "$FAKE_TG/kc/io.github.sidekick.telegram-bot-token")" = 123:good ]
+sk2 telegram link 2>/dev/null; rc=$?
+t "telegram link without a message exits 1" [ $rc = 1 ]
+echo '{"ok":true,"result":[{"message":{"chat":{"id":-5,"type":"group"}}},{"message":{"chat":{"id":42,"type":"private"}}}]}' > "$FAKE_TG/updates"
+sk2 telegram link >/dev/null; rc=$?
+t "telegram link takes the first private chat" [ $rc = 0 -a "$(plutil -extract telegram.chatId raw -o - "$C2")" = 42 ]
+sk2 telegram test; rc=$?
+t "telegram test sends one message" [ $rc = 0 -a "$(sent)" = 1 ]
+jq '.notify.longJobSeconds = 0' "$C2" > "$C2.t" && mv "$C2.t" "$C2"
+wonce
+t "R24 first watch run marks old jobs as sent" [ "$(sent)" = 1 ]
+sk2 run --label "short" sh -c 'sleep 1' >/dev/null; wonce
+t "AC10 job inside one cycle = 1 message (finished)" sentis 2 'Job finished · short'
+sleep 900 & P1=$!
+c=$(sk2 claim host --label "long" --pid $P1); wonce
+t "AC10 long job: start message" sentis 3 'Job started · long'
+sk2 release "$c"; wonce
+t "AC10 long job: then finish = 2 messages" sentis 4 'Job finished · long'
+c=$(sk2 claim host --label "q-ok" --quiet --pid $P1); wonce; sk2 release "$c"; wonce
+t "AC10 quiet job that succeeds = 0 messages" [ "$(sent)" = 4 ]
+c=$(sk2 claim host --label "q-bad" --quiet --pid $P1); wonce; sk2 release "$c" --exit 2; wonce
+t "AC10 quiet job that fails = 1 message with exit code" sentis 5 'Exit: 2'
+jq '.notify.longJobSeconds = 60' "$C2" > "$C2.t" && mv "$C2.t" "$C2"
+c=$(sk2 claim host --label "u2" --pid $P1); wonce; sk2 release "$c"; wonce
+t "U2 longJobSeconds 60: no start, short finish not sent" [ "$(sent)" = 5 ]
+touch "$FAKE_TG/down"
+sk2 run --label "while-down-1" false >/dev/null; wonce; sk2 run --label "while-down-2" false >/dev/null; wonce
+t "AC11 Telegram down: messages wait in the outbox" [ "$(sent)" = 5 -a "$(ls "$W/outbox" | wc -l | tr -d ' ')" = 2 ]
+rm "$FAKE_TG/down"; wonce; wonce
+t "AC11 back up: all arrive once, in order" sentis 7 'Job failed · while-down-2'
+t "AC11 outbox empty after the flush" [ -z "$(ls "$W/outbox")" ]
+touch "$FAKE_TG/down"; sk2 run --label old false >/dev/null; wonce
+touch -t "$(date -v-25H +%Y%m%d%H%M)" "$W"/outbox/*; rm "$FAKE_TG/down"; wonce
+t "AC11 failure older than 24 h is dropped, not sent" [ "$(sent)" = 7 -a -z "$(ls "$W/outbox")" ]
+touch "$FAKE_ROOT/w2.down"; wonce; wonce
+t "R25 unreachable worker: one message, not one per cycle" [ "$(grep -l 'w2 is unreachable' "$FAKE_TG"/sent-* | wc -l | tr -d ' ')" = 1 ]
+rm "$FAKE_ROOT/w2.down"; wonce
+ln -s $P1 "$W/pid"; sk2 watch --once 2>/dev/null; rc=$?; rm -f "$W/pid"
+t "R24 a second watch refuses to start" [ $rc = 1 ]
+d=$(date +%Y-%m-%d)
+SIDEKICK_CLOCK="$d 20:59" sk2 watch --once >/dev/null 2>&1; n=$(sent)
+SIDEKICK_CLOCK="$d 21:00" sk2 watch --once >/dev/null 2>&1; SIDEKICK_CLOCK="$d 21:30" sk2 watch --once >/dev/null 2>&1
+t "AC12 one summary per day, not before 21:00" sentis $((n + 1)) "Sidekick daily summary $d"
+fj=$(jq -s --arg d "$d" '[group_by(.id)[] | select(((map(.ts) | min) // "")[0:10] == $d) | map(select(.event == "end")) | first | select(. != null and (.status | IN("ok","rejected") | not))] | length' "$J")
+t "AC12 failed count matches jq over jobs.jsonl" eval 'lastsent | grep -q "^Failed: $fj "'
+# R31 U7: parity.auto never touches a locked worker; a free one is claimed as a quiet external job.
+jq '.parity.auto = true' "$C2" > "$C2.t" && mv "$C2.t" "$C2"
+c=$(sk2 claim w1 --label busy --pid $P1); rm -f "$W/parity-at"; n=$(grep -c . "$FAKE_ROOT/w1/.fi/log"); wonce
+t "AC13 auto sync does not run while the worker is locked" [ "$(grep -c . "$FAKE_ROOT/w1/.fi/log")" = "$n" ]
+sk2 release "$c"; rm -f "$W/parity-at"; wonce
+t "R31 auto sync runs on a free worker" [ "$(grep -c . "$FAKE_ROOT/w1/.fi/log")" -gt "$n" ]
+t "U7 auto sync recorded as quiet external 'sidekick: parity'" grep -q '"label":"sidekick: parity","kind":"external","quiet":true' "$J"
+kill $P1; wait $P1 2>/dev/null
+t "AC10 token not in argv, log, config or jobs" [ -z "$(grep -rlF 123:good "$FAKE_TG/argv" "$T/watch.log" "$C2" "$J" "$W")" ]
+HOME="$T/lahome" SIDEKICK_CONFIG="$C2" "$SK" watch install >/dev/null; pl="$T/lahome/Library/LaunchAgents/io.github.sidekick.watch.plist"
+t "watch install writes a valid LaunchAgent" eval 'plutil -lint "$pl" >/dev/null && [ "$(plutil -extract ProgramArguments.1 raw -o - "$pl")" = watch ] && grep -q bootstrap "$FAKE_TG/launchctl"'
+HOME="$T/lahome" SIDEKICK_CONFIG="$C2" "$SK" watch uninstall >/dev/null
+t "watch uninstall removes it" eval '[ ! -e "$pl" ] && grep -q bootout "$FAKE_TG/launchctl"'
 
 t "every jobs.jsonl line is valid JSON" sh -c "while IFS= read -r l; do printf '%s' \"\$l\" | plutil -extract id raw -o - - >/dev/null || exit 1; done < '$J'"
 
