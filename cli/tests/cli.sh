@@ -320,6 +320,83 @@ t "watch install writes a valid LaunchAgent" eval 'plutil -lint "$pl" >/dev/null
 HOME="$T/lahome" SIDEKICK_CONFIG="$C2" "$SK" watch uninstall >/dev/null
 t "watch uninstall removes it" eval '[ ! -e "$pl" ] && grep -q bootout "$FAKE_TG/launchctl"'
 
+# T14 board (AC14, AC15, R32, R33, U9, U14, U15): one made-up fixture per source under a fake HOME.
+B="$T/bh"; N=$(date +%s); iso() { date -u -r "$1" +%Y-%m-%dT%H:%M:%S.000Z; }
+mkdir -p "$B/.hermes/profiles/p1" "$B/.hermes/profiles/secret" "$B/.claude/projects/-w-docs" "$B/.omp/agent/sessions/-w-fe-" \
+  "$B/.codex/sessions/2026/11/29" "$B/.local/share/opencode" "$B/.gemini/antigravity-cli/conversations"
+sqlite3 "$B/.hermes/kanban.db" "create table tasks (id, title, assignee, status, block_kind, created_at, started_at,
+  completed_at, last_heartbeat_at); create table task_events (task_id, kind, created_at);
+  insert into tasks values ('t_dec', 'Pick a palette', 'design', 'blocked', 'needs_input', $((N - 900)), $((N - 800)), null, null),
+   ('t_old', 'Older question', 'design', 'blocked', 'needs_input', $((N - 9000)), $((N - 8000)), null, null),
+   ('t_blk', 'No API key', 'backend', 'blocked', 'transient', $((N - 900)), $((N - 800)), null, null),
+   ('t_run', 'Add tests', 'backend', 'running', null, $((N - 300)), $((N - 200)), null, $((N - 30))),
+   ('t_sil', 'Hung worker', 'backend', 'running', null, $((N - 3000)), $((N - 2900)), null, $((N - 1200))),
+   ('t_don', 'Rename keys', 'backend', 'done', null, $((N - 400)), $((N - 300)), $((N - 60)), null);
+  insert into task_events values ('t_dec', 'blocked', $((N - 700)))"
+for p in p1 secret; do sqlite3 "$B/.hermes/profiles/$p/state.db" "create table sessions (id, source, display_name, title,
+  started_at, ended_at, parent_session_id); create table messages (id integer primary key, session_id, role, tool_calls,
+  tool_call_id, timestamp);
+  insert into sessions values ('s_ask', 'telegram', 'Owner', 'Asks a question', $((N - 900)), null, 's_prev'),
+   ('s_talk', 'telegram', 'Owner', 'Talking now', $((N - 900)), null, null),
+   ('s_quiet', 'telegram', 'Owner', 'Answered long ago', $((N - 9000)), null, null),
+   ('s_cron', 'cron', null, 'A cron run', $((N - 60)), null, null);
+  insert into messages (session_id, role, tool_calls, tool_call_id, timestamp) values
+   ('s_ask', 'assistant', '[{\"id\":\"c1\",\"function\":{\"name\":\"clarify\"}}]', null, $((N - 3000))),
+   ('s_quiet', 'assistant', '[{\"id\":\"c2\",\"function\":{\"name\":\"clarify\"}}]', null, $((N - 5000))),
+   ('s_quiet', 'tool', null, 'c2', $((N - 4900))),
+   ('s_talk', 'user', null, null, $((N - 60))), ('s_cron', 'assistant', null, null, $((N - 30)))"; done
+cc="$B/.claude/projects/-w-docs"
+{ echo '{"type":"custom-title","customTitle":"<script>alert(1)</script> \"; rm -rf ~"}'
+  echo "{\"type\":\"assistant\",\"sessionId\":\"cc-ask\",\"cwd\":\"/w/docs\",\"timestamp\":\"$(iso $((N - 600)))\",\"message\":{\"stop_reason\":\"tool_use\",\"content\":[{\"type\":\"tool_use\",\"name\":\"AskUserQuestion\",\"id\":\"q1\"}]}}"; } > "$cc/cc-ask.jsonl"
+echo "{\"type\":\"assistant\",\"sessionId\":\"cc-done\",\"cwd\":\"/w/docs\",\"timestamp\":\"$(iso $((N - 120)))\",\"message\":{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\"}]}}" > "$cc/cc-done.jsonl"
+{ echo "{\"type\":\"assistant\",\"sessionId\":\"cc-sil\",\"cwd\":\"/w/docs\",\"timestamp\":\"$(iso $((N - 9000)))\",\"message\":{\"stop_reason\":\"tool_use\",\"content\":[{\"type\":\"tool_use\",\"name\":\"Bash\",\"id\":\"b1\"}]}}"
+  echo 'not json at all'; } > "$cc/cc-sil.jsonl"
+om="$B/.omp/agent/sessions/-w-fe-"
+printf '%s\n' '{"type":"title","title":""}' "{\"type\":\"session\",\"id\":\"omp-orca\",\"cwd\":\"/w/fe\",\"timestamp\":\"$(iso $((N - 300)))\"}" \
+  "{\"type\":\"message\",\"timestamp\":\"$(iso $((N - 20)))\",\"message\":{\"role\":\"assistant\",\"stopReason\":\"toolUse\"}}" > "$om/a.jsonl"
+printf '%s\n' '{"type":"title","title":"Fix button spacing"}' "{\"type\":\"session\",\"id\":\"omp-solo\",\"cwd\":\"/w/solo\",\"timestamp\":\"$(iso $((N - 300)))\"}" \
+  "{\"type\":\"message\",\"timestamp\":\"$(iso $((N - 20)))\",\"message\":{\"role\":\"toolResult\"}}" > "$om/b.jsonl"
+printf '%s\n' "{\"type\":\"session_meta\",\"timestamp\":\"$(iso $((N - 300)))\",\"payload\":{\"id\":\"cx-1\",\"cwd\":\"/w/billing\"}}" \
+  "{\"type\":\"event_msg\",\"timestamp\":\"$(iso $((N - 290)))\",\"payload\":{\"type\":\"user_message\",\"message\":\"Refactor billing\"}}" \
+  "{\"type\":\"event_msg\",\"timestamp\":\"$(iso $((N - 280)))\",\"payload\":{\"type\":\"task_started\"}}" > "$B/.codex/sessions/2026/11/29/rollout-cx-1.jsonl"
+sqlite3 "$B/.local/share/opencode/opencode.db" "create table session (id, parent_id, title, directory, time_updated, time_archived);
+  create table message (id, session_id, time_created, data); create table part (id, session_id, time_created, data);
+  insert into session values ('oc-ask', null, 'Review PR 42', '/w/rev', $(((N - 100) * 1000)), null),
+   ('oc-done', null, 'Fix typo', '/w/rev', $(((N - 100) * 1000)), null), ('oc-kid', 'oc-ask', 'child', '/w/rev', $((N * 1000)), null);
+  insert into message values ('m1', 'oc-done', 1, '{\"role\":\"assistant\",\"finish\":\"stop\"}'),
+   ('m2', 'oc-ask', 1, '{\"role\":\"assistant\",\"finish\":\"tool-calls\"}');
+  insert into part values ('p1', 'oc-ask', $(((N - 200) * 1000)), '{\"type\":\"tool\",\"tool\":\"question\",\"state\":{\"status\":\"running\"}}')"
+touch "$B/.gemini/antigravity-cli/conversations/ag000001.db"
+printf '{"ok":true,"result":{"agents":[{"orcaSessionId":"o-1","agent":"omp","state":"waiting","worktreeId":"r1::/w/fe","hostId":"local","title":"Permission to migrate","updatedAt":%s}]}}' "$(((N - 500) * 1000))" > "$FAKE_ROOT/orca.json"
+dbsum() { find "$B" -name '*.db' -exec shasum -a 256 {} + | sort; }
+sum0=$(dbsum)
+bd() { HOME="$B" "$SK" board --json 2>/dev/null; }
+b=$(bd); rc=$?
+st() { jq -r --arg i "$1" '.cards[] | select(.id == $i) | "\(.state) \(.reason)"' <<< "$b"; }
+t "board exits 0, valid JSON, every source present" eval '[ $rc = 0 ] && [ "$(jq -r "[.sources[].name] | join(\" \")" <<< "$b")" = "sidekick hermes-kanban orca hermes-chat claude-code omp codex opencode antigravity" ]'
+t "AC14 kanban: needs_input decide, other block stuck, stale heartbeat stuck" eval '[ "$(st hermes-kanban:t_dec)" = "decide needs_input" -a "$(st hermes-kanban:t_blk)" = "stuck blocked" -a "$(st hermes-kanban:t_run)" = "working null" -a "$(st hermes-kanban:t_sil)" = "stuck silent" -a "$(st hermes-kanban:t_don)" = "done null" ]'
+t "AC14 kanban open is argv for hermes kanban show" [ "$(jq -c '.cards[] | select(.id == "hermes-kanban:t_dec") | .open' <<< "$b")" = '["hermes","kanban","show","t_dec"]' ]
+t "U9 decide: oldest first, before every other state" eval '[ "$(jq -r ".cards[0].id" <<< "$b")" = hermes-kanban:t_old ] && jq -e "[.cards[] | select(.state == \"decide\") | .since] as \$d | \$d == (\$d | sort) and ([.cards[] | .state == \"decide\"] | index(false)) == (\$d | length)" <<< "$b" >/dev/null'
+t "AC14 orca waiting -> decide with worktree activate" eval '[ "$(st orca:o-1)" = "decide needs_input" ] && jq -e ".cards[] | select(.id == \"orca:o-1\") | .open[2] == \"activate\"" <<< "$b" >/dev/null'
+t "spec §7 omp transcript inside an Orca folder is dropped, the other stays" eval '[ -z "$(st omp:omp-orca)" -a "$(st omp:omp-solo)" = "working null" ]'
+t "AC14 hermes chat: open clarify decide (continued session too), talk working, cron hidden" eval '[ "$(st hermes-chat:p1/s_ask)" = "decide needs_input" -a "$(st hermes-chat:p1/s_talk)" = "working null" -a -z "$(st hermes-chat:p1/s_quiet)$(st hermes-chat:p1/s_cron)" ]'
+t "AC14 claude: unanswered AskUserQuestion decide, end_turn done, 2 h silent stuck" eval '[ "$(st claude-code:cc-ask)" = "decide needs_input" -a "$(st claude-code:cc-done)" = "done null" -a "$(st claude-code:cc-sil)" = "stuck silent" ]'
+t "AC14 codex task_started working, opencode running question decide, child session hidden" eval '[ "$(st codex:cx-1)" = "working null" -a "$(st opencode:oc-ask)" = "decide needs_input" -a "$(st opencode:oc-done)" = "done null" -a -z "$(st opencode:oc-kid)" ]'
+t "AC14 antigravity: fresh conversation file = working" [ "$(st antigravity:ag000001)" = "working null" ]
+t "AC15 hostile title kept as plain JSON text" [ "$(jq -r '.cards[] | select(.id == "claude-code:cc-ask") | .title' <<< "$b")" = '<script>alert(1)</script> "; rm -rf ~' ]
+t "AC14 fixture databases unchanged (sha256)" [ "$(dbsum)" = "$sum0" ]
+jq '.board.exclude = ["hermes-chat:secret", "antigravity"]' "$SIDEKICK_HOME/config.json" > "$T/c3.json"
+b=$(HOME="$B" SIDEKICK_CONFIG="$T/c3.json" "$SK" board --json 2>/dev/null)
+t "U15 board.exclude drops a source and one agent, keeps the rest" eval '[ -z "$(st hermes-chat:secret/s_talk)$(st antigravity:ag000001)" -a -n "$(st hermes-chat:p1/s_talk)" ]'
+echo garbage > "$B/.local/share/opencode/opencode.db"; echo 3 > "$FAKE_ROOT/orca.sleep"
+s0=$(date +%s); b=$(HOME="$B" SIDEKICK_BOARD_TIMEOUT=1 "$SK" board --json 2>/dev/null); rc=$?; s1=$(date +%s)
+t "AC14 broken and hung sources fail softly, the rest still show" eval '[ $rc = 0 ] && jq -e "(.sources[] | select(.name == \"opencode\") | .ok == false and (.error | length) > 0) and (.sources[] | select(.name == \"orca\") | .error == \"timed out after 1 s\") and ([.cards[] | select(.source == \"hermes-kanban\")] | length) == 6" <<< "$b" >/dev/null'
+t "R33 a hung source costs its timeout, not more" [ $((s1 - s0)) -le 3 ]
+rm -f "$FAKE_ROOT/orca.sleep"; rm -rf "$B/.gemini" "$B/.codex"
+t "a source not on this Mac is left out of sources[]" eval '! bd | jq -e ".sources[] | select(.name == \"antigravity\" or .name == \"codex\")" >/dev/null'
+rm -f "$SIDEKICK_HOME/state/board.json"; HOME="$B" "$SK" watch --once >/dev/null 2>&1
+t "R32 watch writes state/board.json" jq -e '.cards | arrays' "$SIDEKICK_HOME/state/board.json" >/dev/null
+
 t "every jobs.jsonl line is valid JSON" sh -c "while IFS= read -r l; do printf '%s' \"\$l\" | plutil -extract id raw -o - - >/dev/null || exit 1; done < '$J'"
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"

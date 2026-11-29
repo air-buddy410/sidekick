@@ -24,6 +24,7 @@ sidekick — run heavy jobs on a worker Mac, fall back to the host.
   sidekick status [--json]                                   full status as JSON
   sidekick tools [sync] [--json] [<worker>]                  tool versions host vs worker; sync matches the worker
   sidekick files [sync] [--json] [<worker>]                  config files[] host vs worker; sync copies, keeps a backup
+  sidekick board [--json]                                    harness board: agents waiting, working, done, stuck
   sidekick watch [install|uninstall|--once]                  Telegram + parity loop on the host (LaunchAgent)
   sidekick telegram set|link|test                            bot token (stdin, Keychain), chat id, one test message
   sidekick find-cable <worker>                               rediscover the Thunderbolt address
@@ -581,6 +582,247 @@ cmd_files() {
   return 0
 }
 
+# --- board (R32 R33 U9 U14 U15): read-only cards from every agent harness on this Mac. Contract: BSD §6.4. ---
+# Adaptor contract: src_<name> prints one JSON array of cards. Exit 3 = the source is not on this Mac (left out of
+# sources[]); any other non-zero = error, its last stderr line is the reason. Each adaptor runs with pipefail.
+# Card fields before card(): t = when the state began (epoch or our own ISO string), last = epoch of the newest
+# record (U14 silence check; null = the harness reports its own state), dir = working folder (Orca de-duplication).
+BOARD_SRCS="sidekick hermes-kanban orca hermes-chat claude-code omp codex opencode antigravity"
+BJQ='def iso: floor | strflocaltime("%Y-%m-%dT%H:%M:%S%z") | sub("(?<m>[0-9]{2})$"; ":\(.m)");
+def ep: if type == "number" then . elif type == "string" then (sub("\\.[0-9]+"; "") | fromdateiso8601? // null) else null end;
+def clean: tostring | gsub("[[:cntrl:]]+"; " ") | .[0:120];
+def base: (. // "") | split("/") | last // "";
+def card($src; $h): {id: "\($src):\(.id)", source: $src, harness: $h, agent: ((.agent // "") | clean),
+  machine: (.machine // "host"), title: ((.title // "") | clean), state,
+  since: (if .t == null then null elif (.t | type) == "string" then .t else (.t | iso) end),
+  reason: (.reason // null), open: (.open // null), _last: (.last // null), _dir: (.dir // null)};'
+
+# Other tools' databases are only ever opened read-only. mode=ro fails now and then on a busy WAL database
+# (spec §7, 8 of 20); immutable=1 is only safe without WAL content, so it is the fallback for that case alone.
+sq() {
+  local db=$1 o; shift
+  if ! o=$(sqlite3 -json "file:$db?mode=ro" "$@" 2>/dev/null); then
+    sleep 0.2
+    o=$(sqlite3 -json "file:$db?mode=ro" "$@" 2>/dev/null) \
+      || { [ ! -s "$db-wal" ] && o=$(sqlite3 -json "file:$db?immutable=1" "$@" 2>/dev/null); } \
+      || { echo "$(basename "$db"): cannot open read-only" >&2; return 1; }
+  fi
+  printf '%s' "$o" | jq -cs 'add // []'
+}
+
+# Own jobs: running ones (live pid) and the ones that ended today. A failed job goes to stuck (spec §7).
+src_sidekick() {
+  local f p run
+  run=$(for f in "$ST/running"/*; do
+    [ -f "$f" ] || continue
+    p=$(plutil -extract pid raw -o - "$f" 2>/dev/null); kill -0 "$p" 2>/dev/null && cat "$f"
+  done | jq -cs .)
+  touch "$ST/jobs.jsonl"
+  jq -Rnc --argjson run "$run" --arg today "$(date +%Y-%m-%d)" --arg lang en "$TXT$BJQ"'
+    [($run[] | {id, agent: (.label // .cmd), title: .cmd, machine, state: "working", t: .startedAt}),
+     (jobs[] | select(.e != null and (.e.ts // "")[0:10] == $today and .e.status != "rejected")
+       | {id, agent: name, title: (.s.cmd // .e.cmd), machine: (.s.machine // "host"), t: .e.ts}
+         + (if failed then {state: "stuck", reason: "failed"} else {state: "done"} end))]
+    | map(card("sidekick"; "Sidekick"))' "$ST/jobs.jsonl"
+}
+
+# kanban list --json has no block_kind (spec §7), so the database is read directly.
+src_hermes_kanban() {
+  local db="$HOME/.hermes/kanban.db"
+  [ -f "$db" ] || return 3
+  sq "$db" "select id, title, assignee, status, block_kind, created_at, started_at, completed_at, last_heartbeat_at,
+      (select max(e.created_at) from task_events e where e.task_id = t.id and e.kind = 'blocked') blocked_at
+    from tasks t where status in ('running', 'blocked') or (status = 'done' and completed_at >= $DAY0)" \
+  | jq -c --argjson now "$NOW" "$BJQ"'map({id, title, agent: .assignee, open: ["hermes", "kanban", "show", .id]}
+      + (if .status == "blocked" then {t: (.blocked_at // .started_at // .created_at)}
+           + (if .block_kind == "needs_input" then {state: "decide", reason: "needs_input"} else {state: "stuck", reason: "blocked"} end)
+         elif .status == "running" then ((.last_heartbeat_at // .started_at // .created_at) as $h
+           | if $now - $h > 600 then {state: "stuck", reason: "silent", t: $h} else {state: "working", t: (.started_at // .created_at)} end)
+         else {state: "done", t: .completed_at} end)
+    | card("hermes-kanban"; "Hermes"))'
+}
+
+src_orca() {
+  command -v orca >/dev/null || return 3
+  orca agent list --json | jq -ce --argjson day0 "$DAY0" "$BJQ"'
+    if .ok != true then error("orca answered ok:false") else . end
+    | [.result.agents[] | (.updatedAt / 1000) as $u
+       | {id: .orcaSessionId, agent, title, machine: (if .hostId == "local" then "host" else .hostId end), t: $u,
+          dir: ((.worktreeId // "") | split("::") | .[1]),
+          open: (if .worktreeId then ["orca", "worktree", "activate", "--worktree", "id:\(.worktreeId)"] else null end)}
+         + (if .state == "working" then {state: "working"} elif (.state | IN("waiting", "blocked")) then {state: "decide", reason: "needs_input"}
+            elif .state == "done" and $u >= $day0 then {state: "done"} else empty end)
+       | card("orca"; "Orca")]'
+}
+
+# Chat sessions: decide = a clarify call with no tool answer yet; working = a message in the last 10 minutes.
+# Kanban has its own adaptor; subagent, cron and tool sessions are no one's chat. A session continued after
+# compression has a parent, so parent_session_id is no filter here.
+# Only the newest 3000 messages per profile are read (spec §7: 0.9 s for 13 profiles; a time scan took 12.8 s).
+src_hermes_chat() {
+  local f p o dbs=()
+  for f in "$HOME/.hermes/state.db" "$HOME/.hermes/profiles"/*/state.db; do [ -f "$f" ] && dbs+=("$f"); done
+  [ ${#dbs[@]} -gt 0 ] || return 3
+  for f in "${dbs[@]}"; do
+    p=default; [ "$f" = "$HOME/.hermes/state.db" ] || { p=${f%/state.db}; p=${p##*/}; }
+    o=$(sq "$f" "with w as (select id, session_id, role, tool_calls, tool_call_id, timestamp from messages
+        where id > (select max(id) from messages) - 3000),
+      asks as (select a.session_id sid, a.timestamp ts, json_extract(c.value, '\$.id') cid from w a,
+        json_each(case when json_valid(a.tool_calls) then a.tool_calls else '[]' end) c
+        where a.role = 'assistant' and a.tool_calls like '%clarify%' and json_extract(c.value, '\$.function.name') = 'clarify'),
+      open_asks as (select sid, min(ts) ts from asks
+        where not exists (select 1 from w r where r.session_id = asks.sid and r.tool_call_id = asks.cid) group by sid),
+      recent as (select session_id sid, max(timestamp) last from w group by session_id having last > $NOW - 600)
+      select s.id, coalesce(s.title, s.display_name, s.source) title, s.started_at, r.last, o.ts ask
+      from sessions s left join recent r on r.sid = s.id left join open_asks o on o.sid = s.id
+      where (r.sid is not null or o.sid is not null) and s.ended_at is null
+        and s.source not in ('kanban', 'subagent', 'cron', 'tool')") || { echo "profile $p: state.db unreadable" >&2; continue; }
+    jq -c --arg p "$p" "$BJQ"'map({id: "\($p)/\(.id)", agent: $p, title}
+      + (if .ask then {state: "decide", reason: "needs_input", t: .ask} else {state: "working", t: .started_at, last: .last} end)
+      | card("hermes-chat"; "Hermes"))' <<< "$o"
+  done | jq -cs 'add // []'
+}
+
+# Transcript readers: only files changed in the last day, only their tail. The last structured record decides (U14).
+src_claude_code() {
+  local d="$HOME/.claude/projects" f
+  [ -d "$d" ] || return 3
+  find "$d" -mindepth 2 -maxdepth 2 -name '*.jsonl' -mtime -1 | while IFS= read -r f; do
+    tail -n 400 "$f" | jq -nRc --arg f "$f" --argjson day0 "$DAY0" "$BJQ"'[inputs | fromjson? | objects] as $r
+      | [$r[] | select(.type == "assistant" or .type == "user")] as $m | ($m | last) as $l | select($l != null)
+      | ([$r[] | .customTitle // empty] | last) as $title
+      | [$m[] | select(.type == "user") | .message.content | arrays | .[] | select(.type == "tool_result") | .tool_use_id] as $res
+      | ([$m[] | select(.type == "assistant") | .timestamp as $ts | .message.content | arrays | .[]
+          | select(.type == "tool_use" and .name == "AskUserQuestion") | .id as $i | select($res | any(. == $i) | not) | $ts]
+         | first) as $ask
+      | ($l.timestamp | ep) as $lt
+      | {id: ($l.sessionId // ($f | base | rtrimstr(".jsonl"))), agent: ($l.cwd | base), title: ($title // ($l.cwd | base)),
+         dir: $l.cwd, last: $lt, t: $lt}
+        + (if $ask then {state: "decide", reason: "needs_input", t: ($ask | ep)}
+           elif $l.type == "assistant" and ($l.message.stop_reason | IN("end_turn", "stop_sequence", "max_tokens")) then
+             (if $lt >= $day0 then {state: "done"} else empty end)
+           else {state: "working"} end)
+      | card("claude-code"; "Claude Code")'
+  done | jq -cs .
+}
+
+# omp writes no asking tool into its transcript (spec §7), so it is never "decide" outside Orca.
+src_omp() {
+  local d="$HOME/.omp/agent/sessions" f
+  [ -d "$d" ] || return 3
+  find "$d" -mindepth 2 -maxdepth 2 -name '*.jsonl' -mtime -1 | while IFS= read -r f; do
+    { head -n 2 "$f"; tail -n 300 "$f"; } | jq -nRc --argjson day0 "$DAY0" "$BJQ"'[inputs | fromjson? | objects] as $r
+      | ([$r[] | select(.type == "session")] | first) as $s | select($s != null)
+      | ([$r[] | select(.type == "title") | .title | select(. != "")] | last) as $title
+      | ([$r[] | select(.type == "message")] | last) as $l | select($l != null)
+      | ($l.timestamp | ep) as $lt
+      | {id: $s.id, agent: ($s.cwd | base), title: ($title // ($s.cwd | base)), dir: $s.cwd, last: $lt, t: $lt}
+        + (if $l.message.role == "assistant" and ($l.message.stopReason | IN("stop", "aborted", "error", "length")) then
+             (if $lt >= $day0 then {state: "done"} else empty end)
+           else {state: "working"} end)
+      | card("omp"; "omp")'
+  done | jq -cs .
+}
+
+src_codex() {
+  local d="${CODEX_HOME:-$HOME/.codex}/sessions" f
+  [ -d "$d" ] || return 3
+  find "$d" -name 'rollout-*.jsonl' -mtime -1 | while IFS= read -r f; do
+    { head -n 1 "$f"; tail -n 400 "$f"; } | jq -nRc --argjson day0 "$DAY0" "$BJQ"'[inputs | fromjson? | objects] as $r
+      | ([$r[] | select(.type == "session_meta") | .payload] | first) as $s | select($s != null)
+      | ([$r[] | select(.type == "event_msg" and (.payload.type | IN("task_started", "task_complete")))] | last) as $k
+      | ([$r[] | select(.type == "event_msg" and .payload.type == "user_message") | .payload.message] | last) as $u
+      | ($r | last | .timestamp | ep) as $lt
+      | {id: $s.id, agent: ($s.cwd | base), title: ($u // ($s.cwd | base)), dir: $s.cwd, last: $lt, t: $lt}
+        + (if $k.payload.type == "task_started" then {state: "working"} elif $lt >= $day0 then {state: "done"} else empty end)
+      | card("codex"; "Codex")'
+  done | jq -cs .
+}
+
+# Only top sessions changed in the last day: that is also the age limit for a question left hanging (U14).
+src_opencode() {
+  local db="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/opencode.db"
+  [ -f "$db" ] || return 3
+  sq "$db" "select s.id, s.title, s.directory, s.time_updated,
+      (select json_extract(m.data, '\$.role') || '|' || coalesce(json_extract(m.data, '\$.finish'), '') from message m
+        where m.session_id = s.id order by m.time_created desc limit 1) last,
+      (select min(p.time_created) from part p where p.session_id = s.id and p.data like '%\"question\"%'
+        and json_extract(p.data, '\$.tool') = 'question' and json_extract(p.data, '\$.state.status') = 'running') ask
+    from session s where s.parent_id is null and s.time_archived is null and s.time_updated > $(((NOW - 86400) * 1000))" \
+  | jq -c --argjson day0 "$DAY0" "$BJQ"'map((.time_updated / 1000) as $u | (.last // "") as $x
+      | {id, title, agent: (.directory | base), dir: .directory, last: $u, t: $u}
+        + (if .ask then {state: "decide", reason: "needs_input", t: (.ask / 1000)}
+           elif ($x | startswith("assistant|")) and $x != "assistant|tool-calls" and $x != "assistant|" then
+             (if $u >= $day0 then {state: "done"} else empty end)
+           else {state: "working"} end)
+      | card("opencode"; "OpenCode"))'
+}
+
+# Conversations are protobuf behind undocumented step codes (spec §7): only the change time is read, nothing opened.
+src_antigravity() {
+  local d="$HOME/.gemini/antigravity-cli/conversations" f m w
+  [ -d "$d" ] || return 3
+  find "$d" -maxdepth 1 -name '*.db' -mtime -1 | while IFS= read -r f; do
+    m=$(stat -f %m "$f"); w=$(stat -f %m "$f-wal" 2>/dev/null || echo 0); [ "$w" -gt "$m" ] && m=$w
+    printf '{"id":%s,"t":%s}\n' "$(js "$(basename "$f" .db)")" "$m"
+  done | jq -cs --argjson now "$NOW" --argjson day0 "$DAY0" "$BJQ"'map(. + {agent: "antigravity", title: "Conversation \(.id[0:8])"}
+      + (if $now - .t < 600 then {state: "working"} elif .t >= $day0 then {state: "done"} else empty end)
+    | card("antigravity"; "Antigravity"))'
+}
+
+# board_json [<status --json>]: every adaptor at once, 5 s each (R33), then de-duplicate, silence check, exclude, sort.
+board_json() {
+  local tmp s p rc err cards ex wk dog pids="" to=${SIDEKICK_BOARD_TIMEOUT:-5}
+  tmp=$(mktemp -d)
+  NOW=$(date +%s); DAY0=$(date -j -f '%Y-%m-%d %H:%M:%S' "$(date +%Y-%m-%d) 00:00:00" +%s)
+  for s in $BOARD_SRCS; do
+    ( set -o pipefail; "src_${s//-/_}" > "$tmp/$s.out" 2> "$tmp/$s.err"; echo $? > "$tmp/$s.rc" ) > /dev/null 2>&1 &
+    pids="$pids $!"
+  done
+  # shortcut: kills an adaptor and its direct children only; a grandchild left behind (a hung sqlite3 under a
+  # pipeline) writes into the deleted temp folder and exits on its own. Use process groups if that is ever seen.
+  ( sleep "$to"; for p in $pids; do pkill -TERM -P "$p"; kill -TERM "$p"; done ) > /dev/null 2>&1 &
+  dog=$!
+  for p in $pids; do wait "$p" 2>/dev/null; done
+  pkill -P "$dog" 2>/dev/null; kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null   # wait: no "Terminated" line
+  for s in $BOARD_SRCS; do
+    rc=$(cat "$tmp/$s.rc" 2>/dev/null) || rc=124
+    [ "$rc" = 3 ] && continue
+    err=$(grep . "$tmp/$s.err" 2>/dev/null | tail -1)
+    [ "$rc" = 124 ] && err="timed out after ${to} s"
+    cards='[]'
+    if [ "$rc" = 0 ]; then
+      cards=$(jq -ce 'arrays' "$tmp/$s.out" 2>/dev/null) || { rc=1 cards='[]' err="adaptor output is not a JSON array"; }
+    fi
+    printf '{"name":%s,"ok":%s,"error":%s,"cards":%s}\n' "$(js "$s")" "$([ "$rc" = 0 ] && echo true || echo false)" "$(jsn "${err:0:200}")" "$cards"
+  done > "$tmp/all"
+  ex=$(cfglist board.exclude | jq -Rsc 'split("\n") | map(select(. != ""))')
+  wk=$(printf '%s' "${1:-}" | jq -c '[.workers[]? | {name, switch, path, busy}]' 2>/dev/null); [ -n "$wk" ] || wk='[]'
+  # Spec §7: a transcript whose folder belongs to a live Orca agent is that agent; Orca's card wins.
+  jq -sc --arg ts "$(now)" --argjson now "$NOW" --argjson ex "$ex" --argjson wk "$wk" '
+    [.[].cards[]] as $all
+    | [$all[] | select(.source == "orca" and .state != "done") | ._dir | strings] as $od
+    | [$all[] | . as $c
+       | select((.source | IN("claude-code", "omp", "codex", "opencode")) and ($od | any(. == $c._dir)) | not)
+       | select($ex | any(. == $c.source or . == "\($c.source):\($c.agent)") | not)
+       | if .state == "working" and ._last != null and $now - ._last > 7200 then .state = "stuck" | .reason = "silent" else . end
+       | del(._last, ._dir)] as $cards
+    | {ts: $ts,
+       sources: [.[] | .name as $n | {name, ok, error, cards: ([$cards[] | select(.source == $n)] | length)}],
+       cards: (($cards | map(select(.state == "decide")) | sort_by(.since))
+               + [("working", "done", "stuck") as $s | $cards | map(select(.state == $s)) | sort_by(.since) | reverse | .[]]),
+       workers: $wk}' "$tmp/all"
+  rc=$?
+  rm -rf "$tmp"
+  return $rc
+}
+
+cmd_board() {
+  case ${1:-} in --json | '') ;; *) usage ;; esac
+  command -v jq >/dev/null || die 1 "board needs /usr/bin/jq (macOS 15 or later)"
+  board_json "$([ "$ROLE" = host ] && "$SELF" status --json 2>/dev/null)"
+}
+
 # --- notify (R24-R27): `watch` loop on the host, Telegram send-only bot. State lives in $ST/watch. ---
 KC=io.github.sidekick
 TG_API=${SIDEKICK_TELEGRAM_API:-https://api.telegram.org}
@@ -740,6 +982,10 @@ watch_once() {
   touch "$ST/watch/parity"
   FIRST=0; [ -f "$ST/watch/seen" ] || { FIRST=1; : > "$ST/watch/seen"; }   # first run: old jobs count as sent
   st=$("$SELF" status --json 2>/dev/null)   # also records jobs whose pid died as interrupted
+  # R32: board.json every 60 s, written whole then renamed so the app and the web page never read half a file.
+  if [ $(($(date +%s) - $(stat -f %m "$ST/board.json" 2>/dev/null || echo 0))) -ge 60 ]; then
+    board_json "$st" > "$ST/board.json.tmp" && mv -f "$ST/board.json.tmp" "$ST/board.json" || rm -f "$ST/board.json.tmp"
+  fi
   watch_jobs
   watch_problems "$st"
   watch_parity
@@ -1014,11 +1260,11 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
-[ "$CMD" = status ] || [ "$CMD" = run ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"
+[ "$CMD" = status ] || [ "$CMD" = run ] || [ "$CMD" = board ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"
 case $CMD in
   run) cmd_run "$@" ;;
   claim) cmd_claim "$@" ;;
@@ -1032,4 +1278,5 @@ case $CMD in
   telegram) cmd_telegram "$@" ;;
   find-cable) cmd_find_cable "$@" ;;
   remount) cmd_remount "$@" ;;
+  board) cmd_board "$@" ;;
 esac

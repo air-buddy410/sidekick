@@ -107,7 +107,10 @@ Ditulis utuh dan atomik setiap job mulai atau selesai. App mode worker membacany
  "workers":[{"name":"macbook","switch":"on","path":"cable","busy":true}],
  "usage":null}
 ```
-`state` salah satu `decide`, `working`, `done`, `stuck`. `open` larik argv atau null. `usage` berisi
+`state` salah satu `decide`, `working`, `done`, `stuck`. `reason`: `needs_input` (decide), `blocked`, `silent`
+(tanpa kabar: transkrip 2 jam, heartbeat Kanban 10 menit), `failed` (job Sidekick), atau null. `source` salah satu
+`sidekick`, `hermes-kanban`, `orca`, `hermes-chat`, `claude-code`, `omp`, `codex`, `opencode`, `antigravity`; sumber
+yang tidak ada di mesin tidak muncul di `sources[]`. `open` larik argv atau null. `usage` berisi
 `{"since","rows":[{provider,model,requests,input,cached,output}]}` kalau 9router ada.
 
 ### 6.5 `config.json` tambahan yang sudah dipakai kode
