@@ -19,13 +19,15 @@ let dotStyle = StrokeStyle(lineWidth: 2, lineCap: .round)
 let dotPts = [P(9, 15), P(12, 15), P(12, 12), P(12, 9)]
 // Only visual delta from v4: 2 pt slash instead of 1.5 pt; trim its end 0.25 pt to stay inside the 16 pt frame.
 let downSlash = StrokeStyle(lineWidth: 2, lineCap: .round)
+// R1 (29-11, real 1x menu bar): stopped ends shortened so 1 clear px separates them from the slash (was 0 px).
+let downEndH = P(7.5, yD), downEndV = P(xR, 9)
 func strokes(_ k: GLink) -> [(Path, StrokeStyle)] {
   switch k {
   case .off: return []
   case .tb: return [(line([P(6, yD), P(xR, yD), P(xR, yTop)]), solid)]
   case .other: return [(dots(dotPts), dotStyle)]
   case .down:
-    return [(line([P(6, yD), P(8.25, yD)]), solid), (line([P(xR, yTop), P(xR, 10)]), solid), (line([P(9.75, 12.25), P(12.5, 15)]), downSlash)]
+    return [(line([P(6, yD), downEndH]), solid), (line([P(xR, yTop), downEndV]), solid), (line([P(9.75, 12.25), P(12.5, 15)]), downSlash)]
   }
 }
 // Worker-count badge, 7-segment style on whole/half points. App supports 2–3 workers.
