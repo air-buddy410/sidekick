@@ -2,7 +2,7 @@
 # sidekick: run heavy jobs on a worker Mac, fall back to the host Mac. Contract: docs/BSD.md.
 # Plain bash 3.2 + macOS built-ins (ssh, rsync, plutil, caffeinate; jq for doctor/mcp). No dependencies.
 set -u
-VERSION=0.1.1
+VERSION=0.1.2
 SK_HOME=${SIDEKICK_HOME:-"$HOME/Library/Application Support/Sidekick"}
 CONF=${SIDEKICK_CONFIG:-"$SK_HOME/config.json"}   # SIDEKICK_CONFIG: the app tests an unsaved draft with doctor
 ST="$SK_HOME/state"
@@ -191,6 +191,8 @@ cmd_run() {
       --on) [ $# -ge 2 ] || usage; ON=$2; shift 2 ;;
       --tag) [ $# -ge 2 ] || usage; TAG=$2; shift 2 ;;
       --) shift; break ;;
+      -h | --help) usage ;;
+      -*) die 2 "run: unknown option $1 (put -- before a command that starts with -)" ;;
       *) break ;;
     esac
   done
@@ -242,7 +244,7 @@ cmd_run() {
     st=ok; [ $rc = 0 ] || st=failed; [ $rc = 255 ] && st=interrupted
     # -u: never overwrite a host file that is newer than the worker copy.
     if rsync -a -u "${EX[@]}" -e "$sshe" "$W_HOST:$rp/" "$src/"; then
-      ssh "${SSHO[@]}" $W_OPT "$W_HOST" "cd ~/$rp && find . -mindepth 1 -maxdepth 1$keep -exec rm -rf {} +" 2>/dev/null
+      ssh "${SSHO[@]}" $W_OPT "$W_HOST" "cd ~/$rp && find . -mindepth 1 -maxdepth 1$keep -exec rm -rf {} + && cd && rmdir ~/$rp" 2>/dev/null
     else
       [ $st = interrupted ] || st=pull-failed
       echo "sidekick: could not pull results; they are still on $MACHINE:~/$rp" >&2

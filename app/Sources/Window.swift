@@ -76,7 +76,7 @@ struct Overview: View {
         VStack(alignment: .leading, spacing: 16) {
           headline(t)
           if let s = store.status {
-            Panel(t: t) { Topology(s: s, t: t, width: geo.size.width - 48, big: true, focus: $focus, toggle: toggle) }
+            Panel(t: t) { Topology(s: s, t: t, width: max(geo.size.width - 48, 1132), big: true, focus: $focus, toggle: toggle) }
             if let w = releasing {  // under the topology, like S2 (review v3 S2-c)
               ReleaseConfirm(w: w, t: t, focus: $focus, cancel: { releasing = nil }, release: { store.setWorker(w, on: false); releasing = nil })
             }

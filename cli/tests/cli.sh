@@ -33,6 +33,7 @@ t "AC4 fallback recorded" [ "$(field "$(starts)" fallback)" = true -a "$(field "
 out=$("$SK" run pwd)
 t "AC2 on -> runs on first idle worker" [ "${out#"$FAKE_ROOT/w1/.sidekick/work/proj-"}" != "$out" ]
 t "AC4 ok recorded" [ "$(field "$(last)" status)" = ok -a "$(field "$(starts)" machine)" = w1 ]
+t "empty worker copy removed after the pull" [ ! -d "$out" ]
 
 "$SK" run sh -c 'echo hasil > out.txt; mkdir -p node_modules; touch node_modules/x'
 t "results pulled back to host" [ "$(cat out.txt 2>/dev/null)" = hasil ]
@@ -53,6 +54,13 @@ t "--on honoured" [ "${out#"$FAKE_ROOT/w1/"}" != "$out" ]
 t "unknown tag exits 2" [ $rc = 2 ]
 "$SK" run --on nope true 2>/dev/null; rc=$?
 t "unknown worker exits 2" [ $rc = 2 ]
+n0=$(grep -c . "$SIDEKICK_HOME/state/jobs.jsonl" 2>/dev/null || echo 0)
+"$SK" run --help 2>/dev/null; rc=$?
+t "run --help prints usage, runs nothing" [ $rc = 2 -a "$(grep -c . "$SIDEKICK_HOME/state/jobs.jsonl" 2>/dev/null || echo 0)" = "$n0" ]
+"$SK" run --bogus true 2>/dev/null; rc=$?
+t "run rejects an unknown option" [ $rc = 2 ]
+out=$("$SK" run -- sh -c 'echo dash-ok')
+t "run -- passes a command through" [ "$out" = dash-ok ]
 rm -f "$FAKE_ROOT"/*.load
 
 # wait for the locks, not a fixed sleep: under CPU load a fixed 1 s let job 2 start late (flaky AC7)
