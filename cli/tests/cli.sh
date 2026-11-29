@@ -442,10 +442,13 @@ jq '.web.port = 80' "$SIDEKICK_HOME/config.json" > "$T/cw.json"
 SIDEKICK_CONFIG="$T/cw.json" "$SK" check >/dev/null 2>&1; rc=$?
 t "web.port below 1024 is a config error (exit 2)" [ $rc = 2 ]
 WP=$((20000 + RANDOM % 20000)); jq --argjson p $WP '.web.port = $p | .pollSeconds = 10' "$SIDEKICK_HOME/config.json" > "$T/cw.json"
-(HOME="$B" SIDEKICK_CONFIG="$T/cw.json" exec "$SK" watch >/dev/null 2>&1) & wpid=$!
+# Run through a symlink, as installed in ~/.local/bin: index.html must still come from next to the real file.
+ln -s "$SK" "$T/sk-link"; rm -rf "$SIDEKICK_HOME/state/web"
+(HOME="$B" SIDEKICK_CONFIG="$T/cw.json" exec "$T/sk-link" watch >/dev/null 2>&1) & wpid=$!
 for _ in $(seq 40); do /usr/bin/curl -s -o /dev/null "http://127.0.0.1:$WP/" && break; sleep 0.25; done
 code() { /usr/bin/curl -s -o /dev/null -m 3 -w '%{http_code}' --path-as-is "http://$1:$WP/$2"; }
 t "U8 web: index.html and board.json answer 200 on 127.0.0.1" eval '[ "$(code 127.0.0.1 "")" = 200 -a "$(code 127.0.0.1 board.json)" = 200 ]'
+t "R35 symlinked CLI serves the real web/index.html" cmp -s "$HERE/../web/index.html" "$SIDEKICK_HOME/state/web/index.html"
 t "U8 web: board.json is the same board watch wrote" cmp -s "$bj" "$SIDEKICK_HOME/state/web/board.json"
 t "U8 web: ../ outside state/web is refused" eval '[ "$(code 127.0.0.1 ../board.json)" != 200 -a "$(code 127.0.0.1 ../../config.json)" != 200 ]'
 lan=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null)
