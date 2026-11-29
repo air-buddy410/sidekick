@@ -131,10 +131,25 @@ Permukaan baru yang perlu arah desainer: tab Papan (S8), halaman web untuk HP (S
 - Pesan Telegram: teks biasa, tanpa markdown; memuat label, mesin, lama, dan kode keluar.
 - Nama worker, jalur (kabel/LAN/VPN), dan angka mengikuti data sungguhan; tidak ada angka contoh di UI.
 
-## 8. Yang belum diputuskan (untuk arah desainer)
-- Posisi tab Papan di sidebar (sebelum atau sesudah Ringkasan).
-- Ikon tab Papan, bentuk kepadatan kartu, dan cara membedakan empat keadaan tanpa warna.
-- Tata letak halaman web: satu kolom bergulir atau tab per kolom; bagaimana panel pemakaian 9router diletakkan.
-- Nada pesan Telegram: panjang maksimum, penggunaan emoji (boleh, tidak wajib).
-- Baris log di Ringkasan: selalu tampil atau hanya saat job berjalan.
-Brief desainer dikirim terpisah bersama permintaan review; isinya tidak disalin ke repo.
+## 8. [DESAINER] Keputusan v1.0 (final 29-11, web opsi B dipilih pemilik)
+Spesifikasi lengkap (angka, jarak, string EN/ID) dan tabel kontras ada di paket desain v1.0 yang dikirim terpisah, tidak
+disalin ke repo. Yang mengikat build:
+- **Tab Papan (S8):** di sidebar sesudah Ringkasan (Ringkasan · Papan · Riwayat · Alat · Pengaturan), tanpa ikon, dengan
+  angka jumlah kartu decide (text2) seperti hitungan gagal di Riwayat. Ringkasan tetap halaman buka.
+- **Kartu:** ringkas 3 baris (agen + harness · sedang apa, maks 2 baris · mesin + waktu/alasan). Empat keadaan dibedakan
+  oleh kolom, judul kolom, simbol, dan teks waktu/alasan; warna hanya pada simbol dan baris alasan/umur. Kartu tanpa aksi
+  buka tidak bisa diklik.
+- **Halaman web (S9): tab per kolom.** Kontrol segmen empat tab (Keputusan · Kerja · Selesai · Macet) dengan jumlah,
+  menempel di atas; satu kolom tampil. Mesin, Pemakaian 9router, dan baris Sumber di luar tab.
+  - Saat halaman dibuka atau dimuat ulang, tab yang terbuka selalu Keputusan. Penyegaran data mempertahankan tab pilihan.
+  - Angka di tab Macet memakai warna `fail` kalau isinya > 0 (terpilih atau tidak). Angka tab lain dan Macet = 0 tetap
+    `text`. Kontras terendah 4,70:1 (terang, tab tak terpilih).
+  - Lebar ≥ 960 px: tetap tab, kartu di panel jadi 2 kolom.
+  - Keyboard: roving tabindex, ←/→ berputar, Home/End, Tab berikutnya ke panel; `tablist/tab/tabpanel` berlabel
+    "<nama kolom>, <jumlah>".
+- **Pemakaian 9router:** di bawah papan (app dan web), tanpa kolom biaya; tanpa 9router panel hilang.
+- **Sumber:** N = entri `sources[]` dengan `ok: true`; Hermes Kanban dan chat Hermes dihitung 2; 9router bukan sumber.
+- **Telegram:** teks biasa tanpa markdown dan tanpa emoji. Baris 1 = keadaan · subjek. Kejadian ≤ 4 baris, ringkasan
+  harian ≤ 8 baris, baris keputusan di urutan 2.
+- **Log di Ringkasan:** hanya tampil saat ada job berjalan yang punya log; tinggi tetap 5 baris, baris terbaru `text`,
+  empat lainnya text2.
