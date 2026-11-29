@@ -61,7 +61,7 @@ dokumen ini menggantikannya).
 | T18 | App: tab Papan, panel pemakaian, Pengaturan baru, dua bahasa | R34, R35, R36 | T14, T15, T17, desain | maintainer | **selesai 29-11** (app): S8 sesudah Ringkasan dengan hitungan decide, 4 kolom (2×2 < 900, 1 < 560), Sedang kerja per mesin, Selesai 5 + tampilkan lainnya, baris sumber gagal, panel Pemakaian + baris Sumber, laporan latar mati + tombol pasang; `board.json` dari `watch`, tanpa `watch` `board --json` hanya selama tab terlihat; `open` dijalankan tanpa shell; keyboard Tab/↑/↓/Return; selftest + `tools/capture-board.sh`. Pengaturan: bagian Telegram (token lewat stdin ke `telegram set`, tidak pernah dibaca balik; Sambungkan chat; Kirim uji; jam ringkasan; bahasa pesan) dan Papan dan halaman web (`web.port` + perintah `tailscale serve`, `board.exclude`); CLI menolak `summaryTime`/`lang` yang salah | AC18 |
 | T19 | Perbaikan setelah review desainer | semua | T16–T18 | maintainer | belum | review desainer lulus |
 | T20 | Integrasi di mesin pemilik: pengawas CI, label di pembungkus, bot Telegram, `tailscale serve`, config, `board.exclude`, runbook dan jalan mundur | semua | T11–T19 | maintainer | belum | satu job CI dan satu `run` nyata tampil di papan, web, dan Telegram |
-| T21 | Rilis v1.0: README, INSTALL-AGENT, tag, dmg, pasang di kedua Mac | semua | T20 | maintainer | belum | AC19 |
+| T21 | Rilis v1.0: README, INSTALL-AGENT, tag, dmg, pasang di kedua Mac | semua | T20 | maintainer | **selesai 30-11**: tag v1.0.0, rilis GitHub (dmg, zip, SHA256SUMS), app 1.0.0 di host dan worker | AC19 |
 
 ### Pengujian v1.0
 - Fixture baru di `cli/tests/fixtures/`: `kanban.db` kecil, transkrip JSONL karangan untuk Claude Code, omp, Codex,
