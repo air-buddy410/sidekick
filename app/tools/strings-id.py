@@ -29,7 +29,7 @@ ID = {
  "Quit": "Keluar", "RAM free": "RAM bebas", "Reconnect SSD": "Sambung ulang SSD", "Refresh": "Segarkan", "Rejected": "Ditolak",
  "Rejected · folder outside the data root": "Ditolak · folder di luar akar data", "Release": "Lepas", "Release %@?": "Lepas %@?",
  "Result": "Hasil", "Results not pulled": "Hasil tidak ditarik", "Running": "Berjalan", "Running for": "Lama",
- "Search command or folder": "Cari perintah atau folder", "Send a job: ": "Kirim job: ", "Settings": "Pengaturan",
+ "Search command or folder": "Cari perintah atau folder", "Search label, command or folder": "Cari label, perintah, atau folder", "Send a job: ": "Kirim job: ", "Settings": "Pengaturan",
  "Shared SSD": "SSD bersama", "Shared SSD disconnected": "SSD bersama terputus", "Show in Finder": "Tampilkan di Finder",
  "Sidekick could not read `sidekick status --json`. Check that the CLI is installed and the config exists, then refresh.":
    "Sidekick tidak bisa membaca `sidekick status --json`. Pastikan CLI terpasang dan config ada, lalu segarkan.",
@@ -47,6 +47,9 @@ ID = {
  "Tools installed on this Mac but missing on a worker, from `sidekick tools`. Tools listed in Settings > Tools not to install are left out.":
    "Alat yang terpasang di Mac ini tapi belum ada di worker, dari `sidekick tools`. Alat di Pengaturan > Alat yang tidak dipasang tidak dihitung.",
 }
+# T17 (R20 R22 R23 R27)
+ID |= {"Disconnected": "Terputus", "Job started: %@": "Job mulai: %@", "Jobs sent from the host show up here.": "Job yang dikirim host tampil di sini.",
+       "Label": "Label", "Live log · last 5 lines": "Log langsung · 5 baris terakhir", "Mounted": "Terpasang", "This Mac is a worker": "Mac ini adalah worker"}
 # English plurals: "1 job running", not "1 jobs running".
 PLURAL_EN = {"%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs")}
 d = json.loads(P.read_text())

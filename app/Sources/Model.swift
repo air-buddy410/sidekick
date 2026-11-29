@@ -45,17 +45,61 @@ struct Worker: Codable, Identifiable, Hashable {
   }
 }
 
-struct RunningJob: Codable, Identifiable, Hashable {
+struct RunningJob: Decodable, Identifiable, Hashable {
   var id: String, cmd: String, dir: String, startedAt: Date, machine: String?
+  var label: String? = nil, kind: String? = nil, elapsed: String? = nil
+  private enum K: String, CodingKey { case id, cmd, dir, startedAt, since, machine, label, kind, elapsed }
+}
+extension RunningJob {
+  /// Host jobs (BSD §6.1) and worker jobs: running.json `since` (§6.2), or the ps fallback with only `cmd` and `elapsed` (§6.7).
+  init(from d: Decoder) throws {
+    let c = try d.container(keyedBy: K.self)
+    cmd = try c.decode(String.self, forKey: .cmd)
+    elapsed = try c.decodeIfPresent(String.self, forKey: .elapsed)
+    id = try c.decodeIfPresent(String.self, forKey: .id) ?? "\(cmd) \(elapsed ?? "")"
+    dir = try c.decodeIfPresent(String.self, forKey: .dir) ?? ""
+    startedAt = try c.decodeIfPresent(Date.self, forKey: .startedAt) ?? c.decodeIfPresent(Date.self, forKey: .since) ?? .distantPast
+    machine = try c.decodeIfPresent(String.self, forKey: .machine)
+    label = try c.decodeIfPresent(String.self, forKey: .label)
+    kind = try c.decodeIfPresent(String.self, forKey: .kind)
+  }
+  /// ps etime `[[dd-]hh:]mm:ss` in seconds.
+  static func seconds(_ etime: String) -> Int {
+    let d = etime.split(separator: "-"), hms = d.last?.split(separator: ":").map { Int($0) ?? 0 } ?? []
+    return (d.count > 1 ? (Int(d[0]) ?? 0) * 86400 : 0) + hms.reduce(0) { $0 * 60 + $1 }
+  }
 }
 
-struct Status: Codable {
+struct Status: Decodable {
   var ts: Date
+  var role: String?
   var dataRoot: String?
   var dataFreeBytes: Int64?
   var host: Metrics?
   var workers: [Worker]
   var jobs: [RunningJob]
+
+  private enum K: String, CodingKey { case ts, role, dataRoot, dataFreeBytes, host, workers, jobs }
+  init(ts: Date, role: String? = nil, dataRoot: String?, dataFreeBytes: Int64?, host: Metrics?, workers: [Worker], jobs: [RunningJob]) {
+    self.ts = ts; self.role = role; self.dataRoot = dataRoot; self.dataFreeBytes = dataFreeBytes; self.host = host; self.workers = workers; self.jobs = jobs
+  }
+  /// Host shape (BSD §2) and worker shape (§6.7): a worker has its own metrics at the top and no workers.
+  init(from d: Decoder) throws {
+    let c = try d.container(keyedBy: K.self)
+    let ts = try c.decode(Date.self, forKey: .ts)
+    self.ts = ts
+    role = try c.decodeIfPresent(String.self, forKey: .role)
+    dataRoot = try c.decodeIfPresent(String.self, forKey: .dataRoot)
+    dataFreeBytes = try c.decodeIfPresent(Int64.self, forKey: .dataFreeBytes)
+    host = try role == "worker" ? Metrics(from: d) : c.decodeIfPresent(Metrics.self, forKey: .host)
+    workers = try c.decodeIfPresent([Worker].self, forKey: .workers) ?? []
+    jobs = try c.decode([RunningJob].self, forKey: .jobs).map { j in
+      var j = j
+      if let e = j.elapsed, j.startedAt == .distantPast { j.startedAt = ts.addingTimeInterval(-Double(RunningJob.seconds(e))) }
+      return j
+    }
+  }
+  var isWorker: Bool { role == "worker" }
 
   static func decode(_ d: Data) throws -> Status {
     let j = JSONDecoder(); j.dateDecodingStrategy = .iso8601
@@ -73,6 +117,12 @@ struct JobRecord: Identifiable, Hashable {
   var cmd = "", dir = "", machine: String? = nil, fallback = false
   var start = Date.distantPast
   var exit: Int?, durationMs: Int?, status: String?
+  var label: String? = nil, kind: String? = nil, quiet = false
+
+  /// R20: label, else the first 80 characters of the command (same as `watch`).
+  var name: String { label ?? String(cmd.prefix(80)) }
+  /// Same rule as `watch` (R25): rejected is the user's own mistake, shown in the terminal at once.
+  var failed: Bool { status != nil && status != "ok" && status != "rejected" }
 
   enum Outcome { case running, ok, onHost, failed, interrupted, pullFailed, rejected }
   var outcome: Outcome {
@@ -91,6 +141,7 @@ struct JobRecord: Identifiable, Hashable {
     let id: String, event: String, ts: Date
     let cmd: String?, dir: String?, machine: String?, fallback: Bool?
     let exit: Int?, durationMs: Int?, status: String?
+    let label: String?, kind: String?, quiet: Bool?
   }
 
   /// Merges the start/end lines of each id (BSD §3), newest first.
@@ -105,6 +156,9 @@ struct JobRecord: Identifiable, Hashable {
       if let v = l.dir { r.dir = v }
       if let v = l.machine { r.machine = v }
       if let v = l.fallback { r.fallback = v }
+      if let v = l.label { r.label = v }
+      if let v = l.kind { r.kind = v }
+      if let v = l.quiet { r.quiet = v }
       if l.event == "start" { r.start = l.ts } else {
         r.exit = l.exit; r.durationMs = l.durationMs; r.status = l.status ?? "failed"
         if r.start == .distantPast { r.start = l.ts.addingTimeInterval(-Double(l.durationMs ?? 0) / 1000) }
@@ -113,6 +167,33 @@ struct JobRecord: Identifiable, Hashable {
     }
     return Array(byId.values.sorted { $0.start > $1.start }.prefix(keep))
   }
+
+  enum Notice { case start, done, failed }
+  /// R25 U1 U2 (same rule as `watch`): what to post for events not in `seen` ("<id> s" / "<id> e").
+  /// longJobSeconds 0 = start and finish; N = no start, finish only at N s or more. Failed always; quiet only when failed.
+  static func notices(_ h: [JobRecord], seen: Set<String>, long: Int) -> [(JobRecord, Notice)] {
+    h.compactMap { r in
+      if r.status != nil && !seen.contains(r.id + " e") {   // started and ended since the last read = one finish message (U1)
+        if r.failed { return (r, .failed) }
+        return !r.quiet && r.status == "ok" && (long == 0 || (r.durationMs ?? 0) / 1000 >= long) ? (r, .done) : nil
+      }
+      return r.status == nil && !seen.contains(r.id + " s") && long == 0 && !r.quiet ? (r, .start) : nil
+    }
+  }
+  static func events(_ h: [JobRecord]) -> Set<String> { Set(h.flatMap { [$0.id + " s"] + ($0.status == nil ? [] : [$0.id + " e"]) }) }
+}
+
+/// Last `n` lines of a log without reading the whole file: only the final 16 kB (R22, logs can be hundreds of MB).
+func tail(_ url: URL, _ n: Int) -> [String] {
+  guard let h = try? FileHandle(forReadingFrom: url) else { return [] }
+  defer { try? h.close() }
+  let end = (try? h.seekToEnd()) ?? 0, from = end > 16_384 ? end - 16_384 : 0
+  try? h.seek(toOffset: from)
+  let text = String(decoding: (try? h.readToEnd()) ?? Data(), as: UTF8.self)
+    .replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)   // colour codes from npm, brew…
+  var l = text.split(whereSeparator: \.isNewline)  // \r progress lines count too
+  if from > 0, !l.isEmpty { l.removeFirst() }   // cut in the middle of a line
+  return l.suffix(n).map(String.init)
 }
 
 enum Paths {
@@ -279,7 +360,7 @@ struct Problem: Equatable {
   @ObservationIgnored private var lastLink: [String: Link] = [:]
   @ObservationIgnored private var firstSeen: [String: Date] = [:]
   @ObservationIgnored private var notified: Set<String> = []
-  @ObservationIgnored private var knownEnds: Set<String>?
+  @ObservationIgnored private var seenEvents: Set<String>?
   @ObservationIgnored private var loop: Task<Void, Never>?
 
   init() {
@@ -298,13 +379,14 @@ struct Problem: Equatable {
   var workers: [Worker] { status?.workers ?? [] }
   var jobCount: Int { status?.jobs.count ?? 0 }
   func title(_ machine: String?) -> String {
+    if status?.isWorker == true { return hostTitle }   // worker: every job runs on this Mac
     guard let m = machine, m != "host" else { return String(localized: "Mac mini") }
     return status?.worker(m)?.title ?? m
   }
   var hostTitle: String { status?.host?.kind ?? String(localized: "Host") }
 
   func refresh() async {
-    if let demo { if status == nil { status = Demo.status(demo) }; history = Demo.history; checkedAt = Demo.now; return }
+    if let demo { if status == nil { status = Demo.status(demo) }; role = status?.role ?? "host"; history = Demo.history; checkedAt = Demo.now; return }
     if let d = try? Data(contentsOf: Paths.config),
        let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
       if let s = o["pollSeconds"] as? Int { pollSeconds = min(max(s, 10), 300) }
@@ -446,20 +528,24 @@ struct Problem: Equatable {
     if demo == nil { UserDefaults.standard.set(seenFailuresAt, forKey: "seenFailuresAt") }
   }
 
-  /// R9 / AC5: one notification when a problem appears, not one per poll; plus failed and long jobs.
+  /// R9 / AC5: one notification when a problem appears, not one per poll; jobs follow R25 (R27). A worker posts nothing (U11).
   private func notify() {
+    guard role != "worker" else { return }
     let keys = Set(problems.map(\.key))
     for p in problems where !notified.contains(p.key) { post(p.key, p.title, p.body) }
     notified = notified.intersection(keys).union(keys)
     firstSeen = firstSeen.filter { keys.contains($0.key) }
-    let ends = Set(history.filter { $0.status != nil }.map(\.id))
-    if let known = knownEnds {
-      for r in history where ends.contains(r.id) && !known.contains(r.id) {
-        if r.isProblem { post(r.id, String(localized: "Job failed: \(r.cmd)"), shortDir(r.dir, root: status?.dataRoot)) }
-        else if (r.durationMs ?? 0) / 1000 >= longJobSeconds { post(r.id, String(localized: "Job finished: \(r.cmd)"), fmtDur((r.durationMs ?? 0) / 1000)) }
+    if let seen = seenEvents {   // first read: every job already in the file counts as sent, like `watch`
+      for (r, n) in JobRecord.notices(history, seen: seen, long: longJobSeconds) {
+        let m = title(r.machine), d = r.durationMs.map { fmtDur($0 / 1000) }
+        switch n {
+        case .start: post(r.id + " s", String(localized: "Job started: \(r.name)"), m)
+        case .done: post(r.id + " e", String(localized: "Job finished: \(r.name)"), [m, d].compactMap { $0 }.joined(separator: " · "))
+        case .failed: post(r.id + " e", String(localized: "Job failed: \(r.name)"), [m, r.exit.map { String(localized: "Exit \($0)") }, d].compactMap { $0 }.joined(separator: " · "))
+        }
       }
     }
-    knownEnds = ends
+    seenEvents = JobRecord.events(history)
   }
   private func post(_ id: String, _ title: String, _ body: String) {
     let c = UNMutableNotificationContent(); c.title = title; c.body = body
@@ -518,6 +604,30 @@ enum SelfCheck {
     var tb = s.workers[2]; tb.path = "cable"
     precondition(menuBarState([tb]) == (.tb, 1) && menuBarState([s.workers[2], tb]) == (.tb, 2) && menuBarState(s.workers) == (.down, 3))
     precondition(menuBarState([s.workers[1], s.workers[1]]) == (.off, 2) && menuBarState([]) == (.tb, 1))
+    // T17: label/kind/quiet from jobs.jsonl (BSD §6.1)
+    let lj = JobRecord.parse(#"{"id":"q","event":"start","ts":"2026-11-27T13:00:00+08:00","cmd":"c","label":"render promo","kind":"external","quiet":true}"#)[0]
+    precondition(lj.label == "render promo" && lj.kind == "external" && lj.quiet && lj.name == "render promo" && r[0].name == "z" && r[0].label == nil)
+    // R25 U1 U2: rules of `watch`, applied to the app's notifications (R27)
+    func rec(_ id: String, _ st: String?, _ sec: Int, q: Bool = false) -> JobRecord { JobRecord(id: id, exit: st == "ok" ? 0 : 1, durationMs: st == nil ? nil : sec * 1000, status: st, quiet: q) }
+    let h = [rec("run", nil, 0), rec("fast", "ok", 3), rec("long", "ok", 90), rec("qok", "ok", 90, q: true), rec("qbad", "failed", 2, q: true), rec("rej", "rejected", 0)]
+    func ns(_ long: Int, _ seen: Set<String> = []) -> [String] { JobRecord.notices(h, seen: seen, long: long).map { "\($0.0.id):\($0.1)" } }
+    precondition(ns(0) == ["run:start", "fast:done", "long:done", "qbad:failed"], "\(ns(0))")
+    precondition(ns(60) == ["long:done", "qbad:failed"], "\(ns(60))")
+    precondition(ns(0, ["long s", "fast s", "fast e"]) == ["run:start", "long:done", "qbad:failed"] && ns(0, JobRecord.events(h)).isEmpty)
+    // worker status (BSD §6.7): running.json jobs carry since and label; the ps fallback only elapsed
+    let ws = try! Status.decode(Data(#"""
+    {"ts":"2026-11-29T13:00:00+08:00","role":"worker","cpuPct":12,"memFreeBytes":5,"diskFreeBytes":6,"ssd":true,"ports":{},
+     "jobs":[{"id":"j","label":"render promo","cmd":"npx x","since":"2026-11-29T12:57:00+08:00"},{"cmd":"make","elapsed":"1-01:02:03"}]}
+    """#.utf8))
+    precondition(ws.isWorker && ws.workers.isEmpty && ws.host?.ssd == true && ws.jobs[0].label == "render promo" && ws.jobs[0].startedAt == Demo.d("29T12:57:00"))
+    precondition(ws.ts.timeIntervalSince(ws.jobs[1].startedAt) == 90123 && RunningJob.seconds("05:07") == 307 && !s.isWorker)
+    // R22: tail reads the end of a large log only, \r progress counts as a line
+    let lf = FileManager.default.temporaryDirectory.appending(path: "sidekick-selftest-\(UUID().uuidString).log")
+    try! Data(((1...20000).map { "line \($0)" }.joined(separator: "\n") + "\nx\ry\n").utf8).write(to: lf)
+    precondition(tail(lf, 5) == ["line 19998", "line 19999", "line 20000", "x", "y"], "\(tail(lf, 5))")
+    try! Data("a\n\n\u{1B}[32mb\u{1B}[0m".utf8).write(to: lf)
+    precondition(tail(lf, 5) == ["a", "b"] && tail(lf.appending(path: "none"), 5).isEmpty)
+    try? FileManager.default.removeItem(at: lf)
     let g = menuBarImage(.tb, count: 2, dim: false, problem: false, label: "x")
     precondition(g.isTemplate && g.size == NSSize(width: 22, height: 16) && g.representations.map(\.pixelsWide) == [22, 44])
     print("selftest ok")

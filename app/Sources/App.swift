@@ -65,7 +65,9 @@ struct SidekickApp: App {
   private var windowHeight: CGFloat {
     let n = CGFloat(max(1, store.workers.count)), jobs = CGFloat(store.jobCount)
     let topo = max(196, 92 * n) + 40, table = jobs == 0 ? 40 : 32 + 28 * jobs
-    return max(600, 52 + 48 + 32 + 3 * 16 + topo + 81 + table + 37 + 8)
+    let logs = jobs == 0 || store.status?.isWorker == true ? 0 : 16 + 56 + (jobs / 2).rounded(.up) * 151   // R22 panel: title + rows of 5-line boxes
+    let fit = (NSScreen.main?.visibleFrame.height ?? 900) - 28   // the page scrolls; a window past the screen gets squeezed by AppKit
+    return min(fit, max(600, 52 + 48 + 32 + 3 * 16 + topo + 81 + table + 37 + 8 + logs))
   }
 
   private var glyph: (GLink, Int) { menuBarState(store.workers) }
@@ -105,7 +107,7 @@ struct MenuPanel: View {
   /// Keyboard order: problem button, one row per worker, then the three menu items (review #8).
   /// While the release confirm is open, Cancel (201) and Release (200) join the arrow order in screen order (review v3 S2-b).
   private var entries: [Int] {
-    (store.top != nil ? [0] : []) + store.workers.indices.map { 10 + $0 } + (releasing != nil ? [201, 200] : []) + [100, 101, 102]
+    (store.top != nil ? [0] : []) + (store.status?.isWorker == true ? [] : store.workers.indices.map { 10 + $0 }) + (releasing != nil ? [201, 200] : []) + [100, 101, 102]
   }
   private var width: CGFloat { locale.language.languageCode == .indonesian ? 360 : 340 }
 
@@ -125,7 +127,12 @@ struct MenuPanel: View {
         Text(e).font(.system(size: 13)).foregroundStyle(t.fail).padding(.horizontal, 16).padding(.bottom, 4)
       }
 
-      if let s = store.status {
+      if let s = store.status, s.isWorker {   // S10: what the host runs here, read from running.json (R23)
+        Text("This Mac is a worker").font(.system(size: 13)).foregroundStyle(t.text2).padding(.horizontal, 16).padding(.bottom, 8)
+        Hair(t: t)
+        MenuJobs(s: s, t: t)
+        if s.host?.ssd != nil { Hair(t: t); Services(s: s, t: t, compact: true).padding(.vertical, 4) }   // null = no share.url on this worker
+      } else if let s = store.status {
         Topology(s: s, t: t, width: width, big: false, focus: $focus, toggle: toggle)
         if let w = releasing {  // right under the strip, next to the switch that opened it (review v3 S2-c)
           ReleaseConfirm(w: w, t: t, focus: $focus, cancel: cancelRelease, release: { release(w) })
@@ -386,7 +393,10 @@ struct Services: View {
   var body: some View {
     VStack(spacing: 0) {
       row(String(localized: "Shared SSD")) {
-        if let w = lost.first {
+        if s.isWorker {   // worker status has no free space of the share (BSD §6.7)
+          if s.host?.ssd == false { Text("Disconnected").font(.system(size: 13, weight: .medium)).foregroundStyle(t.fail) }
+          else { Text("Mounted").font(.system(size: 13)).foregroundStyle(t.text2) }
+        } else if let w = lost.first {
           let when = hm(store.ssdSince(w))
           Text(s.workers.count > 1 ? String(localized: "Disconnected on \(w.title) \(when)") : String(localized: "Disconnected \(when)"))
             .font(.system(size: 13, weight: .medium)).foregroundStyle(t.fail)
@@ -398,7 +408,7 @@ struct Services: View {
           }
         }
       }
-      if let p = port {
+      if let p = port, !s.isWorker {
         if !compact { Hair(t: t) }
         row(String(localized: "Model proxy")) {
           Text(verbatim: compact ? "\(p) → \(proxyTo)" : "127.0.0.1:\(p) → \(proxyTo)").font(mono(compact ? 12 : 13)).foregroundStyle(t.text2).lineLimit(1)
@@ -422,21 +432,27 @@ struct MenuJobs: View {
   @Environment(Store.self) private var store
   let s: Status, t: T
   var body: some View {
-    let onHost = s.allOff && !s.jobs.isEmpty
+    let onHost = !s.isWorker && s.allOff && !s.jobs.isEmpty
     VStack(alignment: .leading, spacing: 0) {
       Text(s.jobs.isEmpty ? String(localized: "No jobs running") : onHost ? String(localized: "\(s.jobs.count) running on host") : String(localized: "\(s.jobs.count) running"))
         .font(.system(size: 12, weight: .semibold)).foregroundStyle(onHost ? t.warn : s.jobs.isEmpty ? t.text2 : t.text)
         .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 2)
+      if s.isWorker && s.jobs.isEmpty {
+        Text("Jobs sent from the host show up here.").font(.system(size: 12)).foregroundStyle(t.text2).padding(.horizontal, 16).padding(.bottom, 4)
+      }
       ForEach(s.jobs) { j in
+        // R20: a label leads, the command goes under it; a worker shows no machine, everything runs on this Mac
+        let pre = !s.isWorker && (s.workers.count > 1 || j.machine == "host") ? "\(store.title(j.machine)) · " : ""
+        let dir = shortDir(j.dir, root: s.dataRoot)
         VStack(alignment: .leading, spacing: 2) {
           HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(verbatim: j.cmd).font(mono(13)).foregroundStyle(t.text).lineLimit(1)
+            if let l = j.label { Text(verbatim: l).font(.system(size: 13, weight: .medium)).foregroundStyle(t.text).lineLimit(1) }
+            else { Text(verbatim: j.cmd).font(mono(13)).foregroundStyle(t.text).lineLimit(1) }
             Spacer(minLength: 12)
             Text(verbatim: fmtDur(Int(store.now.timeIntervalSince(j.startedAt)))).font(.system(size: 12).monospacedDigit()).foregroundStyle(t.text)
           }
-          let dir = shortDir(j.dir, root: s.dataRoot)
-          Text(verbatim: s.workers.count > 1 || j.machine == "host" ? "\(store.title(j.machine)) · \(dir)" : dir)
-            .font(.system(size: 12)).foregroundStyle(t.text2).lineLimit(1).truncationMode(.middle)
+          if j.label != nil { Text(verbatim: pre + j.cmd).font(mono(12)).foregroundStyle(t.text2).lineLimit(1).truncationMode(.tail) }
+          else if !dir.isEmpty { Text(verbatim: pre + dir).font(.system(size: 12)).foregroundStyle(t.text2).lineLimit(1).truncationMode(.middle) }
         }
         .padding(.horizontal, 16).padding(.vertical, 5)
         .accessibilityElement(children: .combine)

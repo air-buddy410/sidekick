@@ -595,6 +595,16 @@
         }
       }
     },
+    "Disconnected": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terputus"
+          }
+        }
+      }
+    },
     "Disconnected %@": {
       "localizations": {
         "id": {
@@ -923,6 +933,16 @@
         }
       }
     },
+    "Job started: %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job mulai: %@"
+          }
+        }
+      }
+    },
     "Jobs already running on %@ keep running until they finish. New jobs go to the host or another worker.": {
       "localizations": {
         "id": {
@@ -953,6 +973,16 @@
         }
       }
     },
+    "Jobs sent from the host show up here.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job yang dikirim host tampil di sini."
+          }
+        }
+      }
+    },
     "Jobs sent with `sidekick run` appear here when they start.": {
       "localizations": {
         "id": {
@@ -973,12 +1003,32 @@
         }
       }
     },
+    "Label": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Label"
+          }
+        }
+      }
+    },
     "Last 200 jobs kept": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "200 job terakhir disimpan"
+          }
+        }
+      }
+    },
+    "Live log · last 5 lines": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log langsung · 5 baris terakhir"
           }
         }
       }
@@ -1049,6 +1099,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Proxy model mati di %@"
+          }
+        }
+      }
+    },
+    "Mounted": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terpasang"
           }
         }
       }
@@ -1674,11 +1734,22 @@
       }
     },
     "Search command or folder": {
+      "extractionState": "stale",
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Cari perintah atau folder"
+          }
+        }
+      }
+    },
+    "Search label, command or folder": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cari label, perintah, atau folder"
           }
         }
       }
@@ -2043,6 +2114,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mac ini adalah"
+          }
+        }
+      }
+    },
+    "This Mac is a worker": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ini adalah worker"
           }
         }
       }

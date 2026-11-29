@@ -76,12 +76,14 @@ struct Overview: View {
         VStack(alignment: .leading, spacing: 16) {
           headline(t)
           if let s = store.status {
-            Panel(t: t) { Topology(s: s, t: t, width: max(geo.size.width - 48, 1132), big: true, focus: $focus, toggle: toggle) }
+            if !s.isWorker { Panel(t: t) { Topology(s: s, t: t, width: max(geo.size.width - 48, 1132), big: true, focus: $focus, toggle: toggle) } }
             if let w = releasing {  // under the topology, like S2 (review v3 S2-c)
               ReleaseConfirm(w: w, t: t, focus: $focus, cancel: { releasing = nil }, release: { store.setWorker(w, on: false); releasing = nil })
             }
             Panel(t: t) { Services(s: s, t: t, compact: false) }
             Panel(t: t) { JobTable(s: s, t: t) }
+            let logged = s.jobs.filter { $0.kind != "external" && !s.isWorker }   // external jobs have no log (R22)
+            if !logged.isEmpty { Panel(t: t) { LiveLog(jobs: logged, t: t) } }
           } else if store.checking {
             HStack { ProgressView().controlSize(.small); Text("Checking…").foregroundStyle(t.text2) }.frame(maxWidth: .infinity, minHeight: 150)
           } else {
@@ -126,9 +128,10 @@ struct JobTable: View {
         HStack { Text("No jobs running.").font(.system(size: 13)).foregroundStyle(t.text); Spacer() }.padding(.horizontal, 20).frame(height: 40)
       } else {
         Table(s.jobs) {
-          TableColumn("Command") { j in Text(verbatim: j.cmd).font(mono(13)).lineLimit(1) }.width(min: 200, ideal: 240)
+          TableColumn("Label") { j in Text(verbatim: j.label ?? "").lineLimit(1) }.width(min: 100, ideal: 140)
+          TableColumn("Command") { j in Text(verbatim: j.cmd).font(mono(13)).lineLimit(1) }.width(min: 180, ideal: 220)
           TableColumn("Folder") { j in Text(verbatim: shortDir(j.dir, root: s.dataRoot)).foregroundStyle(t.text2).lineLimit(1).truncationMode(.middle).help(j.dir) }
-            .width(min: 180, ideal: 300)
+            .width(min: 140, ideal: 240)
           TableColumn("Worker") { j in Text(verbatim: store.title(j.machine)).foregroundStyle(j.machine == "host" ? t.warn : t.text2) }.width(min: 90, ideal: 120)
           TableColumn("Started") { j in Text(verbatim: hm(j.startedAt)).font(mono(13)).foregroundStyle(t.text2) }.width(56)
           TableColumn("Running for") { j in Text(verbatim: fmtDur(Int(store.now.timeIntervalSince(j.startedAt)))).monospacedDigit() }
@@ -154,6 +157,56 @@ struct JobTable: View {
   }
 }
 
+/// R22: last 5 lines of each running job's log, read every 2 s only while this view is on screen.
+struct LiveLog: View {
+  @Environment(Store.self) private var store
+  let jobs: [RunningJob], t: T
+  @State private var lines: [String: [String]] = [:]
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Live log · last 5 lines").font(.system(size: 13, weight: .semibold)).foregroundStyle(t.text)
+      // 1 job = full width, 2+ = two columns, an odd last block spans the panel
+      ForEach(Array(stride(from: 0, to: jobs.count, by: 2)), id: \.self) { i in
+        HStack(alignment: .top, spacing: 12) {
+          block(jobs[i])
+          if i + 1 < jobs.count { block(jobs[i + 1]) }
+        }
+      }
+    }
+    .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+    // .task ends when the Overview leaves the screen (page switch, window closed), so nothing polls in the background
+    .task(id: jobs.map(\.id)) {
+      while !Task.isCancelled {
+        lines = Dictionary(uniqueKeysWithValues: jobs.map { ($0.id, store.demo != nil ? Demo.liveLog[$0.id] ?? [] : tail(Paths.log($0.id), 5)) })
+        try? await Task.sleep(for: .seconds(2))
+      }
+    }
+  }
+  func block(_ j: RunningJob) -> some View {
+    let l = lines[j.id] ?? []
+    return VStack(alignment: .leading, spacing: 8) {
+      HStack(alignment: .firstTextBaseline, spacing: 0) {
+        if let lb = j.label { Text(verbatim: lb).font(.system(size: 13, weight: .medium)) } else { Text(verbatim: j.cmd).font(mono(13)) }
+        Text(verbatim: " · \(store.title(j.machine))").font(.system(size: 12)).foregroundStyle(t.text2)
+        Spacer(minLength: 8)
+        Text(verbatim: fmtDur(Int(store.now.timeIntervalSince(j.startedAt)))).font(.system(size: 12).monospacedDigit()).foregroundStyle(t.text2)
+      }
+      .foregroundStyle(t.text).lineLimit(1)
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(0..<5, id: \.self) { k in   // fixed 5 rows, newest at the bottom, empty rows on top
+          let x = k - (5 - l.count)
+          Text(verbatim: x >= 0 ? l[x] : " ").font(mono(12)).foregroundStyle(x == l.count - 1 ? t.text : t.text2)
+            .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, minHeight: 17, maxHeight: 17, alignment: .leading)
+        }
+      }
+      .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+      .background(RoundedRectangle(cornerRadius: 8).fill(t.raised))
+      .accessibilityElement(children: .combine)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
 // MARK: S4 History
 struct History: View {
   @Environment(Store.self) private var store
@@ -167,7 +220,7 @@ struct History: View {
     switch f { case .all: true; case .failed: r.isProblem; case .onHost: r.outcome == .onHost }
   }
   private var rows: [JobRecord] {
-    store.history.filter { matches($0, filter) && (query.isEmpty || $0.cmd.localizedCaseInsensitiveContains(query) || $0.dir.localizedCaseInsensitiveContains(query)) }
+    store.history.filter { matches($0, filter) && (query.isEmpty || $0.cmd.localizedCaseInsensitiveContains(query) || ($0.label ?? "").localizedCaseInsensitiveContains(query) || $0.dir.localizedCaseInsensitiveContains(query)) }
   }
   private func count(_ f: Filter) -> Int { store.history.filter { matches($0, f) }.count }
 
@@ -191,7 +244,8 @@ struct History: View {
       } else {
         Table(rows, selection: $sel) {
           TableColumn("Result") { r in OutcomeLabel(r: r, t: t, selected: r.id == sel) }.width(120)
-          TableColumn("Command") { r in Text(verbatim: r.cmd).font(mono(13)).lineLimit(1).truncationMode(.tail) }.width(min: 160, ideal: 260)
+          TableColumn("Label") { r in Text(verbatim: r.label ?? "").lineLimit(1).truncationMode(.tail) }.width(min: 90, ideal: 140)
+          TableColumn("Command") { r in Text(verbatim: r.cmd).font(mono(13)).lineLimit(1).truncationMode(.tail) }.width(min: 160, ideal: 240)
           TableColumn("Folder") { r in Text(verbatim: shortDir(r.dir, root: store.status?.dataRoot)).rowTint(t.text2, selected: r.id == sel, t).lineLimit(1).truncationMode(.middle) }
             .width(min: 120, ideal: 200)
           TableColumn("Started") { r in Text(r.start, format: .dateTime.day().month(.abbreviated).hour().minute()).monospacedDigit().rowTint(t.text2, selected: r.id == sel, t) }.width(min: 90, ideal: 110)
@@ -209,7 +263,7 @@ struct History: View {
     }
     .padding(24)
     .background(t.canvas)
-    .searchable(text: $query, placement: .toolbar, prompt: Text("Search command or folder"))
+    .searchable(text: $query, placement: .toolbar, prompt: Text("Search label, command or folder"))
     .toolbar { if #available(macOS 26, *) { ToolbarSpacer(.flexible) } }  // search field to the trailing edge (HIG, review v3 S4-b)
     .onAppear(perform: pickDefault)
     .onChange(of: store.history.count) { pickDefault() }  // the window can open before the first read of jobs.jsonl
@@ -275,7 +329,7 @@ struct Detail: View {
           Image(systemName: s.0).font(.system(size: 14, weight: .semibold)).foregroundStyle(s.2).accessibilityHidden(true)
         }
         Text(verbatim: head).font(.system(size: 15, weight: .semibold)).foregroundStyle(t.text)
-        Text(verbatim: "· \(store.title(r.machine))").font(.system(size: 13)).foregroundStyle(t.text2)
+        Text(verbatim: ([r.label].compactMap { $0 } + [store.title(r.machine)]).map { "· " + $0 }.joined(separator: " ")).font(.system(size: 13)).foregroundStyle(t.text2)
         Spacer()
         Button("Copy command") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(r.cmd, forType: .string) }
         if exists { Button("Open full log") { NSWorkspace.shared.open(Paths.log(r.id)) } }  // review #18: hidden when there is no log
