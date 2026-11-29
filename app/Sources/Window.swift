@@ -2,10 +2,10 @@ import SwiftUI
 import AppKit
 
 enum Page: String, CaseIterable, Identifiable {
-  case ringkasan, riwayat, alat, pengaturan
+  case ringkasan, papan, riwayat, alat, pengaturan
   var id: Self { self }
   var title: LocalizedStringResource {
-    switch self { case .ringkasan: "Overview"; case .riwayat: "History"; case .alat: "Tools"; case .pengaturan: "Settings" }
+    switch self { case .ringkasan: "Overview"; case .papan: "Board"; case .riwayat: "History"; case .alat: "Tools"; case .pengaturan: "Settings" }
   }
 }
 
@@ -15,25 +15,26 @@ struct MainWindow: View {
   @State private var page: Page?
   init(initial: String) { _page = State(initialValue: Page(rawValue: initial) ?? .ringkasan) }
   /// Worker mode (R15): no Tools page, a worker has nothing to compare against.
-  private var pages: [Page] { store.role == "worker" ? Page.allCases.filter { $0 != .alat } : Page.allCases }
+  private var pages: [Page] { store.role == "worker" ? Page.allCases.filter { $0 != .alat && $0 != .papan } : Page.allCases }   // the board and watch live on the host
 
   var body: some View {
     NavigationSplitView {
       List(pages, selection: $page) { p in
         // native .badge draws 2.99:1 and cannot be tinted, so the count is plain text2 text (review T6 A-5); gone once seen (#19)
-        let n = p == .riwayat && page != .riwayat ? store.unseenFailures : 0
+        let n = p == .riwayat && page != .riwayat ? store.unseenFailures : p == .papan ? store.decideCount : 0
         HStack {
           Text(p.title).font(.system(size: 14))
           Spacer()
           if n > 0 { Text(n, format: .number).font(.system(size: 12, weight: .medium).monospacedDigit()).foregroundStyle(T(scheme).text2) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(n > 0 ? Text("\(String(localized: p.title)), \(n) failed") : Text(p.title))
+        .accessibilityLabel(n == 0 ? Text(p.title) : p == .papan ? Text("\(String(localized: p.title)), \(n) need your decision") : Text("\(String(localized: p.title)), \(n) failed"))
       }
       .navigationSplitViewColumnWidth(200)
     } detail: {
       switch page ?? .ringkasan {
       case .ringkasan: Overview()
+      case .papan: BoardPage()
       case .riwayat: History().onAppear { store.markFailuresSeen() }
       case .alat: ToolsPage()
       case .pengaturan: SettingsPage()

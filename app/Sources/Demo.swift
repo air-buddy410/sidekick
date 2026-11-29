@@ -139,4 +139,60 @@ enum Demo {
   }
   static let syncLog = ["macbook", "==> Fetching ffmpeg", "==> Installing ffmpeg", "==> Pouring ffmpeg--8.0.arm64_tahoe.bottle.tar.gz",
                         "==> Installing yt-dlp", "added 1 package in 6s", "Installed 1 executable: ruff"]
+  // MARK: S8 board, design data (DESAIN-V1.0 "Data contoh"), made up: no real agent, job or machine
+  static let boardJSON = #"""
+{"ts":"2026-11-29T14:32:00+08:00","host":{"title":"Mac mini","kind":"mini"},
+ "sources":[{"name":"hermes-kanban","ok":true,"error":null,"cards":4,"since":null},{"name":"orca","ok":true,"error":null,"cards":2,"since":null},{"name":"claude-code","ok":true,"error":null,"cards":3,"since":null},{"name":"codex","ok":true,"error":null,"cards":2,"since":null},{"name":"hermes-chat","ok":false,"error":"database is locked","cards":0,"since":"2026-11-29T14:20:00+08:00"},{"name":"sidekick","ok":true,"error":null,"cards":6,"since":null},{"name":"opencode","ok":true,"error":null,"cards":2,"since":null},{"name":"antigravity","ok":true,"error":null,"cards":2,"since":null},{"name":"omp","ok":true,"error":null,"cards":1,"since":null}],"cards":[
+  {"id":"hermes-kanban:t_ex01","source":"hermes-kanban","harness":"Hermes","agent":"reviewer","machine":"host","title":"Pick one of two palettes for the pricing page","state":"decide","since":"2026-11-29T11:22:00+08:00","reason":"needs_input","open":["hermes","kanban","show","t_ex01"]},
+  {"id":"orca:ex-frontend-12","source":"orca","harness":"Orca","agent":"frontend","machine":"macbook-pro","title":"Permission to run the test database migration","state":"decide","since":"2026-11-29T14:08:00+08:00","reason":"needs_input","open":["orca","open","ex-frontend-12"]},
+  {"id":"claude-code:ex-docs-3","source":"claude-code","harness":"Claude Code","agent":"docs","machine":"host","title":"Update the install README","state":"working","since":"2026-11-29T14:02:00+08:00","reason":null,"open":null},
+  {"id":"hermes-kanban:t_ex02","source":"hermes-kanban","harness":"Hermes","agent":"backend","machine":"host","title":"Add tests for CSV import","state":"working","since":"2026-11-29T13:48:00+08:00","reason":null,"open":["hermes","kanban","show","t_ex02"]},
+  {"id":"sidekick:j_ex11","source":"sidekick","harness":"Sidekick","agent":"render promo","machine":"macbook-pro","title":"npx hyperframes render .","state":"working","since":"2026-11-29T14:28:00+08:00","reason":null,"open":null},
+  {"id":"codex:ex-builder-7","source":"codex","harness":"Codex","agent":"builder","machine":"macbook-pro","title":"Refactor the billing module","state":"working","since":"2026-11-29T14:20:00+08:00","reason":null,"open":null},
+  {"id":"sidekick:j_ex12","source":"sidekick","harness":"Sidekick","agent":"render villa","machine":"mac-studio","title":"blender -b scene.blend -a","state":"working","since":"2026-11-29T14:17:00+08:00","reason":null,"open":null},
+  {"id":"opencode:ex-rev-42","source":"opencode","harness":"OpenCode","agent":"reviewer","machine":"host","title":"Review PR #42 navigation","state":"done","since":"2026-11-29T13:40:00+08:00","reason":null,"open":null},
+  {"id":"sidekick:j_ex09","source":"sidekick","harness":"Sidekick","agent":"build deck","machine":"macbook-pro","title":"uv run build.py","state":"done","since":"2026-11-29T13:12:00+08:00","reason":null,"open":null},
+  {"id":"antigravity:ex-res-5","source":"antigravity","harness":"Antigravity","agent":"research","machine":"host","title":"Summarize Swift release notes","state":"done","since":"2026-11-29T12:05:00+08:00","reason":null,"open":null},
+  {"id":"omp:ex-fe-9","source":"omp","harness":"omp","agent":"frontend","machine":"macbook-pro","title":"Fix button spacing on phones","state":"done","since":"2026-11-29T11:30:00+08:00","reason":null,"open":null},
+  {"id":"sidekick:j_ex08","source":"sidekick","harness":"Sidekick","agent":"CI example-repo #141","machine":"host","title":"gh run watch","state":"done","since":"2026-11-29T10:58:00+08:00","reason":null,"open":null},
+  {"id":"opencode:ex-rev-41","source":"opencode","harness":"OpenCode","agent":"reviewer","machine":"host","title":"Fix typo in settings copy","state":"done","since":"2026-11-29T10:41:00+08:00","reason":null,"open":null},
+  {"id":"claude-code:ex-docs-2","source":"claude-code","harness":"Claude Code","agent":"docs","machine":"host","title":"Add alt text to screenshots","state":"done","since":"2026-11-29T10:20:00+08:00","reason":null,"open":null},
+  {"id":"codex:ex-builder-6","source":"codex","harness":"Codex","agent":"builder","machine":"macbook-pro","title":"Bump lint rules to the new preset","state":"done","since":"2026-11-29T09:52:00+08:00","reason":null,"open":null},
+  {"id":"sidekick:j_ex07","source":"sidekick","harness":"Sidekick","agent":"CI example-repo #140","machine":"host","title":"gh run watch","state":"done","since":"2026-11-29T09:31:00+08:00","reason":null,"open":null},
+  {"id":"hermes-kanban:t_ex03","source":"hermes-kanban","harness":"Hermes","agent":"backend","machine":"host","title":"Rename keys in the env sample","state":"done","since":"2026-11-29T09:14:00+08:00","reason":null,"open":null},
+  {"id":"orca:ex-frontend-11","source":"orca","harness":"Orca","agent":"frontend","machine":"macbook-pro","title":"Tidy footer links","state":"done","since":"2026-11-29T08:47:00+08:00","reason":null,"open":null},
+  {"id":"antigravity:ex-res-4","source":"antigravity","harness":"Antigravity","agent":"research","machine":"host","title":"List open accessibility issues","state":"done","since":"2026-11-29T08:20:00+08:00","reason":null,"open":null},
+  {"id":"sidekick:j_ex10","source":"sidekick","harness":"Sidekick","agent":"checkout tests","machine":"macbook-pro","title":"npm test","state":"stuck","since":"2026-11-29T14:05:00+08:00","reason":"failed","exit":1,"open":null},
+  {"id":"hermes-kanban:t_ex04","source":"hermes-kanban","harness":"Hermes","agent":"backend","machine":"host","title":"No test API key yet","state":"stuck","since":"2026-11-29T12:40:00+08:00","reason":"blocked","open":["hermes","kanban","show","t_ex04"]},
+  {"id":"claude-code:ex-docs-1","source":"claude-code","harness":"Claude Code","agent":"docs","machine":"host","title":"Translate the user guide","state":"stuck","since":"2026-11-29T11:50:00+08:00","reason":"silent","open":null}],
+ "workers":[{"name":"macbook-pro","title":"MacBook Pro","kind":"laptop","switch":"on","path":"cable","busy":true,"up":"up"},{"name":"mac-studio","title":"Mac Studio","kind":"studio","switch":"on","path":"lan","busy":true,"up":"up"},{"name":"macbook-air","title":"MacBook Air","kind":"laptop","switch":"off","path":"vpn","busy":false,"up":"off"}],
+ "usage":{"since":"2026-11-29T00:00:00+08:00","rows":[{"provider":"provider-1","model":"model-a-large","requests":214,"input":1240000,"cached":610000,"output":98400},{"provider":"provider-1","model":"model-b-fast","requests":156,"input":402000,"cached":120000,"output":41200},{"provider":"provider-2","model":"model-c-mini","requests":42,"input":88100,"cached":0,"output":12600}]}}
+"""#
+  /// Indonesian titles for the made-up cards only; real board titles are shown as written.
+  static let boardID: [String: String] = [
+    "Pick one of two palettes for the pricing page": "Pilih satu dari dua palet halaman harga",
+    "Permission to run the test database migration": "Izin menjalankan migrasi database uji",
+    "Update the install README": "Perbarui README instalasi",
+    "Add tests for CSV import": "Tambah tes untuk impor CSV",
+    "Refactor the billing module": "Refaktor modul tagihan",
+    "Review PR #42 navigation": "Tinjau PR #42 navigasi",
+    "Summarize Swift release notes": "Rangkum catatan rilis Swift",
+    "Fix button spacing on phones": "Perbaiki jarak tombol di HP",
+    "Fix typo in settings copy": "Perbaiki salah ketik di teks pengaturan",
+    "Add alt text to screenshots": "Tambah teks alt ke tangkapan layar",
+    "Bump lint rules to the new preset": "Naikkan aturan lint ke preset baru",
+    "Rename keys in the env sample": "Ganti nama kunci di contoh env",
+    "Tidy footer links": "Rapikan tautan kaki halaman",
+    "List open accessibility issues": "Daftar isu aksesibilitas terbuka",
+    "checkout tests": "tes checkout",
+    "No test API key yet": "Kunci API uji belum ada",
+    "Translate the user guide": "Terjemahkan panduan pengguna",
+  ]
+  static func board() -> Board? {
+    guard var b = try? Board.decode(Data(boardJSON.utf8)) else { return nil }
+    if Locale.preferredLanguages.first?.hasPrefix("id") == true {
+      for i in b.cards.indices { b.cards[i].title = b.cards[i].title.map { boardID[$0] ?? $0 }; b.cards[i].agent = b.cards[i].agent.map { boardID[$0] ?? $0 } }
+    }
+    return b
+  }
 }

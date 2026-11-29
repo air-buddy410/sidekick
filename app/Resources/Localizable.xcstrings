@@ -57,6 +57,32 @@
         }
       }
     },
+    "%@ not readable": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tidak terbaca"
+          }
+        }
+      }
+    },
+    "%@ not readable since %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ not readable since %2$@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tidak terbaca sejak %@"
+          }
+        }
+      }
+    },
     "%@ reachable again": {
       "localizations": {
         "id": {
@@ -139,6 +165,22 @@
         }
       }
     },
+    "%@, %lld need your decision": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@, %2$lld need your decision"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %lld perlu keputusanmu"
+          }
+        }
+      }
+    },
     "%@, worker active": {
       "localizations": {
         "id": {
@@ -155,6 +197,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@, worker dilepas"
+          }
+        }
+      }
+    },
+    "%lld h": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld j"
           }
         }
       }
@@ -199,6 +251,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld job berjalan"
+          }
+        }
+      }
+    },
+    "%lld min": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld mnt"
           }
         }
       }
@@ -277,6 +339,34 @@
         }
       }
     },
+    "%lld sources read": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld source read"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sources read"
+                }
+              }
+            }
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sumber terbaca"
+          }
+        }
+      }
+    },
     "%lld tools missing": {
       "localizations": {
         "en": {
@@ -311,6 +401,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld worker"
+          }
+        }
+      }
+    },
+    "9router usage today": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pemakaian 9router hari ini"
           }
         }
       }
@@ -401,6 +501,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kembali"
+          }
+        }
+      }
+    },
+    "Background report stopped.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laporan latar mati."
+          }
+        }
+      }
+    },
+    "Blocked since %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diblokir sejak %@"
+          }
+        }
+      }
+    },
+    "Board": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papan"
+          }
+        }
+      }
+    },
+    "Cache": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache"
           }
         }
       }
@@ -641,6 +781,16 @@
         }
       }
     },
+    "Done today": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selesai hari ini"
+          }
+        }
+      }
+    },
     "Duration": {
       "localizations": {
         "id": {
@@ -801,6 +951,16 @@
         }
       }
     },
+    "Hermes chat": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat Hermes"
+          }
+        }
+      }
+    },
     "History": {
       "localizations": {
         "id": {
@@ -831,6 +991,16 @@
         }
       }
     },
+    "Input": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Input"
+          }
+        }
+      }
+    },
     "Install %lld on %@": {
       "localizations": {
         "en": {
@@ -843,6 +1013,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pasang %lld di %@"
+          }
+        }
+      }
+    },
+    "Install background report": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasang laporan latar"
           }
         }
       }
@@ -1033,6 +1213,16 @@
         }
       }
     },
+    "Loading the board…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memuat papan…"
+          }
+        }
+      }
+    },
     "Locked by another process": {
       "localizations": {
         "id": {
@@ -1079,6 +1269,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mac mini"
+          }
+        }
+      }
+    },
+    "Model": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model"
           }
         }
       }
@@ -1183,6 +1383,16 @@
         }
       }
     },
+    "Needs your decision": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perlu keputusanmu"
+          }
+        }
+      }
+    },
     "New jobs go to the other workers.": {
       "localizations": {
         "id": {
@@ -1209,6 +1419,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Worker baru"
+          }
+        }
+      }
+    },
+    "No agent or job is working.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada agen atau job yang sedang kerja."
           }
         }
       }
@@ -1283,6 +1503,16 @@
         }
       }
     },
+    "No news since %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tanpa kabar sejak %@"
+          }
+        }
+      }
+    },
     "No status": {
       "localizations": {
         "id": {
@@ -1303,6 +1533,16 @@
         }
       }
     },
+    "Not available right now.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sedang tidak tersedia."
+          }
+        }
+      }
+    },
     "Not set": {
       "localizations": {
         "id": {
@@ -1319,6 +1559,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Belum disiapkan"
+          }
+        }
+      }
+    },
+    "Nothing finished today yet.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum ada yang selesai hari ini."
+          }
+        }
+      }
+    },
+    "Nothing is stuck.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada yang macet."
+          }
+        }
+      }
+    },
+    "Nothing is waiting for you.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada yang menunggumu."
           }
         }
       }
@@ -1443,6 +1713,16 @@
         }
       }
     },
+    "Open in %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka di %@"
+          }
+        }
+      }
+    },
     "Optional. Ports on this Mac that jobs on a worker should reach as 127.0.0.1, for example a local model proxy.": {
       "localizations": {
         "id": {
@@ -1459,6 +1739,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Urutan menentukan pilihan bila beban dua worker sama."
+          }
+        }
+      }
+    },
+    "Output": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Output"
           }
         }
       }
@@ -1489,6 +1779,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Port dan alat"
+          }
+        }
+      }
+    },
+    "Provider": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provider"
           }
         }
       }
@@ -1589,6 +1889,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hapus %@"
+          }
+        }
+      }
+    },
+    "Requests": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request"
           }
         }
       }
@@ -1854,6 +2164,16 @@
         }
       }
     },
+    "Show %lld more from today": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tampilkan %lld lainnya hari ini"
+          }
+        }
+      }
+    },
     "Show in Finder": {
       "localizations": {
         "id": {
@@ -1978,6 +2298,16 @@
         }
       }
     },
+    "Stuck or missed": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Macet atau terlewat"
+          }
+        }
+      }
+    },
     "Tags": {
       "localizations": {
         "id": {
@@ -2074,6 +2404,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Menguji…"
+          }
+        }
+      }
+    },
+    "The board could not be read": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papan tidak terbaca"
+          }
+        }
+      }
+    },
+    "The board loads directly while this tab is open. Telegram and the web page stop until the background report runs again.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papan dimuat langsung selama tab ini terbuka. Telegram dan halaman web berhenti sampai laporan latar jalan lagi."
           }
         }
       }
@@ -2179,6 +2529,16 @@
         }
       }
     },
+    "Total": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total"
+          }
+        }
+      }
+    },
     "Try again": {
       "localizations": {
         "id": {
@@ -2195,6 +2555,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ada perubahan belum disimpan"
+          }
+        }
+      }
+    },
+    "Updated %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diperbarui %@"
           }
         }
       }
@@ -2279,6 +2649,16 @@
         }
       }
     },
+    "Working": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sedang kerja"
+          }
+        }
+      }
+    },
     "You:": {
       "localizations": {
         "id": {
@@ -2309,6 +2689,16 @@
         }
       }
     },
+    "done %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "selesai %@"
+          }
+        }
+      }
+    },
     "has every tool this Mac has": {
       "localizations": {
         "id": {
@@ -2325,6 +2715,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS menunggu persetujuan Anda di Pengaturan Sistem > Umum > Item Login."
+          }
+        }
+      }
+    },
+    "omp, Codex and Antigravity outside Orca can only report working or done.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "omp, Codex, dan Antigravity di luar Orca hanya bisa melapor sedang kerja atau selesai."
           }
         }
       }
@@ -2359,12 +2759,32 @@
         }
       }
     },
+    "since %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sejak %@"
+          }
+        }
+      }
+    },
     "unreachable": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "tak terjangkau"
+          }
+        }
+      }
+    },
+    "waiting %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "menunggu %@"
           }
         }
       }

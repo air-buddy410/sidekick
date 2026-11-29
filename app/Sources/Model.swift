@@ -201,6 +201,8 @@ enum Paths {
     ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/Sidekick")
   static let jobs = home.appending(path: "state/jobs.jsonl")
   static let config = home.appending(path: "config.json")
+  static let board = home.appending(path: "state/board.json")
+  static let watchPid = home.appending(path: "state/watch/pid")
   static func log(_ id: String) -> URL { home.appending(path: "state/logs/\(id).log") }
   static var cli: String? {
     let h = FileManager.default.homeDirectoryForCurrentUser.path
@@ -356,6 +358,9 @@ struct Problem: Equatable {
   var setupRequested = 0                 // bumped to open the S7 window (the menu bar label view watches it)
   var longJobSeconds = 60
   var seenFailuresAt: Date
+  var board: Board?
+  var boardError: String?
+  var reportRunning = true               // `sidekick watch` alive: it writes board.json, Telegram and the web page
   let demo = UserDefaults.standard.string(forKey: "demo")
   @ObservationIgnored private var lastLink: [String: Link] = [:]
   @ObservationIgnored private var firstSeen: [String: Date] = [:]
@@ -399,7 +404,26 @@ struct Problem: Equatable {
     history = JobRecord.parse((try? String(contentsOf: Paths.jobs, encoding: .utf8)) ?? "")
     for w in workers { if let l = w.link { lastLink[w.name] = l } }
     notify()
+    await loadBoard(direct: false)
   }
+
+  /// board.json from `watch` when it runs; otherwise (R34) the CLI directly, but only when the Board tab asks (`direct`).
+  func loadBoard(direct: Bool) async {
+    if demo != nil { board = Demo.board(); reportRunning = true; return }
+    let pid = (try? FileManager.default.destinationOfSymbolicLink(atPath: Paths.watchPid.path)).flatMap { Int32($0) }
+    reportRunning = pid.map { kill($0, 0) == 0 } ?? false
+    if reportRunning, let d = try? Data(contentsOf: Paths.board), let b = try? Board.decode(d) { board = b; boardError = nil; return }
+    guard direct || board != nil else { return }
+    do {
+      var b = try Board.decode(try await cli(["board", "--json"]))
+      // usage: none without 9router, "not available" on a failed read (AC17)
+      if FileManager.default.fileExists(atPath: FileManager.default.homeDirectoryForCurrentUser.appending(path: ".9router/db/data.sqlite").path) {
+        b.usage = (try? JSONDecoder.iso.decode(Board.Usage.self, from: try await cli(["usage", "--json"]))) ?? Board.Usage(since: nil, rows: nil)
+      }
+      board = b; boardError = nil
+    } catch { boardError = error.localizedDescription }
+  }
+  var decideCount: Int { board?.cards.filter { $0.state == "decide" }.count ?? 0 }
 
   var hasConfig: Bool { FileManager.default.fileExists(atPath: Paths.config.path) }
   func loadConfig() -> Config? {
@@ -553,6 +577,8 @@ struct Problem: Equatable {
   }
 }
 
+extension JSONDecoder { static var iso: JSONDecoder { let j = JSONDecoder(); j.dateDecodingStrategy = .iso8601; return j } }
+
 enum SelfCheck {
   @MainActor static func run() {
     let l = """
@@ -630,6 +656,16 @@ enum SelfCheck {
     try? FileManager.default.removeItem(at: lf)
     let g = menuBarImage(.tb, count: 2, dim: false, problem: false, label: "x")
     precondition(g.isTemplate && g.size == NSSize(width: 22, height: 16) && g.representations.map(\.pixelsWide) == [22, 44])
+    // T18 board: design data decodes, column order, Stuck reasons, sources read, compact token numbers
+    let bd = Demo.board()!
+    precondition(Board.states.map { bd.cards($0).count } == [2, 5, 12, 3] && bd.sourcesRead == 8, "\(Board.states.map { bd.cards($0).count })")
+    precondition(bd.cards("decide").map(\.agent) == ["reviewer", "frontend"] && bd.cards("done").first?.agent == "reviewer")
+    precondition(bd.cards("stuck").first?.exit == 1 && bd.title("host") == "Mac mini" && bd.title("mac-studio") == "Mac Studio" && bd.off("macbook-air"))
+    precondition(bd.dev("macbook-pro") == .laptop && bd.dev("host") == .mini && bd.usage?.rows?.count == 3)
+    precondition(fmtWait(3 * 3600 + 10 * 60) == String(localized: "\(3) h \(10) min") && fmtWait(24 * 60) == String(localized: "\(24) min"))
+    precondition(fmtTokens(1_240_000).hasPrefix("1") && fmtTokens(0) == "0")
+    let bad = try? Board.decode(Data(#"{"ts":"2026-11-29T14:32:00+08:00","sources":[],"cards":[],"usage":{"since":null,"rows":null,"error":"x"}}"#.utf8))
+    precondition(bad?.usage?.rows == nil && bad?.usage != nil && bad?.workers == nil)
     print("selftest ok")
   }
 }

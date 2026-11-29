@@ -50,8 +50,26 @@ ID = {
 # T17 (R20 R22 R23 R27)
 ID |= {"Disconnected": "Terputus", "Job started: %@": "Job mulai: %@", "Jobs sent from the host show up here.": "Job yang dikirim host tampil di sini.",
        "Label": "Label", "Live log · last 5 lines": "Log langsung · 5 baris terakhir", "Mounted": "Terpasang", "This Mac is a worker": "Mac ini adalah worker"}
+# T18 board S8 (DESAIN-V1.0 §S8, strings from the designer)
+ID |= {"%@ not readable": "%@ tidak terbaca", "%@ not readable since %@": "%@ tidak terbaca sejak %@",
+       "%@, %lld need your decision": "%@, %lld perlu keputusanmu", "%lld h": "%lld j", "%lld min": "%lld mnt",
+       "%lld sources read": "%lld sumber terbaca", "9router usage today": "Pemakaian 9router hari ini",
+       "Background report stopped.": "Laporan latar mati.", "Blocked since %@": "Diblokir sejak %@", "Board": "Papan",
+       "Cache": "Cache", "Done today": "Selesai hari ini", "Hermes chat": "Chat Hermes", "Input": "Input",
+       "Install background report": "Pasang laporan latar", "Loading the board…": "Memuat papan…", "Model": "Model",
+       "Needs your decision": "Perlu keputusanmu", "No agent or job is working.": "Tidak ada agen atau job yang sedang kerja.",
+       "No news since %@": "Tanpa kabar sejak %@", "Not available right now.": "Sedang tidak tersedia.",
+       "Nothing finished today yet.": "Belum ada yang selesai hari ini.", "Nothing is stuck.": "Tidak ada yang macet.",
+       "Nothing is waiting for you.": "Tidak ada yang menunggumu.", "Open in %@": "Buka di %@", "Output": "Output",
+       "Provider": "Provider", "Requests": "Request", "Show %lld more from today": "Tampilkan %lld lainnya hari ini",
+       "Stuck or missed": "Macet atau terlewat", "The board could not be read": "Papan tidak terbaca",
+       "The board loads directly while this tab is open. Telegram and the web page stop until the background report runs again.":
+         "Papan dimuat langsung selama tab ini terbuka. Telegram dan halaman web berhenti sampai laporan latar jalan lagi.",
+       "Total": "Total", "Updated %@": "Diperbarui %@", "Working": "Sedang kerja", "done %@": "selesai %@",
+       "omp, Codex and Antigravity outside Orca can only report working or done.": "omp, Codex, dan Antigravity di luar Orca hanya bisa melapor sedang kerja atau selesai.",
+       "since %@": "sejak %@", "waiting %@": "menunggu %@"}
 # English plurals: "1 job running", not "1 jobs running".
-PLURAL_EN = {"%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs")}
+PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs")}
 d = json.loads(P.read_text())
 missing = []
 for k, v in d["strings"].items():
