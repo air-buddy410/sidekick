@@ -16,6 +16,7 @@ where (w[kCGWindowOwnerPID as String] as? Int32) == pid && (w[kCGWindowLayer as 
 SW
 swiftc -O "$T/panel.swift" -o "$T/panel"
 APP=build/Sidekick.app
+. tools/shot.sh
 pid() { pgrep -f "$APP/Contents/MacOS"; }
 start() {  # start <scene> [extra args]
   pkill -f "$APP/Contents/MacOS" || true; sleep 0.5
@@ -31,7 +32,7 @@ win() {  # screenshot of the app's main window after making it key, so selection
   local wid
   wid=$(cua-driver call list_windows "{\"pid\":$(pid)}" | python3 -c "import json,sys;w=[w for w in json.load(sys.stdin)['windows'] if w['bounds']['width']>500];print(w[0]['window_id'] if w else '')")
   [ -n "$wid" ] || { echo "window did not open" >&2; return 1; }
-  cua-driver call get_window_state "{\"pid\":$(pid),\"window_id\":$wid,\"include_accessibility_tree\":false,\"screenshot_out_file\":\"$1\"}" >/dev/null
+  shot "$wid" "$1"
 }
 
 for sc in "$@"; do
@@ -46,7 +47,7 @@ for sc in "$@"; do
     wid=$("$T/panel" "$(pid)"); [ -n "$wid" ] && break
   done
   [ -n "$wid" ] || { echo "panel did not open ($tag)" >&2; continue; }
-  cua-driver call get_window_state "{\"pid\":$(pid),\"window_id\":$wid,\"include_accessibility_tree\":false,\"screenshot_out_file\":\"$OUT/S2-$tag.png\"}" >/dev/null
+  shot "$wid" "$OUT/S2-$tag.png"
   start "$sc" -open ringkasan; win "$OUT/S3-$tag.png"
   start "$sc" -open riwayat; win "$OUT/S4-$tag.png"
 done

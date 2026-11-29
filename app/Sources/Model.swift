@@ -418,7 +418,12 @@ struct Problem: Equatable {
 
   /// board.json from `watch` when it runs; otherwise (R34) the CLI directly, but only when the Board tab asks (`direct`).
   func loadBoard(direct: Bool) async {
-    if demo != nil { board = Demo.board(); reportRunning = true; return }
+    if demo != nil {   // review: `-demoBoard stopped` = background report off, `-demoBoard empty` = every column empty
+      let k = UserDefaults.standard.string(forKey: "demoBoard")
+      board = Demo.board(); reportRunning = k != "stopped"
+      if k == "empty" { board?.cards = []; for i in board?.sources.indices ?? 0..<0 { board?.sources[i].ok = true } }
+      return
+    }
     let pid = (try? FileManager.default.destinationOfSymbolicLink(atPath: Paths.watchPid.path)).flatMap { Int32($0) }
     reportRunning = pid.map { kill($0, 0) == 0 } ?? false
     if reportRunning, let d = try? Data(contentsOf: Paths.board), let b = try? Board.decode(d) { board = b; boardError = nil; return }

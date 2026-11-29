@@ -59,7 +59,7 @@ struct Panel<C: View>: View {
   @ViewBuilder let content: C
   var body: some View {
     content.background(t.surface).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(t.line, lineWidth: 1))
+      .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(t.line, lineWidth: 1))
   }
 }
 
@@ -77,7 +77,7 @@ struct Overview: View {
         VStack(alignment: .leading, spacing: 16) {
           headline(t)
           if let s = store.status {
-            if !s.isWorker { Panel(t: t) { Topology(s: s, t: t, width: max(geo.size.width - 48, 1132), big: true, focus: $focus, toggle: toggle) } }
+            if !s.isWorker { Panel(t: t) { Topology(s: s, t: t, width: max(geo.size.width - 48, 900), big: true, focus: $focus, toggle: toggle) } }
             if let w = releasing {  // under the topology, like S2 (review v3 S2-c)
               ReleaseConfirm(w: w, t: t, focus: $focus, cancel: { releasing = nil }, release: { store.setWorker(w, on: false); releasing = nil })
             }
@@ -129,10 +129,10 @@ struct JobTable: View {
         HStack { Text("No jobs running.").font(.system(size: 13)).foregroundStyle(t.text); Spacer() }.padding(.horizontal, 20).frame(height: 40)
       } else {
         Table(s.jobs) {
-          TableColumn("Label") { j in Text(verbatim: j.label ?? "").lineLimit(1) }.width(min: 100, ideal: 140)
+          TableColumn("Label") { j in Text(verbatim: j.label ?? "").lineLimit(1) }.width(min: 100, ideal: 120)
           TableColumn("Command") { j in Text(verbatim: j.cmd).font(mono(13)).lineLimit(1) }.width(min: 180, ideal: 220)
           TableColumn("Folder") { j in Text(verbatim: shortDir(j.dir, root: s.dataRoot)).foregroundStyle(t.text2).lineLimit(1).truncationMode(.middle).help(j.dir) }
-            .width(min: 140, ideal: 240)
+            .width(min: 120)   // flexible: takes what is left, so the last column is never cut (review T19)
           TableColumn("Worker") { j in Text(verbatim: store.title(j.machine)).foregroundStyle(j.machine == "host" ? t.warn : t.text2) }.width(min: 90, ideal: 120)
           TableColumn("Started") { j in Text(verbatim: hm(j.startedAt)).font(mono(13)).foregroundStyle(t.text2) }.width(56)
           TableColumn("Running for") { j in Text(verbatim: fmtDur(Int(store.now.timeIntervalSince(j.startedAt)))).monospacedDigit() }

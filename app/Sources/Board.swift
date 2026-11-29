@@ -157,7 +157,7 @@ struct BoardPage: View {
     return .handled
   }
 
-  private static let sym = ["decide": "questionmark.circle", "working": "circle.dotted", "done": "checkmark.circle", "stuck": "exclamationmark.triangle"]
+  private static let sym = ["decide": "questionmark.circle", "done": "checkmark.circle", "stuck": "exclamationmark.triangle"]
   private func name(_ s: String) -> String {
     switch s {
     case "decide": String(localized: "Needs your decision")
@@ -171,7 +171,9 @@ struct BoardPage: View {
   @ViewBuilder private func column(_ s: String, _ cs: [Board.Card], _ b: Board, _ t: T) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 6) {
-        Image(systemName: Self.sym[s]!).font(.system(size: 13, weight: .medium)).foregroundStyle(symColor(s, t)).accessibilityHidden(true)
+        if s == "working" { WorkingDots(c: t.accent) } else {
+          Image(systemName: Self.sym[s]!).font(.system(size: 13, weight: .medium)).foregroundStyle(symColor(s, t)).accessibilityHidden(true)
+        }
         Text(verbatim: name(s)).font(.system(size: 13, weight: .semibold)).foregroundStyle(t.text).lineLimit(1)
         Text(cs.count, format: .number).font(.system(size: 13).monospacedDigit()).foregroundStyle(t.text2)
       }
@@ -241,7 +243,7 @@ struct BoardPage: View {
     let (w, wc) = when(c, b), sk = c.source == "sidekick"
     let a11y = ([c.agent, c.harness, c.title] + (machine ? [b.title(c.machine)] : []) + [w]).compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     return CardBox(t: t, openable: c.open != nil, focused: focus == c.id) {
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: 6) {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
           Text(verbatim: c.agent ?? "").font(.system(size: 13, weight: .semibold)).foregroundStyle(t.text).layoutPriority(1)
           Text(verbatim: c.harness).font(.system(size: 12)).foregroundStyle(t.text2)
@@ -286,11 +288,25 @@ struct CardBox<C: View>: View {
   var body: some View {
     content.padding(12).frame(maxWidth: .infinity, alignment: .leading)
       .background(RoundedRectangle(cornerRadius: 8).fill(openable && hover ? t.raised : t.surface))
-      .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.line, lineWidth: 1))
+      .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(t.line, lineWidth: 1))
       .overlay(RoundedRectangle(cornerRadius: 9).stroke(t.accent, lineWidth: 2).padding(-1).opacity(focused ? 1 : 0))
       .contentShape(RoundedRectangle(cornerRadius: 8))
       .onHover { hover = $0 }
       .focusEffectDisabled()
+  }
+}
+
+/// Working column symbol: eight 2×2 dots on whole pixels like the web `s-working`; circle.dotted at 13 pt reads as a plain ring at 1x (review T19 B-3).
+struct WorkingDots: View {
+  let c: Color
+  var body: some View {
+    Canvas { g, _ in
+      for k in 0..<8 {
+        let a = Double(k) * .pi / 4
+        g.fill(Path(CGRect(x: (6 + 5 * cos(a)).rounded(), y: (6 + 5 * sin(a)).rounded(), width: 2, height: 2)), with: .color(c))
+      }
+    }
+    .frame(width: 14, height: 14).accessibilityHidden(true)
   }
 }
 
