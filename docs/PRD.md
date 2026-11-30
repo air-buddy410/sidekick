@@ -220,6 +220,12 @@ K10–K13 = teks pilihan yang diklik pemilik. K14 = pertanyaan pemilik dan jawab
   sisa disk, ukuran yang bisa dibersihkan, riwayat terakhir); bila tidak terpasang tampil teks Mole belum terpasang
   dengan tombol pasang, dan `doctor` FAIL dengan perbaikan.
 
+- K15 (30-11, setelah draft T22): pemilik menjawab "aku ikut saran" atas lima pertanyaan ringkasan: draft v1.1 jadi
+  dasar dan bagian CLI (T23–T26) mulai dengan bawaan aman; log dan Trash dilindungi permanen di whitelist Mole (Q9 =
+  U17); purge otomatis mati, artefak build hanya dilapor (U24); SSD kerja di bawah ambang hanya dilapor (Q13); Mole
+  pasangan skrip di worker dipakai apa adanya, tanpa Homebrew (Q15). Q7 dan Q8 tetap memakai bawaan aman.
+- Temuan penyusun "mo clean sungguhan 30-11 13:56" dijalankan pemilik sendiri (kata pemilik: "aku yang menjalankan mole tadi").
+
 ## 21. Temuan penyusun yang mengubah rancangan (rincian TRD §13.2)
 - Tanpa daftar lindung, `mo clean` menghapus log Sidekick sendiri: catatan Mole untuk sesi 30-11 13:56 di host memuat
   190 path REMOVED di `~/Library/Logs`, termasuk `~/Library/Logs/Sidekick`, dan 58 isi Trash.

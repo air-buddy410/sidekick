@@ -90,7 +90,7 @@ menahan T25 dan T30; D-1 sampai D-8 (DBD §10) menahan T28.
 
 | ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
 |---|---|---|---|---|---|---|
-| T22 | Revisi enam dokumen ke v1.1 | semua v1.1 | K10–K14 | maintainer | **draft 30-11** (dokumen ini), belum ditinjau pemilik | enam dokumen memuat R38–R48 dan AC20–AC27 |
+| T22 | Revisi enam dokumen ke v1.1 | semua v1.1 | K10–K14 | maintainer | **selesai 30-11**: disetujui lewat ringkasan (K15 "aku ikut saran") | enam dokumen memuat R38–R48 dan AC20–AC27 |
 | T23 | Tiruan `mo` di tes; `clean check` dan `--json`; `state/clean/`; kunci `clean.*` dan validasinya | R38, R40 | T22 ditinjau | maintainer | belum | AC20 |
 | T24 | Blok daftar lindung, cek daftar dry-run, saringan git-ignore, `clean run` (claim/release, batas waktu, prioritas latar), kode keluar | R39–R41, R43, R48 | T23; Q9, Q10 | maintainer | belum | AC21, AC22, AC27 |
 | T25 | Mole di `doctor` dan `tools`: cara mencari `mo`, baris `doctor` | R45, R46 | T23; Q15, T-13 | maintainer | belum | AC25 |
