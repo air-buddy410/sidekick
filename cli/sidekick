@@ -89,6 +89,13 @@ load_conf() {
   x=$(cfg clean.minHours) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 1 ] && [ "$x" -le 168 ]; } && die 2 "config: clean.minHours must be 1-168"
   x=$(cfg clean.notifyGB) && ! [[ $x =~ ^[0-9]+(\.[0-9]+)?$ ]] && die 2 "config: clean.notifyGB must be a number >= 0"
   x=$(cfg clean.auto) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: clean.auto must be true or false"
+  x=$(cfg board.staleDays) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 1 ] && [ "$x" -le 365 ]; } && die 2 "config: board.staleDays must be 1-365"
+  x=$(cfg web.login) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: web.login must be true or false"
+  x=$(cfg web.sessionMinutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 5 ] && [ "$x" -le 720 ]; } && die 2 "config: web.sessionMinutes must be 5-720"
+  if plutil -extract board.bots raw -o - "$CONF" > /dev/null 2>&1; then   # BSD 8.1: {"<profile>": "<username>"}
+    jq -e '.board.bots | type == "object" and all(to_entries[]; (.key | test("^[a-z0-9_-]{1,32}$")) and (.value | type == "string" and test("^[A-Za-z0-9_]{5,32}$")))' "$CONF" > /dev/null \
+      || die 2 "config: board.bots must map profile names to Telegram usernames (5-32 of A-Z a-z 0-9 _, no @)"
+  fi
   while IFS= read -r x; do   # Mole's own rules for whitelist lines (TRD 13.4)
     [[ $x == /* || $x == "~/"* ]] && [[ $x != *..* ]] && [[ $x != *[[:cntrl:]]* ]] || die 2 "config: clean.whitelist entry must be an absolute or ~/ path without .."
   done < <(cfglist clean.whitelist)
@@ -791,7 +798,8 @@ def base: (. // "") | split("/") | last // "";
 def card($src; $h): {id: "\($src):\(.id)", source: $src, harness: $h, agent: ((.agent // "") | clean),
   machine: (.machine // "host"), title: ((.title // "") | clean), state,
   since: (if .t == null then null elif (.t | type) == "string" then .t else (.t | iso) end),
-  reason: (.reason // null), exit: (.exit // null), open: (.open // null), _last: (.last // null), _dir: (.dir // null)};'
+  reason: (.reason // null), exit: (.exit // null), open: (.open // null), _last: (.last // null), _dir: (.dir // null)}
+  + (if has("actions") then {ask, answered, actions, stale, chat} else {} end);'
 
 # Other tools' databases are only ever opened read-only. mode=ro fails now and then on a busy WAL database
 # (spec §7, 8 of 20); immutable=1 is only safe without WAL content, so it is the fallback for that case alone.
@@ -826,10 +834,30 @@ src_sidekick() {
 src_hermes_kanban() {
   local db="$HOME/.hermes/kanban.db"
   [ -f "$db" ] || return 3
-  sq "$db" "select id, title, assignee, status, block_kind, created_at, started_at, completed_at, last_heartbeat_at,
-      (select max(e.created_at) from task_events e where e.task_id = t.id and e.kind = 'blocked') blocked_at
-    from tasks t where status in ('running', 'blocked') or (status = 'done' and completed_at >= $DAY0)" \
-  | jq -c --argjson now "$NOW" "$BJQ"'map({id, title, agent: .assignee, open: ["hermes", "kanban", "show", .id]}
+  # v1.2 BSD 8.2: ask, answered, actions, stale, chat. The extra columns are Hermes' schema, not a contract: if that
+  # query fails, the v1.0 query runs and cards show without actions.
+  local q0="select id, title, assignee, status, block_kind, created_at, started_at, completed_at, last_heartbeat_at,
+      (select max(e.created_at) from task_events e where e.task_id = t.id and e.kind = 'blocked') blocked_at" \
+    w="from tasks t where status in ('running', 'blocked') or (status = 'done' and completed_at >= $DAY0)" rows
+  rows=$(sq "$db" "$q0,
+      (select json_extract(e.payload, '\$.reason') from task_events e where e.task_id = t.id and e.kind = 'blocked'
+        order by e.id desc limit 1) ask,
+      (select max(c.created_at) from task_comments c where c.task_id = t.id and c.author = 'owner') answered_at $w" 2>/dev/null) \
+    || rows=$(sq "$db" "$q0 $w") || return 1
+  local hk=false bots
+  hermes_bin > /dev/null && hk=true
+  bots=$(jq -c '.board.bots // {}' "$CONF" 2>/dev/null) || bots='{}'
+  printf '%s' "$rows" \
+  | jq -c --argjson now "$NOW" --argjson hk "$hk" --argjson bots "$bots" --argjson sd "$(cfg board.staleDays || echo 7)" "$BJQ"'
+    map((.answered_at != null and .answered_at >= (.blocked_at // 0)) as $ans
+      | (if ($hk | not) or .status != "blocked" then []
+         elif .block_kind == "needs_input" then (if $ans then ["resume", "close"] else ["answer", "close"] end)
+         else ["resume", "close"] end) as $act
+      | {id, title, agent: .assignee, open: ["hermes", "kanban", "show", .id], actions: $act,
+         ask: (if .status == "blocked" and .ask != null then (.ask | tostring | gsub("[[:cntrl:]]+"; " ") | .[0:1000]) else null end),
+         answered: (if .status == "blocked" then $ans else null end),
+         stale: (($act | length) > 0 and $now - (.blocked_at // .created_at) > $sd * 86400),
+         chat: (if $bots[.assignee // ""] then "https://t.me/\($bots[.assignee])?text=\(.id | @uri)%20" else null end)}
       + (if .status == "blocked" then {t: (.blocked_at // .started_at // .created_at)}
            + (if .block_kind == "needs_input" then {state: "decide", reason: "needs_input"} else {state: "stuck", reason: "blocked"} end)
          elif .status == "running" then ((.last_heartbeat_at // .started_at // .created_at) as $h
@@ -1022,8 +1050,75 @@ board_json() {
   return $rc
 }
 
+
+# --- v1.2 board actions (R50-R62, BSD 8.5): the only writes to Hermes Kanban, always through its own CLI. ---
+# shortcut: PATH order like mo (TRD 14.3 U46); SIDEKICK_HERMES_PATHS replaces it in tests.
+hermes_bin() {
+  PATH="${SIDEKICK_HERMES_PATHS-$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin}:$PATH" command -v hermes
+}
+
+# hk <args...>: one hermes kanban call on the board the adaptor reads (env pinned), 30 s cap, no shell.
+hk() {
+  env -u HERMES_KANBAN_TASK -u HERMES_KANBAN_DB -u HERMES_KANBAN_BOARD HERMES_KANBAN_HOME="$HOME/.hermes" \
+    /usr/bin/timeout 30 "$HK" kanban --board default "$@" < /dev/null > /dev/null 2>&1
+}
+
+# kq <sql>: one value from the Kanban database, read-only. Ids are checked against a strict pattern first.
+kq() { sq "$HOME/.hermes/kanban.db" "$1" | jq -r '.[0] // {} | to_entries[0].value // empty'; }
+
+board_act() {
+  local a=$1 id=${2:-} json=${3:-} t st kind ans res=failed text="" rc
+  [[ $id =~ ^hermes-kanban:(t_[a-z0-9]{1,32})$ ]] || die 2 "board $a: id must look like hermes-kanban:t_abc123"
+  [ "$ROLE" = host ] || die 2 "board $a runs on the host only"
+  t=${BASH_REMATCH[1]}
+  if [ "$a" != resume ]; then
+    text=$(cat | tr -d '\000-\010\013-\037\177' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+    [ "$a" = answer ] && [ -z "$text" ] && die 2 "board answer: the answer is empty"
+    [ ${#text} -le 2000 ] || die 2 "board $a: text is longer than 2000 characters"
+  fi
+  HK=$(hermes_bin) || { res=no-hermes; board_done "$a" "$id" "$res" "$json" 1; }
+  # Re-read the task: board.json and the browser are not trusted (TRD 14.3).
+  st=$(kq "select status from tasks where id = '$t'") || { board_done "$a" "$id" failed "$json" 1; }
+  [ "$st" = blocked ] || board_done "$a" "$id" changed "$json" 4
+  kind=$(kq "select coalesce(block_kind, '') from tasks where id = '$t'")
+  ans=$(kq "select count(*) from task_comments c where c.task_id = '$t' and c.author = 'owner' and c.created_at >=
+    coalesce((select max(e.created_at) from task_events e where e.task_id = '$t' and e.kind = 'blocked'), 0)")
+  case $a in
+    answer) [ "$kind" = needs_input ] && [ "$ans" = 0 ] || board_done "$a" "$id" changed "$json" 4 ;;
+    resume) [ "$kind" != needs_input ] || [ "$ans" != 0 ] || board_done "$a" "$id" changed "$json" 4 ;;   # PRD Q26
+    close) [ "$(kq "select count(*) from task_links l join tasks c on c.id = l.child_id where l.parent_id = '$t'
+             and c.status not in ('done', 'archived')")" = 0 ] || board_done "$a" "$id" children "$json" 4 ;;
+  esac
+  if [ -n "$text" ]; then hk comment --author owner -- "$t" "$text" || board_done "$a" "$id" failed "$json" 1; fi
+  if [ "$a" = close ]; then hk archive -- "$t"; else hk unblock -- "$t"; fi
+  # Hermes exits 0 even when it refuses (T-18), so the result comes from the task's status afterwards.
+  st=$(kq "select status from tasks where id = '$t'")
+  case $a:$st in
+    close:archived) res=closed rc=0 ;;
+    close:*) res=$([ -n "$text" ] && echo partial || echo failed) rc=1 ;;
+    *:ready | *:todo) res=$st rc=0 ;;
+    *) res=$([ -n "$text" ] && echo partial || echo failed) rc=1 ;;
+  esac
+  board_done "$a" "$id" "$res" "$json" "$rc" "${#text}"
+}
+
+# board_done <action> <id> <result> <json> <rc> [chars]: one line in actions.jsonl (R58), the answer, exit.
+board_done() {
+  printf '{"ts":%s,"via":%s,"actor":%s,"action":%s,"id":%s,"result":%s,"chars":%s}\n' "$(js "$(now)")" \
+    "$(js "${SIDEKICK_VIA:-cli}")" "$(js "${SIDEKICK_ACTOR:-local}")" "$(js "$1")" "$(js "$2")" "$(js "$3")" "${6:-0}" \
+    >> "$ST/actions.jsonl"
+  chmod 600 "$ST/actions.jsonl"
+  if [ "$4" = --json ]; then printf '{"id":%s,"action":%s,"result":%s}\n' "$(js "$2")" "$(js "$1")" "$(js "$3")"
+  else echo "$2: $3"; fi
+  exit "$5"
+}
+
 cmd_board() {
-  case ${1:-} in --json | '') ;; *) usage ;; esac
+  case ${1:-} in
+    answer | resume | close) board_act "$@" ;;
+    --json | '') ;;
+    *) usage ;;
+  esac
   command -v jq >/dev/null || die 1 "board needs /usr/bin/jq (macOS 15 or later)"
   board_json "$([ "$ROLE" = host ] && "$SELF" status --json 2>/dev/null)"
 }

@@ -419,6 +419,60 @@ echo garbage > "$B/.local/share/opencode/opencode.db"
 b=$(HOME="$B" SIDEKICK_BOARD_TIMEOUT=1 "$SK" board --json 2>/dev/null)
 t "v1.0 sources since: first failure kept, ok sources null" eval 'jq -e "(.sources[] | select(.name == \"opencode\") | .since == \"2026-01-01T00:00:00+08:00\") and ([.sources[] | select(.ok) | .since] | all(. == null))" <<< "$b" >/dev/null'
 
+# v1.2 board actions (BSD 8.2, 8.5) with the fake hermes on a made-up Kanban DB under its own HOME.
+KH="$T/kh"; mkdir -p "$KH/.hermes"; KD="$KH/.hermes/kanban.db"
+sqlite3 "$KD" "create table tasks (id, title, assignee, status, block_kind, created_at, started_at, completed_at, last_heartbeat_at);
+  create table task_events (id integer primary key autoincrement, task_id, run_id, kind, payload, created_at);
+  create table task_comments (id integer primary key autoincrement, task_id, author, body, created_at);
+  create table task_links (parent_id, child_id);
+  insert into tasks values ('t_ask', 'Pick a palette', 'design', 'blocked', 'needs_input', $((N - 900)), $((N - 800)), null, null),
+   ('t_ans', 'Answered', 'design', 'blocked', 'needs_input', $((N - 900)), $((N - 800)), null, null),
+   ('t_old', 'Old question', 'backend', 'blocked', 'needs_input', $((N - 30 * 86400)), null, null, null),
+   ('t_blk', 'No API key', 'backend', 'blocked', 'transient', $((N - 900)), null, null, null),
+   ('t_par', 'Parent', 'backend', 'blocked', 'needs_input', $((N - 900)), null, null, null),
+   ('t_kid', 'Child', 'backend', 'running', null, $((N - 900)), null, null, $((N - 30))),
+   ('t_run', 'Busy', 'backend', 'running', null, $((N - 300)), null, null, $((N - 30)));
+  insert into task_events (task_id, kind, payload, created_at) values
+   ('t_ask', 'blocked', '{\"reason\":\"Palette A or B?\"}', $((N - 700))),
+   ('t_ans', 'blocked', '{\"reason\":\"Font?\"}', $((N - 700))), ('t_old', 'blocked', null, $((N - 29 * 86400)));
+  insert into task_comments (task_id, author, body, created_at) values ('t_ans', 'owner', 'Inter', $((N - 600)));
+  insert into task_links values ('t_par', 't_kid')"
+jq '.board.bots = {"design": "design_test_bot"} | .board.staleDays = 7' "$SIDEKICK_HOME/config.json" > "$T/c6.json"
+kb() { HOME="$KH" SIDEKICK_CONFIG="$T/c6.json" SIDEKICK_HERMES_PATHS="$HERE/fake-bin" "$SK" board "$@"; }
+b=$(kb --json 2>/dev/null)
+kc() { jq -c --arg i "hermes-kanban:$1" ".cards[] | select(.id == \$i) | $2" <<< "$b"; }
+t "v1.2 board: ask from the last blocked event, actions answer+close" [ "$(kc t_ask '[.ask, .actions, .answered]')" = '["Palette A or B?",["answer","close"],false]' ]
+t "v1.2 board: owner comment after the block = answered, actions resume+close" [ "$(kc t_ans '[.answered, .actions]')" = '[true,["resume","close"]]' ]
+t "v1.2 board: other block = resume+close; running = no actions" [ "$(kc t_blk .actions)$(kc t_run .actions)" = '["resume","close"][]' ]
+t "v1.2 board: stale after board.staleDays" [ "$(kc t_old .stale)$(kc t_ask .stale)" = truefalse ]
+t "v1.2 board: chat link only for a bot in board.bots" [ "$(kc t_ask .chat)$(kc t_blk .chat)" = '"https://t.me/design_test_bot?text=t_ask%20"null' ]
+b=$(HOME="$KH" SIDEKICK_CONFIG="$T/c6.json" SIDEKICK_HERMES_PATHS="$T/none" PATH="/usr/bin:/bin:/usr/sbin:/sbin" "$SK" board --json 2>/dev/null)
+t "R62 board: no hermes CLI = no actions anywhere" [ "$(jq -c '[.cards[] | select(.source == "hermes-kanban") | .actions] | unique' <<< "$b")" = '[[]]' ]
+: > "$KH/.fh/log" 2>/dev/null
+o=$(printf 'Pakai palet B' | kb answer hermes-kanban:t_ask --json); rc=$?
+t "R50 answer: comment then unblock, status re-read = ready, exit 0" eval '[ $rc = 0 ] && [ "$o" = "{\"id\":\"hermes-kanban:t_ask\",\"action\":\"answer\",\"result\":\"ready\"}" ] && [ "$(sqlite3 "$KD" "select author || \":\" || body from task_comments where task_id = \"t_ask\"")" = "owner:Pakai palet B" ]'
+t "R58 actions.jsonl: one line, length not text, mode 600" eval '[ "$(tail -1 "$SIDEKICK_HOME/state/actions.jsonl" | jq -c "[.action, .result, .chars, .via]")" = "[\"answer\",\"ready\",13,\"cli\"]" ] && ! grep -q "palet" "$SIDEKICK_HOME/state/actions.jsonl" && [ "$(stat -f %Lp "$SIDEKICK_HOME/state/actions.jsonl")" = 600 ]'
+printf 'lagi' | kb answer hermes-kanban:t_ask >/dev/null 2>&1; rc=$?
+t "answer on a task no longer blocked = changed, exit 4" [ $rc = 4 ]
+kb resume hermes-kanban:t_old >/dev/null 2>&1; rc=$?
+t "PRD Q26: resume on an unanswered question = changed, exit 4, hermes not called" eval '[ $rc = 4 ] && [ "$(sqlite3 "$KD" "select status from tasks where id = \"t_old\"")" = blocked ]'
+kb resume hermes-kanban:t_ans >/dev/null; rc=$?
+t "resume an answered question = ready" eval '[ $rc = 0 ] && [ "$(sqlite3 "$KD" "select status from tasks where id = \"t_ans\"")" = ready ]'
+printf '' | kb close hermes-kanban:t_par >/dev/null 2>&1; rc=$?
+t "close with an unfinished child = children, exit 4" [ $rc = 4 ]
+printf 'sudah tidak relevan' | kb close hermes-kanban:t_old --json > "$T/cl.out"; rc=$?
+t "close: comment then archive = closed" eval '[ $rc = 0 ] && grep -q "\"closed\"" "$T/cl.out" && [ "$(sqlite3 "$KD" "select status from tasks where id = \"t_old\"")" = archived ]'
+echo unblock > "$KH/.fh/fail"; printf 'x' | kb answer hermes-kanban:t_par > "$T/pa.out" 2>&1; rc=$?; rm -f "$KH/.fh/fail"
+t "comment written, unblock failed = partial, exit 1" eval '[ $rc = 1 ] && grep -q partial "$T/pa.out"'
+for bad in "t_ask" "hermes-kanban:T_ASK" "hermes-kanban:t_a;rm" "orca:t_ask"; do printf x | kb answer "$bad" >/dev/null 2>&1; [ $? = 2 ] || echo "bad id accepted: $bad"; done > "$T/badid"
+t "bad card ids exit 2" [ ! -s "$T/badid" ]
+printf '   ' | kb answer hermes-kanban:t_blk >/dev/null 2>&1; rc=$?
+t "empty answer exits 2" [ $rc = 2 ]
+t "hermes argv: --board default, --author owner, -- before the id" eval 'grep -qx "kanban --board default comment --author owner -- t_ask Pakai palet B" "$KH/.fh/log" && grep -qx "kanban --board default unblock -- t_ask" "$KH/.fh/log"'
+for x in '.board.staleDays = 0' '.board.bots = {"design": "@design"}' '.web.login = "yes"' '.web.sessionMinutes = 1'; do
+  jq "$x" "$SIDEKICK_HOME/config.json" | "$SK" config set >/dev/null 2>&1; [ $? = 2 ] || echo "accepted: $x"; done > "$T/badc"
+t "v1.2 bad board/web config rejected" [ ! -s "$T/badc" ]
+
 # T15 usage (AC17, R36, U10): made-up 9router rows; yesterday's row and the cost column stay out.
 mkdir -p "$B/.9router/db"; UD="$B/.9router/db/data.sqlite"
 d0=$(date -j -f '%Y-%m-%d %H:%M:%S' "$(date +%Y-%m-%d) 00:00:00" +%s)
