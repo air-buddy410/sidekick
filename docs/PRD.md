@@ -1,7 +1,7 @@
 # PRD — Sidekick
 
 - Pemilik: pemilik proyek · Penyusun: maintainer
-- Versi 1.1 · 2026-11-30 · Status: draft 1.1; lingkup v1.0 disetujui pemilik (K9); paket enam dokumen dan bagian v1.1 (§16–§22) menunggu tinjauan pemilik
+- Versi 1.2 · 2026-11-30 · Status: draft 1.2; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); bagian v1.2 (§23–§29) menunggu tinjauan pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2); keputusan tetap dari pemilik.
 
 ## 1. Masalah
@@ -251,3 +251,132 @@ K10–K13 = teks pilihan yang diklik pemilik. K14 = pertanyaan pemilik dan jawab
 | Q15 | Worker punya Mole pasangan skrip. K10 dan K14 menyebut Homebrew: pasangan skrip dihapus, dibiarkan berdampingan, atau dipakai apa adanya? | tidak menghapus apa pun; Homebrew dipasang saat integrasi atas izin pemilik | pemilik |
 
 Butir uji teknis (pemutus maintainer): T-12 sampai T-17 di TRD §13.3.
+
+## 23. v1.2 (30-11): papan bisa ditindaklanjuti dan login web
+Tanda seperti §16: Keputusan pemilik = kata pemilik, dikutip; Temuan penyusun = hasil ukur atau baca kode; `[USUL]` =
+usulan penyusun, belum disetujui; TERBUKA = belum diputuskan, bawaan aman dipakai sementara. `hermes:` di rujukan kode
+= sumber Hermes Agent v0.23.5 yang terpasang di host, folder `hermes_cli/`. v1.2 dibangun sesudah v1.1 selesai (IPD).
+
+### 23.1 Masalah
+Kata pemilik 30-11: "need your decision, working, done today, stuck or missed. jika working dan done aman tapi need your decision atau stuck gimana caranya kita berinteraksi ke bot nya biar dia lanjut?"
+
+Temuan penyusun (`state/board.json` 30-11 20:52): 159 kartu, yaitu 14 `decide`, 2 `stuck`, 2 `working`, 141 `done`. Semua
+`decide` dari `hermes-kanban` dengan alasan `needs_input`. Dari 15 kartu Hermes Kanban yang diblokir (14 `decide` dan 1
+`stuck`): 13 lebih tua dari 7 hari, 12 dari 14 hari, 6 dari 30 hari, tertua 49 hari. Papan tidak punya jalan menjawab:
+klik kartu di app menjalankan `hermes kanban show <id>` dengan keluaran dibuang (`app/Sources/Board.swift:62`, dibaca
+dari kode), halaman web tidak punya aksi (`cli/web/index.html:212`), dan kartu hanya memuat judul tugas, bukan
+pertanyaan bot (`cli/sidekick:821`).
+
+### 23.2 Tujuan terukur
+| ID | Tujuan | Ukuran |
+|---|---|---|
+| G11 | Keputusan dijawab dari papan | dari Kirim sampai jawaban tercatat sebagai komentar dan tugas keluar dari `blocked`: ≤10 dtk, tanpa terminal, dari app dan dari HP |
+| G12 | Kartu basi habis diputuskan | kartu Hermes Kanban yang diblokir lebih lama dari `board.staleDays`: 13 pada 30-11 → 0 sesudah pemilik memutuskan tiap kartu; tiap keputusan punya satu baris di catatan aksi |
+| G13 | Halaman web hanya untuk pemilik | dengan login menyala, tanpa sesi isi papan dan semua aksi menjawab 401; sandi Mac tidak tersimpan dan tidak tercatat di mana pun; tebakan sandi berhenti di batas R57 |
+
+## 24. Kebutuhan v1.2 (lanjutan §17)
+| ID | Kebutuhan | Prioritas |
+|---|---|---|
+| R49 | Teks pertanyaan bot tampil di kartu Hermes Kanban yang diblokir, di app dan web (`[USUL]` U32, field `ask`) | wajib |
+| R50 | Jawab (K16 butir 1): pemilik mengetik jawaban di app atau web; Sidekick menjalankan `hermes kanban comment` lalu `hermes kanban unblock` untuk tugas itu | wajib |
+| R51 | Hasil tiap aksi dilaporkan apa adanya: tugas lanjut (`ready`), menunggu tugas induk (`todo`), keadaan kartu sudah berubah, atau gagal di tengah (jawaban tercatat, blokir belum terbuka) | wajib |
+| R52 | Buka di Telegram (K16 butir 2): tautan ke chat bot pemilik tugas dengan nomor tugas sudah terisi; Sidekick tidak menulis dan tidak mengirim apa pun; tanpa username bot tombol tidak tampil | wajib |
+| R53 | Daftar kartu basi (K16 butir 3): kartu Hermes Kanban yang diblokir lebih lama dari `board.staleDays`, tertua dulu | wajib |
+| R54 | Tiap kartu basi diputuskan satu per satu: Tutup (dengan konfirmasi) atau Lanjut; tidak ada aksi massal | wajib |
+| R55 | Login web memakai akun dan sandi Mac host (K17), dicek dengan `dscl . -authonly`; Sidekick tidak membuat, menyimpan, atau mencatat sandi | wajib |
+| R56 | Sesi: cookie sesudah login, habis sendiri sesudah diam `web.sessionMinutes` dan paling lama 12 jam (`[USUL]` U36), tombol Keluar | wajib |
+| R57 | Batas percobaan: 5 login gagal dalam 15 menit → semua login ditolak 15 menit tanpa memanggil `dscl`, dan satu pesan Telegram (`[USUL]` U37) | wajib |
+| R58 | Catatan aksi: login berhasil, gagal, ditolak, keluar, jawab, lanjut, tutup, masing-masing satu baris di `state/actions.jsonl`, tanpa sandi dan tanpa isi jawaban | wajib |
+| R59 | Satu kontrak CLI untuk app dan web: `sidekick board answer\|resume\|close <id-kartu>` | wajib |
+| R60 | Halaman web tetap hanya lewat tailnet dan HTTPS (`tailscale serve`), server tetap di 127.0.0.1; tiap POST dilindungi CSRF | wajib |
+| R61 | Batas aksi: hanya kartu Hermes Kanban berstatus `blocked`; perintah `hermes` dijalankan sebagai argv tanpa shell dengan id tervalidasi; Sidekick tidak pernah membuka DB Kanban dalam mode tulis | wajib |
+| R62 | Tanpa CLI `hermes`: papan dan login tetap jalan, tombol aksi tidak tampil, dan `doctor` FAIL dengan satu perbaikan kalau sumber Hermes Kanban ada di mesin itu | wajib |
+| R63 | `[USUL]` U42: tugas yang dipindah Hermes ke `triage`, dan tugas yang sudah dijawab tetapi 10 menit belum diambil bot, tampil di kolom Macet atau terlewat. Tanpa ini pertanyaan kedua bot sesudah dijawab tidak tampil di papan (§28) | wajib |
+
+## 25. Lingkup v1.2
+- Masuk: R49–R63 di host, untuk kartu Hermes Kanban yang berstatus `blocked`.
+- Perubahan lingkup atas keputusan pemilik K16 dan K17 (temuan penyusun, bukan dicoret diam-diam): R35 (papan hanya
+  membaca, tanpa tombol yang menjalankan atau menjawab) dan dua butir Di luar di §13 (menjawab atau menjalankan apa pun
+  dari papan dan Telegram; login web selain Tailscale) tidak berlaku lagi untuk tiga aksi K16 dan login K17. Sisanya
+  tetap: sumber selain Hermes Kanban hanya-baca, Telegram tidak menjawab dan tidak menjalankan apa pun, dan R37 (hanya
+  lewat Tailscale) tetap berlaku. Login adalah lapis kedua di atas Tailscale, bukan penggantinya.
+- Di luar: aksi untuk sumber lain (Orca, chat Hermes, transkrip, job Sidekick gagal) dan untuk kartu tanpa kabar;
+  jawab atau tutup massal; membuat, menugaskan ulang, atau menyunting tugas; menjawab dari Telegram; akses dari luar
+  tailnet (Funnel); akun atau sandi buatan Sidekick; faktor kedua; alat MCP untuk aksi papan; login di worker.
+- TERBUKA, memakai bawaan aman sampai dijawab: Q16–Q26.
+
+## 26. Kriteria penerimaan v1.2
+Semua dengan `hermes` dan `dscl` tiruan (IPD), kecuali disebut lain.
+- AC28 (R49): tugas `blocked` di fixture dengan alasan blokir → kartu `board --json` memuat `ask` = teks itu, tanpa
+  karakter kendali, paling panjang 1000 karakter; kartu sumber lain tidak punya `ask`.
+- AC29 (R50, R59, R61): `board answer` memanggil `hermes` tepat dua kali dan berurutan, `comment` lalu `unblock`, dengan
+  argv BSD §8.5. Jawaban `"; rm -rf ~` dan `--force` tiba sebagai satu unsur argv dan tidak dijalankan.
+- AC30 (R51): `unblock` tiruan keluar 1 → exit 1 dan keluaran menyebut komentar sudah tertulis. Tugas yang sudah tidak
+  `blocked` sebelum aksi → exit 4 dan nol panggilan `hermes`.
+- AC31 (R61): id di luar pola, id yang tidak ada di papan, dan kartu bukan Hermes Kanban → exit 2 atau 4, nol
+  panggilan `hermes`. Tes jalan dengan HOME tiruan; `hermes` asli tidak pernah terpanggil.
+- AC32 (R52): kartu yang profilnya ada di `board.bots` punya `chat` = `https://t.me/<username>?text=…` ter-enkode;
+  tanpa entri `chat` null. Membuka tautan tidak menjalankan proses dan tidak menulis berkas.
+- AC33 (R53, R54): kartu berumur 1 dan 9 hari dengan `staleDays` 7 → hanya yang 9 hari `stale: true`. `board close` →
+  `comment` lalu `archive`; tugas yang punya anak menunggu → exit 4, nol panggilan `hermes` (U33).
+- AC34 (R55): sandi benar → 204 dan cookie `Secure; HttpOnly; SameSite=Strict`; sandi salah → 401. Sandi uji tidak
+  muncul di argv `dscl` tiruan, di log server, di `actions.jsonl`, atau di berkas mana pun di bawah folder state.
+- AC35 (R55, R60): tanpa sesi `GET /board.json` dan tiap POST aksi → 401; dengan sesi tetapi tanpa token CSRF atau
+  dengan Origin asing → 403; nama akun selain akun yang menjalankan Sidekick → 401 dan `dscl` tidak dipanggil (U43).
+- AC36 (R56): sesi diam melewati `web.sessionMinutes` → 401; `POST /logout` mematikan cookie saat itu juga; server
+  mulai ulang → semua sesi hilang.
+- AC37 (R57): 5 gagal → percobaan ke-6 dijawab 429 dengan `Retry-After`, jumlah panggilan `dscl` tetap 5, satu pesan
+  Telegram diantre; sandi benar selama masa tolak tetap 429.
+- AC38 (R58): tiap aksi meninggalkan tepat satu baris `actions.jsonl` berisi waktu, jalur, pelaku, aksi, id, hasil;
+  tidak ada baris yang memuat isi jawaban, sandi, atau nama akun yang diketik saat gagal.
+- AC39 (R62): tanpa `hermes`, semua kartu punya `actions: []`, `board answer` exit 1, `doctor` exit 1 dengan satu
+  perbaikan, dan isi papan lainnya sama.
+- AC40 (R50–R56): form login, form jawab, dan semua tombol bisa dipakai dengan keyboard saja, berlabel untuk pembaca
+  layar, kontras ≥ 4,5:1, hasil aksi diumumkan; teks yang sedang diketik tidak hilang saat papan menyegarkan diri.
+- AC41 (`[USUL]` U35): tanpa `web.login`, halaman berperilaku seperti v1.0: tiap POST 405, `board.json` yang disajikan
+  tanpa `ask`, `actions`, dan `chat`; AC16 tetap lulus.
+
+## 27. Keputusan pemilik v1.2 (30-11)
+- K16 Pemilik ditawari tiga fitur dan menjawab: "aku mau 3 fitur itu di buat". Tiga fitur yang ditawarkan (teks
+  penyusun, bukan kata pemilik):
+  1. Tombol Jawab di kartu Hermes Kanban: pemilik mengetik jawaban di app atau di web HP, Sidekick menjalankan
+     `hermes kanban comment <id> "<jawaban>"` lalu `hermes kanban unblock <id>`.
+  2. Tombol Buka di Telegram: membuka chat bot pemilik tugas dengan pesan berisi nomor tugas yang sudah terisi. Papan
+     tetap tidak menulis apa pun untuk aksi ini.
+  3. Bersihkan kartu basi: daftar kartu Butuh keputusan/Macet yang lama untuk diputuskan pemilik, tutup atau lanjut.
+- K17 Kata pemilik: "dan di web kita bisa buat login sesuai username mac dan password mac bukan password yang di buat lagi".
+  Artinya login web memakai akun dan sandi Mac host, tanpa sandi baru.
+
+## 28. Temuan penyusun yang mengubah rancangan (rincian TRD §14.2)
+- Kartu tidak membawa pertanyaan bot, jadi Jawab tidak bisa dipakai tanpa field baru (R49).
+- `hermes` tidak ada di PATH `watch`; tanpa pencarian sendiri, aksi dari web selalu gagal.
+- Membuka blokir tidak selalu berarti bot lanjut: tugas dengan induk terbuka jatuh ke `todo`, dan tugas yang sudah
+  dijawab hilang dari papan sampai bot mengambilnya (R51, R63).
+- Kalau bot bertanya lagi sesudah dijawab, Hermes memindahkan tugas itu ke `triage`, bukan kembali ke `blocked`, dan
+  papan sekarang tidak menampilkan `triage`. Dibaca dari kode Hermes, belum diuji (TRD §14.2 butir 4). Karena itu R63
+  ditandai wajib walau masih usulan.
+- `block` tidak menutup kartu yang sudah diblokir. Pilihan nyata untuk Tutup: `complete` atau `archive`, dan keduanya
+  melepas tugas anak (Q16).
+- Lanjut tanpa jawaban pada kartu `needs_input` membuat bot jalan lagi dengan pertanyaan yang belum terjawab, lalu
+  blokir berikutnya masuk `triage` seperti butir di atas (Q26).
+- Username bot Telegram tidak tersimpan di config Hermes; mengambilnya butuh token bot, yang tidak boleh dibaca
+  Sidekick (Q20).
+- Tebakan sandi lewat web dihitung terhadap akun Mac sungguhan, dan sandi itu membuka seluruh Mac. Rem dari macOS
+  bergantung pada kebijakan tiap mesin, jadi batas R57 wajib ada di Sidekick sendiri.
+
+## 29. Pertanyaan terbuka v1.2
+| ID | Hal | Bawaan aman sampai dijawab | Pemutus |
+|---|---|---|---|
+| Q16 | Tutup = `complete`, `archive`, atau lain? Temuan: `block` pada kartu yang sudah diblokir ditolak atau hanya mengisi jenis blokirnya; `complete` menandai selesai dan tampil di Selesai hari ini; `archive` menyembunyikan dan tidak ditemukan perintah pembatalnya; keduanya melepas tugas anak | `[USUL]` U33: komentar alasan lalu `archive`; ditolak kalau ada tugas anak yang menunggu | pemilik |
+| Q17 | Umur berapa hari sebuah kartu disebut basi? Data 30-11: 13 kartu > 7 hari, 12 > 14, 6 > 30 | `[USUL]` U34: 7 hari, bisa diubah di config | pemilik |
+| Q18 | App Mac ikut meminta sandi sebelum Jawab atau Tutup? | `[USUL]` U44: tidak; app jalan sebagai akun Mac yang sudah masuk, sama seperti Terminal. Tutup tetap minta konfirmasi | pemilik |
+| Q19 | Akun Mac mana saja yang boleh login di web? | `[USUL]` U43: hanya akun yang menjalankan Sidekick; nama lain ditolak tanpa memanggil `dscl` | pemilik |
+| Q20 | Dari mana username bot Telegram tiap profil? | `[USUL]` U40: diisi tangan di `board.bots`; tanpa isian tombol tidak tampil | pemilik |
+| Q21 | Login menyala sendiri untuk pemasangan baru? | `[USUL]` U35: mati; halaman tetap seperti v1.0, dinyalakan di mesin pemilik saat integrasi | pemilik |
+| Q22 | Lama sesi dan batas percobaan. Akibat angka usulan: paling banyak 480 tebakan sandi per hari dari dalam tailnet, tanpa kunci yang menetap | `[USUL]` U36 dan U37: diam 30 menit, paling lama 12 jam; 5 gagal per 15 menit | pemilik |
+| Q23 | Kartu Macet jenis lain (tanpa kabar, job Sidekick gagal, sumber selain Hermes Kanban) ikut punya aksi? | tidak; hanya dibuka seperti sekarang | pemilik |
+| Q24 | Nama penulis komentar jawaban. Temuan: dari 766 komentar di papan host (12 penulis) tidak ada yang berpenulis `user` atau `owner`; 706 memakai nama profil yang ada | `[USUL]` U41: `owner` | pemilik |
+| Q25 | Arah visual form, tombol, daftar kartu basi, dan halaman login (DBD §12) | batas teknis DBD §11 saja; tampilan belum dibangun | desainer |
+| Q26 | Lanjut pada kartu Perlu keputusanmu (`needs_input`): boleh tanpa jawaban? | `[USUL]` U47: tidak; untuk kartu itu Lanjut membuka form Jawab. Lanjut tanpa jawaban hanya untuk kartu Macet yang diblokir dengan alasan lain, dan untuk kartu yang jawabannya sudah tercatat tetapi blokirnya belum terbuka (R51) | pemilik |
+
+Butir uji teknis (pemutus maintainer): T-18 sampai T-23 di TRD §14.3.

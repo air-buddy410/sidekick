@@ -488,6 +488,10 @@ echo 1 > "$CH/.fm/dryrc"; : > "$CH/.fm/log"
 skc run host 2> "$T/cr2.err"; rc=$?
 t "clean run: incomplete dry run = exit 1, mo clean not run" eval '[ $rc = 1 ] && [ ! -s "$CH/.fm/log" ] && grep -q "incomplete" "$T/cr2.err"'
 rm -f "$CH/.fm/dryrc"
+t "clean: project-cache stage protected (.next and build patterns in the block)" eval 'grep -qxF "/*/.next/*" "$CH/.config/mole/whitelist" && grep -qxF "/*/build" "$CH/.config/mole/whitelist"'
+echo "$D/elsewhere/.next/cache" > "$CH/.fm/extra"   # under no path the dry run listed
+skc run host 2> "$T/cr3.err"; rc=$?; rm -f "$CH/.fm/extra"
+t "clean run: a path removed but not in the dry run = exit 1, reported" eval '[ $rc = 1 ] && grep -q "did not list" "$T/cr3.err"'
 skc check w1 > /dev/null; rc=$?
 t "clean check worker: over ssh, worker HOME" [ $rc = 0 -a "$(jq -r '.auto.items' "$SIDEKICK_HOME/state/clean/w1.json")" = 1 ]
 c=$("$SK" claim w1 --label busy --pid $$); skc run w1 2>/dev/null; rc=$?; "$SK" release "$c"

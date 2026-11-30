@@ -1,6 +1,6 @@
 # DBD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.1 · 2026-11-30 · Status: draft 1.1; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10) menunggu desainer
+- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.2 · 2026-11-30 · Status: draft 1.2; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10) dan tampilan v1.2 (§12) menunggu desainer
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - 2026-11-27: arah v1 "panel instrumen yang diam" (monokrom sistem, ikon grafit + kotak hijau) DITOLAK pemilik ("masih AI-SLOP",
   "icon aku kurang suka", "color palete terlalu basic"). §3–6 di bawah = v2 dan sesudahnya. Arsip v1 dan bahan desain
@@ -190,3 +190,56 @@ Belum ada arah desainer untuk permukaan ini. Penyusun tidak mengisi butir di baw
 | D-6 | Kata final tombol, konfirmasi, dan tiap kondisi AFD §11, EN dan ID | teks di AFD §11 adalah isi, bukan kata final |
 | D-7 | Teks pesan Telegram untuk AFD A11 dan A12 | aturan §8 berlaku |
 | D-8 | Mockup dan keadaan yang perlu digambar | 12 kondisi di AFD §11 |
+
+## 11. Batas teknis tampilan v1.2 (bukan selera, jangan diubah)
+Permukaan baru: tombol di kartu (S8, S9), form Jawab (S12), daftar kartu basi (S13), halaman login (S14), Keluar dan
+nama akun di S9 (AFD §12). Acuan yang tetap berlaku: §3–§5, batas keterbacaan §7, keputusan §8, paket desain v1.0
+(di luar repo). Yang sudah pasti secara teknis:
+- Tombol hanya tampil untuk aksi yang ada di `actions` kartu itu, dan Buka di Telegram hanya kalau `chat` terisi
+  (BSD §8.2). Kartu sumber lain, empat kolom, dan urutannya tidak berubah.
+- Pertanyaan bot (`ask`) sampai 1000 karakter, teks biasa: tidak dirender sebagai markdown atau HTML. Di kartu boleh
+  dipotong dengan elipsis; di S12 tampil utuh dan bisa digulir.
+- Kolom jawaban: banyak baris, label yang terlihat (bukan hanya teks contoh), batas 2000 karakter dengan penghitung.
+  Di web ukuran huruf kolom isian paling kecil 16 px; di bawah itu Safari iOS memperbesar halaman saat kolom dipilih.
+- Draf jawaban tidak boleh hilang saat papan menyegarkan diri tiap 30 dtk (TRD §14.2 butir 14): selama form terbuka,
+  bagian itu tidak digambar ulang.
+- Web di HP: lebar 360–430 px (§7); sasaran sentuh tombol paling kecil 44 × 44 px; form tetap terlihat saat papan
+  ketik HP terbuka.
+- S14 memakai `<form>` asli dengan `autocomplete="username"` dan `autocomplete="current-password"`, supaya pengelola
+  sandi di HP bisa mengisi. Halaman login tidak memuat isi papan. Pesan salah tidak membedakan akun dari sandi.
+- Tutup tidak bisa dibatalkan dari Sidekick: wajib konfirmasi yang menyebut agen, judul, dan umur kartu, dan bukan
+  tombol bawaan Return (pola §9).
+- Semua kondisi AFD §14 punya tampilan. Keadaan tidak hanya dibedakan warna. Tombol yang mati menyertakan alasan
+  sebagai teks (§9). Indikator kerja punya teks.
+- Fokus: membuka form memindah fokus ke kolom jawaban; menutupnya mengembalikan fokus ke tombol asal; Esc = Batal.
+  Sesudah kartu hilang karena aksinya berhasil, fokus pindah ke kartu berikutnya, bukan ke awal halaman.
+- Hasil aksi diumumkan ke pembaca layar: di web lewat elemen `aria-live` yang sudah ada (`cli/web/index.html:170`), di
+  app lewat pengumuman aksesibilitas (pola `app/Sources/Screens.swift:777`).
+- App: kartu sekarang satu elemen VoiceOver yang menyembunyikan anaknya (`app/Sources/Board.swift:275`). Tiap aksi
+  harus tetap terjangkau VoiceOver dan keyboard: Tab menjangkau tombol, Return pada kartu tetap membuka harness
+  (`app/Sources/Board.swift:154`).
+- Mode demo menampilkan tombol tetapi tidak menjalankan apa pun (pola `app/Sources/Board.swift:274`).
+- Kontras teks ≥ 4,5:1 dan komponen ≥ 3:1 (`antislop-human` contrast-check.py). Token tidak bertambah; `warn` dan
+  `fail` dari `app/Sources/Theme.swift:17`–`18`. Reduce Motion dihormati.
+- Dua bahasa; tata letak muat teks Indonesia yang ±30% lebih panjang (§1).
+- Teks kaki halaman web sekarang menyebut halaman hanya membaca (`cli/web/index.html:190`, `212`). Itu tidak benar
+  lagi saat `web.login` menyala; kata penggantinya D-15.
+- Pesan Telegram saat login terkunci mengikuti aturan §8: teks biasa, ≤ 4 baris, baris 1 = keadaan · subjek.
+
+## 12. [DESAINER] Tampilan v1.2: TERBUKA
+Belum ada arah desainer untuk permukaan ini. Penyusun tidak mengisi butir di bawah; halaman web (T36) dan app (T37)
+menunggu jawabannya. Nama tombol di AFD §12–§14 (Jawab, Lanjut, Tutup, Buka di Telegram, Masuk, Keluar) adalah isi,
+bukan kata final.
+| ID | Butir | Catatan fakta (bukan usulan) |
+|---|---|---|
+| D-9 | Letak tombol di kartu: di dalam kartu ringkas, atau baru muncul saat kartu dipilih atau dibuka | kartu sekarang 3 baris dan klik = buka harness (§8) |
+| D-10 | Bentuk S12 di app dan di web: lembar, panel, halaman sendiri, atau melebar di tempat | di HP form dipakai sambil papan ketik terbuka |
+| D-11 | Letak dan nama S13, EN dan ID: bagian sendiri, saringan di kolom Keputusan dan Macet, atau tab baru | web 4 tab (§8); sidebar app 5 butir (`app/Sources/Window.swift:5`) |
+| D-12 | Tanda kartu basi di kolom biasa | kartu sudah menampilkan lama menunggu; token yang ada: `warn`, `fail`, `text2` |
+| D-13 | Hierarki tombol dalam satu kartu, dan rupa Tutup sebagai aksi yang tidak bisa dibatalkan | satu kartu bisa punya sampai empat aksi |
+| D-14 | Halaman login: tata letak, logo, teks bantuan | isinya dua kolom isian dan satu tombol |
+| D-15 | Kata final tombol, konfirmasi, tiap kondisi AFD §14, dan teks kaki halaman, EN dan ID | teks di AFD adalah isi, bukan kata final |
+| D-16 | Simbol dan teks untuk alasan baru `triage` dan `waiting-bot` di kolom Macet | R63; alasan yang ada: gagal, diblokir, tanpa kabar |
+| D-17 | Kartu basi dihitung terpisah di tab atau sidebar? | sidebar menampilkan jumlah `decide` (§8) |
+| D-18 | Teks pesan Telegram saat login terkunci | aturan §8 berlaku |
+| D-19 | Mockup dan keadaan yang perlu digambar | 19 kondisi di AFD §14 |

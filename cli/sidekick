@@ -592,11 +592,14 @@ block() {
   { awk '/^# >>> sidekick/{s=1} !s{print} /^# <<< sidekick/{s=0}' "$W"
     printf '%s\n' "# >>> sidekick (written by sidekick clean; lines inside are replaced)" "$HOME/Library/Logs" "$HOME/.Trash" \
       "$HOME/Library/Application Support/Sidekick" "$@" '/*/node_modules' '/*/venv' '/*/.venv' '/*/vendor' '/*/bin' '/*/obj' \
-      '/*/.gradle' '/*/Pods' "# <<< sidekick"; } > "$W.tmp" && mv -f "$W.tmp" "$W"
+      '/*/.gradle' '/*/Pods' '/*/.next' '/*/.next/*' '/*/__pycache__' '/*/__pycache__/*' '/*/.dart_tool' '/*/.dart_tool/*' \
+      '/*/build' '/*/build/*' "# <<< sidekick"; } > "$W.tmp" && mv -f "$W.tmp" "$W"
   grep -qxF "$HOME/.Trash" "$W" || fail "whitelist block not written"
 }
 # The old list is removed first, so a stale list from an earlier run never counts (bash 3.2 -nt has 1 s resolution).
 dry() { rm -f "$C/clean-list.txt"; /usr/bin/timeout 300 /usr/sbin/taskpolicy -b "$M" clean --dry-run < /dev/null > /dev/null 2>&1; DRC=$?; [ -f "$C/clean-list.txt" ]; }
+# Mole's project-cache stage (.next, __pycache__, .dart_tool, build under purge_paths) is protected outright: its scan
+# has a 6 s budget, so a dry run can miss roots that the real run then finds and deletes (30-11: 39 items, 6.97 GB).
 # path <TAB> bytes <TAB> auto|ni; last line "#items N". Caches under ~/Library and ~/.* are auto; anything else only
 # when git ignores it (K11), otherwise it is reported and protected.
 parse() {
@@ -631,9 +634,14 @@ fi
 ! sums "$list" | grep -q mismatch || fail "dry run list and item count differ; nothing deleted"
 sudo -n true 2> /dev/null && fail "a sudo session is active; refusing so Mole stays user-level"
 sums "$list"
-f0=$(free)
+f0=$(free); O=$HOME/Library/Logs/mole/operations.log; o0=$(wc -l < "$O" 2>/dev/null || echo 0)
 /usr/bin/timeout 900 /usr/sbin/taskpolicy -b "$M" clean < /dev/null > /dev/null 2>&1; r=$?
 f1=$(free); printf 'freed\t%s\nfree\t%s\n' "$(( f1 > f0 ? f1 - f0 : 0 ))" "$f1"
+# Anything Mole removed that the dry run did not list is reported, so a divergence is never silent.
+un=$(tail -n +$((o0 + 1)) "$O" 2>/dev/null | awk -F' REMOVED ' 'NF > 1 {p = $2; sub(/ \([^)]*\)$/, "", p); print p}' \
+  | awk -F'\t' 'NR == FNR {if ($3 == "auto") l[$1] = 1; next} {ok = 0; for (x in l) if ($0 == x || index($0, x "/") == 1) {ok = 1; break} if (!ok) print}' \
+  <(printf '%s\n' "$list") - | grep -c .)
+[ "$un" = 0 ] || fail "Mole removed $un path(s) the dry run did not list; see $O"
 [ $r = 0 ] || fail "mo clean exit $r"
 EOF2
 )
