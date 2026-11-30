@@ -194,19 +194,23 @@ Belum ada arah desainer untuk permukaan ini. Penyusun tidak mengisi butir di baw
 ## 11. Batas teknis tampilan v1.2 (bukan selera, jangan diubah)
 Permukaan baru: tombol di kartu (S8, S9), form Jawab (S12), daftar kartu basi (S13), halaman login (S14), Keluar dan
 nama akun di S9 (AFD §12). Acuan yang tetap berlaku: §3–§5, batas keterbacaan §7, keputusan §8, paket desain v1.0
-(di luar repo). Yang sudah pasti secara teknis:
+(di luar repo). Perubahan atas keputusan K16 dan K17: kalimat §7 bahwa halaman web tidak punya tombol yang menjalankan
+aksi tidak berlaku lagi untuk kartu yang punya `actions`; untuk kartu lain §7 dan §8 tetap. Yang sudah pasti secara
+teknis:
 - Tombol hanya tampil untuk aksi yang ada di `actions` kartu itu, dan Buka di Telegram hanya kalau `chat` terisi
   (BSD §8.2). Kartu sumber lain, empat kolom, dan urutannya tidak berubah.
 - Pertanyaan bot (`ask`) sampai 1000 karakter, teks biasa: tidak dirender sebagai markdown atau HTML. Di kartu boleh
   dipotong dengan elipsis; di S12 tampil utuh dan bisa digulir.
 - Kolom jawaban: banyak baris, label yang terlihat (bukan hanya teks contoh), batas 2000 karakter dengan penghitung.
-  Di web ukuran huruf kolom isian paling kecil 16 px; di bawah itu Safari iOS memperbesar halaman saat kolom dipilih.
+  Di web ukuran huruf kolom isian paling kecil 16 px; di bawah itu Safari iOS memperbesar halaman saat kolom dipilih
+  (perilaku yang dikenal, tidak diuji di sesi ini).
 - Draf jawaban tidak boleh hilang saat papan menyegarkan diri tiap 30 dtk (TRD §14.2 butir 14): selama form terbuka,
   bagian itu tidak digambar ulang.
-- Web di HP: lebar 360–430 px (§7); sasaran sentuh tombol paling kecil 44 × 44 px; form tetap terlihat saat papan
-  ketik HP terbuka.
-- S14 memakai `<form>` asli dengan `autocomplete="username"` dan `autocomplete="current-password"`, supaya pengelola
-  sandi di HP bisa mengisi. Halaman login tidak memuat isi papan. Pesan salah tidak membedakan akun dari sandi.
+- Web di HP: lebar 360–430 px (§7); sasaran sentuh tombol paling kecil 44 × 44 px (pedoman Apple untuk layar
+  sentuh); form tetap terlihat saat papan ketik HP terbuka.
+- S14 memakai `<form method="post">` asli dengan `autocomplete="username"` dan `autocomplete="current-password"`,
+  supaya pengelola sandi di HP bisa mengisi. `method="post"` wajib: tanpa itu sandi masuk ke alamat halaman kalau
+  skripnya gagal. Halaman login tidak memuat isi papan. Pesan salah tidak membedakan akun dari sandi.
 - Tutup tidak bisa dibatalkan dari Sidekick: wajib konfirmasi yang menyebut agen, judul, dan umur kartu, dan bukan
   tombol bawaan Return (pola §9).
 - Semua kondisi AFD §14 punya tampilan. Keadaan tidak hanya dibedakan warna. Tombol yang mati menyertakan alasan
@@ -227,7 +231,7 @@ nama akun di S9 (AFD §12). Acuan yang tetap berlaku: §3–§5, batas keterbaca
 - Pesan Telegram saat login terkunci mengikuti aturan §8: teks biasa, ≤ 4 baris, baris 1 = keadaan · subjek.
 
 ## 12. [DESAINER] Tampilan v1.2: TERBUKA
-Belum ada arah desainer untuk permukaan ini. Penyusun tidak mengisi butir di bawah; halaman web (T36) dan app (T37)
+Belum ada arah desainer untuk permukaan ini. Penyusun tidak mengisi butir di bawah; halaman web (T37) dan app (T38)
 menunggu jawabannya. Nama tombol di AFD §12–§14 (Jawab, Lanjut, Tutup, Buka di Telegram, Masuk, Keluar) adalah isi,
 bukan kata final.
 | ID | Butir | Catatan fakta (bukan usulan) |

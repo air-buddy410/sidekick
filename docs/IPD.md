@@ -138,3 +138,77 @@ menahan T25 dan T30; D-1 sampai D-8 (DBD §10) menahan T28.
 ### Perkiraan v1.1 (penyusun, belum dikunci)
 T22 3 · T23 4 · T24 6 · T25 2 · T26 4 · T28 7 · T29 5 · T30 4 = **±35 jam** kerja maintainer, di luar waktu desainer
 (T27). Bagian CLI saja (T23–T26): ±16 jam.
+
+## v1.2 (30-11): tugas T31–T39 (aksi papan dan login web)
+Kebutuhan R49–R63 dan AC28–AC42: PRD §24, §26. Gerbang: v1.2 dibangun sesudah v1.1 selesai (T30). T32 ke atas
+menunggu tinjauan pemilik atas T31. Butir terbuka PRD Q16–Q24 dan Q26 punya bawaan aman, jadi tidak menahan T33–T35
+kalau pemilik mengizinkan mulai dengan bawaan itu; D-9 sampai D-19 (DBD §12) menahan T37 dan T38; TRD T-20 butuh izin
+pemilik karena menyentuh akun Mac.
+
+| ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
+|---|---|---|---|---|---|---|
+| T31 | Revisi enam dokumen ke v1.2 | semua v1.2 | K16, K17 | maintainer | draft 30-11 (dokumen ini), belum ditinjau pemilik | enam dokumen memuat R49–R63 dan AC28–AC42 |
+| T32 | Uji kontrak dengan tangan: `comment`, `unblock`, `archive` di papan uji Hermes (T-18, T-22); `dscl` tanpa terminal (T-19); server WEBrick dan cookie lewat `tailscale serve` (T-23); hitungan gagal macOS (T-20) | R50, R55, R60 | T31 ditinjau; izin pemilik untuk papan uji dan T-20 | maintainer | sebagian 01-12: T-18, T-19 lulus di papan uji `sk-uji`; T-20 butuh izin pemilik; T-22, T-23 lewat pakai nyata di T39 | catatan per butir di `03-Infra/Arsip/2026-11-30-sidekick-v1.2-docs/HASIL-T32.md`; papan uji dihapus |
+| T33 | Tiruan `hermes` di tes; `board --json` dengan `ask`, `answered`, `actions`, `stale`, `chat`, `hermes`; alasan `triage` dan `waiting-bot`; kunci `board.staleDays` dan `board.bots` serta validasinya | R49, R52, R53, R62, R63 | T30; T31 ditinjau; Q17, Q20 | maintainer | selesai 01-12 | AC28, AC32, AC33 (`stale`), AC39, AC42; AC19 ≤10 dtk; 18 tes |
+| T34 | `board answer\|resume\|close`: cek bentuk id, baca ulang DB, argv, batas waktu, kode keluar, `actions.jsonl`; baris `hermes` di `doctor` | R50, R51, R54, R58, R59, R61, R62 | T33; T-18; Q16, Q24, Q26 | maintainer | selesai 01-12 | AC29, AC30, AC31, AC33, AC38; 12 tes + T-18 (T32) |
+| T35 | Server web: berkas Ruby, tiruan `dscl`, login, sesi, CSRF, batas percobaan dan pesan Telegram, `/action`, `web_serve` memilih server, kunci `web.login` dan `web.sessionMinutes`, baris `web login` di `doctor` | R55–R58, R60 | T34; T-19, T-23; Q19, Q21, Q22 | maintainer | selesai 01-12 | AC34–AC37, AC41; 18 tes web; T16 tetap lulus; T-23 (tailscale serve di HP) menyusul di T39 |
+| T36 | Brief ke desainer dan arah tampilan v1.2 | R49–R57 | T31 | **desainer** | selesai 01-12 | DBD §12 terisi: D-9..D-19 dari desainer |
+| T37 | Halaman web: login, Keluar, tombol di kartu, form Jawab, daftar kartu basi, dua bahasa, draf tidak hilang saat segar | R49–R57 | T33, T35, T36 | maintainer | belum | AC40 (web); uji browser di 360–430 px; review desainer |
+| T38 | App: tombol di kartu, form Jawab, daftar kartu basi, Buka di Telegram, Pengaturan (`board.bots`, `board.staleDays`, `web.login`), VoiceOver dan keyboard, mode demo, selftest | R49–R54 | T33, T34, T36; Q18 | maintainer | belum | AC40 (app); review desainer |
+| T39 | Integrasi di mesin pemilik dan rilis v1.2: isi `board.bots`, satu Jawab nyata, `web.login` dan uji dari HP, T-21, README dan INSTALL-AGENT, tag, dmg | semua | T32–T38; izin pemilik per langkah | maintainer | belum | G11–G13 di host; satu kartu pilihan pemilik terjawab dari HP dan diambil bot |
+
+### Pengujian v1.2
+- Tiruan `hermes` = `cli/tests/fake-bin/hermes`, pola `orca`. Tiap panggilan dicatat satu baris per unsur argv ke
+  `$FAKE_ROOT/hermes.argv`, supaya AC29 bisa memastikan teks jawaban tiba sebagai satu unsur. `comment`, `unblock`,
+  dan `archive` mengubah `kanban.db` fixture di HOME tiruan (`cli/tests/cli.sh:339`); `$FAKE_ROOT/hermes.rc` = kode
+  keluar paksa untuk satu subperintah (AC30). Fixture ditambah kolom `payload` di `task_events` dan tabel
+  `task_comments`, `task_links`.
+- Temuan penyusun: `fake-bin` ada di depan PATH tes (`cli/tests/cli.sh:7`), jadi tiruan menang selama U46 hanya
+  menambah folder di belakang PATH. Tes tanpa `hermes` memakai pola `mo`: `SIDEKICK_HERMES_PATHS=""` dan PATH tanpa
+  `fake-bin` (`cli/tests/cli.sh:498`).
+- Temuan penyusun (dibaca dari kode, belum diuji): CLI `hermes` asli menentukan letak papan dari env
+  `HERMES_KANBAN_HOME`, lalu `HERMES_HOME`, baru HOME (`hermes:kanban_db.py:401`–`409`), dan sesi agen di host memasang
+  `HERMES_HOME`. HOME tiruan saja tidak melindungi papan asli kalau `hermes` asli sampai terpanggil dari sesi seperti
+  itu. Sabuk kedua = patokan TRD §14.3 U46: Sidekick sendiri memasang `HERMES_KANBAN_HOME` = `$HOME/.hermes`, jadi
+  dengan HOME tiruan `hermes` asli pun hanya menyentuh papan fixture. Hash DB asli tidak dipakai sebagai cek, karena
+  bot di host mengubahnya terus.
+- Tiruan `dscl` = `cli/tests/fake-bin/dscl`: membaca sandi dari stdin, membandingkan dengan `$FAKE_ROOT/dscl-pass`,
+  keluar 0 atau 10, dan mencatat argv ke `$FAKE_ROOT/dscl.argv` (AC34: sandi tidak ada di argv). Server memanggil
+  `dscl` dengan jalur mutlak, jadi `fake-bin` di PATH tidak cukup: tes memasang `SIDEKICK_DSCL`.
+- Sabuk kedua untuk akun: tes memakai nama akun karangan lewat `SIDEKICK_WEB_USER`. Kalau `dscl` asli sampai
+  terpanggil karena salah pasang, ia mengenai akun yang tidak ada, bukan akun Mac sungguhan. Sandi uji = teks karangan.
+- Server diuji dengan `/usr/bin/curl` seperti cek T16 (`cli/tests/cli.sh:455`). Header `Tailscale-User-Login`, cookie,
+  dan token CSRF dikirim tangan, karena tes tidak lewat `tailscale serve`. Jam untuk sesi habis dan masa tolak
+  dipalsukan dengan env, pola `SIDEKICK_CLOCK` (`cli/sidekick:1172`).
+- Uji kontrak Hermes (T32), dijalankan tangan sebelum rilis dan tiap Hermes naik versi, tidak di CI: papan uji buatan
+  sendiri (`hermes kanban boards create`), satu tugas diblokir, lalu `comment`, `unblock`, `archive` dengan argv BSD
+  §8.5. Papan `default` tidak disentuh.
+- Uji browser halaman login butuh HTTPS karena cookie `Secure`: dilakukan lewat `tailscale serve` di mesin pemilik
+  (T39). Perilaku browser terhadap cookie itu di `http://127.0.0.1` belum dicek (T-23).
+- Tes yang ada: 167 baris cek `t` di `cli/tests/cli.sh` pada `697628b`. Tidak dijalankan untuk T31, karena tidak ada
+  kode yang berubah.
+- `tools/check-private.sh` wajib exit 0 sebelum setiap push. Username bot dan nama akun Mac adalah data rumah: contoh
+  di dokumen dan tes memakai `example_bot` dan `user@example.com`.
+
+### Rilis dan jalan mundur v1.2
+- Aksi tidak punya jalan mundur dari Sidekick: komentar menetap di Kanban dan `archive` tidak punya pembatal (TRD
+  §14.2 butir 7). Jalan mundur di bawah hanya mencegah aksi berikutnya.
+- `[USUL]` U48, urutan pasang di mesin pemilik (T39), tiap langkah menunggu izin pemilik:
+  1. `hermes kanban boards export` sebagai catatan keadaan sebelum aksi pertama. Itu bukan pemulih di tempat: `boards
+     import` membuat papan baru.
+  2. `board --json` saja. Pemilik melihat `ask` dan daftar kartu basi; belum ada yang ditulis.
+  3. Satu Jawab dari terminal untuk satu kartu pilihan pemilik, lalu lihat apakah bot mengambilnya (T-22).
+  4. App. Lalu `web.login` dan uji dari HP. Kartu basi lain sesudah itu.
+- Urutan bangun: T33–T34 (CLI) sudah memberi Jawab dari terminal; T35 dan T37 menambah web, T38 menambah app. Tiap
+  modul dipasang di host begitu tesnya lulus (K9a), rilis publik v1.2 sekali di akhir.
+- Mematikan login dan aksi web: `web.login` `false` atau hapus kuncinya, lalu `sidekick watch install`, yang memulai
+  ulang `watch` (`cli/sidekick:1240`–`1241`); setelan web dibaca sekali saat `watch` mulai (`cli/sidekick:82`).
+  Halaman kembali seperti v1.0. Setelan `tailscale serve` tidak berubah di arah mana pun: port dan alamatnya sama.
+- Login terkunci: hapus `state/watch/login-fails`. Akun Mac tidak diubah Sidekick, jadi tidak ada yang dipulihkan.
+- Semua kunci config baru opsional dan `version` tetap 1, jadi tidak ada `config.json.bak-v<n>`. `actions.jsonl`
+  boleh dihapus kapan saja.
+- App dan CLI: pasang ulang rilis v1.1. Tag v1.2.0, dmg, zip, dan SHA256SUMS seperti T21.
+
+### Perkiraan v1.2 (penyusun, belum dikunci)
+T31 4 · T32 3 · T33 5 · T34 6 · T35 10 · T37 8 · T38 9 · T39 4 = **±49 jam** kerja maintainer, di luar waktu
+desainer (T36). Bagian CLI saja (T33–T34): ±11 jam.

@@ -191,9 +191,10 @@ Ada tugas anak yang menunggu: ditolak, tidak ada yang berubah, pesan menyebut ju
 **A22 Dari app.** A17–A21 tanpa login: app memanggil CLI yang sama secara langsung (PRD Q18). Mode demo menampilkan
 tombol tetapi tidak menjalankan apa pun.
 
-**A23 Bot bertanya lagi, atau belum mengambil (R63, usulan).** `watch` melihat tugas di `triage`, atau tugas yang
-blokirnya dibuka lebih dari 10 menit lalu dan masih `ready` atau `todo` → kartu di Macet atau terlewat dengan alasan
-`triage` atau `waiting-bot`. Kartu `triage` hanya bisa dibuka dan Buka di Telegram; aksi lain untuknya di luar v1.2.
+**A23 Bot bertanya lagi, atau belum mengambil (R63, usulan).** `watch` melihat tugas di `triage`, atau tugas `ready`
+yang blokirnya dibuka lebih dari 10 menit lalu → kartu di Macet atau terlewat dengan alasan `triage` atau
+`waiting-bot`. Kartu itu hanya bisa dibuka dan Buka di Telegram; aksi lain untuknya di luar v1.2. Tugas `todo` yang
+menunggu induknya tidak ditampilkan: induknya sendiri tampil kalau diblokir atau sedang jalan.
 
 ## 14. Kondisi tambahan v1.2
 | Kondisi | Tampilan | Pemulihan |
@@ -214,6 +215,6 @@ blokirnya dibuka lebih dari 10 menit lalu dan masih `ready` atau `todo` → kart
 | Tugas sudah berubah | Form ditutup, satu baris penjelasan, papan disegarkan | (tidak perlu) |
 | Tutup ditolak | Pesan dengan jumlah tugas anak yang menunggu | putuskan di Hermes, atau Buka di Telegram |
 | Bot tanpa isian di `board.bots` | Tombol Buka di Telegram tidak tampil | isi `board.bots` |
-| Ruby atau WEBrick tidak ada | Halaman statis seperti v1.0; `doctor` FAIL kalau `web.login` menyala | (user) pasang Ruby |
+| Ruby atau WEBrick tidak ada, `web.login` menyala | Halaman tidak disajikan (tidak turun ke halaman tanpa login); `doctor` FAIL | (user) pasang Ruby, atau matikan `web.login` |
 | `watch` tidak jalan | Halaman web tidak terjangkau; app tetap bisa menjawab | tombol pasang `watch` (S8) |
 | Papan lebih tua dari 3 menit | Aksi tetap jalan: CLI mengecek ulang ke Hermes, bukan ke `board.json` | `watch` memperbarui |

@@ -259,3 +259,120 @@ Ukuran yang dibebaskan disimpan di `last.freedBytes` (§7.2), bukan di `jobs.jso
 - `doctor` menambah satu baris `mole` per mesin: host dengan perbaikan `brew install mole`, worker dengan perbaikan
   `sidekick tools sync <worker>` (pola baris `tool versions`, `cli/sidekick:1232`).
 - Peran: `clean` hanya untuk peran host (`cli/sidekick:1339`). Tidak ada alat MCP baru.
+
+## 8. Perubahan v1.2 (aksi papan dan login web)
+Semua butir di bagian ini rancangan; belum ada di kode (baseline `697628b`). Tanda: PRD §23. §0 tetap berlaku untuk
+data: tidak ada database dan tidak ada akun buatan Sidekick. Yang baru: saat `web.login` menyala, server web punya
+titik tulis (§8.4).
+
+### 8.1 `config.json`, kunci baru (semua opsional, `version` tetap 1)
+| Kunci | Tipe | Bawaan | Kebutuhan | Status |
+|---|---|---|---|---|
+| `web.login` | bool | `false` | R55 | `[USUL]` U35; butuh `web.port` |
+| `web.sessionMinutes` | int 5–720 | 30 | R56 | `[USUL]` U36; batas mutlak 12 jam tidak bisa diatur |
+| `board.staleDays` | int 1–365 | 7 | R53 | `[USUL]` U34; TERBUKA PRD Q17 |
+| `board.bots` | objek `{"<profil>": "<username>"}` | kosong | R52 | `[USUL]` U40; username `[A-Za-z0-9_]{5,32}`, tanpa `@` |
+Validasi di `load_conf` seperti `web.port` (`cli/sidekick:82`–`83`): nilai di luar tipe atau rentang → `config set`
+exit 2, berkas lama tidak disentuh. App mempertahankan subkunci `web` dan `board` yang tidak ia sunting
+(`app/Sources/Model.swift:326`–`331`), jadi app v1.1 tidak menghapusnya.
+
+### 8.2 `state/board.json`, field baru (semua opsional; app dan halaman lama mengabaikannya)
+```json
+{"id":"hermes-kanban:t_1a2b","source":"hermes-kanban","state":"decide","reason":"needs_input","since":"…",
+ "ask":"Pilih palet A atau B?","actions":["answer","close"],"answered":false,"stale":true,
+ "chat":"https://t.me/example_bot?text=t_1a2b%20","open":["hermes","kanban","show","t_1a2b"]}
+```
+Isi di atas contoh bentuk. Field lain kartu tetap seperti §6.4.
+- `ask`: hanya kartu `hermes-kanban` berstatus `blocked`. Isinya `payload.reason` kejadian `blocked` terakhir, karakter
+  kendali jadi spasi, paling panjang 1000 karakter; null kalau tidak tercatat.
+- `answered`: true kalau ada komentar berpenulis `owner` yang lebih baru dari blokir terakhir (R51).
+- `actions`: larik dari `answer`, `resume`, `close`. `needs_input` yang belum dijawab → `["answer","close"]`; yang sudah
+  dijawab → `["resume","close"]`; `stuck` dengan alasan `blocked` → `["resume","close"]`. Kartu lain, dan semua kartu
+  kalau CLI `hermes` tidak ketemu → `[]`.
+- `stale`: true kalau kartu punya `actions` dan `since` lebih tua dari `board.staleDays`.
+- `chat`: tautan Telegram kalau `agent` kartu ada di `board.bots`, selain itu null. Teks = id tugas dan satu spasi.
+- `reason` baru untuk `state` `stuck` (R63): `triage` (status tugas `triage`) dan `waiting-bot` (status `ready` dan
+  kejadian `unblocked` terakhirnya lebih tua dari 10 menit). Field atas baru `hermes` (bool): CLI ketemu.
+- Tanpa `web.login`, salinan di `state/web/board.json` ditulis tanpa `ask`, `actions`, dan `chat` (AC41). Dengan
+  `web.login`, salinan itu dihapus; server membaca `state/board.json` dan hanya memberikannya kepada sesi yang sah.
+- Kalau kueri tambahan ke DB Kanban gagal (skema Hermes bukan kontrak), kartu tetap tampil tanpa `ask` dan dengan
+  `actions: []`.
+
+### 8.3 Berkas state baru
+| Berkas | Isi |
+|---|---|
+| `state/actions.jsonl` | catatan aksi (R58), satu baris per kejadian, mode 600, ditulis `>>` (pola `jobs.jsonl`, §3); dipangkas ke 2000 baris terakhir saat > 1 MB (pola `prune`, `cli/sidekick:219`) |
+| `state/watch/login-fails` | satu epoch per login gagal dalam 15 menit terakhir; 5 baris atau lebih = terkunci sampai baris tertua berumur 15 menit. Percobaan yang ditolak selama terkunci tidak ditambahkan |
+| `state/watch/denied-last` | epoch `login-denied` terakhir yang dicatat; POST tanpa tailnet/Origin asing hanya menambah satu baris per menit |
+| `state/watch/web.log` | log server (sudah ada, `cli/sidekick:1262`); tidak pernah memuat badan permintaan atau cookie |
+| (tidak ada berkas sesi) | sesi hanya di memori server; server mulai ulang = semua sesi hilang |
+
+Baris `actions.jsonl`:
+```json
+{"ts":"2026-11-30T21:00:00+08:00","via":"web","actor":"user@example.com","action":"answer","id":"hermes-kanban:t_1a2b","result":"ready","chars":42}
+```
+- `via`: `web`, `app`, atau `cli` (env `SIDEKICK_VIA`, bawaan `cli`). `actor`: isi header `Tailscale-User-Login` untuk
+  `web`, selain itu `local`. Keduanya keterangan, bukan bukti: proses lokal bisa mengisinya sendiri.
+- `action`: `login`, `login-failed` (401), `login-locked` (429), `login-denied` (403), `logout`, `answer`, `resume`,
+  `close`. `login-locked` dan `login-denied` dicatat paling banyak sekali per menit, supaya catatan tidak bisa
+  dibanjiri sampai baris lama terpangkas.
+- `result`: lihat §8.5; null untuk kejadian login. `chars`: panjang teks, bukan isinya.
+- Tidak pernah ada: sandi, isi jawaban, dan nama akun yang diketik pada login yang gagal (orang kadang mengetik sandi
+  di kolom nama).
+Saat terkunci, `watch` mengantre satu pesan Telegram dengan kunci `web:login` di `state/watch/problems` (§6.10), jadi
+pesan tidak berulang selama masih terkunci.
+
+### 8.4 Endpoint HTTP (hanya saat `web.login` menyala)
+Server di 127.0.0.1:`web.port`, dibuka lewat `tailscale serve`. Badan dan jawaban JSON. Sesi = cookie
+`__Host-sidekick`. CSRF = header `X-Sidekick-CSRF` berisi token dari `GET /session`, ditambah `Origin` yang sama
+dengan `Host` dan `Content-Type: application/json`. Badan paling besar 8 kB.
+| Metode dan jalur | Syarat | Badan | Jawaban |
+|---|---|---|---|
+| `GET /` | tidak ada | tidak ada | 200 `index.html`, tanpa data papan |
+| `GET /session` | tidak ada | tidak ada | 200 `{"user":null}` atau `{"user":"<akun>","csrf":"<token>"}` |
+| `POST /login` | header `Tailscale-User-Login`; belum terkunci | `{"user":"…","password":"…"}` | 204 dan `Set-Cookie`; 401 akun atau sandi salah; 429 dan `Retry-After` saat terkunci; 403 bukan lewat `tailscale serve` atau `Origin` asing; 400 badan salah bentuk |
+| `POST /logout` | sesi, CSRF | tidak ada | 204, cookie dihapus |
+| `GET /board.json` | sesi | tidak ada | 200 isi `state/board.json`; 401 |
+| `POST /action` | sesi, CSRF, header `Tailscale-User-Login` | `{"action":"answer"\|"resume"\|"close","id":"hermes-kanban:t_…","text":"…"}` | 200 `{"result":"ready"\|"todo"\|"closed"}`; 409 `{"result":"changed"\|"children","children":n}`; 502 `{"result":"partial"\|"failed"}`; 503 `{"result":"no-hermes"}`; 400 id atau teks tidak sah; 401; 403 |
+| jalur lain | tidak ada | tidak ada | 404; metode lain pada jalur di atas 405 |
+- Semua jawaban membawa `Cache-Control: no-store`. 401 pada `/login` sama persis untuk akun salah dan sandi salah.
+- `text` wajib untuk `answer` (1–2000 karakter), opsional untuk `close`, ditolak untuk `resume`.
+- Satu aksi pada satu waktu; aksi kedua menunggu. Kode jawaban `/action` diturunkan dari kode keluar CLI (§8.5).
+
+### 8.5 Kontrak CLI tambahan
+| Perintah | Keluaran | Kode keluar |
+|---|---|---|
+| `sidekick board answer <id-kartu> [--json]` | teks jawaban dari stdin. Satu baris hasil, atau `{"id","action","result"}` | 0 `ready` atau `todo`; 1 `failed`, `partial`, atau `no-hermes`; 2 id atau teks tidak sah; 4 `changed` |
+| `sidekick board resume <id-kartu> [--json]` | sama, tanpa stdin | sama |
+| `sidekick board close <id-kartu> [--json]` | alasan dari stdin, boleh kosong | 0 `closed`; 1; 2; 4 `changed` atau `children` |
+| `sidekick board [--json]` | §6.4 ditambah field §8.2 | 0 |
+- `<id-kartu>` = `id` kartu di `board.json`, harus cocok `hermes-kanban:t_[a-z0-9]{1,32}`.
+- Sebelum memanggil `hermes`, CLI membaca ulang tugas itu dari `~/.hermes/kanban.db` (mode ro). `changed` = tugas tidak
+  lagi `blocked`, atau aksinya tidak berlaku untuk kartu itu (`resume` pada `needs_input` yang belum dijawab, PRD Q26).
+  `children` = `close` pada tugas yang masih punya anak belum selesai (`[USUL]` U33). `partial` = komentar tertulis,
+  `unblock` atau `archive` gagal. DB tidak terbaca = `failed`, `hermes` tidak dipanggil.
+- Argv yang dijalankan, tanpa shell, satu per satu, masing-masing dengan batas waktu 30 dtk:
+  - `answer`: `hermes kanban --board default comment --author owner -- <t_id> <teks>`, lalu
+    `hermes kanban --board default unblock -- <t_id>`.
+  - `resume`: `hermes kanban --board default unblock -- <t_id>`.
+  - `close`: `comment` seperti di atas kalau alasan diisi, lalu `hermes kanban --board default archive -- <t_id>`.
+  `--` di depan id baru dicek pada `show` (TRD §14.2 butir 1); untuk `comment`, `unblock`, `archive` = TRD T-18.
+  Lingkungan proses `hermes` dipatok supaya ia menulis ke DB yang sama dengan yang dibaca: TRD §14.3 U46.
+- `result` `ready` atau `todo` dibaca dari status tugas sesudah `unblock`, bukan dari teks keluaran `hermes`.
+- Kode 4 memakai arti yang sama dengan §7.6 (`[USUL]` U30): tidak dijalankan, bukan gagal.
+- Peran: tiga subperintah aksi hanya untuk peran host. `board --json` tetap untuk semua peran
+  (`cli/sidekick:1532`). Tidak ada alat MCP baru.
+- `doctor` menambah dua baris di host: `hermes` (FAIL kalau `~/.hermes/kanban.db` ada tetapi CLI tidak ketemu) dan
+  `web login` (hanya saat `web.login` menyala: Ruby dengan WEBrick ada dan `GET /session` menjawab 200; perbaikan
+  `sidekick watch install`). Baris `tailscale serve` yang ada tidak berubah (`cli/sidekick:1399`–`1400`).
+
+### 8.6 Sumber luar (melengkapi §6.8)
+| Sumber | Akses | Dipakai untuk |
+|---|---|---|
+| `~/.hermes/kanban.db`, tabel `task_events` kolom `kind`, `payload`, `created_at` | sqlite `mode=ro` | `ask` (kejadian `blocked`), `waiting-bot` (kejadian `unblocked`) |
+| tabel `task_comments` kolom `author`, `created_at` | sama | `answered` |
+| tabel `task_links` kolom `parent_id`, `child_id` | sama | cek anak sebelum `close` |
+| CLI `hermes kanban` | proses anak | satu-satunya jalan tulis ke Kanban; Sidekick tetap tidak pernah membuka DB itu dalam mode tulis |
+| `/usr/bin/dscl . -authonly <akun>` | proses anak, sandi lewat stdin | cek sandi; tidak menulis apa pun |
+
+Keychain (§6.9) tidak berubah: sandi Mac tidak pernah disimpan, jadi tidak ada entri baru.

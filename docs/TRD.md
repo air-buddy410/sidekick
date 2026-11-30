@@ -261,9 +261,10 @@ Sidekick.app ── tombol di kartu ──────────────�
 - CLI tetap pusat (§1). Aksi hanya ada di `cmd_board` (`cli/sidekick:1014`); app dan server web memanggil perintah
   yang sama, jadi validasi dan catatan aksi tidak ditulis dua kali.
 - `[USUL]` U38 Server web = satu berkas Ruby dengan WEBrick di samping `index.html` (`cli/sidekick:1252`), ikut bundel
-  app (`app/build.sh:21`), menggantikan `ruby -run -e httpd` di `web_serve` (`cli/sidekick:1262`). Tetap terikat
-  127.0.0.1, tetap anak `watch` dan mati bersamanya (`cli/sidekick:1285`). Ia hanya mengenal rute BSD §8.4; tidak ada
-  lagi penyajian isi folder.
+  app (`app/build.sh:21`), dijalankan `web_serve` hanya saat `web.login` menyala. Tetap terikat 127.0.0.1, tetap anak
+  `watch` dan mati bersamanya (`cli/sidekick:1285`). Ia hanya mengenal rute BSD §8.4, membaca `state/board.json`
+  langsung, dan tidak menyajikan isi folder. Tanpa `web.login`, server statis yang ada (`cli/sidekick:1262`) dipakai
+  apa adanya, dengan salinan `board.json` tanpa field v1.2 (BSD §8.2).
 - `[USUL]` U39 Server tidak pernah memanggil `hermes`. Untuk aksi ia menjalankan `sidekick board …`.
 - Sidekick tetap tidak membuka DB Kanban dalam mode tulis (§10 butir 6); yang menulis adalah CLI `hermes` sendiri.
   `tailscale serve` tetap dijalankan pemilik (`cli/sidekick:1251`).
@@ -281,20 +282,20 @@ Sidekick.app ── tombol di kartu ──────────────�
    `running`, `blocked`, dan `done` hari ini (`cli/sidekick:820`): tugas yang sudah dijawab hilang dari papan.
    Hitungan blokir tidak dihapus oleh `unblock`, dan blokir berikutnya yang sejenis menaikkannya; pada hitungan 2
    tugas dipindah ke `triage`, bukan `blocked` (`hermes:kanban_db.py:115`, `3235`–`3240`). Semua 15 tugas itu
-   berhitungan 1. Jadi kalau bot bertanya lagi sesudah dijawab, pertanyaan keduanya masuk `triage` dan tidak tampil di
-   papan. Dibaca dari kode, belum diuji (T-22).
+   berhitungan 1, dan DB host sudah mencatat 63 kejadian `block_loop_detected`. Jadi kalau bot bertanya lagi sesudah
+   dijawab, pertanyaan keduanya masuk `triage` dan tidak tampil di papan. Urutannya dibaca dari kode, belum diuji
+   (T-22).
 5. Komentar ikut dibaca bot saat tugas jalan lagi (`hermes:kanban_db.py:3916`). `unblock --reason` menulis komentar
    `UNBLOCK: …` dalam satu panggilan, tetapi penulisnya mengikuti profil aktif (`hermes:kanban.py:1020`). `unblock`
    ditolak kalau env `HERMES_KANBAN_TASK` terpasang (`hermes:kanban.py:1022`).
 6. Pertanyaan bot ada di `payload.reason` kejadian `blocked` terakhir, tabel `task_events`: 164–614 karakter pada 15
    tugas itu, tidak ada yang kosong; kueri untuk semuanya di bawah 0,01 dtk. Membuka DB dengan `mode=ro` secara
-   langsung tidak selalu berhasil: 4 panggilan di sesi ini gagal dengan `unable to open database file`, di waktu lain
-   20 dari 20 berhasil. `sq` sudah menangani keadaan ini (`cli/sidekick:787`).
+   langsung tidak selalu berhasil: sedikitnya 4 panggilan di sesi ini gagal dengan `unable to open database file`, di
+   waktu lain 20 dari 20 berhasil. `sq` sudah menangani keadaan ini (`cli/sidekick:787`).
 7. Untuk Tutup: `block` pada tugas `blocked` ditolak, atau hanya mengisi jenis blokir yang belum ada
    (`hermes:kanban_db.py:3125`). `complete` menolak penutupan tanpa bukti dan meminta `--result` atau `--summary`
-   (`hermes:kanban.py:931`).
-   `archive` tidak punya subperintah pembatal di `hermes kanban --help`. Induk `done` atau `archived` melepas anaknya
-   (`hermes:kanban_db.py:3829`); 2 dari 15 tugas `blocked` punya anak yang menunggu.
+   (`hermes:kanban.py:931`). `archive` tidak punya subperintah pembatal di `hermes kanban --help`. Induk `done` atau
+   `archived` melepas anaknya (`hermes:kanban_db.py:3829`); 2 dari 15 tugas `blocked` punya anak yang menunggu.
 8. Id tugas = `t_` dan 8 digit heksa (`hermes:kanban_db.py:988`), 15 dari 15 cocok. Fixture tes memakai `t_dec`,
    `t_blk`, `t_old` (`cli/tests/cli.sh:389`, `391`).
 9. Username bot: tidak ada kunci username di `.env` profil (yang dibaca hanya nama kunci), `config.yaml`, atau
@@ -302,7 +303,8 @@ Sidekick.app ── tombol di kartu ──────────────�
    yang butuh token; tidak ditemukan yang menulisnya ke berkas. Bentuk tautan menurut dokumen Telegram:
    `https://t.me/<username>?text=<teks>`; teks masuk kolom ketik, tidak terkirim sendiri.
 10. Ruby 2.6.10 dan WEBrick 1.9.1 (gem bawaan) ada di `/usr/bin/ruby` macOS 27.2.1 dan termuat dengan lingkungan
-    kosong, bersama `open3`, `securerandom`, `json`.
+    kosong, bersama `open3`, `securerandom`, `json`. Server statis yang sekarang (`ruby -run -e httpd`) sudah memakai
+    WEBrick yang sama (`un.rb` bawaan Ruby), jadi tidak ada dependensi baru.
 11. `dscl` mengimpor `getpass(3)` (`nm -u /usr/bin/dscl`). Menurut halaman man-nya fungsi itu membaca dari `/dev/tty`
     kalau ada, baru dari stdin; paling panjang 128 karakter, sisanya dibuang. Dari brief penyusunan, tidak diulang di
     sesi ini: sandi salah = exit 10 dalam ±1 dtk.
@@ -324,16 +326,24 @@ Sidekick.app ── tombol di kartu ──────────────�
   `resume` membukanya tanpa komentar kedua. Satu panggilan `unblock --reason` (temuan 5) menghindari keadaan itu,
   tetapi tidak dipakai: penulisnya tidak bisa diatur, teksnya diberi awalan, dan K16 menyebut dua langkah.
 - `[USUL]` U46 Mencari `hermes`: PATH ditambah `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, bisa diganti env
-  `SIDEKICK_HERMES_PATHS` (pola `mo`, `cli/sidekick:574`). Dijalankan tanpa env `HERMES_KANBAN_*` (temuan 5; env itu
-  juga bisa mengalihkan DB, `hermes:kanban_db.py:552`), dengan batas waktu 30 dtk per panggilan (`/usr/bin/timeout`,
-  seperti §13.1).
+  `SIDEKICK_HERMES_PATHS` (pola `mo`, `cli/sidekick:574`). Batas waktu 30 dtk per panggilan (`/usr/bin/timeout`,
+  seperti §13.1). Lingkungan prosesnya dipatok: `HERMES_KANBAN_HOME` = `$HOME/.hermes`, yaitu folder yang dibaca
+  adaptor (`cli/sidekick:816`), dan tanpa `HERMES_KANBAN_TASK`, `HERMES_KANBAN_DB`, `HERMES_KANBAN_BOARD`. Alasan:
+  Hermes menentukan letak papan dari env itu lebih dulu, lalu `HERMES_HOME`, baru HOME (`hermes:kanban_db.py:401`–`409`,
+  `552`); tanpa patokan, aksi bisa menulis ke papan yang bukan papan yang ditampilkan. Dibaca dari kode, belum diuji
+  (T-18).
 - Validasi id dua lapis: bentuk `hermes-kanban:t_[a-z0-9]{1,32}`, lalu tugas itu dibaca ulang dari DB (mode ro, lewat
   `sq`) dan harus `blocked` serta cocok dengan aksinya. Tidak terbaca = tidak dijalankan. Isi `board.json` dan kiriman
   browser tidak dipercaya.
 - Teks jawaban: 1–2000 karakter sesudah dipangkas, UTF-8 sah, karakter kendali selain baris baru dibuang.
+- Alur login (R55–R57), berhenti di cek pertama yang gagal: header `Tailscale-User-Login` ada dan `Origin` sama dengan
+  `Host` (403) → belum terkunci (429) → nama akun = `id -un` (401) → `dscl . -authonly` dengan sandi lewat stdin (401)
+  → sesi dibuat dan cookie dikirim (204). Dua macam 401 itu sama-sama dihitung sebagai gagal. Tiap permintaan
+  sesudahnya: cookie dicocokkan dengan sesi di memori, lalu umur diam dan umur mutlak dicek.
 - `[USUL]` U45 Dengan login menyala, `/login` dan `/action` menolak (403) permintaan tanpa header
-  `Tailscale-User-Login`. Funnel dan perangkat bertanda jadi tidak bisa mencoba sandi. Proses lokal di host bisa
-  memalsukan header itu; ia memang sudah bisa menjalankan `dscl` sendiri. Isi header dicatat sebagai pelaku.
+  `Tailscale-User-Login`. Funnel dan perangkat bertanda jadi tidak bisa mencoba sandi; akibatnya HP yang terdaftar
+  sebagai perangkat bertanda juga tertolak. Proses lokal di host bisa memalsukan header itu; ia memang sudah bisa
+  menjalankan `dscl` sendiri. Isi header dicatat sebagai pelaku.
 - Sesi hanya di memori server (token acak 32 bita); server mulai ulang = masuk lagi. Aksi dijalankan satu per satu.
 - TERBUKA T-18 (maintainer, uji): `comment`, `unblock`, `archive` sungguhan di papan uji buatan sendiri: kode keluar,
   teks berawalan `-`, teks berisi baris baru. Belum dijalankan; sesi ini baca-saja.
@@ -348,15 +358,16 @@ Sidekick.app ── tombol di kartu ──────────────�
   terjadi kalau gateway Hermes mati; dan apakah pertanyaan kedua bot benar masuk `triage` (temuan 4). Menentukan angka
   10 menit di R63.
 - TERBUKA T-23 (maintainer, uji): server WEBrick dengan POST, cookie, dan stdin ke proses anak belum dicoba; yang
-  dicek di sesi ini hanya bahwa pustakanya termuat (temuan 10). Juga cookie `Secure` berawalan `__Host-` lewat
-  `tailscale serve`, dua aksi bersamaan, dan siklus `watch` tetap ≤10 dtk (AC19).
+  dicek di sesi ini hanya bahwa pustakanya termuat (temuan 10). Juga cookie `Secure` berawalan `__Host-` dan isi
+  header `Host` serta `Origin` di balik `tailscale serve`, dua aksi bersamaan, dan siklus `watch` tetap ≤10 dtk (AC19).
 
 ### 14.4 Keamanan
 1. Sandi Mac membuka seluruh Mac. Jalurnya hanya: badan POST lewat HTTPS → memori server → stdin `dscl`. Tidak pernah
    di argv, env, log, `actions.jsonl`, pesan galat, atau berkas; badan `/login` tidak pernah dicatat. Dari `tailscale
    serve` ke server ia lewat loopback tanpa TLS; menyadapnya butuh hak root atau akses BPF di host.
-2. `dscl` dipanggil dengan jalur mutlak (env `SIDEKICK_DSCL` hanya untuk tes). Nama akun harus sama dengan `id -un`
-   (`[USUL]` U43); nama lain dijawab 401 yang sama tanpa memanggil `dscl`. Sandi kosong ditolak.
+2. `dscl` dipanggil dengan jalur mutlak. Nama akun harus sama dengan `id -un` (`[USUL]` U43); nama lain dijawab 401
+   yang sama tanpa memanggil `dscl`. Sandi kosong ditolak. Env `SIDEKICK_DSCL` dan `SIDEKICK_WEB_USER` hanya untuk tes
+   (IPD); keduanya hanya bisa dipasang oleh akun yang sama.
 3. Batas percobaan dihitung Sidekick sendiri, untuk semua pengirim sekaligus, dan bertahan saat server mulai ulang
    (`state/watch/login-fails`); selama masa tolak sandi benar pun ditolak. Akibat yang diterima: orang di tailnet bisa
    membuat login web tertolak 15 menit. App dan CLI tidak terpengaruh. Batas 5 per 15 menit masih memberi paling
@@ -375,7 +386,8 @@ Sidekick.app ── tombol di kartu ──────────────�
 
 ### 14.5 Batasan v1.2
 - Tanpa CLI `hermes` aksi mati sendiri (R62); login, papan, dan bagian lain Sidekick tidak bergantung padanya.
-- Login dan aksi web butuh `/usr/bin/ruby` dengan WEBrick. Tanpa itu `web.login` tidak bisa menyala (`doctor` FAIL) dan
-  halaman tetap statis lewat cadangan `python3` (`cli/sidekick:1264`).
+- Login dan aksi web butuh `/usr/bin/ruby` dengan WEBrick. Tanpa itu dan dengan `web.login` menyala, halaman tidak
+  disajikan sama sekali dan `doctor` FAIL: server tidak boleh diam-diam turun ke halaman tanpa login.
 - Hanya papan `default` Hermes, hanya di host. Akun Mac bersandi kosong tidak bisa login di web.
 - Sidekick tidak tahu apakah bot benar-benar lanjut sesudah blokir terbuka; ia hanya melihat status tugas (R63).
+- Tugas yang sudah dijawab dan jatuh ke `todo` karena menunggu induknya tidak tampil di papan sampai induknya selesai.

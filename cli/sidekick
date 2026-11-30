@@ -1228,6 +1228,13 @@ watch_jobs() {
   mv -f "$w/seen.new" "$w/seen"
 }
 
+# BSD 8.5: >=5 failed logins in 15 min locks the page; same file the web server writes.
+locked_web() {
+  local lf="$ST/watch/login-fails"
+  [ -f "$lf" ] || return 1
+  [ "$(awk -v c="$(date +%s)" '$1 > c - 900' "$lf" | wc -l | tr -d ' ')" -ge 5 ]
+}
+
 # R25: worker unreachable, SSD off, tunnel down: once per occurrence (as R9). A manual off is not a problem.
 watch_problems() {
   local w="$ST/watch" k b
@@ -1241,6 +1248,11 @@ watch_problems() {
         echo "$k" >> "$w/problems.new"
         grep -qxF -- "$k" "$w/problems" 2>/dev/null || { queue fail "$b"; wlog "queued: $b"; }
       done
+      # BSD 8.5: the lock drops out of problems with the lock itself, so a new lock is told again.
+      if locked_web; then
+        echo "web:login" >> "$w/problems.new"
+        grep -qxF "web:login" "$w/problems" 2>/dev/null || { queue fail "$( [ "$(lang)" = id ] && echo "Login web terkunci: 5 percobaan gagal dalam 15 menit" || echo "Web login locked: 5 failed attempts in 15 minutes")"; wlog "queued: web login locked"; }
+      fi
       mv -f "$w/problems.new" "$w/problems"; }
 }
 
@@ -1357,13 +1369,31 @@ watch_uninstall() {
 # Tailscale is the only way in; Sidekick never changes Tailscale settings (doctor prints the serve command).
 WEB_SRC=$(dirname "$SELF")/web/index.html
 web_serve() {
+  local lg
+  lg=$(cfg web.login || echo false)
+  # Switching web.login restarts the server in the other mode on the next cycle.
+  if [ -n "${WEB_PID:-}" ] && [ "${WEB_MODE:-}" != "$lg" ]; then kill "$WEB_PID" 2>/dev/null; wait "$WEB_PID" 2>/dev/null; WEB_PID=""; fi
   mkdir -p "$ST/web"
+  if [ "$lg" = true ]; then
+    # BSD 8.2: with login the board is only served to a session; no public copy is left behind.
+    rm -f "$ST/web/board.json" "$ST/web/index.html"
+    [ -n "${WEB_PID:-}" ] && kill -0 "$WEB_PID" 2>/dev/null && return
+    # TRD 14.5: no Ruby = no page at all, never a silent fall back to the page without login.
+    [ -x /usr/bin/ruby ] || { wlog "web.login is on but /usr/bin/ruby is missing; web page not served"; return; }
+    SIDEKICK_WEB_IDLE=$(cfg web.sessionMinutes || echo 30) /usr/bin/ruby "$(dirname "$WEB_SRC")/server.rb" "$WEB_PORT" "$ST" "$SELF" "$WEB_SRC" \
+      >> "$ST/watch/web.log" 2>&1 &
+    WEB_PID=$! WEB_MODE=$lg
+    wlog "web page with login on 127.0.0.1:$WEB_PORT (pid $WEB_PID)"
+    return
+  fi
   cmp -s "$WEB_SRC" "$ST/web/index.html" || cp -f "$WEB_SRC" "$ST/web/index.html"
-  # a copy, not a link: the server must never follow a path out of state/web/
-  if [ -f "$ST/board.json" ] && ! cmp -s "$ST/board.json" "$ST/web/board.json"; then
-    cp -f "$ST/board.json" "$ST/web/board.json.tmp" && mv -f "$ST/web/board.json.tmp" "$ST/web/board.json"
+  # a copy, not a link: the server must never follow a path out of state/web/. AC41: no actions in the public copy.
+  if [ -f "$ST/board.json" ]; then
+    jq -c '.cards |= map(del(.ask, .actions, .chat))' "$ST/board.json" > "$ST/web/board.json.tmp" 2>/dev/null \
+      && { cmp -s "$ST/web/board.json.tmp" "$ST/web/board.json" && rm -f "$ST/web/board.json.tmp" || mv -f "$ST/web/board.json.tmp" "$ST/web/board.json"; }
   fi
   [ -n "${WEB_PID:-}" ] && kill -0 "$WEB_PID" 2>/dev/null && return
+  WEB_MODE=$lg
   if [ -x /usr/bin/ruby ]; then
     /usr/bin/ruby -run -e httpd -- --bind-address=127.0.0.1 --port="$WEB_PORT" --do-not-reverse-lookup "$ST/web" >> "$ST/watch/web.log" 2>&1 &
   else
@@ -1504,6 +1534,11 @@ cmd_doctor() {
       dck $? host "web page 127.0.0.1:$WEB_PORT" "sidekick watch install"
       tailscale serve status 2>/dev/null | grep -qF "127.0.0.1:$WEB_PORT"
       dck $? host "tailscale serve" "(user) tailscale serve --bg --https=$WEB_PORT http://127.0.0.1:$WEB_PORT"
+      if [ "$(cfg web.login || echo false)" = true ]; then
+        # BSD 8.4: with login the page only exists through server.rb, which needs ruby.
+        [ -x /usr/bin/ruby ] && [ "$(/usr/bin/curl -s -o /dev/null -m 3 -w '%{http_code}' "http://127.0.0.1:$WEB_PORT/session")" = 200 ]
+        dck $? host "web login" "sidekick watch install; ruby comes with macOS"
+      fi
     fi
     for ((i = 0; i < NW; i++)); do
       n=$(wname $i) lan=$(cfg "workers.$i.lan")

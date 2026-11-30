@@ -255,7 +255,8 @@ Butir uji teknis (pemutus maintainer): T-12 sampai T-17 di TRD §13.3.
 ## 23. v1.2 (30-11): papan bisa ditindaklanjuti dan login web
 Tanda seperti §16: Keputusan pemilik = kata pemilik, dikutip; Temuan penyusun = hasil ukur atau baca kode; `[USUL]` =
 usulan penyusun, belum disetujui; TERBUKA = belum diputuskan, bawaan aman dipakai sementara. `hermes:` di rujukan kode
-= sumber Hermes Agent v0.23.5 yang terpasang di host, folder `hermes_cli/`. v1.2 dibangun sesudah v1.1 selesai (IPD).
+= sumber Hermes Agent v0.23.5 yang terpasang di host, folder `hermes_cli/`. Rujukan `path:baris` di bagian v1.2 semua
+dokumen menunjuk commit `697628b`. v1.2 dibangun sesudah v1.1 selesai (IPD).
 
 ### 23.1 Masalah
 Kata pemilik 30-11: "need your decision, working, done today, stuck or missed. jika working dan done aman tapi need your decision atau stuck gimana caranya kita berinteraksi ke bot nya biar dia lanjut?"
@@ -285,13 +286,13 @@ pertanyaan bot (`cli/sidekick:821`).
 | R54 | Tiap kartu basi diputuskan satu per satu: Tutup (dengan konfirmasi) atau Lanjut; tidak ada aksi massal | wajib |
 | R55 | Login web memakai akun dan sandi Mac host (K17), dicek dengan `dscl . -authonly`; Sidekick tidak membuat, menyimpan, atau mencatat sandi | wajib |
 | R56 | Sesi: cookie sesudah login, habis sendiri sesudah diam `web.sessionMinutes` dan paling lama 12 jam (`[USUL]` U36), tombol Keluar | wajib |
-| R57 | Batas percobaan: 5 login gagal dalam 15 menit → semua login ditolak 15 menit tanpa memanggil `dscl`, dan satu pesan Telegram (`[USUL]` U37) | wajib |
+| R57 | Batas percobaan: 5 login gagal dalam 15 menit → semua login ditolak tanpa memanggil `dscl` sampai gagal tertua berumur 15 menit, dan satu pesan Telegram (`[USUL]` U37) | wajib |
 | R58 | Catatan aksi: login berhasil, gagal, ditolak, keluar, jawab, lanjut, tutup, masing-masing satu baris di `state/actions.jsonl`, tanpa sandi dan tanpa isi jawaban | wajib |
 | R59 | Satu kontrak CLI untuk app dan web: `sidekick board answer\|resume\|close <id-kartu>` | wajib |
 | R60 | Halaman web tetap hanya lewat tailnet dan HTTPS (`tailscale serve`), server tetap di 127.0.0.1; tiap POST dilindungi CSRF | wajib |
 | R61 | Batas aksi: hanya kartu Hermes Kanban berstatus `blocked`; perintah `hermes` dijalankan sebagai argv tanpa shell dengan id tervalidasi; Sidekick tidak pernah membuka DB Kanban dalam mode tulis | wajib |
 | R62 | Tanpa CLI `hermes`: papan dan login tetap jalan, tombol aksi tidak tampil, dan `doctor` FAIL dengan satu perbaikan kalau sumber Hermes Kanban ada di mesin itu | wajib |
-| R63 | `[USUL]` U42: tugas yang dipindah Hermes ke `triage`, dan tugas yang sudah dijawab tetapi 10 menit belum diambil bot, tampil di kolom Macet atau terlewat. Tanpa ini pertanyaan kedua bot sesudah dijawab tidak tampil di papan (§28) | wajib |
+| R63 | `[USUL]` U42: tugas yang dipindah Hermes ke `triage`, dan tugas `ready` yang blokirnya sudah dibuka tetapi 10 menit belum diambil bot, tampil di kolom Macet atau terlewat. Tanpa ini pertanyaan kedua bot sesudah dijawab tidak tampil di papan (§28) | wajib |
 
 ## 25. Lingkup v1.2
 - Masuk: R49–R63 di host, untuk kartu Hermes Kanban yang berstatus `blocked`.
@@ -314,11 +315,12 @@ Semua dengan `hermes` dan `dscl` tiruan (IPD), kecuali disebut lain.
 - AC30 (R51): `unblock` tiruan keluar 1 → exit 1 dan keluaran menyebut komentar sudah tertulis. Tugas yang sudah tidak
   `blocked` sebelum aksi → exit 4 dan nol panggilan `hermes`.
 - AC31 (R61): id di luar pola, id yang tidak ada di papan, dan kartu bukan Hermes Kanban → exit 2 atau 4, nol
-  panggilan `hermes`. Tes jalan dengan HOME tiruan; `hermes` asli tidak pernah terpanggil.
+  panggilan `hermes`. Tes jalan dengan HOME tiruan dan papan fixture; papan asli tidak tersentuh (IPD).
 - AC32 (R52): kartu yang profilnya ada di `board.bots` punya `chat` = `https://t.me/<username>?text=…` ter-enkode;
   tanpa entri `chat` null. Membuka tautan tidak menjalankan proses dan tidak menulis berkas.
-- AC33 (R53, R54): kartu berumur 1 dan 9 hari dengan `staleDays` 7 → hanya yang 9 hari `stale: true`. `board close` →
-  `comment` lalu `archive`; tugas yang punya anak menunggu → exit 4, nol panggilan `hermes` (U33).
+- AC33 (R53, R54): kartu berumur 1 dan 9 hari dengan `staleDays` 7 → hanya yang 9 hari `stale: true`. `board close`
+  dengan alasan → `comment` lalu `archive`; tanpa alasan → `archive` saja; tugas yang punya anak menunggu → exit 4,
+  nol panggilan `hermes` (U33).
 - AC34 (R55): sandi benar → 204 dan cookie `Secure; HttpOnly; SameSite=Strict`; sandi salah → 401. Sandi uji tidak
   muncul di argv `dscl` tiruan, di log server, di `actions.jsonl`, atau di berkas mana pun di bawah folder state.
 - AC35 (R55, R60): tanpa sesi `GET /board.json` dan tiap POST aksi → 401; dengan sesi tetapi tanpa token CSRF atau
@@ -329,12 +331,15 @@ Semua dengan `hermes` dan `dscl` tiruan (IPD), kecuali disebut lain.
   Telegram diantre; sandi benar selama masa tolak tetap 429.
 - AC38 (R58): tiap aksi meninggalkan tepat satu baris `actions.jsonl` berisi waktu, jalur, pelaku, aksi, id, hasil;
   tidak ada baris yang memuat isi jawaban, sandi, atau nama akun yang diketik saat gagal.
-- AC39 (R62): tanpa `hermes`, semua kartu punya `actions: []`, `board answer` exit 1, `doctor` exit 1 dengan satu
-  perbaikan, dan isi papan lainnya sama.
+- AC39 (R62): tanpa `hermes` dan dengan `kanban.db` di fixture, semua kartu punya `actions: []`, `board answer` exit 1,
+  `doctor` exit 1 dengan satu perbaikan, dan isi papan lainnya sama.
 - AC40 (R50–R56): form login, form jawab, dan semua tombol bisa dipakai dengan keyboard saja, berlabel untuk pembaca
   layar, kontras ≥ 4,5:1, hasil aksi diumumkan; teks yang sedang diketik tidak hilang saat papan menyegarkan diri.
-- AC41 (`[USUL]` U35): tanpa `web.login`, halaman berperilaku seperti v1.0: tiap POST 405, `board.json` yang disajikan
-  tanpa `ask`, `actions`, dan `chat`; AC16 tetap lulus.
+- AC41 (`[USUL]` U35): tanpa `web.login`, halaman berperilaku seperti v1.0: tiap POST ditolak, `board.json` yang
+  disajikan tanpa `ask`, `actions`, dan `chat`; AC16 tetap lulus. Dengan `web.login` menyala tetapi tanpa Ruby,
+  halaman tidak disajikan sama sekali.
+- AC42 (R63): tugas `triage` di fixture → kartu `stuck` dengan `reason` `triage`. Tugas `ready` yang blokirnya dibuka
+  11 menit lalu → `stuck` dengan `reason` `waiting-bot`; yang dibuka 5 menit lalu, dan tugas `todo`, tidak tampil.
 
 ## 27. Keputusan pemilik v1.2 (30-11)
 - K16 Pemilik ditawari tiga fitur dan menjawab: "aku mau 3 fitur itu di buat". Tiga fitur yang ditawarkan (teks

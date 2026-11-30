@@ -306,6 +306,16 @@ t "AC11 outbox empty after the flush" [ -z "$(ls "$W/outbox")" ]
 touch "$FAKE_TG/down"; sk2 run --label old false >/dev/null; wonce
 touch -t "$(date -v-25H +%Y%m%d%H%M)" "$W"/outbox/*; rm "$FAKE_TG/down"; wonce
 t "AC11 failure older than 24 h is dropped, not sent" [ "$(sent)" = 7 -a -z "$(ls "$W/outbox")" ]
+
+for i in 1 2 3 4 5; do date +%s >> "$SIDEKICK_HOME/state/watch/login-fails"; done
+n=$(sent)
+wonce; wonce
+t "BSD 8.5 locked web login = one Telegram message per lock, key in problems" eval '[ "$(sent)" = $((n+1)) ] && grep -qx web:login "$SIDEKICK_HOME/state/watch/problems" && lastsent | grep -qi "login locked"'
+: > "$SIDEKICK_HOME/state/watch/login-fails"; wonce
+t "BSD 8.5 lock expired = key gone" eval '! grep -qx web:login "$SIDEKICK_HOME/state/watch/problems"'
+for i in 1 2 3 4 5; do date +%s >> "$SIDEKICK_HOME/state/watch/login-fails"; done; wonce
+t "BSD 8.5 a new lock after expiry is told again" [ "$(sent)" = $((n+2)) ]
+: > "$SIDEKICK_HOME/state/watch/login-fails"; wonce
 touch "$FAKE_ROOT/w2.down"; wonce; wonce
 t "R25 unreachable worker: one message, not one per cycle" [ "$(grep -l 'w2 is unreachable' "$FAKE_TG"/sent-* | wc -l | tr -d ' ')" = 1 ]
 rm "$FAKE_ROOT/w2.down"; wonce
@@ -448,7 +458,7 @@ t "v1.2 board: stale after board.staleDays" [ "$(kc t_old .stale)$(kc t_ask .sta
 t "v1.2 board: chat link only for a bot in board.bots" [ "$(kc t_ask .chat)$(kc t_blk .chat)" = '"https://t.me/design_test_bot?text=t_ask%20"null' ]
 b=$(HOME="$KH" SIDEKICK_CONFIG="$T/c6.json" SIDEKICK_HERMES_PATHS="$T/none" PATH="/usr/bin:/bin:/usr/sbin:/sbin" "$SK" board --json 2>/dev/null)
 t "R62 board: no hermes CLI = no actions anywhere" [ "$(jq -c '[.cards[] | select(.source == "hermes-kanban") | .actions] | unique' <<< "$b")" = '[[]]' ]
-: > "$KH/.fh/log" 2>/dev/null
+mkdir -p "$KH/.fh"; : > "$KH/.fh/log"
 o=$(printf 'Pakai palet B' | kb answer hermes-kanban:t_ask --json); rc=$?
 t "R50 answer: comment then unblock, status re-read = ready, exit 0" eval '[ $rc = 0 ] && [ "$o" = "{\"id\":\"hermes-kanban:t_ask\",\"action\":\"answer\",\"result\":\"ready\"}" ] && [ "$(sqlite3 "$KD" "select author || \":\" || body from task_comments where task_id = \"t_ask\"")" = "owner:Pakai palet B" ]'
 t "R58 actions.jsonl: one line, length not text, mode 600" eval '[ "$(tail -1 "$SIDEKICK_HOME/state/actions.jsonl" | jq -c "[.action, .result, .chars, .via]")" = "[\"answer\",\"ready\",13,\"cli\"]" ] && ! grep -q "palet" "$SIDEKICK_HOME/state/actions.jsonl" && [ "$(stat -f %Lp "$SIDEKICK_HOME/state/actions.jsonl")" = 600 ]'
@@ -472,6 +482,55 @@ t "hermes argv: --board default, --author owner, -- before the id" eval 'grep -q
 for x in '.board.staleDays = 0' '.board.bots = {"design": "@design"}' '.web.login = "yes"' '.web.sessionMinutes = 1'; do
   jq "$x" "$SIDEKICK_HOME/config.json" | "$SK" config set >/dev/null 2>&1; [ $? = 2 ] || echo "accepted: $x"; done > "$T/badc"
 t "v1.2 bad board/web config rejected" [ ! -s "$T/badc" ]
+
+# v1.2 login web server (BSD 8.4) on a free port, fake dscl, tailnet header as tailscale serve would add it.
+# /usr/bin/curl: fake-bin/curl is the Telegram mock.
+WP=$((20000 + RANDOM % 20000)); WH="$T/wh"; mkdir -p "$WH/.fd" "$SIDEKICK_HOME/state/watch"; echo 'goed-wachtwoord' > "$WH/.fd/pw"
+rm -f "$SIDEKICK_HOME/state/watch/login-fails"
+HOME="$WH" SIDEKICK_DSCL="$HERE/fake-bin/dscl" SIDEKICK_WEB_USER=tester SIDEKICK_WEB_IDLE=30 HERMES_KANBAN_HOME="$KH/.hermes" SIDEKICK_CONFIG="$T/c6.json" SIDEKICK_HERMES_PATHS="$HERE/fake-bin" \
+  /usr/bin/ruby "$HERE/../web/server.rb" "$WP" "$SIDEKICK_HOME/state" "$SK" "$HERE/../web/index.html" 2>"$T/srv.err" &
+SRV=$!
+for _ in $(seq 50); do /usr/bin/curl -s -o /dev/null "http://127.0.0.1:$WP/session" && break; sleep 0.1; done
+U="http://127.0.0.1:$WP"; TS=(-H "Tailscale-User-Login: owner@example.com" -H "Origin: http://127.0.0.1:$WP" -H "Content-Type: application/json")
+cu() { /usr/bin/curl -s -o "$T/r.body" -D "$T/r.head" -w '%{http_code}' "$@"; }
+code=$(cu "$U/"); body=$(cat "$T/r.body")
+code2=$(cu "$U/board.json")
+t "web: GET / serves the page, GET /board.json without session = 401" eval '[ "$code" = 200 ] && grep -q "<html" <<< "$body" && [ "$code2" = 401 ]'
+code=$(cu -X POST -H "Origin: http://127.0.0.1:$WP" -H "Content-Type: application/json" -d '{"user":"tester","password":"x"}' "$U/login")
+t "web: login without the tailnet header = 403, dscl not called" eval '[ "$code" = 403 ] && [ ! -s "$WH/.fd/log" ]'
+t "web: foreign Origin = 403" [ "$(cu -X POST -H "Tailscale-User-Login: a@b" -H "Origin: https://evil.example" -H "Content-Type: application/json" -d '{"user":"tester","password":"x"}' "$U/login")" = 403 ]
+n=$(grep -c login-denied "$SIDEKICK_HOME/state/actions.jsonl")
+cu -X POST -H "Tailscale-User-Login: owner@example.com" -H "Origin: https://evil.example" -H "Content-Type: application/json" -d '{"user":"tester","password":"x"}' "$U/login" >/dev/null
+t "R60 login-denied is logged at most once a minute" eval '[ "$(grep -c login-denied "$SIDEKICK_HOME/state/actions.jsonl")" = "$n" ] && [ "$n" -ge 1 ]'
+code=$(cu -X POST "${TS[@]}" -d '{"user":"tester","password":"salah"}' "$U/login")
+n=$(cat "$WH/.fd/log" 2>/dev/null | wc -l)
+code2=$(cu -X POST "${TS[@]}" -d '{"user":"root","password":"salah"}' "$U/login")
+t "web: wrong password = 401; other account = same 401 without dscl" eval '[ "$code" = 401 ] && [ "$code2" = 401 ] && [ "$(cat "$WH/.fd/log" | wc -l)" = "$n" ]'
+t "web: password never in dscl argv, never in actions.jsonl" eval '! grep -qs salah "$WH/.fd/log" && ! grep -qs salah "$SIDEKICK_HOME/state/actions.jsonl" && grep -qx ". -authonly tester" "$WH/.fd/log"'
+code=$(cu -X POST "${TS[@]}" -d '{"user":"tester","password":"goed-wachtwoord"}' "$U/login")
+ck=$(sed -n 's/^Set-Cookie: \(__Host-sidekick=[0-9a-f]*\);.*/\1/p' "$T/r.head" | tr -d '\r')
+t "web: right password = 204, cookie Secure HttpOnly SameSite=Strict" eval '[ "$code" = 204 ] && grep -q "Secure; HttpOnly; SameSite=Strict" "$T/r.head" && [ -n "$ck" ]'
+csrf=$(/usr/bin/curl -s -b "$ck" "$U/session" | jq -r .csrf)
+who=$(/usr/bin/curl -s -b "$ck" "$U/session" | jq -r .user)
+code=$(cu -b "$ck" "$U/board.json")
+t "web: session gives user + csrf; board.json with session = 200, no-store" eval '[ "$who" = tester ] && [ "$code" = 200 ] && grep -qi "Cache-Control: no-store" "$T/r.head"'
+t "web: action without CSRF header = 403" [ "$(cu -X POST -b "$ck" "${TS[@]}" -d '{"action":"resume","id":"hermes-kanban:t_x"}' "$U/action")" = 403 ]
+t "web: action with a bad id = 400" [ "$(cu -X POST -b "$ck" "${TS[@]}" -H "X-Sidekick-CSRF: $csrf" -d '{"action":"answer","id":"t_x; rm","text":"a"}' "$U/action")" = 400 ]
+code=$(cu -X POST -b "$ck" "${TS[@]}" -H "X-Sidekick-CSRF: $csrf" -d '{"action":"resume","id":"hermes-kanban:t_none"}' "$U/action")
+_b=$(cu -X POST -b "$ck" "${TS[@]}" -H "X-Sidekick-CSRF: $csrf" -d '{"action":"resume","id":"hermes-kanban:t_a"}' "$U/action")
+t "web: resume an unfinished answer = changed, 409 (CLI status is read, not just the exit code)" eval '[ "$_b" = 409 ] && grep -q changed "$T/r.body" && [ "$(tail -1 "$SIDEKICK_HOME/state/actions.jsonl" | jq -r .via)" = web ] && [ "$(tail -1 "$SIDEKICK_HOME/state/actions.jsonl" | jq -r .actor)" = owner@example.com ]'
+code=$(cu -X POST -b "$ck" "${TS[@]}" -H "X-Sidekick-CSRF: $csrf" -d "{}" "$U/logout")
+code2=$(cu -b "$ck" "$U/board.json")
+t "web: logout = 204, session gone" eval '[ "$code" = 204 ] && [ "$code2" = 401 ]'
+for i in 1 2 3 4; do cu -X POST "${TS[@]}" -d '{"user":"tester","password":"salah"}' "$U/login" >/dev/null; done
+code=$(cu -X POST "${TS[@]}" -d '{"user":"tester","password":"goed-wachtwoord"}' "$U/login")
+t "web: 5 failures in 15 min = 429 with Retry-After, even for the right password" eval '[ "$code" = 429 ] && grep -qi "^Retry-After: [0-9]" "$T/r.head"'
+kill $SRV; wait $SRV 2>/dev/null
+HOME="$WH" SIDEKICK_DSCL="$HERE/fake-bin/dscl" SIDEKICK_WEB_USER=tester HERMES_KANBAN_HOME="$KH/.hermes" SIDEKICK_CONFIG="$T/c6.json" SIDEKICK_HERMES_PATHS="$HERE/fake-bin" /usr/bin/ruby "$HERE/../web/server.rb" "$WP" "$SIDEKICK_HOME/state" "$SK" "$HERE/../web/index.html" 2>>"$T/srv.err" &
+SRV=$!; for _ in $(seq 50); do /usr/bin/curl -s -o /dev/null "$U/session" && break; sleep 0.1; done
+code=$(cu -X POST "${TS[@]}" -d '{"user":"tester","password":"goed-wachtwoord"}' "$U/login")
+t "web: the lock survives a server restart" [ "$code" = 429 ]
+kill $SRV; wait $SRV 2>/dev/null; rm -f "$SIDEKICK_HOME/state/watch/login-fails"
 
 # T15 usage (AC17, R36, U10): made-up 9router rows; yesterday's row and the cost column stay out.
 mkdir -p "$B/.9router/db"; UD="$B/.9router/db/data.sqlite"
@@ -509,7 +568,7 @@ for _ in $(seq 40); do /usr/bin/curl -s -o /dev/null "http://127.0.0.1:$WP/" && 
 code() { /usr/bin/curl -s -o /dev/null -m 3 -w '%{http_code}' --path-as-is "http://$1:$WP/$2"; }
 t "U8 web: index.html and board.json answer 200 on 127.0.0.1" eval '[ "$(code 127.0.0.1 "")" = 200 -a "$(code 127.0.0.1 board.json)" = 200 ]'
 t "R35 symlinked CLI serves the real web/index.html" cmp -s "$HERE/../web/index.html" "$SIDEKICK_HOME/state/web/index.html"
-t "U8 web: board.json is the same board watch wrote" cmp -s "$bj" "$SIDEKICK_HOME/state/web/board.json"
+t "U8 web: board.json is the board watch wrote, minus ask/actions/chat (AC41)" eval '[ "$(jq -c ".cards |= map(del(.ask, .actions, .chat))" "$bj")" = "$(jq -c . "$SIDEKICK_HOME/state/web/board.json")" ]'
 t "U8 web: ../ outside state/web is refused" eval '[ "$(code 127.0.0.1 ../board.json)" != 200 -a "$(code 127.0.0.1 ../../config.json)" != 200 ]'
 lan=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null)
 t "U8 web: not reachable on the LAN address" eval '[ -z "$lan" ] || [ "$(code "$lan" "")" = 000 ]'
