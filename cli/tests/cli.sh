@@ -462,6 +462,57 @@ t "U8 web: not reachable on the LAN address" eval '[ -z "$lan" ] || [ "$(code "$
 kill $wpid; wait $wpid 2>/dev/null; sleep 0.5
 t "web server stops with watch" eval '[ "$(code 127.0.0.1 "")" = 000 ]'
 
+# v1.1 clean with the fake mo. HOME is a temp folder: the real ~/.config/mole is never read or written.
+"$SK" switch w1 on > /dev/null; "$SK" switch w2 on > /dev/null
+CH="$T/cleanhome"; mkdir -p "$CH/.fm" "$CH/Library/Caches/app" "$D/repo/.next" "$D/repo/build" "$FAKE_ROOT/w1/.fm"
+git -C "$D/repo" init -q; echo .next > "$D/repo/.gitignore"
+printf '%s\n' "$CH/Library/Caches/app  # 2.0MB" "$CH/Library/Logs/Sidekick  # 4KB" "$CH/.Trash/doc  # 1KB" \
+  "$D/repo/.next  # 1.5GB" "$D/repo/build  # 300MB" "$CH/Library/Caches/app/x  # 4KB, counted under $CH/Library/Caches/app" > "$CH/.fm/list"
+printf '%s\n' "$FAKE_ROOT/w1/Library/Caches/z  # 10MB" > "$FAKE_ROOT/w1/.fm/list"
+mkdir -p "$FAKE_ROOT/w1/.config/mole"; : > "$FAKE_ROOT/w1/.config/mole/whitelist"
+mkdir -p "$CH/.config/mole"; printf '%s\n' "/mine/keep" > "$CH/.config/mole/whitelist"
+skc() { HOME="$CH" "$SK" clean "$@"; }
+cj=$(skc check host --json); rc=$?
+t "clean check: exit 0, host ok, mole version" [ $rc = 0 -a "$(jq -r '.machines[0] | "\(.state) \(.mole)"' <<< "$cj")" = "ok 1.75.0" ]
+t "clean check: logs and Trash protected, user line kept, block marked" eval 'grep -qxF "$CH/Library/Logs" "$CH/.config/mole/whitelist" && grep -qxF "$CH/.Trash" "$CH/.config/mole/whitelist" && grep -qxF /mine/keep "$CH/.config/mole/whitelist" && [ "$(grep -c "^# >>> sidekick" "$CH/.config/mole/whitelist")" = 1 ]'
+t "clean check: git-ignored .next and caches are auto, unignored build is reported" \
+  [ "$(jq -c '.machines[0] | [.auto.items, .report.items, (.report.bytes / 1048576 | round)]' <<< "$cj")" = '[2,1,300]' ]
+t "clean check: deletes nothing" [ ! -e "$CH/.fm/log" ]
+t "clean check: state file written" [ "$(jq -r .name "$SIDEKICK_HOME/state/clean/host.json")" = host ]
+skc check host > /dev/null; t "clean check twice: still one block" [ "$(grep -c "^# >>> sidekick" "$CH/.config/mole/whitelist")" = 1 ]
+skc run host > "$T/cr.out" 2>&1; rc=$?
+t "clean run: unignored build protected as an exact path, then mo clean runs" eval '[ $rc = 0 ] && grep -qxF "$D/repo/build" "$CH/.config/mole/whitelist" && grep -q "^clean " "$CH/.fm/log"'
+t "clean run: recorded as quiet external 'sidekick: clean'" [ "$(grep '"label":"sidekick: clean"' "$J" | grep -c '"quiet":true')" -ge 1 -a "$(field "$(last)" status)" = ok ]
+t "clean run: last kept in the state file" [ "$(jq -r .last.trigger "$SIDEKICK_HOME/state/clean/host.json")" = manual ]
+echo 1 > "$CH/.fm/dryrc"; : > "$CH/.fm/log"
+skc run host 2> "$T/cr2.err"; rc=$?
+t "clean run: incomplete dry run = exit 1, mo clean not run" eval '[ $rc = 1 ] && [ ! -s "$CH/.fm/log" ] && grep -q "incomplete" "$T/cr2.err"'
+rm -f "$CH/.fm/dryrc"
+skc check w1 > /dev/null; rc=$?
+t "clean check worker: over ssh, worker HOME" [ $rc = 0 -a "$(jq -r '.auto.items' "$SIDEKICK_HOME/state/clean/w1.json")" = 1 ]
+c=$("$SK" claim w1 --label busy --pid $$); skc run w1 2>/dev/null; rc=$?; "$SK" release "$c"
+t "clean run: busy worker = exit 4, nothing run" eval '[ $rc = 4 ] && [ ! -e "$FAKE_ROOT/w1/.fm/log" ]'
+touch "$FAKE_ROOT/w2.down"; skc check w2 > /dev/null; rc=$?; rm -f "$FAKE_ROOT/w2.down"
+t "clean check: off worker reported off, exit 0" [ $rc = 0 -a "$(jq -r .state "$SIDEKICK_HOME/state/clean/w2.json")" = off ]
+mkdir -p "$T/nomo"; for x in ssh jq; do ln -sf "$(command -v $x)" "$T/nomo/$x"; done   # a PATH with no Mole at all
+SIDEKICK_MO_PATHS="" PATH="$T/nomo:/usr/bin:/bin:/usr/sbin:/sbin" HOME="$CH" "$SK" clean check host 2>/dev/null >/dev/null; rc=$?
+t "clean check: no Mole = no-mole, exit 1" [ $rc = 1 -a "$(jq -r .state "$SIDEKICK_HOME/state/clean/host.json")" = no-mole ]
+jq '. + {clean: {auto: true, thresholdGB: 100000, minHours: 6}}' "$SIDEKICK_HOME/config.json" > "$T/c5.json"
+: > "$CH/.fm/log"; rm -f "$SIDEKICK_HOME/state/clean/at-"*
+"$SK" switch w1 off > /dev/null; "$SK" switch w2 off > /dev/null
+sysctl() { case "$*" in "-n vm.loadavg") echo "{ 0.10 0.10 0.10 }" ;; *) command sysctl "$@" ;; esac; }; export -f sysctl
+HOME="$CH" SIDEKICK_CONFIG="$T/c5.json" "$SK" watch --once > "$T/cw.log" 2>&1
+for _ in $(seq 50); do [ "$(jq -r '.last.trigger // ""' "$SIDEKICK_HOME/state/clean/host.json" 2>/dev/null)" = auto ] && break; sleep 0.2; done
+t "R42 watch: disk below threshold -> automatic cleanup on host, recorded as auto" eval '[ "$(jq -r .last.trigger "$SIDEKICK_HOME/state/clean/host.json")" = auto ] && grep -q "^clean " "$CH/.fm/log"'
+n=$(grep -c . "$CH/.fm/log"); HOME="$CH" SIDEKICK_CONFIG="$T/c5.json" "$SK" watch --once > /dev/null 2>&1; sleep 1
+t "R42 watch: not again within minHours" [ "$(grep -c . "$CH/.fm/log")" = "$n" ]
+unset -f sysctl; "$SK" switch w1 on > /dev/null; "$SK" switch w2 on > /dev/null
+skc nope 2>/dev/null; t "clean: bad subcommand exits 2" [ $? = 2 ]
+for bad in '{"clean":{"thresholdGB":0}}' '{"clean":{"minHours":200}}' '{"clean":{"whitelist":["rel/path"]}}' '{"clean":{"whitelist":["~/../x"]}}'; do
+  jq --argjson b "$bad" '. + $b' "$SIDEKICK_HOME/config.json" > "$T/c4.json"
+  SIDEKICK_CONFIG="$T/c4.json" "$SK" check 2>/dev/null; t "clean config $bad rejected, exit 2" [ $? = 2 ]
+done
+
 t "every jobs.jsonl line is valid JSON" sh -c "while IFS= read -r l; do printf '%s' \"\$l\" | plutil -extract id raw -o - - >/dev/null || exit 1; done < '$J'"
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"

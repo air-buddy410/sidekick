@@ -27,6 +27,7 @@ sidekick — run heavy jobs on a worker Mac, fall back to the host.
   sidekick files [sync] [--json] [<worker>]                  config files[] host vs worker; sync copies, keeps a backup
   sidekick board [--json]                                    harness board: agents waiting, working, done, stuck
   sidekick usage [--json]                                    9router requests and tokens today, per provider and model
+  sidekick clean check|run [host|<worker>] [--json]          disk cleanup with Mole: rebuildable caches only
   sidekick watch [install|uninstall|--once]                  Telegram + parity loop on the host (LaunchAgent)
   sidekick telegram set|link|test                            bot token (stdin, Keychain), chat id, one test message
   sidekick find-cable <worker>                               rediscover the Thunderbolt address
@@ -84,7 +85,14 @@ load_conf() {
   local x
   x=$(cfg telegram.summaryTime) && ! [[ $x =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] && die 2 "config: telegram.summaryTime must be HH:MM"
   x=$(cfg telegram.lang) && [ "$x" != en ] && [ "$x" != id ] && die 2 "config: telegram.lang must be en or id"
-  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable" "$ST/watch/outbox"
+  x=$(cfg clean.thresholdGB) && ! [[ $x =~ ^[0-9]+(\.[0-9]+)?$ && $x != 0 && $x != 0.0 ]] && die 2 "config: clean.thresholdGB must be a number > 0"
+  x=$(cfg clean.minHours) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 1 ] && [ "$x" -le 168 ]; } && die 2 "config: clean.minHours must be 1-168"
+  x=$(cfg clean.notifyGB) && ! [[ $x =~ ^[0-9]+(\.[0-9]+)?$ ]] && die 2 "config: clean.notifyGB must be a number >= 0"
+  x=$(cfg clean.auto) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: clean.auto must be true or false"
+  while IFS= read -r x; do   # Mole's own rules for whitelist lines (TRD 13.4)
+    [[ $x == /* || $x == "~/"* ]] && [[ $x != *..* ]] && [[ $x != *[[:cntrl:]]* ]] || die 2 "config: clean.whitelist entry must be an absolute or ~/ path without .."
+  done < <(cfglist clean.whitelist)
+  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable" "$ST/watch/outbox" "$ST/clean"
 }
 
 wname() { cfg "workers.$1.name"; }
@@ -557,6 +565,170 @@ fpath() {
   F_REL=${p#\~/} F_SRC="$HOME/${s#\~/}"
 }
 # shortcut: a symlinked folder on the worker can point outside home; we trust the worker's own links.
+# v1.1 clean (PRD 16-22, TRD 13). Runs on the machine being cleaned (locally or over ssh), never with sudo.
+# Prints TAB lines: mole <version|->, free <bytes>, auto <bytes> <items>, ni <bytes> <items>, partial 0|1,
+# freed <bytes>, err <text>. Only `mo clean` runs; purge stays off (K15).
+CLEAN_SH=$(cat <<'EOF2'
+set -u
+mode=$1; shift
+export PATH="$PATH:${SIDEKICK_MO_PATHS-/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin}"   # brew and the install.sh copy (/usr/local/bin) both count
+free() { df -k / | awk 'NR==2{printf "%.0f", $4 * 1024}'; }
+M=$(command -v mo) || { printf 'mole\t-\nfree\t%s\n' "$(free)"; exit 0; }
+printf 'mole\t%s\nfree\t%s\n' "$("$M" --version 2>/dev/null | awk '/[Vv]ersion/{print $NF; exit}')" "$(free)"
+C=$HOME/.config/mole; W=$C/whitelist; mkdir -p "$C"
+fail() { printf 'err\t%s\n' "$1"; exit 1; }
+# A saved whitelist replaces Mole's optional defaults (TRD 13.2 #4), so the first write copies them in.
+if [ ! -f "$W" ]; then
+  for L in "$(dirname "$(readlink -f "$M")")/lib" "$(dirname "$(readlink -f "$(dirname "$M")/mole")")/lib" "$C/lib"; do
+    [ -f "$L/core/base.sh" ] && break
+  done
+  [ -f "$L/core/base.sh" ] || fail "Mole defaults not found; whitelist not written"
+  D=$(bash -c 'source "$1/core/base.sh" >/dev/null 2>&1; printf "%s\n" "${DEFAULT_WHITELIST_PATTERNS[@]}"' _ "$L")
+  [ -n "$D" ] || fail "Mole defaults empty; whitelist not written"
+  printf '%s\n' "$D" > "$W"
+fi
+[ -f "$W.sidekick-bak" ] || cp "$W" "$W.sidekick-bak"
+block() {
+  { awk '/^# >>> sidekick/{s=1} !s{print} /^# <<< sidekick/{s=0}' "$W"
+    printf '%s\n' "# >>> sidekick (written by sidekick clean; lines inside are replaced)" "$HOME/Library/Logs" "$HOME/.Trash" \
+      "$HOME/Library/Application Support/Sidekick" "$@" '/*/node_modules' '/*/venv' '/*/.venv' '/*/vendor' '/*/bin' '/*/obj' \
+      '/*/.gradle' '/*/Pods' "# <<< sidekick"; } > "$W.tmp" && mv -f "$W.tmp" "$W"
+  grep -qxF "$HOME/.Trash" "$W" || fail "whitelist block not written"
+}
+# The old list is removed first, so a stale list from an earlier run never counts (bash 3.2 -nt has 1 s resolution).
+dry() { rm -f "$C/clean-list.txt"; /usr/bin/timeout 300 /usr/sbin/taskpolicy -b "$M" clean --dry-run < /dev/null > /dev/null 2>&1; DRC=$?; [ -f "$C/clean-list.txt" ]; }
+# path <TAB> bytes <TAB> auto|ni; last line "#items N". Caches under ~/Library and ~/.* are auto; anything else only
+# when git ignores it (K11), otherwise it is reported and protected.
+parse() {
+  awk -v H="$HOME" '/^# Items:/{n=$3} /^[\/~]/ && !/counted under/ {p=$0; sub(/  #.*/, "", p); sub(/^~/, H, p)
+    z=$0; sub(/.*# /, "", z); u=z; gsub(/[0-9.]/, "", u)
+    k=(u=="KB")?1024:(u=="MB")?1048576:(u=="GB")?1073741824:(u=="TB")?1099511627776:1; printf "%s\t%.0f\n", p, z*k}
+    END{print "#items\t" n+0}' "$C/clean-list.txt" | while IFS=$'\t' read -r p b; do
+    case $p in
+      ("#items") printf '#items\t%s\n' "$b" ;;
+      ("$HOME/Library/"* | "$HOME/."*) printf '%s\t%s\tauto\n' "$p" "$b" ;;
+      (*) d=$p; [ -d "$d" ] || d=$(dirname "$p")
+         if git -C "$d" check-ignore -q "$p" 2>/dev/null; then printf '%s\t%s\tauto\n' "$p" "$b"; else printf '%s\t%s\tni\n' "$p" "$b"; fi ;;
+    esac
+  done
+}
+sums() { awk -F'\t' '$3=="auto"{a+=$2; na++} $3=="ni"{b+=$2; nb++} $1=="#items"{n=$2} !/^#/ && NF==3 {c++}
+  END{printf "auto\t%.0f\t%d\nni\t%.0f\t%d\n", a, na, b, nb; if (c != n) print "mismatch"}' <<< "$1"; }
+block "$@"
+dry || fail "mo clean --dry-run wrote no list (exit $DRC)"
+list=$(parse)
+if [ "$mode" = check ]; then
+  sums "$list" | grep -v mismatch; printf 'partial\t%s\n' "$([ $DRC = 0 ] && echo 0 || echo 1)"; exit 0
+fi
+ni=$(awk -F'\t' '$3=="ni"{print $1}' <<< "$list")
+if [ -n "$ni" ]; then
+  block "$@" $ni   # shortcut: splits on spaces in paths; a spaced path stays reported, not protected. Use an array if seen.
+  dry || fail "second dry run wrote no list (exit $DRC)"
+  list=$(parse)
+  ! awk -F'\t' '$3=="ni"' <<< "$list" | grep -q . || fail "paths outside git-ignore still listed after protecting them"
+fi
+[ $DRC = 0 ] || fail "dry run incomplete (exit $DRC); nothing deleted"
+! sums "$list" | grep -q mismatch || fail "dry run list and item count differ; nothing deleted"
+sudo -n true 2> /dev/null && fail "a sudo session is active; refusing so Mole stays user-level"
+sums "$list"
+f0=$(free)
+/usr/bin/timeout 900 /usr/sbin/taskpolicy -b "$M" clean < /dev/null > /dev/null 2>&1; r=$?
+f1=$(free); printf 'freed\t%s\nfree\t%s\n' "$(( f1 > f0 ? f1 - f0 : 0 ))" "$f1"
+[ $r = 0 ] || fail "mo clean exit $r"
+EOF2
+)
+
+# clean_exec <check|run> <machine>: CLEAN_SH output on that machine (worker: wstate already set W_HOST).
+clean_exec() {
+  local a=() x
+  while IFS= read -r x; do a+=("${x/#\~/\$HOME}"); done < <(cfglist clean.whitelist)
+  if [ "$2" = host ]; then bash -s -- "$1" ${a[@]+"${a[@]}"} <<< "$CLEAN_SH" 2>/dev/null
+  else ssh "${SSHO[@]}" $W_OPT "$W_HOST" "bash -s -- $1 $(printf '%q ' ${a[@]+"${a[@]}"})" <<< "$CLEAN_SH" 2>/dev/null; fi
+}
+# BSD 7.2 object from CLEAN_SH lines; keeps .last from the previous state file.
+clean_obj() {
+  local m=$1 st=$2 out=$3 prev
+  prev=$(cat "$ST/clean/$m.json" 2>/dev/null || echo '{}')
+  jq -Rnc --arg m "$m" --arg st "$st" --arg ts "$(now)" --argjson th "$(cfg clean.thresholdGB || echo 20)" --argjson prev "$prev" '
+    [inputs | split("\t")] as $l | def v($k): ($l | map(select(.[0] == $k)) | last);
+    (v("free")[1] // null | if . then tonumber else null end) as $f
+    | {name: $m, state: $st, mole: (v("mole")[1] // null | if . == "-" then null else . end), diskFreeBytes: $f,
+       below: (if $f then $f < $th * 1073741824 else null end), checkedAt: $ts, partial: (v("partial")[1] == "1"),
+       auto: (v("auto") | if . then {bytes: (.[1] | tonumber), items: (.[2] | tonumber)} else null end),
+       report: (v("ni") | if . then {bytes: (.[1] | tonumber), items: (.[2] | tonumber),
+         groups: [{kind: "not-ignored", bytes: (.[1] | tonumber), items: (.[2] | tonumber)}]} else null end),
+       error: (v("err")[1] // null), last: ($prev.last // null)}' <<< "$out"
+}
+clean_save() { printf '%s\n' "$2" > "$ST/clean/$1.json.tmp" && mv -f "$ST/clean/$1.json.tmp" "$ST/clean/$1.json"; }
+gb() { awk -v b="${1:-0}" 'BEGIN{printf "%.1f GB", b / 1073741824}'; }
+# Host has no worker lock: idle = no running job (and, for the automatic run, load below the core count, PRD Q11).
+host_busy() {
+  local f
+  for f in "$ST/running"/*; do [ -f "$f" ] && kill -0 "$(plutil -extract pid raw -o - "$f" 2>/dev/null)" 2>/dev/null && return 0; done
+  [ "${1:-}" = auto ] && awk -v l="$(sysctl -n vm.loadavg | awk '{print $2}')" -v n="$(sysctl -n hw.ncpu)" 'BEGIN{exit !(l >= n)}'
+}
+
+cmd_clean() {
+  local sub=${1:-} json=0 auto=0 names=() m i out st obj rc=0 objs="" id r freed
+  case $sub in check | run) shift ;; *) die 2 "usage: sidekick clean check|run [host|<worker>] [--json]" ;; esac
+  while [ $# -gt 0 ]; do
+    case $1 in --json) json=1 ;; --auto) auto=1 ;; -*) die 2 "clean: unknown option $1" ;; *) names+=("$1") ;; esac; shift
+  done
+  if [ ${#names[@]} = 0 ]; then names=(host); for ((i = 0; i < NW; i++)); do names+=("$(wname $i)"); done; fi
+  for m in "${names[@]}"; do [ "$m" = host ] || widx "$m" >/dev/null || die 2 "unknown worker: $m"; done
+  if [ "$sub" = run ]; then
+    lock clean || die 4 "another cleanup is running"
+    trap 'unlock clean' EXIT
+  fi
+  for m in "${names[@]}"; do
+    st=ok out=""
+    if [ "$m" != host ]; then i=$(widx "$m"); wstate "$i" || st=off; fi
+    if [ $st = ok ]; then
+      if [ "$m" = host ]; then host_busy $([ $auto = 1 ] && echo auto) && st=busy; else locked "$m" && st=busy; fi
+    fi
+    if [ "$sub" = check ]; then
+      if [ $st = ok ]; then out=$(clean_exec check "$m"); r=$?
+        grep -q $'^mole\t-' <<< "$out" && st=no-mole
+        { [ $r != 0 ] || grep -q $'^err\t' <<< "$out"; } && [ $st = ok ] && st=failed
+        obj=$(clean_obj "$m" "$st" "$out"); clean_save "$m" "$obj"
+      else
+        obj=$(jq -c --arg st "$st" '.state = $st' "$ST/clean/$m.json" 2>/dev/null) || obj=$(clean_obj "$m" "$st" "")
+        clean_save "$m" "$obj"
+      fi
+      case $st in no-mole | failed) rc=1 ;; esac
+    else
+      [ $st = ok ] || { echo "$m: $st, not cleaned" >&2; [ $rc = 1 ] || rc=4; continue; }
+      id=$("$SELF" claim "$m" --label "sidekick: clean" --cmd "mo clean" --quiet --pid $$ 2>/dev/null) \
+        || { echo "$m: busy, not cleaned" >&2; [ $rc = 1 ] || rc=4; continue; }
+      out=$(clean_exec run "$m"); r=$?
+      grep -q $'^mole\t-' <<< "$out" && { r=1; out="$out"$'\nerr\tMole not installed'; }
+      grep -q $'^err\t' <<< "$out" && r=1
+      "$SELF" release "$id" --exit $r
+      freed=$(awk -F'\t' '$1=="freed"{print $2}' <<< "$out")
+      obj=$(clean_obj "$m" "$([ $r = 0 ] && echo ok || echo failed)" "$out" | jq -c --arg ts "$(now)" \
+        --arg t "$([ $auto = 1 ] && echo auto || echo manual)" --argjson f "${freed:-0}" --argjson x $r \
+        '.last = {ts: $ts, trigger: $t, freedBytes: $f, exit: $x}')
+      clean_save "$m" "$obj"
+      if [ $r = 0 ]; then
+        echo "$m: freed $(gb "$freed"), $(gb "$(jq -r .diskFreeBytes <<< "$obj")") free"
+        [ $auto = 1 ] && awk -v f="${freed:-0}" -v n="$(cfg clean.notifyGB || echo 1)" 'BEGIN{exit !(f >= n * 1073741824)}' \
+          && queue info "$( [ "$(lang)" = id ] && echo "Sidekick membersihkan $m: $(gb "$freed") dibebaskan" || echo "Sidekick cleaned $m: $(gb "$freed") freed")"
+      else
+        echo "$m: cleanup failed: $(awk -F'\t' '$1=="err"{print $2}' <<< "$out" | tail -1)" >&2; rc=1
+      fi
+    fi
+    objs="$objs$obj"$'\n'
+  done
+  if [ "$sub" = check ]; then
+    if [ $json = 1 ]; then jq -sc --arg ts "$(now)" --argjson th "$(cfg clean.thresholdGB || echo 20)" '{ts: $ts, thresholdGB: $th, machines: .}' <<< "$objs"
+    else jq -r '"\(.name)  \(.state)  mole \(.mole // "-")  free \((.diskFreeBytes // 0) / 1073741824 * 10 | floor / 10) GB"
+      + (if .auto then "  cleanable \(.auto.bytes / 1073741824 * 10 | floor / 10) GB (\(.auto.items))" else "" end)
+      + (if (.report.items // 0) > 0 then "  kept \(.report.bytes / 1073741824 * 10 | floor / 10) GB (\(.report.items), not git-ignored)" else "" end)
+      + (if .partial then "  partial" else "" end) + (if .error then "  error: \(.error)" else "" end)' <<< "$objs"; fi
+  fi
+  return $rc
+}
+
 cmd_files() {
   local sync=0 json=0 nf j i n q hs ws st first=1 rows
   [ "${1:-}" = sync ] && { sync=1; shift; }
@@ -1019,6 +1191,22 @@ watch_summary() {
     | join("\n") | out' "$ST/jobs.jsonl" 2>/dev/null) && queue info "$o" && wlog "queued: daily summary $day"
 }
 
+# v1.1 R42 (K12): disk below clean.thresholdGB and the machine idle -> `clean run --auto` in the background, at most
+# once per clean.minHours per machine. Free space comes from the status this cycle already read (no extra ssh).
+watch_clean() {
+  local st=$1 th mh m f now
+  [ "$(cfg clean.auto)" = true ] || return 0
+  th=$(cfg clean.thresholdGB || echo 20) mh=$(cfg clean.minHours || echo 6) now=$(date +%s)
+  jq -r --argjson th "$th" '([{name: "host", f: .host.diskFreeBytes, busy: false}] + [.workers[]? | {name, f: .diskFreeBytes, busy}])[]
+    | select(.f != null and .f < $th * 1073741824 and .busy != true) | .name' <<< "$st" 2>/dev/null | while IFS= read -r m; do
+    f="$ST/clean/at-$m"
+    [ $((now - $(cat "$f" 2>/dev/null || echo 0))) -ge $((mh * 3600)) ] || continue
+    echo "$now" > "$f"
+    wlog "clean: $m below ${th} GB, starting cleanup"
+    ("$SELF" clean run --auto "$m" >> "$ST/watch/clean.log" 2>&1 &) # detached: the watch cycle never waits (AC19)
+  done
+}
+
 watch_once() {
   local st u
   touch "$ST/watch/parity"
@@ -1035,6 +1223,7 @@ watch_once() {
   watch_jobs
   watch_problems "$st"
   watch_parity
+  watch_clean "$st"
   watch_summary
   flush
 }
@@ -1197,6 +1386,8 @@ cmd_doctor() {
     case $DATA in /Volumes/*) f="diskutil mount \"$(echo "$DATA" | cut -d/ -f3)\"" ;; *) f="mkdir -p $(printf %q "$DATA")" ;; esac
     [ -d "$DATA" ] && [ -w "$DATA" ]
     dck $? host "dataRoot $DATA" "$f"
+    PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" command -v mo >/dev/null
+    dck $? host mole "brew install mole"
     # Workers open their port tunnels back to this Mac over ssh.
     if [ "$ROLE" = host ] && [ -n "$(cfglist forwardPorts)" ]; then
       nc -z -G2 127.0.0.1 22 >/dev/null 2>&1
@@ -1230,6 +1421,8 @@ cmd_doctor() {
       d=$(tdiff "$inv" "$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$INVENTORY" 2>/dev/null < /dev/null)")
       ! printf '%s\n' "$d" | awk -F'\t' '$2 != "agent" && ($1 == "missing" || $1 == "older" || ($1 == "newer" && ($2 == "npm" || $2 == "uv")))' | grep -q .
       dck $? "$n" "tool versions" "sidekick tools sync $n"
+      ssh "${SSHO[@]}" $W_OPT "$W_HOST" 'PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"; command -v mo' >/dev/null 2>&1 < /dev/null
+      dck $? "$n" mole "ssh $W_HOST /opt/homebrew/bin/brew install mole"
       if [ "$(cfg tools.versions)" -gt 0 ] 2>/dev/null; then
         ! printf '%s\n' "$d" | awk -F'\t' '$2 == "agent"' | grep -q .
         dck $? "$n" "agent CLI versions" "sidekick tools sync $n"
@@ -1332,7 +1525,7 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | clean) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
@@ -1352,4 +1545,5 @@ case $CMD in
   remount) cmd_remount "$@" ;;
   board) cmd_board "$@" ;;
   usage) cmd_usage "$@" ;;
+  clean) cmd_clean "$@" ;;
 esac
