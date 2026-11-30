@@ -1031,7 +1031,7 @@ board_json() {
   prev=$(jq -c '[.sources[]? | select(.ok == false and .since != null) | {(.name): .since}] | add // {}' "$ST/board.json" 2>/dev/null)
   [ -n "$prev" ] || prev='{}'
   # Spec §7: a transcript whose folder belongs to a live Orca agent is that agent; Orca's card wins.
-  jq -sc --arg ts "$(now)" --argjson now "$NOW" --argjson ex "$ex" --argjson mh "$mh" --argjson prev "$prev" '
+  jq -sc --arg ts "$(now)" --arg lang "$(lang)" --argjson sd "$(cfg board.staleDays || echo 7)" --argjson now "$NOW" --argjson ex "$ex" --argjson mh "$mh" --argjson prev "$prev" '
     [.[].cards[]] as $all
     | [$all[] | select(.source == "orca" and .state != "done") | ._dir | strings] as $od
     | [$all[] | . as $c
@@ -1039,7 +1039,7 @@ board_json() {
        | select($ex | any(. == $c.source or . == "\($c.source):\($c.agent)") | not)
        | if .state == "working" and ._last != null and $now - ._last > 7200 then .state = "stuck" | .reason = "silent" else . end
        | del(._last, ._dir)] as $cards
-    | {ts: $ts, host: $mh.host,
+    | {ts: $ts, lang: $lang, staleDays: $sd, host: $mh.host,
        sources: [.[] | .name as $n | {name, ok, error, cards: ([$cards[] | select(.source == $n)] | length),
          since: (if .ok then null else ($prev[$n] // $ts) end)}],
        cards: (($cards | map(select(.state == "decide")) | sort_by(.since))
