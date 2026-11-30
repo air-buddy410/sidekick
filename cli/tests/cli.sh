@@ -511,6 +511,10 @@ t "R42 watch: disk below threshold -> automatic cleanup on host, recorded as aut
 n=$(grep -c . "$CH/.fm/log"); HOME="$CH" SIDEKICK_CONFIG="$T/c5.json" "$SK" watch --once > /dev/null 2>&1; sleep 1
 t "R42 watch: not again within minHours" [ "$(grep -c . "$CH/.fm/log")" = "$n" ]
 unset -f sysctl; "$SK" switch w1 on > /dev/null; "$SK" switch w2 on > /dev/null
+c=$("$SK" claim w1 --label "CI on w1" --pid $$); skc check host > /dev/null; "$SK" release "$c"
+t "clean: a claim on a worker does not make the host busy" [ "$(jq -r .state "$SIDEKICK_HOME/state/clean/host.json")" = ok ]
+c=$("$SK" claim host --label "job on host" --pid $$); skc run host 2>/dev/null; rc=$?; "$SK" release "$c"
+t "clean: a job on the host = host busy, exit 4" [ $rc = 4 ]
 skc nope 2>/dev/null; t "clean: bad subcommand exits 2" [ $? = 2 ]
 for bad in '{"clean":{"thresholdGB":0}}' '{"clean":{"minHours":200}}' '{"clean":{"whitelist":["rel/path"]}}' '{"clean":{"whitelist":["~/../x"]}}'; do
   jq --argjson b "$bad" '. + $b' "$SIDEKICK_HOME/config.json" > "$T/c4.json"

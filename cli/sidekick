@@ -672,7 +672,10 @@ gb() { awk -v b="${1:-0}" 'BEGIN{printf "%.1f GB", b / 1073741824}'; }
 # Host has no worker lock: idle = no running job (and, for the automatic run, load below the core count, PRD Q11).
 host_busy() {
   local f
-  for f in "$ST/running"/*; do [ -f "$f" ] && kill -0 "$(plutil -extract pid raw -o - "$f" 2>/dev/null)" 2>/dev/null && return 0; done
+  for f in "$ST/running"/*; do   # only jobs on this Mac; a claim on a worker leaves the host idle
+    [ -f "$f" ] && [ "$(plutil -extract machine raw -o - "$f" 2>/dev/null)" = host ] \
+      && kill -0 "$(plutil -extract pid raw -o - "$f" 2>/dev/null)" 2>/dev/null && return 0
+  done
   [ "${1:-}" = auto ] && awk -v l="$(sysctl -n vm.loadavg | awk '{print $2}')" -v n="$(sysctl -n hw.ncpu)" 'BEGIN{exit !(l >= n)}'
 }
 
