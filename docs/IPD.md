@@ -91,10 +91,10 @@ menahan T25 dan T30; D-1 sampai D-8 (DBD §10) menahan T28.
 | ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
 |---|---|---|---|---|---|---|
 | T22 | Revisi enam dokumen ke v1.1 | semua v1.1 | K10–K14 | maintainer | **selesai 30-11**: disetujui lewat ringkasan (K15 "aku ikut saran") | enam dokumen memuat R38–R48 dan AC20–AC27 |
-| T23 | Tiruan `mo` di tes; `clean check` dan `--json`; `state/clean/`; kunci `clean.*` dan validasinya | R38, R40 | T22 ditinjau | maintainer | belum | AC20 |
-| T24 | Blok daftar lindung, cek daftar dry-run, saringan git-ignore, `clean run` (claim/release, batas waktu, prioritas latar), kode keluar | R39–R41, R43, R48 | T23; Q9, Q10 | maintainer | belum | AC21, AC22, AC27 |
-| T25 | Mole di `doctor` dan `tools`: cara mencari `mo`, baris `doctor` | R45, R46 | T23; Q15, T-13 | maintainer | belum | AC25 |
-| T26 | `watch_clean`: ambang, `minHours`, arti diam, Telegram, permintaan dari app | R42, R43 | T24; Q8, Q11, Q12, T-17 | maintainer | belum | AC23, AC24; AC19 tetap ≤10 dtk |
+| T23 | Tiruan `mo` di tes; `clean check` dan `--json`; `state/clean/`; kunci `clean.*` dan validasinya | R38, R40 | T22 ditinjau | maintainer | **selesai 30-11** (581334f): tiruan `mo`, `clean check [--json]`, `state/clean/`, validasi `clean.*` | AC20 |
+| T24 | Blok daftar lindung, cek daftar dry-run, saringan git-ignore, `clean run` (claim/release, batas waktu, prioritas latar), kode keluar | R39–R41, R43, R48 | T23; Q9, Q10 | maintainer | **selesai 30-11** (581334f): blok daftar lindung + salin bawaan Mole, saringan git-ignore, cek daftar & Items, claim/release, timeout + `taskpolicy -b`, kode 0/1/4 | AC21, AC22, AC27 |
+| T25 | Mole di `doctor` dan `tools`: cara mencari `mo`, baris `doctor` | R45, R46 | T23; Q15, T-13 | maintainer | **selesai sebagian 30-11**: baris `doctor` mole host & worker (`mo` dicari juga di /usr/local/bin, T-13). Mole TETAP di `tools.exclude`: K15 memakai Mole skrip di worker, jadi `tools sync` tidak boleh memasang versi Homebrew | AC25 |
+| T26 | `watch_clean`: ambang, `minHours`, arti diam, Telegram, permintaan dari app | R42, R43 | T24; Q8, Q11, Q12, T-17 | maintainer | **selesai 30-11** (581334f): `watch_clean` (ambang, `minHours`, host diam = tanpa job + beban < inti, dilepas ke latar), Telegram ≥ `notifyGB`; permintaan dari app belum (ikut T28) | AC23, AC24; AC19 tetap ≤10 dtk |
 | T27 | Brief ke desainer dan arah tampilan clean | R44 | T22 | **desainer** | belum | DBD §10 terisi |
 | T28 | App: tampilan clean, dua bahasa, mode demo, selftest | R44 | T23, T24, T27 | maintainer | belum | AC26; review desainer |
 | T29 | Purge: pembaca dry-run dengan fixture (T-12), `clean.purge`, patok versi Mole, `run --all` | R40, R47 | T24; Q7 | maintainer | belum | T-12 lulus; AC21 untuk artefak build |
