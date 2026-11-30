@@ -1,8 +1,8 @@
 # PRD — Sidekick
 
 - Pemilik: pemilik proyek · Penyusun: maintainer
-- Versi 1.0 · 2026-11-29 · Status: **draft 1.0**, lingkup v1.0 disetujui pemilik (K9); paket enam dokumen menunggu tinjauan
-- Disusun bersama agen LLM (Claude Opus 5.5); keputusan tetap dari pemilik.
+- Versi 1.1 · 2026-11-30 · Status: draft 1.1; lingkup v1.0 disetujui pemilik (K9); paket enam dokumen dan bagian v1.1 (§16–§22) menunggu tinjauan pemilik
+- Disusun bersama agen LLM (Claude Fable 5.2); keputusan tetap dari pemilik.
 
 ## 1. Masalah
 Satu Mac (host) memikul semua layanan 24 jam dan semua kerja berat, sementara Mac kedua di meja yang sama sering
@@ -149,3 +149,99 @@ alat, papan, keamanan, web, 9router, aksesibilitas, siklus `watch`).
   "Kanban" dan path bawaan Hermes Agent boleh masuk repo; profil pribadi disembunyikan dari papan; pertanyaan chat
   tanpa tombol tidak masuk v1.0; 15 usulan penyusun diterima.
 - Daftar lengkap dan butir yang masih terbuka: `docs/SPEC-v1.md` §14a.
+
+## 16. v1.1 (30-11): bersih-bersih disk (`clean`)
+Tanda di bagian v1.1 semua dokumen: Keputusan pemilik = kata pemilik, dikutip; Temuan penyusun = hasil ukur atau baca
+kode; `[USUL]` = usulan penyusun, belum disetujui; TERBUKA = belum diputuskan, bawaan aman dipakai sementara.
+`mole:` di rujukan kode = `/opt/homebrew/Cellar/mole/1.75.0/libexec/`.
+
+### 16.1 Masalah
+Kata pemilik 30-11: "bisa tidak ada fitur untuk clear cache bekas build, CI atau sampah yang menumpuk sehabis build aplikasi, deploy, merge, push untuk host dan sidekick? setiap agent bekerja pasti storage menurun. bisa kah buat fitur clean check dan bersihkan sampah otomatis? seperti apps MO ?"
+
+Temuan penyusun (30-11, 16:45–18:48): sisa disk sistem host 49,3 GB, worker 32,1 GB, SSD kerja 205 GB (`df -k`,
+GB desimal). `mo history --json` di host: 23 sesi `mo clean` antara 24-09 dan 30-11, median 3,85 GB per sesi; lima
+sesi terakhir 56–255 dtk. Tidak ada penjadwal yang ditemukan di crontab atau LaunchAgents.
+
+### 16.2 Tujuan terukur
+| ID | Tujuan | Ukuran |
+|---|---|---|
+| G8 | Disk tidak habis tanpa campur tangan | sisa disk sistem di bawah ambang → kembali di atas ambang sesudah satu pembersihan otomatis, atau pemilik diberi tahu bahwa itu tidak cukup atau belum bisa jalan |
+| G9 | Nol data non-ulang terhapus | tiap path yang dihapus otomatis adalah cache atau sisa build yang di-ignore git; log, Trash, dan path daftar lindung tidak pernah muncul sebagai REMOVED di catatan Mole |
+| G10 | Keadaan disk terlihat tanpa bertanya | versi Mole, sisa disk, ukuran yang bisa dibersihkan, dan riwayat terakhir tampil per mesin di app dan di `clean check` |
+
+## 17. Kebutuhan v1.1 (lanjutan §12)
+| ID | Kebutuhan | Prioritas |
+|---|---|---|
+| R38 | `sidekick clean check [host\|<worker>] [--json]`: laporan baca-saja per mesin (versi Mole, sisa disk, ukuran golongan otomatis, ukuran golongan lapor, pembersihan terakhir) | wajib |
+| R39 | `sidekick clean run [host\|<worker>]`: membersihkan golongan otomatis saja, tanpa tanya | wajib |
+| R40 | Dua golongan (K11). Otomatis: cache dan sisa build/CI yang di-ignore git. Lapor: selain itu | wajib |
+| R41 | Daftar lindung: Sidekick menulis whitelist Mole sebelum tiap `run`; entri milik pengguna tidak dihapus | wajib |
+| R42 | Pemicu otomatis di `watch` (K12): sisa disk di bawah `clean.thresholdGB` dan mesin diam, paling sering sekali per `clean.minHours` | wajib |
+| R43 | Tiap pembersihan tercatat di riwayat job; Telegram bila gagal atau membebaskan ≥ `clean.notifyGB` | wajib |
+| R44 | Tampilan clean per mesin di app (K14), termasuk keadaan Mole belum terpasang dengan tombol pasang | wajib |
+| R45 | `doctor`: Mole terpasang di host dan tiap worker; tidak ada = FAIL dengan satu perbaikan (K14) | wajib |
+| R46 | Mole masuk daftar alat: keluar dari `tools.exclude`, `tools sync` memasangnya di worker (K10, K14) | wajib |
+| R47 | `[USUL]` U16: golongan lapor bisa dihapus tangan lewat `sidekick clean run --all <mesin>` dengan konfirmasi ketik | sebaiknya |
+| R48 | Batas: tidak pernah sudo; milik CI hanya dilapor; folder backup tidak disentuh (K13) | wajib |
+
+## 18. Lingkup v1.1
+- Masuk: R38–R48 di host dan worker, dengan Mole 1.75.x.
+- Di luar: backup mesin virtual di SSD kerja (K13, sesi backup terpisah); `mo optimize`, `uninstall`, `installer`,
+  `slim`; pembersihan tingkat sistem yang butuh sudo; folder `_work` dan toolcache runner CI (pengawas CI sudah
+  me-reset `_work` tiap job, Sidekick hanya melapor ukurannya); alat MCP untuk `clean`; tampilan clean di halaman web.
+- TERBUKA, tidak masuk sampai dijawab: `node_modules`, venv, vendor ikut otomatis (Q7).
+
+## 19. Kriteria penerimaan v1.1
+- AC20 (R38): `clean check --json` dengan `mo` tiruan mengembalikan bentuk BSD §7.2; tidak ada berkas terhapus dan
+  `mo` tiruan hanya menerima `--version`, `--dry-run`, dan `history`.
+- AC21 (R39–R41, G9): sesudah `clean run` di mesin tiruan, cache dan `.next` yang di-ignore hilang; `node_modules`,
+  folder build yang tidak di-ignore, Trash, dan `~/Library/Logs/Sidekick` utuh; baris whitelist milik pengguna utuh.
+- AC22 (R41): `mo` dipanggil tanpa `--dry-run` hanya sesudah berkas whitelist memuat blok Sidekick; gagal menulis
+  whitelist → exit 1 dan `mo` tidak dipanggil.
+- AC23 (R42): sisa di bawah ambang dan mesin diam → satu pembersihan; siklus `watch` berikutnya dalam `minHours` → nol.
+  Worker terkunci atau host punya job berjalan → nol.
+- AC24 (R43): pembersihan sukses di bawah `notifyGB` = nol pesan Telegram; gagal = satu pesan; baris mulai dan selesai
+  ada di `jobs.jsonl` dengan label `sidekick: clean`.
+- AC25 (R45, R46): tanpa `mo` di worker tiruan, `doctor` exit 1 dengan perbaikan `sidekick tools sync <worker>`, dan
+  `tools sync` mencatat `brew install mole`.
+- AC26 (R44): tampilan clean bisa dipakai dengan keyboard saja, berlabel VoiceOver, kontras ≥ 4,5:1, semua keadaan
+  AFD §11 punya tangkapan demo.
+- AC27 (R48): `sudo` tidak pernah muncul di perintah yang dijalankan Sidekick untuk `clean` (cek di tes tiruan).
+
+## 20. Keputusan pemilik v1.1 (30-11)
+K10–K13 = teks pilihan yang diklik pemilik. K14 = pertanyaan pemilik dan jawaban yang ia terima.
+- K10 Mesin: "Sidekick memanggil Mole (mo clean/purge), dipasang juga di MacBook".
+- K11 Yang boleh otomatis: "Hanya yang bisa dibuat ulang (cache, sisa build/CI yang di-ignore git); sisanya lapor saja".
+- K12 Pemicu: "Saat sisa disk di bawah ambang (misal 20 GB), dan hanya kalau mesin sedang diam".
+- K13 Backup mesin virtual ikut dibersihkan atau tidak: "Tidak, itu urusan backup (sesi terpisah)".
+- K14 Pemilik bertanya: "jadi nanti ada plugin mole terinstall kelihatan di sidekick kan?" Jawaban yang ia terima
+  (ringkasan penyusun, bukan kata pemilik): Mole tetap app Homebrew terpisah; terlihat di daftar alat (`tools`,
+  dikeluarkan dari `tools.exclude`, `tools sync` memasangnya bila hilang) dan di tampilan clean per mesin (versi Mole,
+  sisa disk, ukuran yang bisa dibersihkan, riwayat terakhir); bila tidak terpasang tampil teks Mole belum terpasang
+  dengan tombol pasang, dan `doctor` FAIL dengan perbaikan.
+
+## 21. Temuan penyusun yang mengubah rancangan (rincian TRD §13.2)
+- Tanpa daftar lindung, `mo clean` menghapus log Sidekick sendiri: catatan Mole untuk sesi 30-11 13:56 di host memuat
+  190 path REMOVED di `~/Library/Logs`, termasuk `~/Library/Logs/Sidekick`, dan 58 isi Trash.
+- Menulis berkas whitelist membuang perlindungan bawaan opsional Mole (Gradle, model lokal, dan lain-lain) kalau
+  bawaannya tidak ikut disalin.
+- Mole tidak memeriksa git-ignore dan tidak punya opsi memilih jenis target; batas K11 harus dibuat Sidekick.
+- Mole 1.75.0 sudah ada di worker, dipasang dengan skrip pemasang ke `/usr/local/bin/mo`, bukan lewat Homebrew, dan
+  di luar PATH yang dipakai Sidekick untuk worker (`cli/sidekick:13`). `mo history` di worker: 16 sesi `mo clean`,
+  terakhir 30-11 14:02 (4,59 GB). Brief penyusunan menulis Mole belum ada di worker; itu keliru untuk pemasangan
+  skrip dan benar untuk Homebrew.
+
+## 22. Pertanyaan terbuka v1.1
+| ID | Hal | Bawaan aman sampai dijawab | Pemutus |
+|---|---|---|---|
+| Q7 | `node_modules`, venv, vendor ikut dihapus otomatis? (ditanya 30-11, belum dijawab) | TIDAK, hanya dilapor | pemilik |
+| Q8 | Ambang (ditanya 30-11, belum dijawab) | 20 GB sisa, host dan worker, bisa diubah di config | pemilik |
+| Q9 | `[USUL]` U17: `~/Library/Logs` dan Trash masuk daftar lindung dan menetap di whitelist Mole. Akibatnya `mo clean` yang dijalankan tangan juga tidak lagi mengosongkan Trash dan tidak menghapus log | dilindungi | pemilik |
+| Q10 | `[USUL]` U18: `brew cleanup` dan prune Docker lokal, yang ikut dijalankan `mo clean`, dibiarkan | dibiarkan; keduanya membuang unduhan dan cache build | pemilik |
+| Q11 | `[USUL]` U19: arti diam untuk host = tidak ada job Sidekick berjalan dan beban 1 menit di bawah jumlah inti. Temuan: beban 1 menit host 14,5–23,6 pada 10 inti tanpa satu pun job Sidekick (30-11 15:57–16:54, sebagian dari dry-run penyusun sendiri); kalau beban seperti itu biasa, pembersihan otomatis host jarang jalan dengan batas ini | batas beban dipakai; kalau tertahan lebih dari `minHours`, pemilik diberi tahu | pemilik |
+| Q12 | `[USUL]` U20: `minHours` 6, `notifyGB` 1 | dipakai | pemilik |
+| Q13 | SSD kerja (`dataRoot`) di bawah ambang: ikut memicu atau hanya dilapor? | hanya dilapor | pemilik |
+| Q14 | Arah visual tampilan clean (DBD §10) | batas teknis DBD §9 saja; app belum dibangun | desainer |
+| Q15 | Worker punya Mole pasangan skrip. K10 dan K14 menyebut Homebrew: pasangan skrip dihapus, dibiarkan berdampingan, atau dipakai apa adanya? | tidak menghapus apa pun; Homebrew dipasang saat integrasi atas izin pemilik | pemilik |
+
+Butir uji teknis (pemutus maintainer): T-12 sampai T-17 di TRD §13.3.

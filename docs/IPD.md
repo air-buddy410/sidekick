@@ -1,7 +1,7 @@
 # IPD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.0 · 2026-11-29 · Status: **draft 1.0, lingkup disetujui pemilik (K9); sesi enam dokumen menunggu tinjauan**
-- Disusun bersama agen LLM (Claude Opus 5.5).
+- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.1 · 2026-11-30 · Status: draft 1.1; lingkup v1.0 disetujui pemilik (K9); sesi enam dokumen menunggu tinjauan; T22 draft, T23–T30 belum mulai
+- Disusun bersama agen LLM (Claude Fable 5.2).
 - Gerbang: T2–T9 selesai dan terkirim di v0.1.x. v1.0: T10 (revisi dokumen dan brief desain) jalan lebih dulu; T14
   mendapat cek pola privat yang sudah disetujui K9b; T16 dan T18 menunggu arah desainer untuk Papan dan halaman web.
 - Hash commit di tabel (mis. `e7c04cc`) menunjuk riwayat internal sebelum T7a; repo ini mulai dari satu commit akar.
@@ -82,3 +82,59 @@ dokumen ini menggantikannya).
 ### Perkiraan v1.0
 T10 3 · T11 5 · T12 7 · T13 9 · T14 13 · T15 2 · T16 5 · T17 6 · T18 12 · T19 4 · T20 4 · T21 4 = **±74 jam**
 kerja maintainer, di luar waktu desainer.
+
+## v1.1 (30-11): tugas T22–T30 (`clean`)
+Kebutuhan R38–R48 dan AC20–AC27: PRD §17, §19. Gerbang: T23 ke atas menunggu tinjauan pemilik atas T22. Butir terbuka
+PRD Q7–Q13 punya bawaan aman, jadi tidak menahan T23–T26 kalau pemilik mengizinkan mulai dengan bawaan itu; Q15
+menahan T25 dan T30; D-1 sampai D-8 (DBD §10) menahan T28.
+
+| ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
+|---|---|---|---|---|---|---|
+| T22 | Revisi enam dokumen ke v1.1 | semua v1.1 | K10–K14 | maintainer | **draft 30-11** (dokumen ini), belum ditinjau pemilik | enam dokumen memuat R38–R48 dan AC20–AC27 |
+| T23 | Tiruan `mo` di tes; `clean check` dan `--json`; `state/clean/`; kunci `clean.*` dan validasinya | R38, R40 | T22 ditinjau | maintainer | belum | AC20 |
+| T24 | Blok daftar lindung, cek daftar dry-run, saringan git-ignore, `clean run` (claim/release, batas waktu, prioritas latar), kode keluar | R39–R41, R43, R48 | T23; Q9, Q10 | maintainer | belum | AC21, AC22, AC27 |
+| T25 | Mole di `doctor` dan `tools`: cara mencari `mo`, baris `doctor` | R45, R46 | T23; Q15, T-13 | maintainer | belum | AC25 |
+| T26 | `watch_clean`: ambang, `minHours`, arti diam, Telegram, permintaan dari app | R42, R43 | T24; Q8, Q11, Q12, T-17 | maintainer | belum | AC23, AC24; AC19 tetap ≤10 dtk |
+| T27 | Brief ke desainer dan arah tampilan clean | R44 | T22 | **desainer** | belum | DBD §10 terisi |
+| T28 | App: tampilan clean, dua bahasa, mode demo, selftest | R44 | T23, T24, T27 | maintainer | belum | AC26; review desainer |
+| T29 | Purge: pembaca dry-run dengan fixture (T-12), `clean.purge`, patok versi Mole, `run --all` | R40, R47 | T24; Q7 | maintainer | belum | T-12 lulus; AC21 untuk artefak build |
+| T30 | Integrasi di mesin pemilik dan rilis v1.1: Mole di worker (Q15), `mole` keluar dari `tools.exclude`, ukur T-14, satu `clean run` tangan per Mac, `clean.auto`, README dan INSTALL-AGENT, tag, dmg | semua | T23–T29; izin pemilik per langkah | maintainer | belum | G8–G10 di kedua Mac; nol REMOVED di daftar lindung menurut catatan Mole |
+
+### Pengujian v1.1
+- Tiruan `mo` = fungsi bash yang diekspor di `cli/tests/cli.sh`, pola `brew`/`npm`/`uv` (`cli/tests/cli.sh:19`–`23`).
+  Isinya: `--version` membaca `~/.fi/mo-version` (tidak ada berkas = Mole tidak terpasang); `clean --dry-run` menulis
+  `~/.config/mole/clean-list.txt` dari `~/.fi/mo-clean`; `clean` tanpa `--dry-run` menghapus path di daftar itu kecuali
+  yang cocok dengan baris whitelist; tiap panggilan dicatat ke `~/.fi/log`.
+- Temuan penyusun (terukur 30-11): fungsi yang diekspor menang di `bash -c` dan di ssh tiruan
+  (`cli/tests/fake-bin/ssh:11`), tetapi TIDAK kalau `mo` dijalankan langsung oleh `timeout` atau `taskpolicy`; di
+  situ Mole asli yang jalan. Jadi kode memanggil `timeout … bash -c '… mo …'` dan menurunkan prioritas dengan
+  `taskpolicy -b -p $$` di dalamnya. Folder `fake-bin` saja tidak cukup: `REMOTE_ENV` menaruh `/opt/homebrew/bin` di
+  depan PATH (`cli/sidekick:13`).
+- Sabuk kedua: semua tes `clean` jalan dengan `HOME` tiruan (pola `sk2`, `cli/tests/cli.sh:204`), dan satu cek
+  memastikan `~/.config/mole` dan `~/Library/Logs/mole` asli tidak berubah selama tes.
+- Fixture dibuat di dalam skrip tes seperti T14 (`cli/tests/cli.sh:335`): satu repo git karangan berisi `.next` dan
+  `node_modules` yang di-ignore serta `build` yang tidak di-ignore; cache, Trash, dan log di HOME tiruan. Folder
+  `cli/tests/fixtures/` yang disebut di Pengujian v1.0 tidak ada di repo.
+- Uji kontrak Mole, dijalankan tangan sebelum rilis dan tiap Mole naik versi, tidak di CI: `mo clean --dry-run` dan
+  `mo purge --dry-run` di HOME tiruan dengan proyek karangan, untuk memastikan bentuk `clean-list.txt` dan arti
+  whitelist (TRD §13.2 butir 2, 4, 5) belum berubah. Hanya `--dry-run`.
+- Tes yang ada: 152 baris cek `t` di `cli/tests/cli.sh`. Tidak dijalankan untuk T22, karena tidak ada kode yang berubah.
+- `tools/check-private.sh` wajib exit 0 sebelum setiap push.
+
+### Rilis dan jalan mundur v1.1
+- Penghapusan Mole permanen (TRD §13.2 butir 7): jalan mundur hanya mencegah pembersihan berikutnya, tidak
+  mengembalikan berkas. `[USUL]` U31, urutan pasang di tiap Mac: `clean check` dulu (baca-saja) dan pemilik melihat
+  daftarnya; lalu satu `clean run` tangan; baru `clean.auto` dinyalakan.
+- Urutan bangun: T23–T26 (CLI) sudah memenuhi G8 dan G9 tanpa app; T28 dan T29 menyusul. Tiap modul dipasang di kedua
+  Mac begitu tesnya lulus (K9a), rilis publik v1.1 sekali di akhir.
+- Mematikan fitur: `clean.auto` `false` atau hapus kunci `clean`. Semua kunci opsional, schema tetap `version` 1, jadi
+  tidak ada `config.json.bak-v<n>`.
+- Daftar lindung: hapus blok bertanda dari `~/.config/mole/whitelist`, atau kembalikan `whitelist.sidekick-bak`.
+  Kalau berkas itu tadinya tidak ada, hapus berkasnya supaya bawaan Mole berlaku lagi.
+- App dan CLI: pasang ulang rilis v1.0.1. Tag v1.1.0, dmg, zip, dan SHA256SUMS seperti T21.
+- Perubahan di mesin pemilik (memasang Mole lewat Homebrew di worker, mengeluarkan `mole` dari `tools.exclude`,
+  menyalakan `clean.auto`) masing-masing menunggu izin pemilik di T30.
+
+### Perkiraan v1.1 (penyusun, belum dikunci)
+T22 3 · T23 4 · T24 6 · T25 2 · T26 4 · T28 7 · T29 5 · T30 4 = **±35 jam** kerja maintainer, di luar waktu desainer
+(T27). Bagian CLI saja (T23–T26): ±16 jam.

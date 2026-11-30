@@ -1,7 +1,7 @@
 # AFD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.0 · 2026-11-29 · Status: **draft 1.0**
-- Disusun bersama agen LLM (Claude Opus 5.5). Desain visual: DBD.md.
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.1 · 2026-11-30 · Status: draft 1.1; bagian v1.1 belum ditinjau pemilik
+- Disusun bersama agen LLM (Claude Fable 5.2). Desain visual: DBD.md.
 
 ## 1. Peran
 - **Host** (Mac utama, satu): melihat semua worker, mengirim job, menyamakan alat.
@@ -90,3 +90,55 @@ dan `files sync` → tercatat sebagai job `sidekick: parity` → lepas kunci.
 | 9router tidak ada | Panel pemakaian tidak tampil | (tidak perlu) |
 | Worker menjalankan job | S10 menampilkan label dan lama; Buka Sidekick di worker tetap bisa | (tidak perlu) |
 | Token Telegram ditolak | Pesan "token ditolak" di Pengaturan, tidak ada percobaan ulang berulang | `telegram set` lagi |
+
+## 9. Layar tambahan v1.1 (`clean`)
+| ID | Layar | Isi | Kebutuhan |
+|---|---|---|---|
+| S11 | Jendela: tampilan clean | Satu kartu per mesin (host dan tiap worker): versi Mole, sisa disk dan ambang, bisa dibersihkan otomatis, hanya dilapor, pembersihan terakhir; tombol Periksa dan Bersihkan | R38, R39, R44 |
+
+Letak S11 (tab sendiri atau bagian di Alat) TERBUKA, DBD §10. S5 Alat menampilkan Mole seperti alat lain (R46). S4
+Riwayat menampilkan job `sidekick: clean` tanpa perubahan layar. Halaman web (S9) tidak berubah.
+
+## 10. Alur tambahan v1.1
+**A9 Periksa.** S11 → Periksa, atau `sidekick clean check [mesin]` → mesin sibuk: lewati dan tampilkan hasil terakhir →
+`mo clean --dry-run` di mesin itu → hasil dibagi dua golongan (R40) → ditulis ke `state/clean/<mesin>.json` → kartu
+diperbarui. Tidak ada yang dihapus. Untuk host, app menitipkan permintaan ke `watch` (TRD §13.3 U27).
+
+**A10 Bersihkan dengan tangan.** S11 → Bersihkan → lembar konfirmasi menyebut mesin dan ukuran golongan otomatis →
+`sidekick clean run <mesin>` → worker: `claim` (terkunci: berhenti, pesan sibuk) → tulis blok daftar lindung →
+dry-run → saringan git-ignore → `mo clean` → `release` → sisa disk diukur ulang → kartu dan riwayat diperbarui. Untuk host,
+app menitipkan permintaan ke `watch` seperti A9; dari terminal perintahnya jalan langsung.
+
+**A11 Otomatis.** `watch` tiap siklus, per mesin: sisa disk sistem di bawah `thresholdGB` → sudah lewat `minHours`
+sejak percobaan terakhir → mesin diam (worker on dan tidak terkunci; host tanpa job berjalan dan beban di bawah batas)
+→ A10 tanpa konfirmasi, di latar, berlabel `sidekick: clean`. Telegram hanya bila gagal atau membebaskan ≥ `notifyGB`.
+Satu syarat tidak terpenuhi: tidak terjadi apa-apa, dicoba lagi siklus berikut. `clean.auto` mati: A11 tidak jalan.
+
+**A12 Sudah bersih, masih di bawah ambang.** Satu pesan Telegram dan satu notifikasi macOS: sisa disk, berapa yang
+dibebaskan, dan ukuran golongan lapor. Tidak diulang selama keadaannya sama (kunci `<mesin>:disk` di
+`state/watch/problems`). Pesan yang sama dipakai kalau pembersihan tertahan lebih dari `minHours` karena mesin tidak
+pernah diam (PRD Q11).
+
+**A13 Mole tidak ketemu.** `clean check` → `mo` tidak ada → exit 1 → kartu menampilkan Mole belum terpasang. Worker:
+tombol pasang menjalankan `sidekick tools sync <worker>`. Host: baris perbaikan `brew install mole` untuk disalin
+(Sidekick tidak mengubah host, TRD §10 butir 5). `doctor` FAIL sampai terpasang.
+
+**A14 Hapus golongan lapor dengan tangan (R47, usulan).** `sidekick clean run --all <mesin>` → daftar path dan ukuran
+→ pengguna mengetik nama mesin → blok daftar lindung ditulis tanpa pola golongan lapor → `mo purge --yes`. Hanya di
+CLI; tidak ada tombol di app sampai PRD Q7 dijawab.
+
+## 11. Kondisi tambahan v1.1
+| Kondisi | Tampilan | Pemulihan |
+|---|---|---|
+| Belum pernah diperiksa (kosong) | Kartu berisi sisa disk dari status dan teks *Belum diperiksa* | tombol Periksa |
+| Sedang memeriksa atau membersihkan (memuat) | Indikator kerja di kartu itu saja; tombol kartu itu mati; kartu lain tetap bisa dipakai | otomatis |
+| Tidak ada yang bisa dibersihkan | *Tidak ada yang perlu dibersihkan* dan jam periksa | (tidak perlu) |
+| Mole belum terpasang | *Mole belum terpasang* dan tombol pasang (worker) atau baris perbaikan (host) | A13 |
+| Mesin sibuk | *Sedang menjalankan job, dicoba lagi saat diam*; hasil periksa terakhir tetap tampil | otomatis |
+| Worker off atau tak terjangkau | Kartu redup, alasan dan jam seperti S3 | tombol Worker balik |
+| Pembersihan gagal atau kena batas waktu (galat) | Baris galat di kartu dengan kode keluar; riwayat merah; Telegram sekali | Bersihkan lagi; otomatis mencoba lagi sesudah `minHours` |
+| Pindai tidak tuntas (dry-run keluar 1) | Angka ditandai *sebagian*, dengan jam | Periksa lagi saat mesin lebih longgar |
+| Daftar lindung tidak bisa ditulis | Galat *daftar lindung tidak tertulis, tidak ada yang dihapus* | pengguna memperbaiki izin `~/.config/mole` |
+| Hasil periksa lebih tua dari 24 jam | Tanggal dan jam periksa ditampilkan | Periksa |
+| Sudah dibersihkan, masih di bawah ambang | Peringatan sisa disk dan ukuran golongan lapor | A14, atau pengguna menghapus sendiri |
+| `watch` tidak jalan | Kartu tetap menampilkan hasil terakhir dan teks *pembersihan otomatis mati* | tombol pasang `watch` (S8) |

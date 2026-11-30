@@ -1,7 +1,7 @@
 # DBD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.0 · 2026-11-29 · Status: **draft 1.0; ikon v5B dan glyph v4 FINAL dan terpasang; arah layar baru menunggu desainer**
-- Disusun bersama agen LLM (Claude Opus 5.5).
+- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.1 · 2026-11-30 · Status: draft 1.1; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10) menunggu desainer
+- Disusun bersama agen LLM (Claude Fable 5.2).
 - 2026-11-27: arah v1 "panel instrumen yang diam" (monokrom sistem, ikon grafit + kotak hijau) DITOLAK pemilik ("masih AI-SLOP",
   "icon aku kurang suka", "color palete terlalu basic"). §3–6 di bawah = v2 dan sesudahnya. Arsip v1 dan bahan desain
   (referensi, PNG, sumber mockup) disimpan desainer di luar repo.
@@ -153,3 +153,40 @@ disalin ke repo. Yang mengikat build:
   harian ≤ 8 baris, baris keputusan di urutan 2.
 - **Log di Ringkasan:** hanya tampil saat ada job berjalan yang punya log; tinggi tetap 5 baris, baris terbaru `text`,
   empat lainnya text2.
+
+## 9. Batas teknis tampilan clean v1.1 (bukan selera, jangan diubah)
+Permukaan baru: tampilan clean per mesin (S11, AFD §9). Acuan yang sudah ada dan tetap berlaku: bahasa garis dan
+gambar perangkat §3, token §4, aturan komponen native §5, batas keterbacaan §7, keputusan §8 dan paket desain v1.0
+(di luar repo). Yang sudah pasti secara teknis:
+- Satu kartu per mesin, host lebih dulu, lalu worker menurut urutan config (sama dengan S3).
+- Isi kartu: nama mesin, versi Mole, sisa disk dan ambang, ukuran yang bisa dibersihkan otomatis, ukuran yang hanya
+  dilapor (per golongan), pembersihan terakhir (jam, ukuran yang dibebaskan, pemicu, hasil). Sumber: BSD §7.2.
+- Angka mengikuti data sungguhan, satuan lewat `fmtBytes` (`app/Sources/Theme.swift:159`); tidak ada angka contoh.
+- Semua kondisi AFD §11 punya tampilan. Keadaan tidak hanya dibedakan warna: di bawah ambang, sibuk, gagal, dan Mole
+  belum terpasang masing-masing punya teks.
+- Aksi: Periksa (tidak menghapus), Bersihkan (menghapus permanen: wajib konfirmasi yang menyebut mesin dan ukuran,
+  dan bukan tombol bawaan Return), pasang Mole (worker). Golongan lapor tidak punya tombol hapus (AFD A14 hanya CLI).
+- Tombol yang mati menyertakan alasan sebagai teks, bukan hanya diredupkan.
+- Komponen yang sudah ada dipakai ulang: `Panel` (`app/Sources/Window.swift:57`) atau `CardBox`
+  (`app/Sources/Board.swift:285`), baris perbaikan `FixLine` (`app/Sources/Screens.swift:56`), log berjalan `LiveRun`
+  (`app/Sources/Model.swift:242`). Token tidak bertambah; `warn` dan `fail` dari `app/Sources/Theme.swift:17`–`18`.
+- Aksesibilitas: kontras teks ≥ 4,5:1 dan komponen ≥ 3:1 (`antislop-human` contrast-check.py); semua tombol dicapai
+  dengan Tab; tiap kartu satu elemen VoiceOver berisi mesin, sisa disk, yang bisa dibersihkan, dan pembersihan
+  terakhir; selesai atau gagal diumumkan (pola `app/Sources/Screens.swift:777`); indikator kerja punya teks; Reduce
+  Motion dihormati.
+- Dua bahasa; tata letak muat teks Indonesia yang ±30% lebih panjang (§1).
+- Pesan Telegram mengikuti aturan §8: teks biasa, kejadian ≤ 4 baris, baris 1 = keadaan · subjek.
+- Halaman web (S9) dan ikon menu bar tidak berubah di v1.1, kecuali desainer memutuskan lain di §10.
+
+## 10. [DESAINER] Tampilan clean v1.1: TERBUKA
+Belum ada arah desainer untuk permukaan ini. Penyusun tidak mengisi butir di bawah; app (T28) menunggu jawabannya.
+| ID | Butir | Catatan fakta (bukan usulan) |
+|---|---|---|
+| D-1 | Letak: tab sendiri di sidebar atau bagian di tab Alat; nama EN dan ID | K14 menyebut dua tempat: daftar alat dan tampilan clean per mesin. Sidebar sekarang lima butir (`app/Sources/Window.swift:5`) |
+| D-2 | Bentuk kartu dan hierarki angka: mana yang paling menonjol, sisa disk atau yang bisa dibersihkan | satu kartu memuat empat kelompok angka |
+| D-3 | Cara menggambarkan sisa disk terhadap ambang (angka saja atau ukuran visual) | |
+| D-4 | Simbol dan warna untuk di bawah ambang, sibuk, gagal, Mole belum terpasang | token yang ada: `warn`, `fail`, `text2` |
+| D-5 | Sisa disk di bawah ambang ikut menandai ikon menu bar atau S2? | R16 sekarang hanya SSD dan tunnel |
+| D-6 | Kata final tombol, konfirmasi, dan tiap kondisi AFD §11, EN dan ID | teks di AFD §11 adalah isi, bukan kata final |
+| D-7 | Teks pesan Telegram untuk AFD A11 dan A12 | aturan §8 berlaku |
+| D-8 | Mockup dan keadaan yang perlu digambar | 12 kondisi di AFD §11 |

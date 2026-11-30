@@ -1,7 +1,7 @@
 # BSD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.0 · 2026-11-29 · Status: **draft 1.0**
-- Disusun bersama agen LLM (Claude Opus 5.5).
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.1 · 2026-11-30 · Status: draft 1.1; bagian v1.1 belum ditinjau pemilik
+- Disusun bersama agen LLM (Claude Fable 5.2).
 
 ## 0. Tanpa backend
 Sidekick tidak punya server, database, atau akun. Semua data lokal di Mac pengguna, berupa berkas teks. Kontrak
@@ -176,3 +176,86 @@ dengan mempertahankan kunci yang tidak ia sunting (`telegram`, `files`, `parity`
 ### 6.9 Keychain
 Layanan `io.github.sidekick`, akun `telegram-bot-token`. Satu-satunya rahasia yang disimpan Sidekick; tidak pernah
 masuk `config.json`, `jobs.jsonl`, atau log.
+
+## 7. Perubahan v1.1 (`clean`)
+Semua butir di bagian ini rancangan; belum ada di kode (baseline `cd0f309`). Tanda: PRD §16.
+
+### 7.1 `config.json`, kunci baru (semua opsional, `version` tetap 1)
+| Kunci | Tipe | Bawaan | Kebutuhan | Status |
+|---|---|---|---|---|
+| `clean.auto` | bool | `false` | R42 | `[USUL]` U28: mati untuk pemasangan baru, dinyalakan di mesin pemilik saat integrasi (pola `parity.auto`) |
+| `clean.thresholdGB` | angka > 0 | 20 | R42 | TERBUKA PRD Q8; angka dari teks K12 |
+| `clean.minHours` | int 1–168 | 6 | R42 | `[USUL]` U20 |
+| `clean.notifyGB` | angka ≥ 0 | 1 | R43 | `[USUL]` U20 |
+| `clean.whitelist[]` | path mutlak atau `~/…` | kosong | R41 | tambahan pengguna atas isi tetap blok (§7.4) |
+| `clean.purge` | bool | `false` | R40 | `[USUL]` U24; tidak dibaca sampai T-12 lulus |
+Validasi di `load_conf` seperti `web.port` dan `telegram.*` (`cli/sidekick:81`–`86`): nilai di luar tipe atau rentang
+→ `config set` exit 2, berkas lama tidak disentuh. Ambang berlaku untuk disk sistem tiap mesin (PRD Q13 untuk
+`dataRoot`). App mempertahankan kunci yang tidak ia sunting (`app/Sources/Model.swift:328`), jadi app v1.0 tidak
+menghapus `clean`.
+
+### 7.2 Keluaran `sidekick clean check --json` dan `state/clean/<mesin>.json`
+```json
+{"ts":"2026-11-30T16:00:00+08:00","thresholdGB":20,
+ "machines":[{"name":"host","state":"ok","mole":"1.75.0","diskFreeBytes":49300000000,"below":false,
+   "checkedAt":"2026-11-30T16:00:00+08:00","partial":false,
+   "auto":{"bytes":1200000000,"items":140},
+   "report":{"bytes":3400000000,"items":9,"groups":[{"kind":"deps","bytes":3100000000,"items":6},
+     {"kind":"not-ignored","bytes":300000000,"items":3}]},
+   "last":{"ts":"2026-11-30T09:10:00+08:00","trigger":"auto","freedBytes":900000000,"exit":0}}]}
+```
+Angka `auto`, `report`, dan `last` di atas contoh bentuk, bukan hasil ukur.
+- `name`: `host` atau nama worker. `state`: `ok`; `busy` (mesin sibuk, isi = pemeriksaan terakhir); `off` (worker
+  dimatikan atau tak terjangkau, semua isian lain null); `no-mole`; `failed` (dry-run gagal atau kena batas waktu).
+- `mole`: versi dari `mo --version`, null kalau tidak ada. `below`: `diskFreeBytes` < ambang.
+- `partial`: true kalau dry-run keluar bukan 0 tetapi daftar tetap terbaca (pindai tidak tuntas, TRD §13.2 butir 9).
+- `auto`: yang akan dihapus `clean run`. `report`: yang ditahan daftar lindung; `kind` salah satu `deps`
+  (`node_modules`, venv, vendor, dan pola golongan lapor lain), `not-ignored` (di bawah akar `purge_paths` tetapi tidak
+  di-ignore git atau bukan di dalam repo), `large` (baris Large files Mole). `deps` dan `large` berasal dari
+  keluaran layar `mo purge --dry-run` dan `mo clean --dry-run`, bukan dari berkas berformat tetap: keduanya tidak
+  muncul di `groups` sampai TRD T-12 lulus (IPD T29).
+- `last`: pembersihan terakhir di mesin itu, null kalau belum pernah. `trigger`: `auto` atau `manual`. `freedBytes` =
+  selisih `diskFreeBytes` sesudah dan sebelum, minimal 0.
+- `state/clean/<mesin>.json` = satu objek `machines[]`, ditulis utuh lalu `mv`. App membaca berkas ini.
+Sumber angka (temuan penyusun): `mo clean --dry-run` menulis `~/.config/mole/clean-list.txt`, satu path per baris
+dengan ukuran sesudah `#` dan baris penutup `# Items: N` (`mole:bin/clean.sh:49`); pada dry-run 15:39 jumlah baris
+path tanpa yang bertanda `counted under` = 217 = `Items`. `[USUL]` U29: `run` menolak jalan (exit 1) kalau kedua
+angka itu tidak sama.
+
+### 7.3 `state/clean/` lainnya
+| Berkas | Isi |
+|---|---|
+| `lock` | symlink ke pid pembersihan yang jalan, pola `state/watch/pid` (`cli/sidekick:1092`); satu pembersihan pada satu waktu |
+| `at-<mesin>` | epoch percobaan otomatis terakhir, pola `parity-at` (`cli/sidekick:974`) |
+| `request-<mesin>` | permintaan dari app (TRD §13.3 U27), isi `check` atau `run`; dihapus `watch` saat dikerjakan |
+
+### 7.4 Berkas Mole yang disentuh
+| Berkas (di mesin yang dibersihkan) | Akses | Catatan |
+|---|---|---|
+| `~/.config/mole/whitelist` | tulis, hanya blok bertanda | baris `# >>> sidekick` sampai `# <<< sidekick`; Mole melewati baris berawalan `#` (`mole:lib/core/base.sh:495`). Salinan `whitelist.sidekick-bak` dibuat sekali sebelum tulisan pertama |
+| `~/.config/mole/clean-list.txt` | baca | ditulis Mole tiap dry-run |
+| `~/.config/mole/purge_paths` | baca | akar pindai milik pengguna; Sidekick tidak menulisnya |
+| `~/Library/Logs/mole/operations.log` | baca (uji dan diagnosa) | catatan REMOVED dan SKIPPED Mole |
+
+### 7.5 `jobs.jsonl`
+Tidak ada field baru. Tiap `clean run` dicatat lewat `claim`/`release` yang ada (§6.6): baris mulai dengan
+`label` `sidekick: clean`, `kind` `external`, `quiet` `true`, `machine` nama worker atau `host`, `cmd` `mo clean`
+(ditambah `mo purge` kalau tahap itu jalan); baris selesai dengan `exit`, `durationMs`, `status`. Karena `quiet`,
+aturan yang ada memberi tahu hanya saat gagal: Telegram di `watch_jobs` (`cli/sidekick:924`), notifikasi macOS di app
+(`app/Sources/Model.swift:173`). Pesan untuk ≥ `notifyGB` dan AFD A12 diantre `watch_clean` lewat `queue` (`cli/sidekick:903`).
+Ukuran yang dibebaskan disimpan di `last.freedBytes` (§7.2), bukan di `jobs.jsonl`.
+
+### 7.6 Kontrak CLI tambahan
+| Perintah | Keluaran | Kode keluar |
+|---|---|---|
+| `sidekick clean check [host\|<worker>] [--json]` | satu baris per mesin, atau §7.2. Tanpa nama = semua mesin. Tidak menghapus apa pun | 0; 1 ada mesin `no-mole` atau `failed`; 2 nama tak dikenal atau salah pakai |
+| `sidekick clean run [host\|<worker>]` | per mesin: ukuran yang dibebaskan dan sisa disk. Tanpa nama = semua mesin, satu per satu | 0 selesai, termasuk tidak ada yang perlu dibersihkan; 1 gagal; 4 tidak dijalankan karena mesin sibuk atau off; 2 salah pakai |
+| `sidekick clean run --all <mesin>` (R47, usulan) | daftar golongan lapor, lalu meminta nama mesin diketik | seperti `run`; 2 kalau stdin bukan terminal atau nama tidak cocok |
+- Exit 1 pada `run` berarti salah satu: Mole tidak ketemu, blok daftar lindung tidak tertulis, daftar dry-run tidak
+  lolos cek §7.2, `mo` keluar bukan 0, atau batas waktu. Pada tiga sebab pertama `mo` tidak dijalankan tanpa
+  `--dry-run`.
+- `[USUL]` U30: kode 4 baru, supaya `watch` dan bot bisa membedakan coba lagi nanti dari gagal. `claim` tetap 1 untuk
+  worker terkunci (§6.6).
+- `doctor` menambah satu baris `mole` per mesin: host dengan perbaikan `brew install mole`, worker dengan perbaikan
+  `sidekick tools sync <worker>` (pola baris `tool versions`, `cli/sidekick:1232`).
+- Peran: `clean` hanya untuk peran host (`cli/sidekick:1339`). Tidak ada alat MCP baru.

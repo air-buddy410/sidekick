@@ -1,7 +1,7 @@
 # TRD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.0 · 2026-11-29 · Status: **draft 1.0**
-- Disusun bersama agen LLM (Claude Opus 5.5). Kebutuhan: lihat PRD.md §4.
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.1 · 2026-11-30 · Status: draft 1.1; bagian v1.1 belum ditinjau pemilik
+- Disusun bersama agen LLM (Claude Fable 5.2). Kebutuhan: lihat PRD.md §4.
 
 ## 1. Arsitektur
 ```
@@ -132,3 +132,114 @@ Host                                                                    Sumber b
 - `kind`, `label`, dan `quiet` opsional di `jobs.jsonl`; app versi lama mengabaikannya.
 - Harness di luar tujuh yang disebut PRD §13 tidak punya adaptor.
 - Diagram arsitektur di §1 tetap berlaku untuk jalur job; §8 menambah jalur papan dan notifikasi.
+
+## 13. v1.1: `clean` (R38–R48)
+Tanda dan arti `mole:` di rujukan: PRD §16.
+
+### 13.1 Arsitektur
+```
+Host                                              Worker
+sidekick clean check|run host ── mo (lokal)
+sidekick clean check|run <w>  ── ssh ───────────▶ mo (di worker, HOME worker)
+watch ── sisa < ambang dan diam ──▶ claim → daftar lindung → dry-run → saring → mo clean → release
+state/clean/<mesin>.json (hasil check dan run terakhir) ◀── dibaca app
+```
+- CLI tetap pusat (§1): `cmd_clean` baru di `cli/sidekick`, didaftarkan di `case` `cli/sidekick:1335`, hanya untuk
+  peran host (`cli/sidekick:1339`). App dan `watch` memanggil perintah yang sama.
+- Worker lewat jalur ssh yang ada (`reach`, `cli/sidekick:97`) dengan `REMOTE_ENV` (`cli/sidekick:13`).
+- Non-interaktif, stdin `/dev/null`. Temuan penyusun: tanpa TTY `mo clean` langsung jalan di tingkat user
+  (`mole:bin/clean.sh:1742`), dan `mo purge` menolak tanpa `--yes` (`mole:lib/clean/project.sh:2441`).
+- Batas waktu memakai `/usr/bin/timeout` (ada di kedua Mac, macOS 27.2.1). `[USUL]` U21: check 300 dtk, run 900 dtk;
+  lewat batas = gagal, dicatat, dicoba lagi paling cepat sesudah `minHours`.
+- Kunci worker: `run` memakai `claim`/`release`, pola `watch_parity` (`cli/sidekick:986`–`989`); worker terkunci atau
+  off ditolak (`cli/sidekick:317`), jadi tidak bentrok dengan job. Host tidak punya kunci (`cli/sidekick:315`): diam
+  = `state/running/` kosong dan beban di bawah batas (PRD Q11). `check` tidak mengunci, dilewati kalau mesin sibuk.
+- Pemicu: `watch_clean` baru, dipanggil dari `watch_once` sesudah `watch_parity` (`cli/sidekick:1037`) dengan cap
+  waktu seperti `parity-at` (`cli/sidekick:974`). Sisa disk diambil dari status yang sudah dibaca tiap siklus
+  (`df -k /`, `cli/sidekick:377`), tanpa ssh tambahan.
+
+### 13.2 Temuan penyusun tentang Mole 1.75.0 (baca kode dan uji `--dry-run` di HOME tiruan, 30-11)
+1. Tidak ada opsi memilih target: `mo purge` hanya menerima `--paths`, `--dry-run`, `--include-empty`, `--yes`,
+   `--debug` (`mole:bin/purge.sh:341`–`363`). Daftar target tetap, 34 nama (`mole:lib/clean/purge_shared.sh:18`–`53`).
+2. Target BISA dibatasi lewat daftar lindung: purge memuat whitelist yang sama dengan clean (`mole:bin/purge.sh:35`)
+   dan pola glob cocok lintas folder (`mole:lib/core/app_protection.sh:775`). Uji: proyek karangan dengan 8 artefak,
+   whitelist berisi `/*/node_modules`, `/*/venv`, `/*/vendor`, dan satu path persis → calon hapus tinggal 4 (`.next`,
+   `.turbo`, `dist`, `__pycache__`).
+3. Mole tidak memeriksa git-ignore (nol `check-ignore` di kodenya). Di uji yang sama, folder `build` yang tidak
+   di-ignore tetap jadi calon hapus.
+4. Berkas whitelist yang ada menggantikan bawaan opsional Mole (`mole:lib/core/base.sh:541`); proteksi wajib tetap
+   (`mole:lib/core/base.sh:199`). Uji: tanpa berkas 25 pola aktif; dengan berkas berisi satu baris tinggal 11 + 1, dan
+   `~/.gradle/daemon` yang tadinya terlindung jadi calon hapus.
+5. `mo clean` juga mengosongkan Trash (`mole:lib/clean/user.sh:403`; dilewati bila `~/.Trash` di whitelist,
+   `user.sh:43`), menjalankan `brew cleanup --prune=30` (`mole:lib/clean/brew.sh:376`), dan prune Docker hanya untuk
+   engine lokal (`mole:lib/clean/dev.sh:1630`).
+6. `mo clean` memindai `.next`, `__pycache__`, `.dart_tool`, dan `build` di samping `.dart_tool`, di bawah
+   `purge_paths` (`mole:lib/clean/caches.sh:282`, `453`). Dari daftar dry-run 15:39 (8,05 GB, 217 item), 6,97 GB ada di `dataRoot`: 33 path di-ignore git (6,69 GB,
+   termasuk satu folder `build` 2,56 GB) dan 6 path bukan di dalam repo (0,28 GB). Di HOME: 1,08 GB.
+7. Penghapusan permanen, bukan ke Trash: 23 sesi `mo clean` di `mo history` host mencatat `trashed` 0. Tidak ada
+   jalan mundur selain membuat ulang.
+8. Purge non-interaktif memilih semua yang tidak baru (`mole:lib/clean/project.sh:3539`), umur minimum 7 hari
+   (`project.sh:17`), dan keluar 1 kalau pemindaian tidak tuntas (`mole:bin/purge.sh:313`).
+9. Hasil pindai tidak stabil: dry-run purge 15:40 = 13,2 GB / 31 item dalam 23 dtk. Diulang 16:49 di bawah
+   `taskpolicy -b` saat beban 1 menit 17–24 = 2,55 GB / 9 item dalam 287 dtk; dua akar pindai kena batas waktu Mole
+   sendiri (status 124), exit 1. Dua hal berubah sekaligus, jadi belum jelas mana penyebabnya (T-14).
+10. `sudo -n true` gagal di kedua Mac, jadi tingkat sistem selalu dilewati (`mole:lib/core/sudo.sh:331`).
+
+### 13.3 Rancangan (usulan penyusun) dan butir uji terbuka
+- `[USUL]` U22 Blok daftar lindung. Sebelum tiap `run`, Sidekick menulis ulang blok di antara baris `# >>> sidekick`
+  dan `# <<< sidekick` di `~/.config/mole/whitelist` mesin itu (berkas sementara lalu `mv`); baris di luar blok tidak
+  disentuh. Kalau berkas belum ada, bawaan opsional Mole disalin dulu ke dalamnya (temuan 4). Isi blok:
+  `~/Library/Logs`, `~/.Trash`, folder data Sidekick, `clean.whitelist[]`, dan pola golongan lapor (`/*/node_modules`,
+  `/*/venv`, `/*/.venv`, `/*/vendor`, `/*/bin`, `/*/obj`, `/*/.gradle`, `/*/Pods`).
+- `[USUL]` U23 Saringan git-ignore. Sidekick membaca calon dari dry-run, menjalankan `git check-ignore` per path di
+  `dataRoot`, dan menambahkan path yang tidak di-ignore atau bukan di dalam repo ke blok sebagai path persis. Baru
+  sesudah itu `mo` dijalankan sungguhan.
+- `[USUL]` U24 Dua tahap. `mo clean` (dengan U22 dan U23) hidup begitu fitur dipasang. `mo purge --yes`
+  (`clean.purge`, bawaan `false`) menyala hanya sesudah T-12 lulus.
+- `[USUL]` U25 Versi dipatok. Purge otomatis hanya jalan pada Mole mayor.minor yang lulus tes (1.75); versi lain =
+  purge dilewati dan dilapor, karena nama target baru di Mole tidak masuk pola U22.
+- `[USUL]` U27 App tidak menjalankan `clean` untuk host secara langsung: ia menaruh permintaan di `state/clean/` dan
+  `watch` mengerjakannya dalam satu siklus. Alasan: proses turunan app yang membaca `dataRoot` memunculkan dialog
+  privasi volume lepas-pasang dan macet (`cli/sidekick:442`).
+- TERBUKA T-12 (maintainer, uji): format baris dry-run bukan kontrak Mole. Pada uji 16:49 pembaca sederhana menangkap
+  8 dari 9 baris; satu baris memakai `~/`, bukan path mutlak. Sampai ada pembaca yang lulus fixture, U23 untuk purge
+  belum bisa dipercaya.
+- TERBUKA T-13 (maintainer, sesudah PRD Q15): `mo` di worker ada di `/usr/local/bin`, di luar PATH `REMOTE_ENV`.
+  Sidekick mencari `mo` di mana, dan apakah dua pasangan Mole boleh berdampingan.
+- TERBUKA T-14 (maintainer, ukur): lama `mo clean` di bawah U26, apakah host tetap responsif, dan apakah prioritas
+  latar membuat batas waktu pindai Mole terlewat sehingga hasilnya sebagian (temuan 9). Belum diukur; pembersihan
+  sungguhan tidak dijalankan saat menyusun dokumen ini.
+- TERBUKA T-15 (maintainer, uji): `mo clean --whitelist` (menu Mole) menulis ulang berkas hanya dengan kepala dan
+  pola (`mole:lib/manage/whitelist.sh:94`–`96`), jadi baris penanda blok U22 hilang dan entri Sidekick lama tampak
+  sebagai milik pengguna. Cara mengenali milik sendiri tanpa penanda belum dirancang.
+- TERBUKA T-16 (maintainer, uji): bagian App leftovers `mo clean` membuang data app yang sudah dihapus sesudah 30
+  hari (`mole:lib/clean/apps.sh:5`). Belum diperiksa apakah itu memenuhi K11; di HOME tiruan data karangan di
+  `~/Library/Application Support` tidak menjadi calon hapus.
+- TERBUKA T-17 (maintainer, uji): `watch` jalan sebagai LaunchAgent, dan jalur status yang ia pakai sengaja tidak
+  membaca isi `dataRoot` (`cli/sidekick:442`). Belum diuji apakah proses turunannya boleh memindai volume lepas-pasang tanpa dialog privasi. Kalau
+  ditolak, cache di `dataRoot` (6,97 dari 8,05 GB pada dry-run 15:39) tidak terjangkau pembersihan otomatis host.
+
+### 13.4 Keamanan
+1. Tidak pernah `sudo`, tidak pernah meminta sandi (R48, AC27).
+2. `mo` tanpa `--dry-run` hanya dipanggil sesudah blok daftar lindung tertulis dan terbaca ulang (AC22).
+3. `dataRoot` hanya tersentuh lewat `purge_paths` yang diatur pengguna di Mole. Sidekick tidak menulis `purge_paths`
+   dan tidak menambah akar pindai. Path di `dataRoot` yang lolos hanya yang di-ignore git (U23).
+4. Entri `clean.whitelist[]` divalidasi `config set`: path mutlak atau berawalan `~/`, tanpa `..`, tanpa karakter
+   kendali (aturan Mole, `mole:lib/core/base.sh:495`–`518`); selain itu exit 2.
+5. Folder backup dan milik runner CI tidak pernah menjadi argumen `mo` (K13, R48).
+6. Sidekick tidak menghapus berkas sendiri untuk fitur ini. Semua penghapusan dilakukan Mole dan tercatat di
+   `~/Library/Logs/mole/operations.log`.
+7. Pengecualian atas §10 butir 6: blok bertanda di `~/.config/mole/whitelist` adalah satu-satunya berkas alat lain
+   yang ditulis Sidekick. Berkas Mole lainnya hanya dibaca.
+
+### 13.5 Dampak I/O
+- Catatan 30-11: Mac mini membeku saat SSD dibebani. Pembersihan memindai dan menghapus ribuan berkas di SSD yang sama.
+- `[USUL]` U26: `mo` dijalankan di bawah `/usr/sbin/taskpolicy -b` (prioritas latar dan I/O disk dibatasi, diwarisi
+  proses anak; terukur prioritas 20 → 4) dan hanya saat mesin diam (K12). `nice` saja tidak membatasi I/O.
+- Satu pembersihan pada satu waktu di seluruh host (kunci `state/clean/lock`), tidak bersamaan dengan `parity`.
+- Siklus `watch` tidak menunggu: pembersihan dilepas ke latar, siklus berikut melihat kuncinya dan lewat (AC19 tetap).
+
+### 13.6 Batasan v1.1
+- Angka sisa disk memakai GB desimal, sama dengan app (`app/Sources/Theme.swift:152`); `df -g` menampilkan GiB.
+- Ukuran dari dry-run adalah perkiraan Mole. Yang dicatat sebagai hasil = selisih sisa disk sebelum dan sesudah.
+- Tanpa Mole fitur ini mati sendiri; bagian lain Sidekick tidak bergantung padanya.
