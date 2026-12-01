@@ -123,6 +123,22 @@
         }
       }
     },
+    "%@ · %@ · waiting %@. The task is archived in Hermes. Sidekick can't undo this.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · %2$@ · waiting %3$@. The task is archived in Hermes. Sidekick can't undo this."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@ · menunggu %@. Tugas diarsipkan di Hermes. Sidekick tidak bisa membatalkannya."
+          }
+        }
+      }
+    },
     "%@ · in use by another process": {
       "localizations": {
         "id": {
@@ -197,6 +213,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@, worker dilepas"
+          }
+        }
+      }
+    },
+    "%lld cards waiting over %lld days": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld cards waiting over %2$lld days"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld kartu menunggu lebih dari %lld hari"
+          }
+        }
+      }
+    },
+    "%lld characters over.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kelebihan %lld karakter."
+          }
+        }
+      }
+    },
+    "%lld days": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld hari"
           }
         }
       }
@@ -405,6 +457,26 @@
         }
       }
     },
+    "1 card waiting over %lld days": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 kartu menunggu lebih dari %lld hari"
+          }
+        }
+      }
+    },
+    "1 day": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 hari"
+          }
+        }
+      }
+    },
     "9router usage today": {
       "localizations": {
         "id": {
@@ -421,6 +493,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Port yang gagal di sini biasanya perlu tunnel-nya dijalankan; langkah terakhir menampilkan perintahnya."
+          }
+        }
+      }
+    },
+    "Actions off: Hermes CLI not found.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aksi mati: CLI Hermes tidak ketemu."
           }
         }
       }
@@ -485,12 +567,52 @@
         }
       }
     },
+    "Answer": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jawab"
+          }
+        }
+      }
+    },
     "Answer a few questions so Sidekick knows your workers and data folder.": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Jawab beberapa pertanyaan supaya Sidekick tahu worker dan folder data Anda."
+          }
+        }
+      }
+    },
+    "Answer saved, task still blocked. Press Resume.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jawaban tercatat, tugas masih diblokir. Tekan Lanjut."
+          }
+        }
+      }
+    },
+    "Answer saved. The task waits for its parent.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jawaban tercatat. Tugas menunggu induknya."
+          }
+        }
+      }
+    },
+    "Answer sent. %@ can continue.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jawaban terkirim. %@ bisa lanjut."
           }
         }
       }
@@ -555,6 +677,16 @@
         }
       }
     },
+    "Bot asked again · %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot bertanya lagi · %@"
+          }
+        }
+      }
+    },
     "Bot token": {
       "localizations": {
         "id": {
@@ -575,12 +707,32 @@
         }
       }
     },
+    "Can't close: child tasks still wait.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak bisa ditutup: tugas anak masih menunggu."
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Batal"
+          }
+        }
+      }
+    },
+    "Card closed. The task is archived in Hermes.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kartu ditutup. Tugas diarsipkan di Hermes."
           }
         }
       }
@@ -671,6 +823,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pilih…"
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutup"
+          }
+        }
+      }
+    },
+    "Close card": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutup kartu"
+          }
+        }
+      }
+    },
+    "Close this card?": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutup kartu ini?"
+          }
+        }
+      }
+    },
+    "Close…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutup…"
           }
         }
       }
@@ -791,6 +983,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Folder data"
+          }
+        }
+      }
+    },
+    "Decide each card. Nothing is closed in bulk.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Putuskan tiap kartu. Tidak ada tutup massal."
+          }
+        }
+      }
+    },
+    "Demo: nothing is sent.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo: tidak ada yang dikirim."
           }
         }
       }
@@ -1403,6 +1615,16 @@
         }
       }
     },
+    "More": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lainnya"
+          }
+        }
+      }
+    },
     "Mounted": {
       "localizations": {
         "id": {
@@ -1613,6 +1835,16 @@
         }
       }
     },
+    "No stale cards.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada kartu basi."
+          }
+        }
+      }
+    },
     "No status": {
       "localizations": {
         "id": {
@@ -1649,6 +1881,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Belum tersambung"
+          }
+        }
+      }
+    },
+    "Not sent · exit 1. Your answer is still here.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum terkirim · kode 1. Jawabanmu masih di sini."
           }
         }
       }
@@ -1833,6 +2075,16 @@
         }
       }
     },
+    "Open in Telegram": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka di Telegram"
+          }
+        }
+      }
+    },
     "Optional. Ports on this Mac that jobs on a worker should reach as 127.0.0.1, for example a local model proxy.": {
       "localizations": {
         "id": {
@@ -1919,6 +2171,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "RAM bebas"
+          }
+        }
+      }
+    },
+    "Reason (optional)": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alasan (boleh kosong)"
           }
         }
       }
@@ -2033,12 +2295,42 @@
         }
       }
     },
+    "Resume": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lanjut"
+          }
+        }
+      }
+    },
+    "Resumed. %@ can continue.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dilanjutkan. %@ bisa lanjut."
+          }
+        }
+      }
+    },
     "Revert": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Batalkan perubahan"
+          }
+        }
+      }
+    },
+    "Review": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tinjau"
           }
         }
       }
@@ -2184,6 +2476,16 @@
         }
       }
     },
+    "Send": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kirim"
+          }
+        }
+      }
+    },
     "Send a job: ": {
       "localizations": {
         "id": {
@@ -2204,12 +2506,32 @@
         }
       }
     },
+    "Sending…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mengirim…"
+          }
+        }
+      }
+    },
     "Sends jobs to workers.": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Mengirim job ke worker."
+          }
+        }
+      }
+    },
+    "Set a web page port first.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isi port halaman web dulu."
           }
         }
       }
@@ -2392,12 +2714,52 @@
         }
       }
     },
+    "Sign in on the web page to act from the phone": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masuk di halaman web supaya bisa bertindak dari HP"
+          }
+        }
+      }
+    },
     "Skip when copying": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Lewati saat menyalin"
+          }
+        }
+      }
+    },
+    "Stale after %lld days": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basi sesudah %lld hari"
+          }
+        }
+      }
+    },
+    "Stale cards · %lld": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kartu basi · %lld"
+          }
+        }
+      }
+    },
+    "Stale · waiting %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basi · menunggu %@"
           }
         }
       }
@@ -2454,6 +2816,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Telegram"
+          }
+        }
+      }
+    },
+    "Telegram bots": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot Telegram"
+          }
+        }
+      }
+    },
+    "Telegram bots: Hermes profile = bot username, so a card gets Open in Telegram. Sign-in uses your Mac account and password; without it the page stays read-only.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot Telegram: profil Hermes = username bot, supaya kartu punya Buka di Telegram. Masuk memakai akun dan sandi Mac; tanpa itu halaman hanya bisa dibaca."
           }
         }
       }
@@ -2578,6 +2960,26 @@
         }
       }
     },
+    "The bot asked": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot bertanya"
+          }
+        }
+      }
+    },
+    "The bot's question wasn't recorded.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pertanyaan bot tidak tercatat."
+          }
+        }
+      }
+    },
     "The host is the Mac you work on. It sends heavy jobs to the workers and takes them back when a worker leaves.": {
       "localizations": {
         "id": {
@@ -2634,6 +3036,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mac ini adalah worker"
+          }
+        }
+      }
+    },
+    "This task changed elsewhere. Board refreshed.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tugas ini sudah berubah di tempat lain. Papan disegarkan."
           }
         }
       }
@@ -2715,6 +3127,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Coba sambung lagi"
+          }
+        }
+      }
+    },
+    "Unblocked, bot hasn't picked it up · %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sudah dibuka, bot belum mengambil · %@"
           }
         }
       }
@@ -2859,12 +3281,32 @@
         }
       }
     },
+    "Write an answer first.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tulis jawaban dulu."
+          }
+        }
+      }
+    },
     "You:": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Anda:"
+          }
+        }
+      }
+    },
+    "Your answer": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jawabanmu"
           }
         }
       }

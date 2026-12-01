@@ -8,6 +8,12 @@ struct Board: Decodable {
   struct Card: Decodable, Identifiable, Hashable {
     var id: String, source: String, harness: String, agent: String?, machine: String?, title: String?, state: String
     var since: Date?, reason: String?, exit: Int?, open: [String]?
+    var ask: String?, answered: Bool?, actions: [String]?, stale: Bool?, chat: String?   // v1.2 BSD 8.2, Hermes Kanban only
+    var acts: [String] { actions ?? [] }
+    /// Answer or Resume, never both (BSD 8.2).
+    var main: String? { acts.contains("answer") ? "answer" : acts.contains("resume") ? "resume" : nil }
+    /// Only a t.me link opens: board.json is a file on disk, not trusted (R52).
+    var chatURL: URL? { chat.flatMap { $0.hasPrefix("https://t.me/") ? URL(string: $0) : nil } }
   }
   struct W: Decodable { var name: String, title: String?, kind: String?, up: String? }
   struct Usage: Decodable {
@@ -20,6 +26,7 @@ struct Board: Decodable {
   var cards: [Card]
   var workers: [W]?
   var usage: Usage?
+  var staleDays: Int?, hermes: Bool?
 
   static func decode(_ d: Data) throws -> Board {
     let j = JSONDecoder(); j.dateDecodingStrategy = .iso8601
@@ -41,6 +48,39 @@ struct Board: Decodable {
   /// Sources = adaptors that read fine (DBD §8); 9router is not a source.
   var sourcesRead: Int { sources.filter(\.ok).count }
 }
+
+/// "9 days": waiting time on stale cards, at least 1.
+func fmtDays(_ sec: TimeInterval) -> String {
+  let d = max(1, Int(sec) / 86400)
+  return d == 1 ? String(localized: "1 day") : String(localized: "\(d) days")
+}
+
+enum Tone { case ok, warn, fail }
+struct Note: Equatable { var text: String, tone: Tone }
+/// D-15: what one `sidekick board <action>` result means to the owner (R51).
+func actionNote(_ r: String, _ a: String, agent: String) -> Note {
+  switch r {
+  case "ready": Note(text: a == "answer" ? String(localized: "Answer sent. \(agent) can continue.") : String(localized: "Resumed. \(agent) can continue."), tone: .ok)
+  case "todo": Note(text: String(localized: "Answer saved. The task waits for its parent."), tone: .ok)
+  case "closed": Note(text: String(localized: "Card closed. The task is archived in Hermes."), tone: .ok)
+  case "partial": Note(text: String(localized: "Answer saved, task still blocked. Press Resume."), tone: .warn)
+  case "changed": Note(text: String(localized: "This task changed elsewhere. Board refreshed."), tone: .warn)
+  case "children": Note(text: String(localized: "Can't close: child tasks still wait."), tone: .fail)
+  case "no-hermes": Note(text: String(localized: "Actions off: Hermes CLI not found."), tone: .fail)
+  case _ where r.hasPrefix("error:"): Note(text: String(r.dropFirst(6)), tone: .fail)
+  default: Note(text: a == "answer" ? String(localized: "Not sent · exit 1. Your answer is still here.") : String(localized: "Failed · exit \(1)"), tone: .fail)
+  }
+}
+/// Symbol + text, never colour alone; ok stays quiet (text2).
+struct NoteLine: View {
+  let n: Note, t: T
+  var body: some View {
+    let (sym, c) = n.tone == .ok ? ("checkmark.circle", t.text2) : n.tone == .warn ? ("exclamationmark.triangle", t.warn) : ("xmark.octagon", t.fail)
+    Label { Text(verbatim: n.text).foregroundStyle(n.tone == .ok ? t.text : c).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: sym).foregroundStyle(c) }
+      .font(.system(size: 13, weight: .medium))
+  }
+}
+func announce(_ n: Note) { AccessibilityNotification.Announcement(n.text).post() }
 
 /// "3 h 10 min" / "24 min": waiting time on decide cards.
 func fmtWait(_ sec: TimeInterval) -> String {
@@ -70,6 +110,10 @@ struct BoardPage: View {
   @FocusState private var focus: String?
   @State private var showAllDone = false
   @State private var installing = false
+  @State private var showStale = false
+  @State private var answering: Board.Card?
+  @State private var closing: Board.Card?
+  @State private var reason = ""
 
   var body: some View {
     let t = T(scheme)
@@ -78,10 +122,13 @@ struct BoardPage: View {
         VStack(alignment: .leading, spacing: 16) {
           header(t)
           if let b = store.board {
+            if let n = store.boardNote { NoteLine(n: n, t: t) }
+            if showStale { stalePage(b, t) } else {
             columns(b, t, width: geo.size.width - 48)
             if let u = b.usage { Panel(t: t) { UsagePanel(u: u, t: t) } }
             Text(verbatim: "\(String(localized: "\(b.sourcesRead) sources read")) · \(String(localized: "omp, Codex and Antigravity outside Orca can only report working or done."))")
               .font(.system(size: 12)).foregroundStyle(t.text2)
+            }
           } else if let e = store.boardError {
             ContentUnavailableView { Label("The board could not be read", systemImage: "exclamationmark.triangle") } description: { Text(verbatim: e) }
           } else {
@@ -89,9 +136,20 @@ struct BoardPage: View {
           }
         }
         .padding(24)
+        // A = Answer/Resume, T = Telegram, Delete = Close on the focused card (AC40 keyboard only)
+        .onKeyPress(characters: CharacterSet(charactersIn: "aAtT")) { k in keyAct(k.characters.lowercased()) }
+        .onKeyPress(.delete) { keyAct("close") }
       }
     }
     .background(t.canvas)
+    .sheet(item: $answering) { c in AnswerSheet(c: c, t: T(scheme)) }
+    .alert("Close this card?", isPresented: Binding(get: { closing != nil }, set: { if !$0 { closing = nil } }), presenting: closing) { c in
+      TextField("Reason (optional)", text: $reason)
+      Button("Cancel", role: .cancel) { reason = "" }
+      Button("Close card", role: .destructive) { let r = reason; reason = ""; run("close", c, r) }
+    } message: { c in
+      Text("\(c.agent ?? "") · \(c.title ?? "") · waiting \(fmtDays((store.board?.ts ?? .now).timeIntervalSince(c.since ?? .now))). The task is archived in Hermes. Sidekick can't undo this.")
+    }
     // R34: without `watch` the app asks the CLI itself, only while this tab is on screen; redrawn every 60 s (TRD)
     .task { while !Task.isCancelled { await store.loadBoard(direct: true); try? await Task.sleep(for: .seconds(60)) } }
     .toolbar { Button { Task { await store.loadBoard(direct: true) } } label: { Label("Refresh", systemImage: "arrow.clockwise") }.keyboardShortcut("r") }
@@ -114,6 +172,9 @@ struct BoardPage: View {
         }
       }
       .frame(minHeight: 32)
+      if store.board?.hermes == false {
+        Text("Actions off: Hermes CLI not found.").font(.system(size: 12)).foregroundStyle(t.text2)
+      }
       if !store.reportRunning {
         Text("The board loads directly while this tab is open. Telegram and the web page stop until the background report runs again.")
           .font(.system(size: 13)).foregroundStyle(t.text2)
@@ -151,6 +212,40 @@ struct BoardPage: View {
     guard let k = v.firstIndex(where: { $0.id == f }), v.indices.contains(k + d) else { return .handled }
     focus = v[k + d].id; return .handled
   }
+  private func keyAct(_ k: String) -> KeyPress.Result {
+    guard let f = focus, let c = store.board?.cards.first(where: { $0.id == f }) else { return .ignored }
+    switch k {
+    case "a": guard let m = c.main else { return .ignored }; mainAction(c, m)
+    case "t": guard let u = c.chatURL else { return .ignored }; NSWorkspace.shared.open(u)
+    default: guard c.acts.contains("close") else { return .ignored }; closing = c
+    }
+    return .handled
+  }
+  private func mainAction(_ c: Board.Card, _ m: String) { if m == "answer" { answering = c } else { run("resume", c, nil) } }
+  private func run(_ a: String, _ c: Board.Card, _ text: String?) {
+    store.boardNote = Note(text: String(localized: "Sending…"), tone: .ok)
+    Task {
+      let n = actionNote(await store.act(a, c, text: text), a, agent: c.agent ?? "")
+      store.boardNote = n; announce(n)
+    }
+  }
+
+  /// D-11 S13: replaces the board on the same page, oldest first, one card at a time.
+  @ViewBuilder private func stalePage(_ b: Board, _ t: T) -> some View {
+    let cs = b.cards.filter { $0.stale == true }.sorted { ($0.since ?? b.ts) < ($1.since ?? b.ts) }
+    VStack(alignment: .leading, spacing: 12) {
+      Button { showStale = false } label: { Text(verbatim: "‹ " + String(localized: "Board")) }
+        .buttonStyle(.link).font(.system(size: 13, weight: .medium)).foregroundStyle(t.accent)
+      VStack(alignment: .leading, spacing: 4) {
+        Text("Stale cards · \(cs.count)").font(.system(size: 17, weight: .semibold)).foregroundStyle(t.text).accessibilityAddTraits(.isHeader)
+        Text("Decide each card. Nothing is closed in bulk.").font(.system(size: 13)).foregroundStyle(t.text2)
+      }
+      if cs.isEmpty { Text("No stale cards.").font(.system(size: 13)).foregroundStyle(t.text2) }
+      ForEach(cs) { c in cardView(c, b, t, machine: true, ask: true) }
+    }
+    .frame(maxWidth: 720, alignment: .leading)
+  }
+
   private func activate(_ b: Board) -> KeyPress.Result {
     guard let f = focus, let c = b.cards.first(where: { $0.id == f }), let o = c.open else { return .ignored }
     if store.demo == nil { openCard(o) }
@@ -170,6 +265,17 @@ struct BoardPage: View {
 
   @ViewBuilder private func column(_ s: String, _ cs: [Board.Card], _ b: Board, _ t: T) -> some View {
     VStack(alignment: .leading, spacing: 8) {
+      if s == "decide", case let n = b.cards.filter({ $0.stale == true }).count, n > 0 {
+        let d = b.staleDays ?? 7
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+          Image(systemName: "clock").foregroundStyle(t.warn).accessibilityHidden(true)
+          Text(verbatim: n == 1 ? String(localized: "1 card waiting over \(d) days") : String(localized: "\(n) cards waiting over \(d) days"))
+            .foregroundStyle(t.text).fixedSize(horizontal: false, vertical: true)
+          Spacer(minLength: 4)
+          Button("Review") { showStale = true }.buttonStyle(.link).foregroundStyle(t.accent)
+        }
+        .font(.system(size: 13)).padding(.bottom, 4)
+      }
       HStack(spacing: 6) {
         if s == "working" { WorkingDots(c: t.accent) } else {
           Image(systemName: Self.sym[s]!).font(.system(size: 13, weight: .medium)).foregroundStyle(symColor(s, t)).accessibilityHidden(true)
@@ -226,6 +332,7 @@ struct BoardPage: View {
 
   private func when(_ c: Board.Card, _ b: Board) -> (String, Color?) {
     let t0 = c.since ?? b.ts, t = T(scheme)
+    if c.stale == true { return (String(localized: "Stale · waiting \(fmtDays(b.ts.timeIntervalSince(t0)))"), t.warn) }
     switch c.state {
     case "decide": return (String(localized: "waiting \(fmtWait(b.ts.timeIntervalSince(t0)))"), t.warn)
     case "working": return (String(localized: "since \(hm(t0))"), nil)
@@ -234,12 +341,14 @@ struct BoardPage: View {
       switch c.reason {
       case "failed": return (String(localized: "Failed · exit \(c.exit ?? 1)"), t.fail)
       case "blocked": return (String(localized: "Blocked since \(hm(t0))"), t.fail)
+      case "triage": return (String(localized: "Bot asked again · \(hm(t0))"), t.fail)
+      case "waiting-bot": return (String(localized: "Unblocked, bot hasn't picked it up · \(fmtWait(b.ts.timeIntervalSince(t0)))"), t.fail)
       default: return (String(localized: "No news since \(hm(t0))"), t.fail)
       }
     }
   }
 
-  private func cardView(_ c: Board.Card, _ b: Board, _ t: T, machine: Bool) -> some View {
+  private func cardView(_ c: Board.Card, _ b: Board, _ t: T, machine: Bool, ask: Bool = false) -> some View {
     let (w, wc) = when(c, b), sk = c.source == "sidekick"
     let a11y = ([c.agent, c.harness, c.title] + (machine ? [b.title(c.machine)] : []) + [w]).compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     return CardBox(t: t, openable: c.open != nil, focused: focus == c.id) {
@@ -252,6 +361,7 @@ struct BoardPage: View {
         }
         .lineLimit(1)
         Text(verbatim: c.title ?? "").font(sk ? mono(13) : .system(size: 14)).foregroundStyle(t.text).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+        if ask, let a = c.ask { Text(verbatim: a).font(.system(size: 13)).foregroundStyle(t.text2).lineLimit(3) }
         // the time or reason is never cut (DESAIN S8): too narrow for one line = it moves under the machine
         let mc = HStack(spacing: 5) {
           DevIcon(d: b.dev(c.machine), t: t, dim: b.off(c.machine)).frame(width: 18, height: 12)
@@ -268,6 +378,7 @@ struct BoardPage: View {
           } else { wt }
         }
         .font(.system(size: 12)).lineLimit(1)
+        actionRow(c, t)
       }
     }
     .focusable().focused($focus, equals: c.id)
@@ -277,7 +388,106 @@ struct BoardPage: View {
     .accessibilityAddTraits(c.open != nil ? .isButton : [])
     .accessibilityHint(c.open != nil ? Text("Open in \(c.harness)") : Text(verbatim: ""))
     .accessibilityAction { if let o = c.open, store.demo == nil { openCard(o) } }
+    .accessibilityActions {
+      if let m = c.main { Button(m == "answer" ? String(localized: "Answer") : String(localized: "Resume")) { mainAction(c, m) } }
+      if let u = c.chatURL { Button(String(localized: "Open in Telegram")) { NSWorkspace.shared.open(u) } }
+      if c.acts.contains("close") { Button(String(localized: "Close…")) { closing = c } }
+    }
     .transition(.opacity)
+  }
+
+  /// D-9/D-13: fourth row only when the card can act; Close moves into a menu when the column is narrow.
+  @ViewBuilder private func actionRow(_ c: Board.Card, _ t: T) -> some View {
+    if c.main != nil || c.chatURL != nil || c.acts.contains("close") {
+      let lead = HStack(spacing: 6) {
+        if let m = c.main {
+          Button(m == "answer" ? String(localized: "Answer") : String(localized: "Resume")) { mainAction(c, m) }
+            .buttonStyle(.bordered).controlSize(.small).foregroundStyle(t.accent).fixedSize()
+        }
+        if let u = c.chatURL {
+          Button { NSWorkspace.shared.open(u) } label: { Label("Telegram", systemImage: "paperplane").font(.system(size: 12)) }
+            .buttonStyle(.borderless).foregroundStyle(t.text).fixedSize()
+        }
+      }
+      let close = c.acts.contains("close")
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 6) {
+          lead; Spacer(minLength: 8)
+          if close { Button("Close") { closing = c }.buttonStyle(.borderless).foregroundStyle(t.text2).fixedSize() }
+        }
+        HStack(spacing: 6) {
+          lead; Spacer(minLength: 0)
+          if close {
+            Menu { Button("Close…") { closing = c } } label: { Image(systemName: "ellipsis.circle") }
+              .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel(Text("More"))
+          }
+        }
+      }
+      .padding(.top, 4)
+      .help(store.demo != nil ? String(localized: "Demo: nothing is sent.") : "")
+    }
+  }
+}
+
+/// D-10 S12: the bot's question, the answer field and Send (⌘Return; Return is a new line).
+struct AnswerSheet: View {
+  let c: Board.Card, t: T
+  @Environment(Store.self) private var store
+  @Environment(\.dismiss) private var dismiss
+  @State private var text = ""
+  @State private var note: Note?
+  @State private var sending = false
+  @FocusState private var field: Bool
+
+  var body: some View {
+    let n = text.count
+    VStack(alignment: .leading, spacing: 10) {
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        Text(verbatim: c.agent ?? "").font(.system(size: 15, weight: .semibold)).foregroundStyle(t.text)
+        Text(verbatim: c.harness).font(.system(size: 13)).foregroundStyle(t.text2)
+      }
+      Text(verbatim: c.title ?? "").font(.system(size: 15)).foregroundStyle(t.text).fixedSize(horizontal: false, vertical: true)
+      Text("The bot asked").font(.system(size: 12)).foregroundStyle(t.text2).padding(.top, 4)
+      if let a = c.ask, !a.isEmpty {
+        ScrollView { Text(verbatim: a).font(.system(size: 13)).foregroundStyle(t.text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(10) }
+          .frame(maxHeight: 180).background(RoundedRectangle(cornerRadius: 8).fill(t.raised))
+      } else {
+        NoteLine(n: Note(text: String(localized: "The bot's question wasn't recorded."), tone: .warn), t: t)
+      }
+      if let u = c.chatURL { Button("Open in Telegram") { NSWorkspace.shared.open(u) }.buttonStyle(.link).font(.system(size: 13)).foregroundStyle(t.accent) }
+      Text("Your answer").font(.system(size: 13, weight: .semibold)).foregroundStyle(t.text).padding(.top, 4)
+      TextEditor(text: $text).font(.system(size: 14)).frame(minHeight: 110).scrollContentBackground(.hidden).padding(4)
+        .background(RoundedRectangle(cornerRadius: 6).fill(t.surface)).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(t.text2, lineWidth: 1))
+        .focused($field).accessibilityLabel(Text("Your answer"))
+      HStack(alignment: .firstTextBaseline) {
+        if let note { NoteLine(n: note, t: t) }
+        Spacer()
+        Text(verbatim: "\(n) / 2000").font(.system(size: 12).monospacedDigit()).foregroundStyle(n > 2000 ? t.fail : n > 1900 ? t.warn : t.text2)
+      }
+      HStack {
+        Spacer()
+        Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+        Button("Send") { send() }.keyboardShortcut(.return, modifiers: .command).buttonStyle(.borderedProminent).disabled(sending || n > 2000)
+      }
+      .padding(.top, 4)
+    }
+    .padding(20).frame(width: 560).background(t.canvas)
+    .help(store.demo != nil ? String(localized: "Demo: nothing is sent.") : "")
+    .onAppear { field = true }
+  }
+
+  private func say(_ n: Note) { note = n; announce(n) }
+  private func send() {
+    if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return say(Note(text: String(localized: "Write an answer first."), tone: .warn)) }
+    if text.count > 2000 { return say(Note(text: String(localized: "\(text.count - 2000) characters over."), tone: .fail)) }
+    sending = true; say(Note(text: String(localized: "Sending…"), tone: .ok))
+    Task {
+      let r = await store.act("answer", c, text: text)
+      sending = false
+      let n = actionNote(r, "answer", agent: c.agent ?? "")
+      // the answer stays in the field unless Hermes took it (R51)
+      if r == "ready" || r == "todo" { store.boardNote = n; announce(n); dismiss() } else { say(n) }
+    }
   }
 }
 

@@ -80,6 +80,33 @@ ID |= {"%@ not readable": "%@ tidak terbaca", "%@ not readable since %@": "%@ ti
        "Token saved. Send the bot a message, then press Link chat.": "Token tersimpan. Kirim pesan ke bot, lalu tekan Sambungkan chat.",
        "Use HH:MM, for example 21:00.": "Pakai JJ:MM, misalnya 21:00.", "Use a port from 1024 to 65535.": "Pakai port 1024 sampai 65535.",
        "Web page port": "Port halaman web"}
+# v1.2 T38 board actions (designer brief D-9..D-17)
+ID.update({
+ "%@ · %@ · waiting %@. The task is archived in Hermes. Sidekick can't undo this.": "%@ · %@ · menunggu %@. Tugas diarsipkan di Hermes. Sidekick tidak bisa membatalkannya.",
+ "%lld cards waiting over %lld days": "%lld kartu menunggu lebih dari %lld hari", "1 card waiting over %lld days": "1 kartu menunggu lebih dari %lld hari",
+ "%lld characters over.": "Kelebihan %lld karakter.", "%lld days": "%lld hari", "1 day": "1 hari",
+ "Actions off: Hermes CLI not found.": "Aksi mati: CLI Hermes tidak ketemu.", "Answer": "Jawab", "Resume": "Lanjut",
+ "Answer saved, task still blocked. Press Resume.": "Jawaban tercatat, tugas masih diblokir. Tekan Lanjut.",
+ "Answer saved. The task waits for its parent.": "Jawaban tercatat. Tugas menunggu induknya.",
+ "Answer sent. %@ can continue.": "Jawaban terkirim. %@ bisa lanjut.", "Resumed. %@ can continue.": "Dilanjutkan. %@ bisa lanjut.",
+ "Bot asked again · %@": "Bot bertanya lagi · %@", "Can't close: child tasks still wait.": "Tidak bisa ditutup: tugas anak masih menunggu.",
+ "Card closed. The task is archived in Hermes.": "Kartu ditutup. Tugas diarsipkan di Hermes.",
+ "Close": "Tutup", "Close card": "Tutup kartu", "Close this card?": "Tutup kartu ini?", "Close…": "Tutup…", "More": "Lainnya",
+ "Decide each card. Nothing is closed in bulk.": "Putuskan tiap kartu. Tidak ada tutup massal.",
+ "Demo: nothing is sent.": "Demo: tidak ada yang dikirim.", "No stale cards.": "Tidak ada kartu basi.",
+ "Not sent · exit 1. Your answer is still here.": "Belum terkirim · kode 1. Jawabanmu masih di sini.",
+ "Open in Telegram": "Buka di Telegram", "Reason (optional)": "Alasan (boleh kosong)", "Review": "Tinjau", "Send": "Kirim",
+ "Sending…": "Mengirim…", "Set a web page port first.": "Isi port halaman web dulu.",
+ "Sign in on the web page to act from the phone": "Masuk di halaman web supaya bisa bertindak dari HP",
+ "Stale after %lld days": "Basi sesudah %lld hari", "Stale cards · %lld": "Kartu basi · %lld", "Stale · waiting %@": "Basi · menunggu %@",
+ "Telegram bots": "Bot Telegram",
+ "Telegram bots: Hermes profile = bot username, so a card gets Open in Telegram. Sign-in uses your Mac account and password; without it the page stays read-only.":
+   "Bot Telegram: profil Hermes = username bot, supaya kartu punya Buka di Telegram. Masuk memakai akun dan sandi Mac; tanpa itu halaman hanya bisa dibaca.",
+ "The bot asked": "Bot bertanya", "The bot's question wasn't recorded.": "Pertanyaan bot tidak tercatat.",
+ "This task changed elsewhere. Board refreshed.": "Tugas ini sudah berubah di tempat lain. Papan disegarkan.",
+ "Unblocked, bot hasn't picked it up · %@": "Sudah dibuka, bot belum mengambil · %@",
+ "Write an answer first.": "Tulis jawaban dulu.", "Your answer": "Jawabanmu",
+})
 # English plurals: "1 job running", not "1 jobs running".
 PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs")}
 d = json.loads(P.read_text())

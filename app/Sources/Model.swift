@@ -283,8 +283,8 @@ struct Config: Codable, Equatable {
   struct Notify: Codable, Equatable { var longJobSeconds = 60 }
   struct Tools: Codable, Equatable { var exclude: [String]? }
   struct Telegram: Codable, Equatable { var summaryTime: String?, lang: String? }   // chatId belongs to `telegram link`
-  struct BoardOpts: Codable, Equatable { var exclude: [String]? }
-  struct Web: Codable, Equatable { var port: Int? }
+  struct BoardOpts: Codable, Equatable { var exclude: [String]?, bots: [String: String]?, staleDays: Int? }
+  struct Web: Codable, Equatable { var port: Int?, login: Bool? }
   var version = 1, role = "host", dataRoot = ""
   var share: Share?, forwardPorts: [Int]?
   var pollSeconds = 30, notify = Notify()
@@ -303,8 +303,10 @@ struct Config: Codable, Equatable {
     c.forwardPorts = (forwardPorts ?? []).isEmpty ? nil : forwardPorts
     let tg = Telegram(summaryTime: t(telegram?.summaryTime), lang: t(telegram?.lang))
     c.telegram = tg == Telegram() ? nil : tg
-    c.board = l(board?.exclude).map { BoardOpts(exclude: $0) }
-    c.web = web?.port.map { Web(port: $0) }
+    let bo = BoardOpts(exclude: l(board?.exclude), bots: (board?.bots ?? [:]).isEmpty ? nil : board?.bots, staleDays: board?.staleDays)
+    c.board = bo == BoardOpts() ? nil : bo
+    let wb = Web(port: web?.port, login: web?.login == true ? true : nil)
+    c.web = wb == Web() ? nil : wb
     c.workers = workers?.map { w in
       var w = w
       w.name = t(w.name) ?? ""; w.lan = t(w.lan) ?? ""; w.kind = t(w.kind); w.tags = l(w.tags); w.cable = t(w.cable); w.vpn = t(w.vpn)
@@ -323,7 +325,7 @@ struct Config: Codable, Equatable {
     var n = try JSONSerialization.jsonObject(with: encoded()) as! [String: Any]
     let own: [String: Set<String>?] = ["version": nil, "role": nil, "dataRoot": nil, "share": nil, "forwardPorts": nil,
       "pollSeconds": nil, "syncExclude": nil, "workers": nil, "notify": ["longJobSeconds"], "tools": ["exclude"],
-      "telegram": ["summaryTime", "lang"], "board": ["exclude"], "web": ["port"]]
+      "telegram": ["summaryTime", "lang"], "board": ["exclude", "bots", "staleDays"], "web": ["port", "login"]]
     for (k, v) in o {
       guard let sub = own[k] else { n[k] = v; continue }
       guard let sub, let ov = v as? [String: Any] else { continue }
@@ -370,6 +372,8 @@ struct Problem: Equatable {
   var board: Board?
   var boardError: String?
   var reportRunning = true               // `sidekick watch` alive: it writes board.json, Telegram and the web page
+  var boardNote: Note?                   // D-15: result of the last card action, shown above the board
+  @ObservationIgnored private var demoActed: Set<String> = []
   let demo = UserDefaults.standard.string(forKey: "demo")
   @ObservationIgnored private var lastLink: [String: Link] = [:]
   @ObservationIgnored private var firstSeen: [String: Date] = [:]
@@ -417,16 +421,18 @@ struct Problem: Equatable {
   }
 
   /// board.json from `watch` when it runs; otherwise (R34) the CLI directly, but only when the Board tab asks (`direct`).
-  func loadBoard(direct: Bool) async {
+  func loadBoard(direct: Bool, fresh: Bool = false) async {
     if demo != nil {   // review: `-demoBoard stopped` = background report off, `-demoBoard empty` = every column empty
       let k = UserDefaults.standard.string(forKey: "demoBoard")
       board = Demo.board(); reportRunning = k != "stopped"
       if k == "empty" { board?.cards = []; for i in board?.sources.indices ?? 0..<0 { board?.sources[i].ok = true } }
+      board?.cards.removeAll { demoActed.contains($0.id) }
       return
     }
     let pid = (try? FileManager.default.destinationOfSymbolicLink(atPath: Paths.watchPid.path)).flatMap { Int32($0) }
     reportRunning = pid.map { kill($0, 0) == 0 } ?? false
-    if reportRunning, let d = try? Data(contentsOf: Paths.board), let b = try? Board.decode(d) { board = b; boardError = nil; return }
+    // fresh: right after an action board.json is up to a poll old, so ask the CLI
+    if reportRunning, !fresh, let d = try? Data(contentsOf: Paths.board), let b = try? Board.decode(d) { board = b; boardError = nil; return }
     guard direct || board != nil else { return }
     do {
       var b = try Board.decode(try await cli(["board", "--json"]))
@@ -436,6 +442,21 @@ struct Problem: Equatable {
       }
       board = b; boardError = nil
     } catch { boardError = error.localizedDescription }
+  }
+  /// R50/R54 (PRD Q18: no password in the app, it runs as the signed-in Mac account). Returns the CLI's result word,
+  /// or "error:<message>" when the CLI refused before acting (bad id, empty answer).
+  func act(_ a: String, _ c: Board.Card, text: String?) async -> String {
+    if demo != nil {
+      try? await Task.sleep(for: .milliseconds(600)); demoActed.insert(c.id)
+      await loadBoard(direct: true); return a == "close" ? "closed" : "ready"
+    }
+    let r: String
+    do {
+      let d = try await cli(["board", a, c.id, "--json"], input: text.map { Data($0.utf8) }, ok: [0, 1, 4])
+      r = ((try? JSONSerialization.jsonObject(with: d)) as? [String: Any])?["result"] as? String ?? "failed"
+    } catch { r = "error:" + error.localizedDescription }
+    await loadBoard(direct: true, fresh: true)
+    return r
   }
   var decideCount: Int { board?.cards.filter { $0.state == "decide" }.count ?? 0 }
 
@@ -688,6 +709,18 @@ enum SelfCheck {
     precondition(fmtTokens(1_240_000).hasPrefix("1") && fmtTokens(0) == "0")
     let bad = try? Board.decode(Data(#"{"ts":"2026-11-29T14:32:00+08:00","sources":[],"cards":[],"usage":{"since":null,"rows":null,"error":"x"}}"#.utf8))
     precondition(bad?.usage?.rows == nil && bad?.usage != nil && bad?.workers == nil)
+    // T38: v1.2 card fields, one main action, only t.me links open, D-15 result words, config keys kept
+    let ca = bd.cards.first { $0.id == "hermes-kanban:t_ex01" }!, cs = bd.cards.first { $0.id == "hermes-kanban:t_ex04" }!
+    precondition(ca.main == "answer" && ca.chatURL != nil && ca.stale == false && cs.main == "resume" && cs.stale == true && bd.staleDays == 7)
+    var cx = ca; cx.chat = "file:///etc/passwd"; precondition(cx.chatURL == nil && bd.cards("working").allSatisfy { $0.main == nil && $0.acts.isEmpty })
+    precondition(actionNote("ready", "answer", agent: "x").tone == .ok && actionNote("partial", "answer", agent: "x").tone == .warn)
+    precondition(actionNote("children", "close", agent: "x").tone == .fail && actionNote("error:boom", "close", agent: "x").text == "boom")
+    precondition(fmtDays(9 * 86400 + 5) == String(localized: "\(9) days") && fmtDays(10) == String(localized: "1 day"))
+    var c4 = c2; c4.board = .init(exclude: nil, bots: ["infra": "PerumBot"], staleDays: 9); c4.web = .init(port: 8765, login: false)
+    let m4 = try! JSONSerialization.jsonObject(with: try! c4.encoded(keeping: Data(#"{"web":{"port":1,"login":true,"sessionMinutes":60}}"#.utf8))) as! [String: Any]
+    let w4 = m4["web"] as! [String: Any], b4 = m4["board"] as! [String: Any]
+    precondition(w4["login"] == nil && w4["sessionMinutes"] as? Int == 60 && b4["staleDays"] as? Int == 9 && (b4["bots"] as? [String: String]) == ["infra": "PerumBot"], "\(m4)")
+    precondition(bots(" infra = PerumBot , x, perumnet=@Atlas_bot ") == ["infra": "PerumBot", "perumnet": "Atlas_bot"] && bots("") == nil)
     print("selftest ok")
   }
 }

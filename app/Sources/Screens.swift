@@ -21,6 +21,15 @@ struct ListField<V: Equatable>: View {
       .onChange(of: value) { if parse(text) != value { text = format(value) } }
   }
 }
+/// "infra=MyBot, x" → ["infra": "MyBot"]; entries without "=" are dropped, a leading @ is removed (BSD 8.1 has no @).
+func bots(_ s: String) -> [String: String]? {
+  var d: [String: String] = [:]
+  for p in s.split(separator: ",") {
+    let kv = p.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+    if kv.count == 2, !kv[0].isEmpty, !kv[1].isEmpty { d[kv[0]] = kv[1].hasPrefix("@") ? String(kv[1].dropFirst()) : kv[1] }
+  }
+  return d.isEmpty ? nil : d
+}
 func strings(_ s: String) -> [String]? {
   let v = s.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
   return v.isEmpty ? nil : v
@@ -487,7 +496,7 @@ struct SettingsPage: View {
   @ViewBuilder func boardWeb(_ t: T) -> some View {
     Section {
       TextField("Web page port", text: Binding(get: { draft.web?.port.map(String.init) ?? "" },
-                                                set: { draft.web = Int($0.trimmingCharacters(in: .whitespaces)).map { Config.Web(port: $0) } }),
+                                                set: { draft.web = .init(port: Int($0.trimmingCharacters(in: .whitespaces)), login: draft.web?.login) }),
                 prompt: Text(verbatim: "8765")).font(mono(13)).accessibilityLabel(Text("Web page port"))
       if let p = draft.web?.port, !(1024...65535).contains(p) {
         Text("Use a port from 1024 to 65535.").font(.system(size: 12)).foregroundStyle(t.fail)
@@ -495,10 +504,25 @@ struct SettingsPage: View {
         FixLine(fix: "(user) tailscale serve --bg --https=\(p) http://127.0.0.1:\(p)", t: t)
       }
       ListField(title: "Hide from the board", prompt: "hermes-chat:private, antigravity",
-                value: Binding(get: { draft.board?.exclude }, set: { draft.board = .init(exclude: $0) }),
+                value: Binding(get: { draft.board?.exclude }, set: { draft.board = .init(exclude: $0, bots: draft.board?.bots, staleDays: draft.board?.staleDays) }),
                 parse: strings, format: { ($0 ?? []).joined(separator: ", ") }).font(mono(13))
+      // v1.2 R52/R53/R55
+      ListField(title: "Telegram bots", prompt: "infra=MyInfraBot, perumnet=MyAppBot",
+                value: Binding(get: { draft.board?.bots }, set: { draft.board = .init(exclude: draft.board?.exclude, bots: $0, staleDays: draft.board?.staleDays) }),
+                parse: bots, format: { ($0 ?? [:]).sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ", ") }).font(mono(13))
+      let sd = draft.board?.staleDays ?? 7
+      Stepper(value: Binding(get: { sd }, set: { draft.board = .init(exclude: draft.board?.exclude, bots: draft.board?.bots, staleDays: $0 == 7 ? nil : $0) }), in: 1...365) {
+        Text("Stale after \(sd) days")
+      }
+      .accessibilityValue(Text(fmtDays(Double(sd) * 86400)))
+      Toggle("Sign in on the web page to act from the phone", isOn: Binding(get: { draft.web?.login == true },
+                                                                            set: { draft.web = .init(port: draft.web?.port, login: $0) }))
+      if draft.web?.login == true && draft.web?.port == nil {
+        Text("Set a web page port first.").font(.system(size: 12)).foregroundStyle(t.fail)
+      }
     } header: { Text("Board and web page").foregroundStyle(t.text) } footer: {
       Text("The page is served on 127.0.0.1 only while the background report runs. Your phone reaches it through Tailscale. Hidden entries are a source, or source:agent, and never reach board.json.").foregroundStyle(t.text2)
+      Text("Telegram bots: Hermes profile = bot username, so a card gets Open in Telegram. Sign-in uses your Mac account and password; without it the page stays read-only.").foregroundStyle(t.text2)
     }
   }
 
