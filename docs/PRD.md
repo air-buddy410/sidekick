@@ -1,7 +1,7 @@
 # PRD — Sidekick
 
 - Pemilik: pemilik proyek · Penyusun: maintainer
-- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23; Q36 menunggu desainer, usulan yang tidak ditanyakan belum ditinjau pemilik
+- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12); Q36 dijawab desainer 02-12 kecuali sisa yang didaftar di DBD §14, usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2); keputusan tetap dari pemilik.
 
 ## 1. Masalah
@@ -427,10 +427,10 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
 | R73 | Token hanya dibaca, hanya dikirim ke penerbitnya, tidak pernah di-refresh dan tidak pernah disimpan Sidekick | wajib |
 | R74 | Peringatan bila update macOS otomatis menyala di worker; Sidekick tidak mengubah setelan itu (K19 butir 1) | wajib |
 | R75 | Tombol update saat worker diam (K19 butir 1). Batasnya (U55, K23): tombol menampilkan daftar update dan membuka Pengaturan Sistem di worker; Sidekick tidak memasang dan tidak me-restart | wajib |
-| R76 | Telegram bila worker restart dan tertahan di layar FileVault (K19 butir 1) | wajib |
-| R77 | Worker terjaga saat lid tertutup (K19 butir 1), sejauh bisa tanpa sudo (TRD T-25). Kalau tidak bisa: peringatan di kartu worker, tanpa aturan sudo kedua (K23) | wajib |
+| R76 | Telegram bila worker restart dan tertahan di layar FileVault (K19 butir 1); worker itu tercatat `locked`, bukan mati (U64, K24) | wajib |
+| R77 | Worker terjaga saat lid tertutup (K19 butir 1), sejauh bisa tanpa sudo (TRD T-25). Caranya (U62, K24): `worker.keepAwake`, bawaan mati, hanya menahan tidur saat charger terpasang. Kalau tidak bisa: peringatan di kartu worker, tanpa aturan sudo kedua (K23) | wajib |
 | R78 | Batas beban: paling banyak `workers[].maxJobs` job bersamaan per worker, bawaan 2 (K19 butir 2, K20) | wajib |
-| R79 | Kartu kesehatan worker: tekanan suhu, baterai, disk, beban, restart terakhir, versi macOS; lewat ambang (U56, K23) → Telegram (K19 butir 3) | wajib |
+| R79 | Kartu kesehatan worker: tekanan suhu, baterai, disk, beban, restart terakhir, versi macOS; lewat ambang (U56, K23; tanpa pembaca suhu U76, K24) → Telegram (K19 butir 3) | wajib |
 | R80 | Statistik worker: jam terpakai per hari, job terberat, gagal dan berhasil, waktu host yang dihemat (K19 butir 4), ditampilkan sebagai jumlah durasi job di worker; kata dihemat tidak dipakai (U58, K23) | sebaiknya |
 | R81 | App worker ikut diperbarui saat host dirilis (K19 butir 5). Caranya (U57, K23): host memberi tahu versi berbeda; tombol di host menyalin bundel ke worker saat diam, atas klik pemilik; tidak ada yang otomatis | sebaiknya |
 | R82 | Pembaca suhu opsional (K19): tanpa skrip, tanda perlambatan macOS tanpa sudo; dengan skrip, tekanan suhu dan daya. Tombol aktifkan memakai jendela sandi admin macOS | sebaiknya |
@@ -458,7 +458,8 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
   provider selain yang disebut R65–R67; prioritas job, membatalkan job antre dari app atau web, antrean yang
   bertahan sesudah host restart, dan batas job di host; mengubah setelan update, FileVault, atau daya worker;
   membuka FileVault dari jauh; alat MCP untuk kuota dan kesehatan; pembaca suhu di host (RENCANA: belum perlu).
-- TERBUKA: Q36 (arah visual, desainer). Q31, Q33–Q35, dan Q37–Q41 dijawab lewat K23.
+- TERBUKA: sisa Q36 (desainer), yaitu butir yang tidak dijawab brief, didaftar di DBD §14. Arah, letak, dan rupa
+  dijawab desainer 02-12. Q31, Q33–Q35, dan Q37–Q41 dijawab lewat K23.
 
 ## 33. Kriteria penerimaan v1.3
 Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
@@ -481,18 +482,22 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
 - AC51 (R74–R76, R79): worker tiruan dengan update otomatis menyala → `health.autoUpdate` true dan satu peringatan;
   tidak ada perintah tulis setelan yang terkirim. `health updates` hanya mengirim `softwareupdate -l`: tidak ada
   perintah pasang atau restart yang terkirim (U55, K23). Lewat ambang (U56) → satu pesan Telegram, siklus berikut nol.
+  Worker tiruan yang menjawab ping tetapi menolak ssh berkunci → `reason` `locked`, bukan `unreachable`, dan satu
+  pesan (U64, K24).
 - AC52 (R78): tanpa `maxJobs` di config → dua `claim` pada satu worker berhasil dan `status` menulis `running` 2,
   `maxJobs` 2, `busy` true; dengan `maxJobs` 1 yang kedua tidak mendapat slot. Dua worker dan dua `run` bersamaan →
   tetap jatuh ke worker berbeda (bagian pertama AC7).
-- AC53 (R82): tanpa skrip suhu, `health.thermal.source` `pmset` dan `sudo` tidak dipanggil; dengan skrip tiruan,
-  satu-satunya argv sudo = `-n /usr/local/sbin/sidekick-suhu`.
+- AC53 (R79, R82): tanpa skrip suhu, `health.thermal.source` `pmset` dan `sudo` tidak dipanggil; dengan skrip tiruan,
+  satu-satunya argv sudo = `-n /usr/local/sbin/sidekick-suhu`. Dengan `pmset` tiruan yang mencatat peringatan,
+  `thermal` masuk `warn[]` (U76, K24).
 - AC54 (R80): `stats --json` dari `jobs.jsonl` karangan = jam per hari, job terlama, gagal, dan berhasil yang sama
   dengan hitungan tangan.
 - AC55 (R85): semua slot terisi → `run` berikutnya tidak menulis baris mulai dan tidak jalan di host; ia ada di
   `queue[]` pada `status --json`. Satu slot dilepas → job itu memegang slot paling lama 10 dtk kemudian dan jalan di
   worker itu; `waitMs` terisi dan `durationMs` tidak memuat waktu tunggu. Dua job antre → yang masuk lebih dulu
   mendapat slot lebih dulu.
-- AC56 (R85, K21, K22): `claim` saat semua slot terisi exit 1 seketika dan tidak menulis tiket, seperti v1.2;
+- AC56 (R85, K21, K22): `claim` saat semua slot terisi exit 1 seketika dan tidak menulis tiket, seperti v1.2,
+  dan menambah satu baris ke `state/claim-busy.log` (U75, K24);
   `claim --wait` menunggu dan mencetak id sesudah `release`. Slot kosong yang sedang ditunggu `run` yang antre →
   `claim` tanpa `--wait` exit 1 (K22). `clean` dan `parity` tidak pernah menunggu dan tidak jalan selama ada slot
   terisi atau job antre untuk worker itu; AC13 dan AC23 tetap lulus.
@@ -563,7 +568,7 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
     §15.3).
 
   Temuan penyusun sesudah jawaban itu: baris `all-busy` tidak memuat job `claim` (§35), jadi sumber angka untuk
-  pengukuran itu ikut TERBUKA di T-34.
+  pengukuran itu ikut TERBUKA di T-34. Sumber angka itu dijawab lewat K24 (U75).
 - K23 (01-12) Jawaban pemilik atas lembar saran penyusun untuk sembilan butir §36 (Q31, Q33, Q34, Q35, Q37, Q38, Q39,
   Q40, Q41), disalin apa adanya: "ikut saran".
   Isi usulan yang disetujui, bukan kata pemilik:
@@ -591,7 +596,25 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
     web. Bagian K18 tentang HP terpenuhi sesudah `web.login` dinyalakan; di host pemilik setelan itu sudah menyala
     (dibaca 02-12).
   - Q40: perilaku dialog Keychain belum diuji (TRD T-27). Q34: tanpa pembaca suhu, tingkat Heavy tidak terbaca;
-    padanannya `[USUL]` U76 (BSD §9.4).
+    padanannya U76 (BSD §9.4), disetujui lewat K24.
+- K24 (02-12) Jawaban pemilik atas lembar saran penyusun untuk empat usulan (U62, U64, U75, U76) dan dua pilihan
+  desain, disalin apa adanya: "ikut saran".
+  Isi usulan yang disetujui, bukan kata pemilik:
+  - U75 diterima. `claim` yang keluar 1 karena penuh menulis satu baris ke `state/claim-busy.log`; itu sumber
+    angka T-34 dan T58.
+  - U62 diterima. App mode worker memegang `caffeinate -s -w <pid app>` selama `worker.keepAwake` (bawaan false).
+    Batasnya: `-s` hanya berlaku saat charger terpasang (R77).
+  - U64 diterima. Worker yang menjawab ping tetapi ssh berkuncinya ditolak sesudah restart → `reason` `locked`
+    (tertahan FileVault), bukan mati (R76).
+  - U76 diterima. Dengan `thermal.source` `pmset`, `thermal` masuk `warn[]` saat `level` `warning` (R79).
+  - Selera desain (pilihan desainer, disetujui pemilik): Kuota dan Worker menjadi butir sidebar sendiri (7 butir),
+    bukan di Ringkasan; job kedaluwarsa memakai warna `warn` (jingga), bukan merah (DBD D-20, D-28, D-35).
+
+  Catatan penyusun, bukan kata pemilik:
+  - U75: baris yang sama ditulis saat `claim` keluar 1 karena slot kosong sudah giliran `run` (alasan `turn`, BSD
+    §9.6); menurut K22 itu sama dengan penuh bagi job CI, jadi ikut dihitung di T-34.
+  - U64 dan U76 disetujui sebelum diuji: T-26 (apakah tertahan FileVault terbedakan dari kunci ssh yang salah) dan
+    T-31 (bentuk keluaran `pmset -g therm` saat ada peringatan) tetap TERBUKA. U62 tetap menunggu T-25.
 
 ## 35. Temuan penyusun yang mengubah rancangan (rincian TRD §15.2)
 - Endpoint kuota Codex dan Claude tidak terdokumentasi resmi. Codex menjawab 200 dengan token yang terakhir
@@ -626,7 +649,7 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
 - Sesudah K22, dibaca 01-12 23:50: baris `all-busy` hanya ditulis `run` (`cli/sidekick:209`, `285`), dan `claim`
   yang ditolak tidak menulis apa pun (`cli/sidekick:334`). Di log tidak ada job berlabel CI yang tercatat jalan di
   host, jadi tidak terbedakan antara job CI tidak pernah jatuh ke host dan jatuh tanpa tercatat. Sumber angka untuk
-  ambang 10% di K22 TERBUKA (TRD T-34).
+  ambang 10% di K22 diputuskan lewat K24: `state/claim-busy.log` (U75); pengukurannya tetap TERBUKA (TRD T-34).
 - Beban 19–27 pada 10 inti (§30.1) tercatat saat kunci hanya mengizinkan satu job per worker
   (`cli/sidekick:158`). Dengan dua job bersamaan, beban, memori, dan suhu worker belum pernah diukur (TRD T-32).
 - PRD §5 menaruh antrean di luar lingkup dan menetapkan semua worker sibuk → job jalan di host. README
@@ -635,7 +658,8 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
 
 ## 36. Pertanyaan terbuka v1.3
 Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20, §34), Q43 dan Q44 lewat K21, Q31, Q33–Q35, dan Q37–Q41
-lewat K23; Q42 gugur. Barisnya dibiarkan supaya nomornya tidak dipakai ulang. Yang masih TERBUKA: Q36 (desainer).
+lewat K23; Q42 gugur. Barisnya dibiarkan supaya nomornya tidak dipakai ulang. Yang masih TERBUKA: sisa Q36
+(daftar di DBD §14, desainer).
 | ID | Hal | Bawaan aman sampai dijawab | Pemutus |
 |---|---|---|---|
 | Q27 | Endpoint kuota Claude dan Codex tidak resmi dan bisa berubah atau ditutup. Terima risiko itu? | DIJAWAB (K20): diterima. Fitur menyala; sumber yang gagal tampil gagal tanpa mengganggu lainnya (R71) | pemilik |
@@ -645,9 +669,9 @@ lewat K23; Q42 gugur. Barisnya dibiarkan supaya nomornya tidak dipakai ulang. Ya
 | Q31 | Sumber `openrouter` masuk v1.3? | DIJAWAB (K23): U49 diterima. Dibangun di v1.3, mati sampai pengguna menyimpan kunci | pemilik |
 | Q32 | `maxJobs`: berapa, dan job berlebih antre atau jatuh ke host? | DIJAWAB (K20): 2, antre (R78, R85). Yang tidak disebut jawaban itu: Q43, Q44 (dijawab K21) | pemilik |
 | Q33 | Tombol pasang update: sampai mana? Memasang bisa meminta sandi owner, dan restart berhenti di FileVault | DIJAWAB (K23): U55 diterima. Tombol hanya menampilkan daftar update dan membuka Pengaturan Sistem di worker; Sidekick tidak memasang dan tidak me-restart | pemilik |
-| Q34 | Ambang kesehatan worker | DIJAWAB (K23): U56 diterima. Disk < `clean.thresholdGB`; tekanan suhu Heavy ke atas; baterai < 20% dan tidak dicolok; update otomatis menyala; restart sejak siklus lalu. Tanpa pembaca suhu, tingkat Heavy tidak terbaca; padanannya `[USUL]` U76 (BSD §9.4) | pemilik |
+| Q34 | Ambang kesehatan worker | DIJAWAB (K23): U56 diterima. Disk < `clean.thresholdGB`; tekanan suhu Heavy ke atas; baterai < 20% dan tidak dicolok; update otomatis menyala; restart sejak siklus lalu. Tanpa pembaca suhu, tingkat Heavy tidak terbaca; padanannya U76 (BSD §9.4), disetujui lewat K24 | pemilik |
 | Q35 | Cara app worker ikut diperbarui | DIJAWAB (K23): U57 diterima. Host hanya memberi tahu versi berbeda; tombol di host menyalin bundel yang terpasang ke worker saat diam, atas klik pemilik. Tidak ada yang otomatis | pemilik |
-| Q36 | Arah visual kuota dan kesehatan worker (DBD §14) | batas teknis DBD §13 saja; layar belum dibangun | desainer |
+| Q36 | Arah visual kuota dan kesehatan worker (DBD §14) | DIJAWAB sebagian (02-12): desainer menjawab D-20 sampai D-35 (DBD §14); dua pilihan selera disetujui pemilik (K24). TERBUKA: sebagian D-30 dan D-31 (kata dan isi pesan untuk beberapa keadaan), ditambah empat butir yang tidak ditanyakan penyusun; daftarnya di DBD §14 | desainer |
 | Q37 | Lid tertutup: kalau T-25 menunjukkan tanpa sudo tidak bisa, pakai aturan sudo kedua atau cukup peringatan? | DIJAWAB (K23): cukup peringatan. Kartu menulis worker akan tidur bila lid ditutup; tidak ada aturan sudo kedua | pemilik |
 | Q38 | Kuota tampil di ikon menu bar (persen terkecil)? | DIJAWAB (K23): tidak; R16 tidak berubah | pemilik, desainer |
 | Q39 | Waktu host yang dihemat (K19 butir 4) dihitung bagaimana? PRD §13 dulu menaruh angka itu di luar lingkup karena tidak bisa diukur langsung | DIJAWAB (K23): U58 diterima. Yang tampil = jumlah durasi job yang jalan di worker, dengan nama yang mengatakan itu; kata dihemat tidak dipakai | pemilik |

@@ -1,6 +1,6 @@
 # AFD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12); letak dan rupa: arah desainer 02-12 (DBD §14); usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Desain visual: DBD.md.
 
 ## 1. Peran
@@ -222,12 +222,14 @@ menunggu induknya tidak ditampilkan: induknya sendiri tampil kalau diblokir atau
 ## 15. Layar tambahan v1.3 (kuota model dan worker)
 | ID | Layar | Isi | Kebutuhan |
 |---|---|---|---|
-| S15 | Kuota model (app host, app worker, web) | Per mesin, per sumber: paket, tiap jendela (nama, persen terpakai, waktu reset), saldo kredit, keadaan, jam data | R64–R73, R83, R84 |
+| S15 | Kuota model (app host, app worker, web) | Per mesin, per sumber: paket, tiap jendela (nama, persen, waktu reset; persennya ditampilkan sebagai sisa, DBD D-22), saldo kredit, keadaan, jam data | R64–R73, R83, R84 |
 | S16 | Kartu kesehatan worker (app host) | Per worker: tekanan suhu dan sumbernya, baterai dan daya, sisa disk, beban, restart terakhir, versi macOS, versi app, update otomatis, FileVault, terjaga atau tidak; butir yang lewat ambang; Periksa update, Perbarui app | R74–R79, R81, R82 |
 | S17 | Statistik worker (app host) | Per worker: jam terpakai per hari, job terlama, gagal dan berhasil, jumlah durasi job di worker | R80 |
 | S18 | Antrean job (app host, web) | Per job antre: urutan, label atau perintah, worker yang ditunggu, sejak kapan. Per worker: n dari `maxJobs` job berjalan dan jumlah yang menunggu | R78, R85–R87 |
 
-Letak dan bentuk S15–S18 TERBUKA (DBD §14). S6 Pengaturan menambah `quota.*`, `workers[].maxJobs`, dan
+Letak dan bentuk S15–S18: arah desainer 02-12 (DBD §14). Di app host S15 dan S16–S17 masing-masing butir sidebar
+sendiri, Kuota dan Worker (PRD K24); di app worker hanya Kuota; S18 ada di Ringkasan dan di tab Kerja halaman web.
+S6 Pengaturan menambah `quota.*`, `workers[].maxJobs`, dan
 `queue.waitMinutes` di host; di worker `worker.keepAwake`, tombol izin Keychain, dan tombol Aktifkan pembacaan suhu.
 S9 menampilkan S15 hanya untuk sesi yang sudah masuk (U53, PRD K23); S18 tampil di S9 dengan atau tanpa
 login, seperti kartu Sedang kerja. Kesehatan dan statistik tidak tampil di web. App worker tidak menampilkan S18:
@@ -244,7 +246,7 @@ diambil lewat ssh → `board.json.quota` → S15. Tanpa `watch`, app memanggil `
 **A26 Kuota di HP.** Masuk (A15) → `GET /board.json` → S15 di S9. Tanpa `web.login` bagian itu tidak ada.
 
 **A27 Keadaan satu sumber.**
-- Ok: persen terpakai dan waktu reset tiap jendela.
+- Ok: persen sisa (DBD D-22) dan waktu reset tiap jendela.
 - Hampir habis (sisa satu jendela di bawah `quota.lowPct`, bawaan 10): tanda dan teks, bukan hanya warna; satu
   pesan Telegram (A40).
 - Habis (`limited`, atau satu jendela 100%): teks habis dan waktu reset jendela itu.
@@ -261,15 +263,15 @@ paling lama `quota.minutes` kemudian, kembali ok. Tidak ada yang perlu ditekan d
 **A30 Kesehatan worker.** `watch` tiap 5 menit → worker on → satu ssh menjalankan pembaca → `state/health/<worker>.json`
 → S16. Butir lewat ambang → satu pesan Telegram; tidak diulang selama keadaannya sama.
 
-**A31 Worker tertahan sesudah restart (R76, usulan).** Worker tadinya on → ping menjawab, ssh berkunci ditolak → S16
+**A31 Worker tertahan sesudah restart (R76, K24).** Worker tadinya on → ping menjawab, ssh berkunci ditolak → S16
 dan satu pesan: worker menunggu sandi di layarnya → pemilik mengetik sandi di worker → siklus berikut on lagi.
 
 **A32 Batas job (R78, K20).** `run` atau `claim` → kandidat diurutkan: slot terisi paling sedikit, lalu beban
 terendah → slot kosong pertama → jalan. Tiap worker memuat sampai `maxJobs` job (bawaan 2). Semua slot kandidat
 terisi → `run`: A37; `claim`: berhenti dengan kode 1 seketika, seperti v1.2 (K21).
 
-**A33 Terjaga.** App worker dengan `worker.keepAwake` → memegang `caffeinate -s` selama app jalan → S16 menulis
-terjaga. Memakai baterai, app tidak jalan, atau setelan mati → S16 menulis worker akan tidur bila lid ditutup.
+**A33 Terjaga (R77, K24).** App worker dengan `worker.keepAwake` → memegang `caffeinate -s` selama app jalan → S16 menulis
+terjaga; ini hanya berlaku saat charger terpasang. Memakai baterai, app tidak jalan, atau setelan mati → S16 menulis worker akan tidur bila lid ditutup.
 Kalau cara ini tidak menahan worker (T-25), peringatan itu saja yang ada: tidak ada aturan sudo kedua (K23).
 
 **A34 Aktifkan pembacaan suhu (di worker).** Tombol di app worker → jendela sandi admin macOS → pemasang menaruh
@@ -327,7 +329,7 @@ itu boleh memicu pesan lagi. Sumber gagal, perlu login, atau worker off: tidak a
 | Semua slot worker terisi | Baris worker menulis n dari n job dan jumlah yang menunggu | otomatis saat satu job selesai |
 | Antrean kosong | S18 menulis tidak ada job yang menunggu | (tidak perlu) |
 | Job antre | S18: urutan, label atau perintah, worker yang ditunggu, sejak kapan; terminal pemanggil menulis hal yang sama | otomatis saat giliran tiba (A37) |
-| Batas tunggu lewat (galat) | Riwayat: kedaluwarsa, dengan lama tunggu; kartu di kolom Macet atau terlewat; satu Telegram | jalankan ulang; `maxJobs` atau `queue.waitMinutes` di Pengaturan (A38) |
+| Batas tunggu lewat (galat) | Riwayat: kedaluwarsa, dengan lama tunggu, berwarna `warn`, bukan `fail` (K24); kartu di kolom Macet atau terlewat; satu Telegram | jalankan ulang; `maxJobs` atau `queue.waitMinutes` di Pengaturan (A38) |
 | Worker yang ditunggu mati atau dimatikan | Job tetap antre untuk kandidat lain, atau jalan di host bertanda fallback | A39 |
 | Data antrean lebih tua dari 3 menit (web) | Jam data terakhir ditampilkan, seperti papan (§8) | `watch` memperbarui |
 | Versi app worker berbeda | Tanda di S16 dengan kedua versi | A36 |

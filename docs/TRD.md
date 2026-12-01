@@ -1,6 +1,6 @@
 # TRD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12); usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Kebutuhan: lihat PRD.md §4.
 
 ## 1. Arsitektur
@@ -395,7 +395,7 @@ Sidekick.app ── tombol di kartu ──────────────�
 
 ## 15. v1.3: kuota model dan worker (R64–R88)
 Tanda, HASIL-SPIKE, dan RENCANA: PRD §30. Jawaban pemilik 01-12 atas tujuh butir terbuka: PRD K20 dan K21;
-persetujuan atas rincian `claim` dan batasan job CI: K22; atas U49, U53, U55–U58, dan U67: K23. Usulan yang masih
+persetujuan atas rincian `claim` dan batasan job CI: K22; atas U49, U53, U55–U58, dan U67: K23; atas U62, U64, U75, dan U76: K24. Usulan yang masih
 bertanda `[USUL]` belum ditanyakan ke pemilik.
 
 ### 15.1 Arsitektur
@@ -559,8 +559,9 @@ Kuota:
   punya persen, jadi tidak memicu pesan.
 
 Worker:
-- `[USUL]` U62 Terjaga (R77): app mode worker memegang `caffeinate -s -w <pid app>` selama `worker.keepAwake`
-  menyala di config worker; mati bersama app. Hanya berlaku saat dicolok (temuan 10). Tidak ada daemon dan tidak
+- U62 Terjaga (R77; disetujui pemilik, PRD K24): app mode worker memegang `caffeinate -s -w <pid app>` selama
+  `worker.keepAwake` (bawaan false) menyala di config worker; mati bersama app. Batasnya: `-s` hanya berlaku saat
+  charger terpasang (temuan 10); memakai baterai worker tidur seperti biasa. Tidak ada daemon dan tidak
   ada perubahan `pmset`. Kalau T-25 menunjukkan cara ini tidak menahan worker, tidak ada aturan sudo kedua: kartu
   worker hanya memperingatkan (PRD K23).
 - `[USUL]` U63 Batas job (R78; bawaan 2 = K20): slot kedua dan seterusnya = symlink `state/lock/<nama>.<k>`; slot
@@ -621,15 +622,18 @@ Worker:
   Sidekick di worker. Hasil ke `state/health/<worker>.json`; lewat ambang (U56, disetujui pemilik lewat PRD K23:
   disk di bawah `clean.thresholdGB`, tekanan suhu Heavy ke atas, baterai di bawah 20% dan tidak dicolok, update
   otomatis menyala, restart sejak siklus lalu) → satu pesan lewat
-  `queue` dengan kunci di `state/watch/problems` (`cli/sidekick:1242`), jadi tidak berulang. `[USUL]` U76: tingkat
-  Heavy hanya ada kalau pembaca suhu terpasang; tanpa itu butir suhu lewat ambang saat `pmset -g therm` mencatat
-  peringatan (temuan 11, T-31).
+  `queue` dengan kunci di `state/watch/problems` (`cli/sidekick:1242`), jadi tidak berulang. U76 (disetujui pemilik,
+  PRD K24): tingkat Heavy hanya ada kalau pembaca suhu terpasang; dengan `thermal.source` `pmset`, `thermal` masuk
+  `warn[]` saat `level` `warning`. Bentuk keluaran `pmset -g therm` saat ada peringatan belum pernah terlihat
+  (temuan 11, T-31).
 - Suhu (R82): kalau `/usr/local/sbin/sidekick-suhu` ada, pembaca menjalankan `sudo -n` untuk berkas itu saja; gagal
   atau tidak ada → `pmset -g therm`. Tombol app menjalankan pemasang yang sama dengan skrip RENCANA lewat `osascript`
   `with administrator privileges`; `SMAppService` ditunda sampai app bertanda tangan Developer ID (RENCANA).
-- `[USUL]` U64 Tertahan FileVault (R76): worker yang tadinya `on`, sekarang menjawab ping tetapi ssh berkunci ditolak
-  dengan `Permission denied`, dicatat dengan alasan `locked`, bukan `unreachable`, dan memicu satu pesan. Belum diuji
-  (T-26); sampai lulus, pesannya menyebut kemungkinan, bukan kepastian.
+- U64 Tertahan FileVault (R76; disetujui pemilik, PRD K24): worker yang tadinya `on`, sekarang menjawab ping tetapi
+  ssh berkunci ditolak dengan `Permission denied`, dicatat dengan alasan `locked`, bukan `unreachable`, dan memicu
+  satu pesan. Belum diuji (T-26). Kata desainer untuk pesan ini (DBD D-31) menyatakan kepastian; T49 menunggu
+  T-26 (IPD), jadi kata itu baru dipakai sesudah uji itu lulus. Jam restart tidak terbaca selama worker terkunci:
+  jam di kartu dan di pesan = saat host pertama mencatat `locked` (BSD §9.3).
 - U55 Update macOS (R74, R75; disetujui pemilik, PRD K23): pembaca melapor `autoUpdate`. Tombol hanya menjalankan
   `softwareupdate -l` di worker yang diam (cap 120 dtk) dan membuka panel Software Update di worker. Sidekick tidak
   memasang dan tidak me-restart (temuan 13, 14).
@@ -649,7 +653,8 @@ Butir uji:
   ssh masih menjawab atau tidak. Juga saat memakai baterai. Kalau tidak menjawab: cukup peringatan di kartu worker,
   tanpa aturan sudo kedua (PRD K23).
 - TERBUKA T-26 (maintainer dan pemilik, uji di worker): restart dengan FileVault menyala. Dicatat: teks galat ssh
-  berkunci, jawaban ping, dan apakah keadaan itu bisa dibedakan dari kunci ssh yang memang salah.
+  berkunci, jawaban ping, dan apakah keadaan itu bisa dibedakan dari kunci ssh yang memang salah. U64 sudah
+  disetujui (PRD K24); kalau keduanya tidak terbedakan, hasilnya kembali ke pemilik.
 - TERBUKA T-27 (maintainer, uji): butir `Claude Code-credentials`: apakah mengecek adanya butir tanpa meminta isinya
   memang tidak memunculkan dialog; membaca isinya dari CLI anak app, dari Terminal, dari `watch`, dan lewat ssh.
   Dicatat: dialog muncul atau tidak dan atas nama proses apa; kode keluar `security` untuk ditolak, tidak ada sesi
@@ -663,7 +668,8 @@ Butir uji:
 - TERBUKA T-30 (maintainer, amati): jawaban Codex saat token kedaluwarsa dan saat ditanya terlalu sering. Spike
   hanya melihat 200. Juga: apakah dua mesin yang login ke akun yang sama melihat `reset_at` yang sama (U74).
 - TERBUKA T-31 (maintainer, amati): keluaran `pmset -g therm` saat macOS memperlambat mesin; di kedua Mac yang
-  terlihat hanya keadaan tanpa peringatan. Juga arti kunci update otomatis yang tidak ada di berkas setelannya: di
+  terlihat hanya keadaan tanpa peringatan. U76 sudah disetujui (PRD K24); uji ini menentukan cara `level`
+  `warning` dikenali dari keluaran itu. Juga arti kunci update otomatis yang tidak ada di berkas setelannya: di
   host ketiga kunci itu ada dan bernilai 0; mesin yang belum pernah diubah belum dilihat.
 - TERBUKA T-32 (maintainer dan pemilik, ukur di worker): dua job bersamaan (`maxJobs` 2, K20), yaitu satu job CI
   dan satu `run`; dua job CI bersamaan tidak terjadi dari pemanggil yang ada (T-33). Dicatat: beban,
@@ -688,10 +694,10 @@ Butir uji:
   (`cli/sidekick:334`, `46`), dan tidak ada job berlabel CI yang tercatat jalan di host: 8 baris `all-busy` yang ada
   semuanya `run`, dan dari 3 `claim` bermesin host tidak satu pun berlabel CI. Jadi dari log tidak terbedakan antara
   job CI tidak pernah jatuh ke host dan jatuh tanpa tercatat; yang ada hanya penyebutnya, `claim` yang diterima.
-  `[USUL]` U75: `claim` tanpa `--exclusive` yang keluar 1 karena penuh atau karena giliran `run` menambah satu
-  baris ke `state/claim-busy.log` (jam, worker, alasan, label); tidak ke `jobs.jsonl`, karena app membaca tiap id
-  di berkas itu sebagai satu job di Riwayat (`app/Sources/Model.swift:148`–`168`). Pilihan lainnya: hitungan dari
-  log supervisor CI, yang ada di luar repo dan belum dibaca untuk itu. Bagian yang diukur = `claim` ditolak dibagi
+  U75 (disetujui pemilik, PRD K24): `claim` tanpa `--exclusive` yang keluar 1 karena penuh atau karena giliran
+  `run` menambah satu baris ke `state/claim-busy.log` (jam, worker, alasan, label); tidak ke `jobs.jsonl`, karena
+  app membaca tiap id di berkas itu sebagai satu job di Riwayat (`app/Sources/Model.swift:148`–`168`). Berkas itu
+  sumber angka T-34 dan T58; log supervisor CI tidak dipakai. Bagian yang diukur = `claim` ditolak dibagi
   ditolak ditambah diterima, untuk label job CI. Dibaca tiap minggu: `jobs.jsonl` dipangkas ke 2000 baris terakhir
   saat melewati 1 MB (`cli/sidekick:230`), dan pada 01-12 ia bertambah 290 baris.
 

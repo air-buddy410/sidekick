@@ -1,6 +1,6 @@
 # DBD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12), dan tampilan v1.3 (§14) menunggu desainer
+- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya TERBUKA (daftar di §14)
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - 2026-11-27: arah v1 "panel instrumen yang diam" (monokrom sistem, ikon grafit + kotak hijau) DITOLAK pemilik ("masih AI-SLOP",
   "icon aku kurang suka", "color palete terlalu basic"). §3–6 di bawah = v2 dan sesudahnya. Arsip v1 dan bahan desain
@@ -307,10 +307,13 @@ berlaku: §3–§5, batas keterbacaan §7, keputusan
   terbedakan dari gagal dengan teks; app v1.2 menampilkannya sebagai gagal (`app/Sources/Model.swift:135`).
 - Kuota tidak tampil di ikon menu bar dan R16 tidak berubah (PRD K23). Angka ikon saat ada job antre: D-34.
 
-## 14. [DESAINER] Tampilan v1.3: TERBUKA
-Belum ada arah desainer untuk permukaan ini. Pemilik memilih brief desainer lebih dulu (PRD §34): layar baru dibangun
-sesudah brief ada, logika CLI dan web boleh jalan duluan. Penyusun tidak mengisi butir di bawah; app (T46, T51, T57)
-dan halaman web (T47, T57) menunggu jawabannya. Nama di AFD §15–§17 adalah isi, bukan kata final. Jawaban pemilik
+## 14. [DESAINER] Tampilan v1.3 (arah desainer 02-12; sisa TERBUKA)
+Desainer menjawab D-20 sampai D-35 pada 02-12 lewat brief dan mockup v1.3 di luar repo. Dua pilihan selera di dalamnya
+disetujui pemilik (PRD K24): Kuota dan Worker menjadi butir sidebar sendiri, dan kedaluwarsa berwarna `warn`. Tabel
+pertama = pertanyaan dan fakta dari penyusun, tidak diubah. Tabel kedua = jawaban desainer, diringkas penyusun;
+angka, jarak, dan seluruh string EN dan ID ada di brief itu dan tidak disalin ke repo (pola §8). Token tidak
+bertambah; kontras teks terendah menurut brief 4,82:1 (belum dicek ulang penyusun). Yang tidak dijawab brief tetap TERBUKA dan didaftar di bawah
+tabel kedua. Nama di AFD §15–§17 adalah isi, bukan kata final. Jawaban pemilik
 01-12 (PRD K20) menambah antrean dan pesan kuota: D-33 sampai D-35, dan mengubah D-31 serta D-32. PRD K23 menjawab
 separuh D-26 (ikon menu bar) dan mengikat kata di D-29.
 | ID | Butir | Catatan fakta (bukan usulan) |
@@ -331,3 +334,50 @@ separuh D-26 (ikon menu bar) dan mengikat kata di D-29.
 | D-33 | Letak dan bentuk antrean job di app host dan di web; hubungannya dengan kolom Sedang kerja | job antre bukan kartu; di web tampil dengan atau tanpa login; isi per baris di BSD §9.3 |
 | D-34 | Rupa baris worker saat memuat lebih dari satu job dan saat ada yang menunggu; angka di ikon menu bar ikut menghitung job antre atau tidak | S1 sekarang: angka = job berjalan (AFD §2); S3 dan web menulis jumlah job saja |
 | D-35 | Simbol dan teks hasil kedaluwarsa di Riwayat dan di kartu papan (kolom Macet atau terlewat) | token yang ada: `warn`, `fail`, `text2`; alasan kartu `expired` (BSD §9.3) |
+
+| ID | Jawaban desainer (02-12), diringkas penyusun |
+|---|---|
+| D-20 | Host: butir sidebar baru Quota / Kuota sesudah Papan. Urutan: Ringkasan · Papan · Kuota · Worker · Riwayat · Alat · Pengaturan (7 butir, PRD K24). Angka di butir = jumlah sumber bermasalah, `text2`, pola Papan (§8). Tidak di bawah papan: tempat itu milik panel Pemakaian 9router. App worker: butir yang sama sesudah Ringkasan (Ringkasan · Kuota · Riwayat · Pengaturan), isinya mesin itu saja |
+| D-21 | Bagian Kuota model di bawah antrean dan di atas Pemakaian 9router, hanya untuk sesi masuk. Diringkas: sumber yang baik dan sisanya di atas ambang dilipat jadi satu kalimat; yang bermasalah tampil penuh. Tanpa login: satu kalimat kaki bahwa kuota dan kesehatan worker hanya tampil sesudah masuk |
+| D-22 | Yang ditonjolkan SISA, dan labelnya selalu menyebut sisa. Batang tipis 6 pt (`raised`, isi `text2`) terisi sebesar sisa. Angka 14 pt semibold dengan digit selebar tetap. Di bawah ambang: angka dan batang `warn` ditambah `exclamationmark.triangle.fill`. Habis: kata Habis `fail` ditambah `xmark.octagon.fill`, batang kosong bergaris `fail` |
+| D-23 | Keduanya, dua baris: jam mutlak, lalu hitung mundur. Reset sesudah hari ini: hari, tanggal, dan jam, lalu hitung mundur dalam hari dan jam (format kata §4). Web memotong baris kedua untuk jendela 7 hari |
+| D-24 | Kolom kanan baris sumber = simbol dan teks; keadaan baik kosong. Hampir habis: `exclamationmark.triangle.fill`, `warn`. Habis: `xmark.octagon.fill`, `fail`. Perlu login: `person.crop.circle.badge.exclamationmark`, `warn`. Perlu izin Keychain: `key`, `warn`; tombolnya hanya di Mac tempat butir itu berada. Gagal dibaca: `exclamationmark.circle`, `fail`, dengan jam, sebab, dan angka terakhir `text2`. Data lama: `clock`, `text2`. Membaca: `arrow.triangle.2.circlepath`, `text2`, angka lama tetap, diam saat Reduce Motion. Tanpa CLI, belum dibaca, dan dimatikan: satu kalimat tanpa simbol |
+| D-25 | Per mesin, host dulu lalu urutan config; pita kepala mesin memuat gambar perangkat dan jam baca. Per sumber: Codex, Claude, OpenRouter. Jendela dari kiri: 5 jam, 7 hari, 7 hari per model. Worker yang angkanya sama dengan host (login sama) dilipat jadi satu baris yang merujuk host. Tidak ada lipatan lain di app; di web lihat D-21 |
+| D-26 | Tidak. Ikon menu bar dan S2 tidak memuat kuota (PRD K23). Ringkasan (S3) mendapat baris masalah saat ada sumber di bawah ambang atau perlu login |
+| D-27 | Tempat terpisah: kuota di butirnya sendiri, panel 9router tetap di Papan. Kaki panel kuota menyebut hanya-baca dan bahwa ini bukan Pemakaian 9router. Rupa berbeda: kuota = batang dan persen, 9router = tabel angka |
+| D-28 | Butir sidebar baru Workers / Worker, host saja; angka = jumlah worker bermasalah. Satu kartu per worker, yang bermasalah di atas. Kepala: perangkat, nama, keadaan (simbol dan teks), jam cek. Tiap masalah = `FixLine`: simbol `warn`, kalimat, petunjuk. Sepuluh butir selalu tampil dalam kisi 5 × 2 (suhu, baterai, disk bebas, beban, restart terakhir, macOS, app Sidekick, update otomatis, FileVault, terjaga); yang lewat ambang bersegitiga dan nilainya `warn` semibold. Sumber suhu ditulis di bawah nilainya. Worker terkunci: nilai `text2` dan jam data terakhir. Aksi di kaki kartu |
+| D-29 | Panel Statistik worker di bawah kartu kesehatan. Kepala menyebut rentang, dan bahwa rentang itu sejauh isi riwayat. Kolom: worker, job, berhasil, gagal (`fail` dan simbol bila > 0), durasi job di worker, job terlama, jam per hari (batang kecil `text2`; hari kosong = garis `line`). Kaki: definisi durasi; kata dihemat tidak dipakai |
+| D-30 | Kata final EN dan ID ada di brief. Nama yang mengikat: butir Quota / Kuota dan Workers / Worker; panel Model quota / Kuota model; jendela 5 hours / 5 jam dan 7 days / 7 hari; keadaan kartu Healthy / Sehat, n items to look at / n butir perlu dilihat, Waiting for its password / Menunggu sandi; tombol Check for updates / Periksa update, Update app to <versi>… / Perbarui app ke <versi>…, Allow Keychain… / Izinkan Keychain…, Turn on temperature reading… / Aktifkan pembacaan suhu…; setelan worker Stay awake on power / Tetap bangun saat dicolok; antrean Waiting for a slot / Menunggu giliran; hasil Expired / Kedaluwarsa dan kolom Waited / Antre. Konfirmasi Perbarui app: Batal = tombol bawaan. Tombol mati menyertakan alasannya (§9) |
+| D-31 | Teks biasa tanpa emoji, baris 1 = keadaan · subjek, paling banyak 4 baris. Baris 1: Kedaluwarsa · <label>; Menunggu sandi · <worker>; Kesehatan · <worker>: <butir>; Kuota hampir habis · <sumber> di <mesin>. Angka kuota di pesan = sisa, sama dengan layar. Isi lengkap dicontohkan untuk kedaluwarsa, menunggu sandi, suhu, disk, dan kuota |
+| D-32 | 12 layar digambar, masing-masing terang dan gelap, EN dan ID (48 gambar, mockup v1.3 di luar repo). Ke-23 kondisi AFD §17 dipetakan ke layar itu; statistik kosong dan antrean kosong berupa teks saja, tidak digambar |
+| D-33 | Host: panel di Ringkasan sesudah topologi, berisi bagian Berjalan (tabel job) lalu Menunggu giliran dengan kolom urutan, label, perintah, worker yang ditunggu, sejak, dan lama menunggu; kisi kolomnya sama dengan tabel Berjalan. Kosong: satu kalimat. Daftar panjang = baris biasa tanpa batas; halamannya yang bergulir. Web: di tab Kerja di bawah kartu Sedang kerja, sebagai daftar baris, bukan kartu, dengan atau tanpa login. Hanya-baca, tanpa tombol |
+| D-34 | Baris worker di S3, S2, dan web: n dari n job · penuh · n menunggu; teks `text` medium bila penuh, `text2` bila tidak; yang belum penuh ditulis tanpa kata penuh. Worker terkunci: tidak menerima job. Angka ikon menu bar = job berjalan saja: job antre tidak dihitung dan S1 tidak berubah. S2 menulis jumlah berjalan dan jumlah di antrean. Angka tab Kerja di web tetap menghitung kartu agen dan job |
+| D-35 | Expired / Kedaluwarsa, simbol `clock.badge.xmark`, warna `warn`, bukan `fail` (PRD K24): perintahnya tidak gagal, ia tidak pernah jalan. Riwayat: kolom Lama berisi tanda pisah, kolom baru Antre berisi lama menunggu. Kartu di kolom Macet: baris alasan Kedaluwarsa, jam, dan lama menunggu, berwarna `warn` |
+
+Sisa TERBUKA (pemutus desainer). Ditanyakan di tabel pertama dan belum terjawab di brief:
+- D-30: kalimat masalah untuk baterai lewat ambang dan untuk restart yang tidak tertahan (`rebooted`); brief memuat
+  suhu, disk, update otomatis, versi app, dan tertahan di layar sandi.
+- D-30: kata untuk tingkat suhu dari pembaca (Moderate, Heavy, Trapping, Sleeping, BSD §9.4); brief hanya
+  mencontohkan Normal dari pembaca dan perlambatan dari tanda macOS.
+- D-31: isi pesan untuk baterai, update otomatis, dan restart (baris 1-nya sudah berpola), dan pesan kuota yang
+  menggabungkan dua mesin (TRD §15.3).
+
+Tidak ditanyakan penyusun di tabel pertama, ternyata perlu untuk membangun, dan tidak ada di brief:
+- Kartu kesehatan untuk worker `off` dan untuk pembaca yang gagal (`state` `off` dan `failed`, BSD §9.4); brief
+  menggambar sehat, lewat ambang, dan terkunci.
+- Kalimat peringatan bahwa worker akan tidur bila lid ditutup (PRD K23, AFD A33); brief memuat nilai butir Terjaga
+  saja.
+- Label isian Pengaturan host untuk `quota.*`, `workers[].maxJobs`, dan `queue.waitMinutes`; brief memuat setelan
+  worker saja.
+- Kedaluwarsa ikut dihitung di angka dan saringan gagal Riwayat atau tidak (`app/Sources/Model.swift:138`).
+
+Selisih brief dengan kontrak (temuan penyusun; pemutus maintainer bersama desainer, TERBUKA):
+- Kalimat suhu menyebut sejak kapan; `health` tidak membawa jam mulai per butir (BSD §9.4).
+- Kalimat tertahan menyebut jam restart; selama worker terkunci jam itu tidak terbaca. Yang ada jam host pertama
+  mencatat `locked` (TRD §15.3).
+- Kartu Macet menulis lama menunggu; `cards[]` tidak membawa `waitMs` (BSD §9.3). Riwayat membawanya.
+- Lipatan login sama (D-25): id akun tidak dibawa, jadi tandanya hanya sumber, jendela, dan `resetAt` yang sama;
+  itu belum diuji (TRD T-30).
+- Mockup menulis jumlah inti di bawah beban; `health` tidak membawanya.
+- Angka ambang di dalam teks (sisa 10%, tunggu 60 mnt) mengikuti `quota.lowPct` dan `queue.waitMinutes`, bukan
+  angka tetap.

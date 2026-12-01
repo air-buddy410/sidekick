@@ -1,6 +1,6 @@
 # BSD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12); usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2).
 
 ## 0. Tanpa backend
@@ -391,7 +391,7 @@ ada database dan tidak ada akun buatan Sidekick. Contoh JSON di bagian ini conto
 | `quota.keychain` | bool | `false` | R66 | U67, disetujui pemilik (PRD K23); dinyalakan `quota --keychain` sesudah butir terbaca |
 | `workers[].maxJobs` | int 1–8 | 2 | R78 | bawaan 2 = keputusan pemilik (PRD K20); bentuk kuncinya `[USUL]` U63. Hanya di config host |
 | `queue.waitMinutes` | int 0–1440 | 60 | R86 | U72, disetujui pemilik (PRD K21). 0 = tanpa antre, perilaku v1.2. Hanya di config host |
-| `worker.keepAwake` | bool | `false` | R77 | `[USUL]` U62; hanya dibaca di config berperan worker |
+| `worker.keepAwake` | bool | `false` | R77 | U62, disetujui pemilik (PRD K24); hanya dibaca di config berperan worker; hanya menahan tidur saat charger terpasang |
 Validasi di `load_conf` seperti `web.port` (`cli/sidekick:84`–`96`): nilai di luar tipe atau rentang → `config set`
 exit 2, berkas lama tidak disentuh. `quota.*` dibaca di tiap mesin dari config mesin itu sendiri. App v1.2
 mempertahankan kunci tingkat atas yang tidak ia kenal (`app/Sources/Model.swift:330`), jadi `quota`, `queue`, dan
@@ -468,7 +468,7 @@ dilihat (TRD T-28).
   tanpa kabar (`cli/web/index.html:421`–`422`); halaman ikut dirilis bersama CLI, jadi teksnya diubah di rilis yang
   sama.
 - `board.json.workers[]` menambah `running`, `maxJobs`, `waiting` (sekarang hanya `busy`, `cli/sidekick:1030`).
-- `workers[].reason` menambah nilai `locked` (`[USUL]` U64; TRD T-26), dan baris kedua `state/switch/<nama>` (§2)
+- `workers[].reason` menambah nilai `locked` (U64, PRD K24; belum diuji, TRD T-26), dan baris kedua `state/switch/<nama>` (§2)
   menambah `locked <iso8601>`. App v1.2 menampilkan alasan selain `unreachable` sebagai dimatikan
   (`app/Sources/Model.swift:35`), jadi nilai ini baru ditulis CLI yang dirilis bersama app v1.3.
 - Kesehatan dan statistik tidak masuk `board.json` dan tidak disajikan di web. Untuk kesehatan itu sama dengan
@@ -493,7 +493,7 @@ dilihat (TRD T-28).
   status`. `keepAwake`: ada proses `caffeinate -s` milik app Sidekick di worker.
 - `warn[]`: butir yang lewat ambang (U56, disetujui pemilik lewat PRD K23): `disk` (sisa di bawah
   `clean.thresholdGB`), `thermal` (`level` Heavy, Trapping, atau Sleeping), `battery` (`pct` di bawah 20 dan `ac`
-  false), `autoUpdate` (true), `rebooted` (`bootAt` lebih baru dari pembacaan sebelumnya). `[USUL]` U76: dengan
+  false), `autoUpdate` (true), `rebooted` (`bootAt` lebih baru dari pembacaan sebelumnya). U76 (PRD K24): dengan
   `thermal.source` `pmset` tingkat Heavy tidak ada, jadi `thermal` masuk `warn[]` saat `level` `warning`.
 - `health --json` = `{"ts","workers":[…]}`. Berkas ditulis utuh lalu `mv`. App host membaca berkasnya.
 
@@ -520,7 +520,7 @@ durasi job di worker (U58, PRD K23).
 | `state/queue/<urut>-<id>` | satu tiket per job antre (`[USUL]` U71): objek `queue[]` §9.3 ditambah `pid` penunggu. `<urut>` = jam masuk dan pid, pola nama kotak keluar (`cli/sidekick:1186`). Dihapus saat job mendapat slot, kedaluwarsa, atau penunggunya mati |
 | `state/watch/quota-low` | satu baris per jendela yang sudah diberitahukan (`[USUL]` U74): mesin, sumber, jendela, dan `resetAt` saat pesan dikirim |
 | `state/watch/problems` (§6.10) | kunci baru `<worker>:locked` dan `<worker>:health:<butir>`; pesan hanya untuk kunci baru |
-| `state/claim-busy.log` | `[USUL]` U75: satu baris per `claim` tanpa `--exclusive` yang keluar 1 karena penuh atau karena giliran `run`: jam, worker, alasan (`full` atau `turn`), label. Hanya untuk pengukuran TRD T-34 |
+| `state/claim-busy.log` | U75 (PRD K24): satu baris per `claim` tanpa `--exclusive` yang keluar 1 karena penuh atau karena giliran `run`: jam, worker, alasan (`full` atau `turn`), label. Hanya untuk pengukuran TRD T-34 |
 Tidak ada berkas yang memuat token, kunci API, email, atau id akun.
 
 `state/jobs.jsonl` (§3), field baru, semua opsional (`[USUL]` U71, U72):
@@ -529,7 +529,8 @@ Tidak ada berkas yang memuat token, kunci API, email, atau id akun.
 - `status` menambah nilai `expired`: batas tunggu lewat, perintah tidak dijalankan. Satu baris saja, bentuknya
   seperti baris `rejected` (`cli/sidekick:262`): `event` `end`, `machine` null, `exit` null, `durationMs` 0, ditambah
   `waitMs`, `label`, dan `kind`. `watch` dan app menghitung status ini sebagai gagal (`cli/sidekick:1167`,
-  `app/Sources/Model.swift:125`); app v1.2 menampilkannya sebagai Job gagal.
+  `app/Sources/Model.swift:125`); app v1.2 menampilkannya sebagai Job gagal. App dan halaman v1.3 menampilkannya
+  sebagai kedaluwarsa dengan warna `warn`, bukan `fail` (DBD D-35, PRD K24).
 - `pick` (§3): `all-busy` hanya masih ditulis kalau `queue.waitMinutes` 0. Nilai lain tidak berubah.
 
 ### 9.7 Kontrak CLI tambahan
