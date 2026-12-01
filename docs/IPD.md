@@ -1,6 +1,6 @@
 # IPD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.2 · 2026-11-30 · Status: draft 1.2; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: T31 draft, T32–T39 belum mulai
+- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.2 · 2026-11-30 · Status: draft 1.2; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0)
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - Gerbang: T2–T9 selesai dan terkirim di v0.1.x. v1.0: T10 (revisi dokumen dan brief desain) jalan lebih dulu; T14
   mendapat cek pola privat yang sudah disetujui K9b; T16 dan T18 menunggu arah desainer untuk Papan dan halaman web.
@@ -155,7 +155,7 @@ pemilik karena menyentuh akun Mac.
 | T36 | Brief ke desainer dan arah tampilan v1.2 | R49–R57 | T31 | **desainer** | selesai 01-12 | DBD §12 terisi: D-9..D-19 dari desainer |
 | T37 | Halaman web: login, Keluar, tombol di kartu, form Jawab, daftar kartu basi, dua bahasa, draf tidak hilang saat segar | R49–R57 | T33, T35, T36 | maintainer | selesai 01-12 (web), belum review desainer | AC40 (web): uji browser 390 px manual — login/salah/kunci 6×/403 tanpa kolom/sesi; Jawab → `ready` + komentar; Tutup + alasan → `archived`; Kartu basi; tanpa `web.login` = papan v1.0 tanpa tombol. Belum: uji otomatis browser, mockup desainer |
 | T38 | App: tombol di kartu, form Jawab, daftar kartu basi, Buka di Telegram, Pengaturan (`board.bots`, `board.staleDays`, `web.login`), VoiceOver dan keyboard, mode demo, selftest | R49–R54 | T33, T34, T36; Q18 | maintainer | selesai 01-12 (app), belum review desainer | AC40 (app) di demo lewat AX: aksi VoiceOver per kartu (Jawab/Lanjut, Buka di Telegram, Tutup…), sheet Jawab (kosong ditolak, 0/2000, ⌘Return, kirim → pesan D-15), strip + Kartu basi, konfirmasi Tutup + alasan → kosong; Pengaturan `board.bots`/`board.staleDays`/`web.login`; tombol A/T/Delete; selftest. Belum: tangkapan layar (TCC rekam layar ditolak di host), Jawab nyata dari app (T39), mockup desainer |
-| T39 | Integrasi di mesin pemilik dan rilis v1.2: isi `board.bots`, satu Jawab nyata, `web.login` dan uji dari HP, T-21, README dan INSTALL-AGENT, tag, dmg | semua | T32–T38; izin pemilik per langkah | maintainer | belum | G11–G13 di host; satu kartu pilihan pemilik terjawab dari HP dan diambil bot |
+| T39 | Integrasi di mesin pemilik dan rilis v1.2: isi `board.bots`, satu Jawab nyata, `web.login` dan uji dari HP, T-21, README dan INSTALL-AGENT, tag, dmg | semua | T32–T38; izin pemilik per langkah | maintainer | **selesai 01-12**: rilis v1.2.0, app dari rilis terpasang di host | `board.bots` 11 bot, 15/15 kartu ber-`ask` punya `chat`; Jawab dari terminal diambil bot ±1 mnt (T-22); login web dari HP + Jawab diambil bot di menit yang sama (T-23); CI hijau sesudah `cap` (tanpa `/usr/bin/timeout` di macOS <27.2) dan tiruan `sudo`; T-21 dan T-20 belum dicatat |
 
 ### Pengujian v1.2
 - Tiruan `hermes` = `cli/tests/fake-bin/hermes`, pola `orca`. Tiap panggilan dicatat satu baris per unsur argv ke
