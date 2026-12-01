@@ -276,7 +276,7 @@ berlaku: §3–§5, batas keterbacaan §7, keputusan
   berisi job dan layanan (`app/Sources/App.swift:130`).
 - Web: lebar 360–430 px (§7), sasaran sentuh 44 × 44 px (§11). Bagian yang ada sekarang, urut dari atas: Mesin, tab
   kolom, Pemakaian 9router, Sumber (`cli/web/index.html:492`, `535`). Kuota hanya tampil untuk sesi yang masuk
-  (usulan penyusun, PRD Q41).
+  (PRD K23).
 - Panel Pemakaian 9router (R36) tetap ada dan berbeda artinya: hitungan request dan token hari ini, bukan kuota.
 - Kartu kesehatan: satu per worker, tidak untuk host. Isi: BSD §9.4. Tiap butir yang lewat ambang punya teks.
   Sumber suhu disebut (pembaca terpasang atau tanda perlambatan macOS), karena keduanya tidak setara.
@@ -305,13 +305,14 @@ berlaku: §3–§5, batas keterbacaan §7, keputusan
   boleh hanya dibedakan warna.
 - Riwayat (S4) mendapat satu hasil baru: kedaluwarsa (batas tunggu lewat, perintah tidak pernah jalan). Ia harus
   terbedakan dari gagal dengan teks; app v1.2 menampilkannya sebagai gagal (`app/Sources/Model.swift:135`).
-- Ikon menu bar tidak berubah di v1.3, kecuali desainer dan pemilik memutuskan lain (D-26, PRD Q38).
+- Kuota tidak tampil di ikon menu bar dan R16 tidak berubah (PRD K23). Angka ikon saat ada job antre: D-34.
 
 ## 14. [DESAINER] Tampilan v1.3: TERBUKA
 Belum ada arah desainer untuk permukaan ini. Pemilik memilih brief desainer lebih dulu (PRD §34): layar baru dibangun
 sesudah brief ada, logika CLI dan web boleh jalan duluan. Penyusun tidak mengisi butir di bawah; app (T46, T51, T57)
 dan halaman web (T47, T57) menunggu jawabannya. Nama di AFD §15–§17 adalah isi, bukan kata final. Jawaban pemilik
-01-12 (PRD K20) menambah antrean dan pesan kuota: D-33 sampai D-35, dan mengubah D-31 serta D-32.
+01-12 (PRD K20) menambah antrean dan pesan kuota: D-33 sampai D-35, dan mengubah D-31 serta D-32. PRD K23 menjawab
+separuh D-26 (ikon menu bar) dan mengikat kata di D-29.
 | ID | Butir | Catatan fakta (bukan usulan) |
 |---|---|---|
 | D-20 | Letak kuota di app host dan di app worker; nama EN dan ID | host: sidebar 5 butir (`app/Sources/Window.swift:5`), panel pemakaian di bawah papan; worker: tanpa Papan dan Alat |
@@ -320,10 +321,10 @@ dan halaman web (T47, T57) menunggu jawabannya. Nama di AFD §15–§17 adalah i
 | D-23 | Cara menulis waktu reset: jam mutlak, hitung mundur, atau keduanya | rentang dari menit sampai 7 hari |
 | D-24 | Simbol dan teks untuk hampir habis, habis, perlu login, perlu izin, gagal, dan data lama | token yang ada: `warn`, `fail`, `text2` |
 | D-25 | Hierarki saat ada banyak mesin dan sumber: mana yang tampil dulu, mana yang dilipat | di rumah pemilik 2 mesin; Codex 2 jendela; jumlah jendela Claude belum terlihat; dirancang sampai 1 host dan 3 worker (§3) |
-| D-26 | Kuota ikut menandai ikon menu bar atau S2? | R16 sekarang hanya SSD dan tunnel; PRD Q38 |
+| D-26 | Kuota tampil di S2 (menu bar terbuka) atau tidak? | ikon menu bar sudah diputuskan pemilik: kuota tidak tampil di sana, R16 tidak berubah (PRD K23) |
 | D-27 | Hubungan visual dengan panel Pemakaian 9router | dua panel berbeda arti, bisa tampil bersamaan |
 | D-28 | Letak dan bentuk kartu kesehatan worker; butir mana yang selalu tampil dan mana yang hanya saat lewat ambang | 10 butir per worker (BSD §9.4); S3 sudah menampilkan CPU, RAM, disk per worker |
-| D-29 | Letak dan bentuk statistik worker | per worker: jumlah job, berhasil, gagal, jumlah durasi, job terlama, dan satu deret per hari (BSD §9.5) |
+| D-29 | Letak dan bentuk statistik worker | per worker: jumlah job, berhasil, gagal, jumlah durasi, job terlama, dan satu deret per hari (BSD §9.5); kata dihemat tidak dipakai (PRD K23) |
 | D-30 | Kata final tombol, konfirmasi, tiap kondisi AFD §17, dan teks izin Keychain serta aktifkan suhu, EN dan ID | teks di AFD adalah isi, bukan kata final |
 | D-31 | Teks pesan Telegram untuk tiap ambang kesehatan, worker tertahan sesudah restart, kuota hampir habis, dan batas tunggu lewat | aturan §8 berlaku; isi tiap pesan di BSD §9.7 |
 | D-32 | Mockup dan keadaan yang perlu digambar | 23 kondisi di AFD §17 |

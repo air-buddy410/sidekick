@@ -1,6 +1,6 @@
 # TRD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), selebihnya belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Kebutuhan: lihat PRD.md §4.
 
 ## 1. Arsitektur
@@ -395,7 +395,8 @@ Sidekick.app ── tombol di kartu ──────────────�
 
 ## 15. v1.3: kuota model dan worker (R64–R88)
 Tanda, HASIL-SPIKE, dan RENCANA: PRD §30. Jawaban pemilik 01-12 atas tujuh butir terbuka: PRD K20 dan K21;
-persetujuan atas rincian `claim` dan batasan job CI: K22.
+persetujuan atas rincian `claim` dan batasan job CI: K22; atas U49, U53, U55–U58, dan U67: K23. Usulan yang masih
+bertanda `[USUL]` belum ditanyakan ke pemilik.
 
 ### 15.1 Arsitektur
 ```
@@ -506,16 +507,17 @@ Sesudah K20 (dibaca 01-12 16:57 dari `jobs.jsonl` host, 274 job sejak 27-11 16:1
 Kuota:
 - Sumber dan tempat token dibaca. `codex`: `tokens.access_token` dan `tokens.account_id` dari `~/.codex/auth.json`,
   hanya kalau `auth_mode` `chatgpt`. `claude`: dari dua tempat di temuan 2, dipakai yang `expiresAt`-nya terbaru.
-  `openrouter` (`[USUL]` U49): kunci dari Keychain layanan `io.github.sidekick` akun `openrouter-api-key`, disimpan
-  lewat `sidekick quota set openrouter` dengan pola `telegram set`; GET `/api/v1/key` (HASIL-SPIKE; bentuk
+  `openrouter` (U49, disetujui pemilik lewat PRD K23): kunci dari Keychain layanan `io.github.sidekick` akun
+  `openrouter-api-key`, disimpan lewat `sidekick quota set openrouter` dengan pola `telegram set`; tanpa kunci itu
+  sumbernya tidak ada. GET `/api/v1/key` (HASIL-SPIKE; bentuk
   jawabannya belum dilihat, T-28). Sumber `9router` tidak dibangun (PRD K20; U50 gugur): tidak ada adaptor, tidak
   ada sandi dashboard di Keychain Sidekick, dan DB 9router tidak dibaca untuk kuota.
-- `[USUL]` U67 Keychain hanya atas permintaan pengguna. Berkas dibaca otomatis. Adanya butir `Claude
+- U67 Keychain hanya atas permintaan pengguna (disetujui pemilik, PRD K23). Berkas dibaca otomatis. Adanya butir `Claude
   Code-credentials` dicek tanpa meminta isinya; isinya baru dibaca sesudah pengguna menekan tombol di app atau
   menjalankan `sidekick quota --keychain`, sehingga dialog macOS muncul saat diminta. Tombol itu menyalakan
   `quota.keychain`; sesudahnya pembacaan berkala ikut membaca butir itu. Sebelum itu sumbernya berkeadaan `permit`.
   Lewat ssh butir itu tidak pernah dibaca. Alasan: dialog sandi yang muncul sendiri dari proses latar tiap interval
-  tidak bisa diterima, dan perilaku dialognya belum diuji (T-27; PRD Q40).
+  tidak bisa diterima. Perilaku dialognya belum diuji (T-27).
 - `[USUL]` U52: token yang menurut `expiresAt` sudah lewat tidak dikirim; sumbernya langsung `login`. Jawaban 401
   atau 403 juga `login`. Tidak ada jalur refresh di kode (R73).
 - `[USUL]` U60 Batas waktu: tiap adaptor = `cap 10 curl -sS -m 10 -K -` (`cli/sidekick:9`); alamat, header, dan
@@ -533,8 +535,9 @@ Kuota:
   interval (`reach`, `cli/sidekick:114`) dan menggabungkannya ke `machines[]`. App worker tidak jalan = isi worker itu
   menua dan ditandai umurnya.
 - Tampil: `board.json.quota` dibaca app host (`app/Sources/Board.swift:19`–`28`) dan disajikan server web
-  (`cli/web/server.rb:186`). `[USUL]` U53: salinan publik tanpa login tidak memuatnya (pola `cli/sidekick:1395`; PRD
-  Q41). Tanpa `watch`, app host memanggil `quota --json` hanya selama tampilannya terlihat (pola
+  (`cli/web/server.rb:186`). U53 (PRD K23): salinan publik tanpa login tidak memuatnya (pola `cli/sidekick:1395`).
+  `web.login` bawaannya mati (`cli/sidekick:1376`), jadi kuota di halaman web baru ada sesudah setelan itu
+  dinyalakan. Tanpa `watch`, app host memanggil `quota --json` hanya selama tampilannya terlihat (pola
   `app/Sources/Model.swift:423`).
 - `[USUL]` U59: satu ambang untuk tampilan dan Telegram. Tanda hampir habis muncul saat sisa satu jendela di bawah
   `quota.lowPct` (bawaan 10, angka pemilik di K20).
@@ -558,7 +561,8 @@ Kuota:
 Worker:
 - `[USUL]` U62 Terjaga (R77): app mode worker memegang `caffeinate -s -w <pid app>` selama `worker.keepAwake`
   menyala di config worker; mati bersama app. Hanya berlaku saat dicolok (temuan 10). Tidak ada daemon dan tidak
-  ada perubahan `pmset`.
+  ada perubahan `pmset`. Kalau T-25 menunjukkan cara ini tidak menahan worker, tidak ada aturan sudo kedua: kartu
+  worker hanya memperingatkan (PRD K23).
 - `[USUL]` U63 Batas job (R78; bawaan 2 = K20): slot kedua dan seterusnya = symlink `state/lock/<nama>.<k>`; slot
   pertama tetap `state/lock/<nama>`. Nama worker tidak boleh memuat titik (`cli/sidekick:78`), jadi nama slot tidak
   bisa bertabrakan dengan nama worker lain. Kandidat diurutkan menurut jumlah slot terisi, lalu beban
@@ -614,23 +618,27 @@ Worker:
 - `[USUL]` U61 Kesehatan (R79): satu skrip pembaca (pola `METRICS`, `cli/sidekick:389`) dijalankan lewat ssh tiap
   5 menit dengan cap waktu seperti `parity-at` (`cli/sidekick:1266`), tidak di siklus status 30 detik: sampel suhu
   saja makan 1 detik (temuan 12) dan §5 membatasi siklus status 2 detik. Isinya temuan 11 ditambah versi app
-  Sidekick di worker. Hasil ke `state/health/<worker>.json`; lewat ambang (`[USUL]` U56, PRD Q34) → satu pesan lewat
-  `queue` dengan kunci di `state/watch/problems` (`cli/sidekick:1242`), jadi tidak berulang.
+  Sidekick di worker. Hasil ke `state/health/<worker>.json`; lewat ambang (U56, disetujui pemilik lewat PRD K23:
+  disk di bawah `clean.thresholdGB`, tekanan suhu Heavy ke atas, baterai di bawah 20% dan tidak dicolok, update
+  otomatis menyala, restart sejak siklus lalu) → satu pesan lewat
+  `queue` dengan kunci di `state/watch/problems` (`cli/sidekick:1242`), jadi tidak berulang. `[USUL]` U76: tingkat
+  Heavy hanya ada kalau pembaca suhu terpasang; tanpa itu butir suhu lewat ambang saat `pmset -g therm` mencatat
+  peringatan (temuan 11, T-31).
 - Suhu (R82): kalau `/usr/local/sbin/sidekick-suhu` ada, pembaca menjalankan `sudo -n` untuk berkas itu saja; gagal
   atau tidak ada → `pmset -g therm`. Tombol app menjalankan pemasang yang sama dengan skrip RENCANA lewat `osascript`
   `with administrator privileges`; `SMAppService` ditunda sampai app bertanda tangan Developer ID (RENCANA).
 - `[USUL]` U64 Tertahan FileVault (R76): worker yang tadinya `on`, sekarang menjawab ping tetapi ssh berkunci ditolak
   dengan `Permission denied`, dicatat dengan alasan `locked`, bukan `unreachable`, dan memicu satu pesan. Belum diuji
   (T-26); sampai lulus, pesannya menyebut kemungkinan, bukan kepastian.
-- `[USUL]` U55 Update macOS (R74, R75): pembaca melapor `autoUpdate`. Tombol hanya menjalankan `softwareupdate -l`
-  di worker yang diam (cap 120 dtk) dan membuka panel Software Update di worker. Sidekick tidak memasang dan tidak
-  me-restart (temuan 13, 14; PRD Q33).
-- `[USUL]` U58 Statistik (R80): dihitung dari `jobs.jsonl` saat diminta, tanpa berkas baru. Waktu host yang dihemat
-  ditampilkan sebagai jumlah durasi job yang jalan di worker, dengan nama yang mengatakan itu (PRD Q39); rentangnya
-  dibatasi `prune` (temuan 9).
-- `[USUL]` U57 App worker (R81): versi app worker ikut dibaca pembaca kesehatan dan dibandingkan dengan `VERSION`
-  host (`cli/sidekick:5`). `sidekick app push <worker>` menyalin bundel yang terpasang di host ke worker yang diam,
-  atas klik pemilik (T-29).
+- U55 Update macOS (R74, R75; disetujui pemilik, PRD K23): pembaca melapor `autoUpdate`. Tombol hanya menjalankan
+  `softwareupdate -l` di worker yang diam (cap 120 dtk) dan membuka panel Software Update di worker. Sidekick tidak
+  memasang dan tidak me-restart (temuan 13, 14).
+- U58 Statistik (R80; disetujui pemilik, PRD K23): dihitung dari `jobs.jsonl` saat diminta, tanpa berkas baru. Waktu
+  host yang dihemat ditampilkan sebagai jumlah durasi job yang jalan di worker, dengan nama yang mengatakan itu;
+  kata dihemat tidak dipakai. Rentangnya dibatasi `prune` (temuan 9).
+- U57 App worker (R81; disetujui pemilik, PRD K23): versi app worker ikut dibaca pembaca kesehatan dan dibandingkan
+  dengan `VERSION` host (`cli/sidekick:5`). `sidekick app push <worker>` menyalin bundel yang terpasang di host ke
+  worker yang diam, atas klik pemilik (T-29). Tidak ada yang otomatis.
 
 Butir uji:
 - TERBUKA T-24 (maintainer, uji kontrak; butuh pemilik login Claude Code sekali): satu GET sukses ke endpoint
@@ -638,14 +646,16 @@ Butir uji:
   jawaban untuk token yang kedaluwarsa. Sampai lulus, adaptor `claude` hanya memetakan `five_hour`, `seven_day`, dan
   `seven_day_<model>`.
 - TERBUKA T-25 (maintainer dan pemilik, uji di worker): `caffeinate -s` saat dicolok dengan lid ditutup, 10 menit:
-  ssh masih menjawab atau tidak. Juga saat memakai baterai.
+  ssh masih menjawab atau tidak. Juga saat memakai baterai. Kalau tidak menjawab: cukup peringatan di kartu worker,
+  tanpa aturan sudo kedua (PRD K23).
 - TERBUKA T-26 (maintainer dan pemilik, uji di worker): restart dengan FileVault menyala. Dicatat: teks galat ssh
   berkunci, jawaban ping, dan apakah keadaan itu bisa dibedakan dari kunci ssh yang memang salah.
 - TERBUKA T-27 (maintainer, uji): butir `Claude Code-credentials`: apakah mengecek adanya butir tanpa meminta isinya
   memang tidak memunculkan dialog; membaca isinya dari CLI anak app, dari Terminal, dari `watch`, dan lewat ssh.
   Dicatat: dialog muncul atau tidak dan atas nama proses apa; kode keluar `security` untuk ditolak, tidak ada sesi
   layar, dan butir tidak ada (tiruan tes memakai 44, `cli/tests/fake-bin/security:6`); apakah izin menetap sesudah
-  app diperbarui. Menentukan U67.
+  app diperbarui. U67 sudah disetujui (PRD K23); uji ini memeriksa bahwa macOS memang berperilaku seperti yang
+  diandaikan U67. Kalau tidak, hasilnya kembali ke pemilik.
 - TERBUKA T-28 (maintainer, uji; butuh kunci dari pemilik): bentuk jawaban OpenRouter `/api/v1/key`.
 - TERBUKA T-29 (maintainer, uji): menyalin bundel bertanda tangan ad-hoc ke worker lewat rsync selagi app jalan:
   tanda tangan masih sah, tidak ada karantina, cara memulai ulang app di sesi layar worker. Juga perintah membuka
@@ -659,7 +669,7 @@ Butir uji:
   dan satu `run`; dua job CI bersamaan tidak terjadi dari pemanggil yang ada (T-33). Dicatat: beban,
   memori bebas, tekanan suhu dari pembaca yang terpasang, dan lama tiap job dibanding median 118 dtk (temuan 22).
   Belum pernah terjadi (temuan 25). Hasilnya tidak mengubah keputusan pemilik; ia menentukan apakah `maxJobs` 2
-  layak jadi bawaan untuk pengguna lain dan apakah ambang Q34 perlu digeser.
+  layak jadi bawaan untuk pengguna lain dan apakah ambang U56 perlu digeser.
 - SELESAI T-33 (01-12, maintainer, baca-saja di luar repo): pemanggil `claim` di host hanya satu, yaitu supervisor
   runner CI. Ia memanggil `claim <worker> --label … --quiet --pid <pid>` dengan batas waktu 60 dtk. Keluar 0 dan id
   → job CI jalan di worker. Keluar 1 → job CI jalan di host. Batas waktu lewat atau galat → ia jatuh ke kunci

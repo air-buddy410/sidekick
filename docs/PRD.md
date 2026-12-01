@@ -1,7 +1,7 @@
 # PRD — Sidekick
 
 - Pemilik: pemilik proyek · Penyusun: maintainer
-- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), selebihnya menunggu tinjauan pemilik
+- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23; Q36 menunggu desainer, usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2); keputusan tetap dari pemilik.
 
 ## 1. Masalah
@@ -406,7 +406,7 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
 ### 30.2 Tujuan terukur
 | ID | Tujuan | Ukuran |
 |---|---|---|
-| G14 | Kuota terlihat tanpa bertanya dan tanpa login baru | untuk tiap CLI yang sudah login di sebuah Mac, persen terpakai dan waktu reset tampil di app host, app worker, dan web, paling tua 2 × `quota.minutes`; nol layar login di Sidekick |
+| G14 | Kuota terlihat tanpa bertanya dan tanpa login baru | untuk tiap CLI yang sudah login di sebuah Mac, persen terpakai dan waktu reset tampil di app host, app worker, dan web (di web untuk sesi yang masuk, K23), paling tua 2 × `quota.minutes`; nol layar login di Sidekick |
 | G15 | Kuota tidak mengganggu yang lain | satu sumber gagal atau lambat: sumber lain, papan, dan siklus `watch` (AC19, ≤10 dtk) tidak berubah; berkas kredensial dan login CLI tidak berubah sesudah 100 kali baca |
 | G16 | Worker yang tidak siap ketahuan sebelum job gagal | tiap keadaan R74–R77 dan R79 tampil paling lama 2 pembacaan kesehatan (10 menit) sesudah terjadi; satu pesan per kejadian, tidak berulang |
 | G17 | Job `run` berlebih menunggu worker, tidak membebani host (K20, K21) | selama ada worker yang menyala: nol job jalan di host bertanda `all-busy`; job yang antre memegang slot paling lama 10 dtk sesudah slot itu kosong (kandidatnya terjangkau), menurut urutan masuk |
@@ -418,7 +418,7 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
 | R64 | `sidekick quota [--json]`: laporan baca-saja kuota di Mac tempat ia dijalankan, semua peran (K18) | wajib |
 | R65 | Sumber `codex`: login Codex CLI yang ada di mesin itu | wajib |
 | R66 | Sumber `claude`: login Claude Code yang ada di mesin itu | wajib |
-| R67 | `[USUL]` U49 Sumber `openrouter`: saldo kredit dari kunci API yang disimpan pengguna di Keychain Sidekick | sebaiknya |
+| R67 | Sumber `openrouter` (U49, disetujui pemilik lewat K23): saldo kredit dari kunci API yang disimpan pengguna di Keychain Sidekick; mati sampai kunci itu disimpan | sebaiknya |
 | R68 | Sumber `9router`: di luar lingkup v1.3 (K20), tidak dibangun. Sidekick jalan penuh tanpa 9router (K18) | di luar v1.3 |
 | R69 | Deteksi otomatis: sumber yang loginnya tidak ada di mesin itu tidak tampil; tidak ada isian config yang wajib | wajib |
 | R70 | Per mesin: tiap Mac membaca loginnya sendiri; host mengumpulkan hasil worker lewat ssh (K18) | wajib |
@@ -426,16 +426,16 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
 | R72 | Keadaan perlu-login: token tidak ada, kosong, kedaluwarsa, atau ditolak → teks buka CLI itu sekali; Sidekick tidak punya layar login | wajib |
 | R73 | Token hanya dibaca, hanya dikirim ke penerbitnya, tidak pernah di-refresh dan tidak pernah disimpan Sidekick | wajib |
 | R74 | Peringatan bila update macOS otomatis menyala di worker; Sidekick tidak mengubah setelan itu (K19 butir 1) | wajib |
-| R75 | Tombol pasang update saat worker diam (K19 butir 1); batasnya TERBUKA (Q33) | wajib |
+| R75 | Tombol update saat worker diam (K19 butir 1). Batasnya (U55, K23): tombol menampilkan daftar update dan membuka Pengaturan Sistem di worker; Sidekick tidak memasang dan tidak me-restart | wajib |
 | R76 | Telegram bila worker restart dan tertahan di layar FileVault (K19 butir 1) | wajib |
-| R77 | Worker terjaga saat lid tertutup (K19 butir 1); TRD T-25 | wajib |
+| R77 | Worker terjaga saat lid tertutup (K19 butir 1), sejauh bisa tanpa sudo (TRD T-25). Kalau tidak bisa: peringatan di kartu worker, tanpa aturan sudo kedua (K23) | wajib |
 | R78 | Batas beban: paling banyak `workers[].maxJobs` job bersamaan per worker, bawaan 2 (K19 butir 2, K20) | wajib |
-| R79 | Kartu kesehatan worker: tekanan suhu, baterai, disk, beban, restart terakhir, versi macOS; lewat ambang → Telegram (K19 butir 3) | wajib |
-| R80 | Statistik worker: jam terpakai per hari, job terberat, gagal dan berhasil, waktu host yang dihemat (K19 butir 4) | sebaiknya |
-| R81 | App worker ikut diperbarui saat host dirilis (K19 butir 5); caranya TERBUKA (Q35) | sebaiknya |
+| R79 | Kartu kesehatan worker: tekanan suhu, baterai, disk, beban, restart terakhir, versi macOS; lewat ambang (U56, K23) → Telegram (K19 butir 3) | wajib |
+| R80 | Statistik worker: jam terpakai per hari, job terberat, gagal dan berhasil, waktu host yang dihemat (K19 butir 4), ditampilkan sebagai jumlah durasi job di worker; kata dihemat tidak dipakai (U58, K23) | sebaiknya |
+| R81 | App worker ikut diperbarui saat host dirilis (K19 butir 5). Caranya (U57, K23): host memberi tahu versi berbeda; tombol di host menyalin bundel ke worker saat diam, atas klik pemilik; tidak ada yang otomatis | sebaiknya |
 | R82 | Pembaca suhu opsional (K19): tanpa skrip, tanda perlambatan macOS tanpa sudo; dengan skrip, tekanan suhu dan daya. Tombol aktifkan memakai jendela sandi admin macOS | sebaiknya |
 | R83 | Interval: tiap sumber ditanya paling sering sekali per `quota.minutes` (`[USUL]` U51: 5), berapa pun pemanggilnya | wajib |
-| R84 | Kuota tampil di app host, app worker, dan halaman web (K18) | wajib |
+| R84 | Kuota tampil di app host, app worker, dan halaman web (K18); di web hanya untuk sesi yang masuk (U53, K23) | wajib |
 | R85 | Antre (K20, K21): job `run` yang datang saat semua slot worker yang menyala terisi menunggu gilirannya dan tidak jalan di host; giliran menurut waktu masuk. Semua worker mati → host, seperti v1.2. `claim` tidak antre kecuali dipanggil dengan `--wait`: saat penuh ia keluar 1 seketika, seperti v1.0; begitu juga saat slot yang kosong sudah menjadi giliran `run` yang antre (K22) | wajib |
 | R86 | Batas tunggu (U72, disetujui pemilik lewat K21): job yang antre lebih lama dari `queue.waitMinutes` (bawaan 60) tidak dijalankan, tercatat, dan diberitahukan. Worker yang ditunggu mati atau dimatikan → job itu diperlakukan seperti job yang baru datang | wajib |
 | R87 | Antrean tampil di app host dan halaman web: job apa, menunggu worker mana, sejak kapan, urutan ke berapa (K20) | wajib |
@@ -445,9 +445,9 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
 - Masuk: R64–R67 dan R69–R88 di host dan worker.
 - Perubahan lingkup atas K18 dan K19 (temuan penyusun, bukan dicoret diam-diam): TRD §4 tetap berlaku untuk
   penyimpanan (tidak ada token yang disimpan), tetapi CLI Sidekick sekarang membaca token login alat lain sesaat
-  (TRD §15.4); butir Di luar §13 tentang angka waktu dihemat terbuka lagi lewat R80 dan Q39; R82 menambah satu
-  perintah `sudo -n` yang dipatok dan satu jendela sandi admin, sedangkan R48 dan AC27 (tanpa sudo) tetap berlaku
-  untuk `clean`.
+  (TRD §15.4); butir Di luar §13 tentang angka waktu dihemat tetap berlaku: R80 menampilkan jumlah durasi job di
+  worker dengan nama itu, bukan angka dihemat (Q39, K23); R82 menambah satu perintah `sudo -n` yang dipatok dan
+  satu jendela sandi admin, sedangkan R48 dan AC27 (tanpa sudo) tetap berlaku untuk `clean`.
 - Perubahan lingkup atas K20 (temuan penyusun): R19 (satu job per worker) menjadi `maxJobs` dengan bawaan 2. Butir
   Di luar §5 tentang antrean sekarang masuk, dan bagian R18 tentang semua worker sibuk → host diganti R85.
   Akibatnya AC7 (job ketiga jalan di host) dan AC8 (`run` berikutnya jalan di host bertanda `all-busy`,
@@ -458,7 +458,7 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
   provider selain yang disebut R65–R67; prioritas job, membatalkan job antre dari app atau web, antrean yang
   bertahan sesudah host restart, dan batas job di host; mengubah setelan update, FileVault, atau daya worker;
   membuka FileVault dari jauh; alat MCP untuk kuota dan kesehatan; pembaca suhu di host (RENCANA: belum perlu).
-- TERBUKA, memakai bawaan aman sampai dijawab: Q31, Q33–Q41.
+- TERBUKA: Q36 (arah visual, desainer). Q31, Q33–Q35, dan Q37–Q41 dijawab lewat K23.
 
 ## 33. Kriteria penerimaan v1.3
 Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
@@ -466,7 +466,7 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
   sumber `codex` `ok` dengan jendela `5h` dan `7d`, `usedPct`, `resetAt` ISO, dan `limited` (BSD §9.2).
 - AC44 (R66, R72): dari Keychain tiruan dan `.credentials.json`, dipakai yang `expiresAt`-nya terbaru; keduanya
   kedaluwarsa → `state` `login` dan nol permintaan HTTP (`[USUL]` U52); jawaban 401 → `login`. Butir Keychain ada,
-  `quota.keychain` mati, dan berkas tidak ada → `state` `permit` dan isi butir tidak diminta (`[USUL]` U67).
+  `quota.keychain` mati, dan berkas tidak ada → `state` `permit` dan isi butir tidak diminta (U67, K23).
 - AC45 (R69, R71): tanpa berkas dan tanpa entri Keychain, sumber itu tidak ada di `sources[]`. Satu sumber menjawab
   500 atau melewati batas waktu → sumber itu `error`, yang lain `ok`, exit 0.
 - AC46 (R73): token uji tidak muncul di argv proses mana pun, di log, di bawah folder state, di `board.json`, atau
@@ -476,10 +476,11 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
 - AC48 (R83): dua `quota` dalam `quota.minutes` → server tiruan menerima satu permintaan per sumber.
 - AC49 (R70): worker tiruan dengan `auth.json` sendiri → `machines[]` host memuat worker itu; worker off → isian
   terakhir dengan `state` `off`.
-- AC50 (R84): `board.json` memuat `quota`; dengan `web.login` mati, salinan publik tidak memuatnya (`[USUL]` U53).
+- AC50 (R84): `board.json` memuat `quota`; dengan `web.login` mati, salinan publik tidak memuatnya (U53, K23).
   Tampilan bisa dipakai dengan keyboard, berlabel VoiceOver, kontras ≥ 4,5:1, keadaan tidak hanya lewat warna.
-- AC51 (R74, R76, R79): worker tiruan dengan update otomatis menyala → `health.autoUpdate` true dan satu peringatan;
-  tidak ada perintah tulis setelan yang terkirim. Lewat ambang → satu pesan Telegram, siklus berikut nol.
+- AC51 (R74–R76, R79): worker tiruan dengan update otomatis menyala → `health.autoUpdate` true dan satu peringatan;
+  tidak ada perintah tulis setelan yang terkirim. `health updates` hanya mengirim `softwareupdate -l`: tidak ada
+  perintah pasang atau restart yang terkirim (U55, K23). Lewat ambang (U56) → satu pesan Telegram, siklus berikut nol.
 - AC52 (R78): tanpa `maxJobs` di config → dua `claim` pada satu worker berhasil dan `status` menulis `running` 2,
   `maxJobs` 2, `busy` true; dengan `maxJobs` 1 yang kedua tidak mendapat slot. Dua worker dan dua `run` bersamaan →
   tetap jatuh ke worker berbeda (bagian pertama AC7).
@@ -563,6 +564,34 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
 
   Temuan penyusun sesudah jawaban itu: baris `all-busy` tidak memuat job `claim` (§35), jadi sumber angka untuk
   pengukuran itu ikut TERBUKA di T-34.
+- K23 (01-12) Jawaban pemilik atas lembar saran penyusun untuk sembilan butir §36 (Q31, Q33, Q34, Q35, Q37, Q38, Q39,
+  Q40, Q41), disalin apa adanya: "ikut saran".
+  Isi usulan yang disetujui, bukan kata pemilik:
+  - Q31: U49 diterima. Sumber `openrouter` dibangun di v1.3, mati sampai pengguna menyimpan kunci (R67).
+  - Q33: U55 diterima. Tombol update hanya menampilkan daftar update dan membuka Pengaturan Sistem di worker;
+    Sidekick tidak memasang dan tidak me-restart (R75).
+  - Q34: U56 diterima. Ambang kesehatan worker: disk < `clean.thresholdGB`; tekanan suhu Heavy ke atas; baterai < 20%
+    dan tidak dicolok; update otomatis menyala; restart sejak siklus lalu (R79).
+  - Q35: U57 diterima. Host hanya memberi tahu versi berbeda; tombol di host menyalin bundel ke worker saat diam,
+    atas klik pemilik; tidak ada yang otomatis (R81).
+  - Q37: diterima. Bila T-25 menunjukkan tanpa sudo tidak bisa, cukup peringatan di kartu worker; tidak ada aturan
+    sudo kedua (R77).
+  - Q38: diterima. Kuota tidak tampil di ikon menu bar; R16 tidak berubah.
+  - Q39: U58 diterima. Yang tampil = jumlah durasi job yang jalan di worker, dengan nama yang mengatakan itu; kata
+    dihemat tidak dipakai (R80).
+  - Q40: U67 diterima. Dialog Keychain hanya dipicu pengguna lewat satu tombol atau `quota --keychain`; proses latar
+    dan ssh tidak pernah memicunya; `.credentials.json` dibaca otomatis (R66).
+  - Q41: U53 diterima. Kuota tidak tampil saat `web.login` mati; salinan publik `board.json` tanpa `quota` dan tanpa
+    kesehatan worker (R84).
+
+  Akibat yang dicatat penyusun, bukan kata pemilik:
+  - Q33 dan Q39 menyempitkan dua butir K19: tombol pasang update menjadi tombol periksa, dan waktu host yang
+    dihemat menjadi jumlah durasi job di worker.
+  - Q41: `web.login` bawaannya mati (`cli/sidekick:1376`), jadi di pemasangan bawaan kuota tidak tampil di halaman
+    web. Bagian K18 tentang HP terpenuhi sesudah `web.login` dinyalakan; di host pemilik setelan itu sudah menyala
+    (dibaca 02-12).
+  - Q40: perilaku dialog Keychain belum diuji (TRD T-27). Q34: tanpa pembaca suhu, tingkat Heavy tidak terbaca;
+    padanannya `[USUL]` U76 (BSD §9.4).
 
 ## 35. Temuan penyusun yang mengubah rancangan (rincian TRD §15.2)
 - Endpoint kuota Codex dan Claude tidak terdokumentasi resmi. Codex menjawab 200 dengan token yang terakhir
@@ -605,25 +634,25 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
   itu; yang tersisa hanya semua worker mati → host.
 
 ## 36. Pertanyaan terbuka v1.3
-Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20, §34), Q43 dan Q44 lewat K21; Q42 gugur. Barisnya dibiarkan
-supaya nomornya tidak dipakai ulang. Yang masih TERBUKA: Q31, Q33–Q41.
+Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20, §34), Q43 dan Q44 lewat K21, Q31, Q33–Q35, dan Q37–Q41
+lewat K23; Q42 gugur. Barisnya dibiarkan supaya nomornya tidak dipakai ulang. Yang masih TERBUKA: Q36 (desainer).
 | ID | Hal | Bawaan aman sampai dijawab | Pemutus |
 |---|---|---|---|
 | Q27 | Endpoint kuota Claude dan Codex tidak resmi dan bisa berubah atau ditutup. Terima risiko itu? | DIJAWAB (K20): diterima. Fitur menyala; sumber yang gagal tampil gagal tanpa mengganggu lainnya (R71) | pemilik |
 | Q28 | Ambang notifikasi kuota | DIJAWAB (K20): sisa di bawah 10% per jendela (R88) | pemilik |
 | Q29 | Kuota ikut ke Telegram (kejadian atau ringkasan harian)? | DIJAWAB (K20, tafsiran penyusun atas kata telegram di jawaban Q28): ya, sebagai kejadian; ringkasan harian tidak berubah | pemilik |
 | Q30 | Sumber 9router (R68) dibangun dengan sandi dashboard di Keychain Sidekick? | DIJAWAB (K20): tidak dibangun. U50 gugur; akun yang hanya ada di 9router tidak tampil | pemilik |
-| Q31 | Sumber `openrouter` masuk v1.3? | `[USUL]` U49: dibangun, mati sampai pengguna menyimpan kunci | pemilik |
+| Q31 | Sumber `openrouter` masuk v1.3? | DIJAWAB (K23): U49 diterima. Dibangun di v1.3, mati sampai pengguna menyimpan kunci | pemilik |
 | Q32 | `maxJobs`: berapa, dan job berlebih antre atau jatuh ke host? | DIJAWAB (K20): 2, antre (R78, R85). Yang tidak disebut jawaban itu: Q43, Q44 (dijawab K21) | pemilik |
-| Q33 | Tombol pasang update: sampai mana? Memasang bisa meminta sandi owner, dan restart berhenti di FileVault | `[USUL]` U55: tombol hanya menampilkan daftar update dan membuka Pengaturan Sistem di worker; Sidekick tidak memasang dan tidak me-restart | pemilik |
-| Q34 | Ambang kesehatan worker | `[USUL]` U56: disk < `clean.thresholdGB`; tekanan suhu Heavy ke atas; baterai < 20% dan tidak dicolok; update otomatis menyala; restart sejak siklus lalu | pemilik |
-| Q35 | Cara app worker ikut diperbarui | `[USUL]` U57: host hanya memberi tahu versi berbeda; tombol di host menyalin bundel yang terpasang ke worker saat diam, atas klik pemilik. Tidak ada yang otomatis | pemilik |
+| Q33 | Tombol pasang update: sampai mana? Memasang bisa meminta sandi owner, dan restart berhenti di FileVault | DIJAWAB (K23): U55 diterima. Tombol hanya menampilkan daftar update dan membuka Pengaturan Sistem di worker; Sidekick tidak memasang dan tidak me-restart | pemilik |
+| Q34 | Ambang kesehatan worker | DIJAWAB (K23): U56 diterima. Disk < `clean.thresholdGB`; tekanan suhu Heavy ke atas; baterai < 20% dan tidak dicolok; update otomatis menyala; restart sejak siklus lalu. Tanpa pembaca suhu, tingkat Heavy tidak terbaca; padanannya `[USUL]` U76 (BSD §9.4) | pemilik |
+| Q35 | Cara app worker ikut diperbarui | DIJAWAB (K23): U57 diterima. Host hanya memberi tahu versi berbeda; tombol di host menyalin bundel yang terpasang ke worker saat diam, atas klik pemilik. Tidak ada yang otomatis | pemilik |
 | Q36 | Arah visual kuota dan kesehatan worker (DBD §14) | batas teknis DBD §13 saja; layar belum dibangun | desainer |
-| Q37 | Lid tertutup: kalau T-25 menunjukkan tanpa sudo tidak bisa, pakai aturan sudo kedua atau cukup peringatan? | cukup peringatan: kartu menulis worker akan tidur bila lid ditutup | pemilik |
-| Q38 | Kuota tampil di ikon menu bar (persen terkecil)? | tidak; R16 tidak berubah | pemilik, desainer |
-| Q39 | Waktu host yang dihemat (K19 butir 4) dihitung bagaimana? PRD §13 dulu menaruh angka itu di luar lingkup karena tidak bisa diukur langsung | `[USUL]` U58: yang tampil = jumlah durasi job yang jalan di worker, dengan nama yang mengatakan itu; kata dihemat tidak dipakai | pemilik |
-| Q40 | Login Claude Code biasanya ada di Keychain, dan membacanya bisa memunculkan dialog izin macOS. Siapa yang memicu dialog itu? | `[USUL]` U67: hanya pengguna, lewat satu tombol atau `quota --keychain`; proses latar dan ssh tidak pernah memicunya; berkas `.credentials.json` dibaca otomatis | pemilik |
-| Q41 | Kuota di halaman web saat `web.login` mati? | `[USUL]` U53: tidak tampil; salinan publik `board.json` tanpa `quota` dan tanpa kesehatan worker | pemilik |
+| Q37 | Lid tertutup: kalau T-25 menunjukkan tanpa sudo tidak bisa, pakai aturan sudo kedua atau cukup peringatan? | DIJAWAB (K23): cukup peringatan. Kartu menulis worker akan tidur bila lid ditutup; tidak ada aturan sudo kedua | pemilik |
+| Q38 | Kuota tampil di ikon menu bar (persen terkecil)? | DIJAWAB (K23): tidak; R16 tidak berubah | pemilik, desainer |
+| Q39 | Waktu host yang dihemat (K19 butir 4) dihitung bagaimana? PRD §13 dulu menaruh angka itu di luar lingkup karena tidak bisa diukur langsung | DIJAWAB (K23): U58 diterima. Yang tampil = jumlah durasi job yang jalan di worker, dengan nama yang mengatakan itu; kata dihemat tidak dipakai | pemilik |
+| Q40 | Login Claude Code biasanya ada di Keychain, dan membacanya bisa memunculkan dialog izin macOS. Siapa yang memicu dialog itu? | DIJAWAB (K23): U67 diterima. Hanya pengguna, lewat satu tombol atau `quota --keychain`; proses latar dan ssh tidak pernah memicunya; berkas `.credentials.json` dibaca otomatis. Perilaku dialognya belum diuji (TRD T-27) | pemilik |
+| Q41 | Kuota di halaman web saat `web.login` mati? | DIJAWAB (K23): U53 diterima. Tidak tampil; salinan publik `board.json` tanpa `quota` dan tanpa kesehatan worker | pemilik |
 | Q42 | Rilis publik v1.3 dengan kuota boleh jalan sebelum Q27 dijawab? | GUGUR (K20): Q27 sudah dijawab, U69 gugur; rilis mengikuti Wewenang §34 | pemilik |
 | Q43 | Batas tunggu antrean: berapa lama, dan sesudah itu job tidak dijalankan atau jalan di host? Juga: kalau worker yang ditunggu mati selagi antre, job jatuh ke host atau tetap menunggu? Jawaban K20 tidak menyebutnya. Data 01-12 16:57: dari 262 job worker, median 118 dtk, 8 lebih dari 10 menit, terlama 41 menit | DIJAWAB (K21): U72 diterima. `queue.waitMinutes` 60, di atas job terlama yang pernah tercatat; sesudah itu job tidak dijalankan, tercatat `expired`, satu pesan Telegram, tidak jatuh ke host. Worker mati selagi antre: `run` jalan di host. Akibatnya beberapa `run` yang antre bisa jatuh ke host bersamaan (TRD §15.6) | pemilik |
 | Q44 | `claim` (job CI) ikut antre secara bawaan? Sekarang `claim` keluar 1 seketika saat worker penuh, dan itu kontrak yang sudah dirilis (BSD §6.6). Skrip pemanggilnya ada di luar repo | DIJAWAB (K21): tidak. `claim` keluar 1 seketika saat penuh, seperti v1.0; `claim --wait` pilihan; antre berlaku untuk `run`. Usulan semula (U73: ya) diganti sesudah skrip itu dibaca (TRD T-33): pemanggilnya memotong `claim` sesudah 60 dtk dan menjalankan job CI di host sendiri | pemilik |

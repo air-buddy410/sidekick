@@ -1,6 +1,6 @@
 # AFD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), selebihnya belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Desain visual: DBD.md.
 
 ## 1. Peran
@@ -229,7 +229,7 @@ menunggu induknya tidak ditampilkan: induknya sendiri tampil kalau diblokir atau
 
 Letak dan bentuk S15–S18 TERBUKA (DBD §14). S6 Pengaturan menambah `quota.*`, `workers[].maxJobs`, dan
 `queue.waitMinutes` di host; di worker `worker.keepAwake`, tombol izin Keychain, dan tombol Aktifkan pembacaan suhu.
-S9 menampilkan S15 hanya untuk sesi yang sudah masuk (`[USUL]` U53, PRD Q41); S18 tampil di S9 dengan atau tanpa
+S9 menampilkan S15 hanya untuk sesi yang sudah masuk (U53, PRD K23); S18 tampil di S9 dengan atau tanpa
 login, seperti kartu Sedang kerja. Kesehatan dan statistik tidak tampil di web. App worker tidak menampilkan S18:
 antrean hanya diketahui host.
 
@@ -252,7 +252,7 @@ diambil lewat ssh → `board.json.quota` → S15. Tanpa `watch`, app memanggil `
 - Perlu izin: login ada di Keychain dan belum pernah diizinkan → tombol izin (A28).
 - Gagal: teks gagal, sebabnya, jam percobaan; angka sukses terakhir tetap tampil dengan jamnya.
 
-**A28 Izinkan Keychain.** Tombol di S15, atau `sidekick quota --keychain` → dialog izin macOS → diizinkan:
+**A28 Izinkan Keychain (R66, K23).** Tombol di S15, atau `sidekick quota --keychain` → dialog izin macOS → diizinkan:
 `quota.keychain` menyala dan pembacaan berkala ikut membaca butir itu → ditolak: sumber tetap perlu izin.
 
 **A29 Sesudah login ulang.** Pengguna membuka CLI-nya sendiri → CLI itu memperbarui tokennya → pembacaan berikut,
@@ -270,15 +270,16 @@ terisi → `run`: A37; `claim`: berhenti dengan kode 1 seketika, seperti v1.2 (K
 
 **A33 Terjaga.** App worker dengan `worker.keepAwake` → memegang `caffeinate -s` selama app jalan → S16 menulis
 terjaga. Memakai baterai, app tidak jalan, atau setelan mati → S16 menulis worker akan tidur bila lid ditutup.
+Kalau cara ini tidak menahan worker (T-25), peringatan itu saja yang ada: tidak ada aturan sudo kedua (K23).
 
 **A34 Aktifkan pembacaan suhu (di worker).** Tombol di app worker → jendela sandi admin macOS → pemasang menaruh
 pembaca dan aturan sudo-nya → uji `sudo -n` → S16 menampilkan tekanan suhu dan daya. Batal atau gagal: tetap memakai
 tanda perlambatan macOS.
 
-**A35 Periksa update.** S16 → Periksa update → worker diam → `softwareupdate -l` di worker → daftar tampil → Buka
-Pengaturan di worker. Worker sibuk: ditolak dengan teks. Sidekick tidak memasang dan tidak me-restart (PRD Q33).
+**A35 Periksa update (R75, K23).** S16 → Periksa update → worker diam → `softwareupdate -l` di worker → daftar tampil → Buka
+Pengaturan di worker. Worker sibuk: ditolak dengan teks. Sidekick tidak memasang dan tidak me-restart.
 
-**A36 Perbarui app worker (R81, usulan).** Versi app worker berbeda dari host → tanda di S16 → Perbarui app →
+**A36 Perbarui app worker (R81, K23).** Versi app worker berbeda dari host → tanda di S16 → Perbarui app →
 konfirmasi → worker diam → bundel disalin, bundel lama disimpan → versi dibaca ulang.
 
 **A37 Antre (R85, K20, K21).** `run` → semua slot kandidat terisi → tiket di `state/queue/` → S18 dan teks
