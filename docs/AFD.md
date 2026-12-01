@@ -1,6 +1,6 @@
 # AFD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.2 · 2026-11-30 · Status: draft 1.2; bagian v1.2 (§12–§14) belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): lima butir dijawab pemilik 01-12 (PRD K20), selebihnya belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Desain visual: DBD.md.
 
 ## 1. Peran
@@ -218,3 +218,113 @@ menunggu induknya tidak ditampilkan: induknya sendiri tampil kalau diblokir atau
 | Ruby atau WEBrick tidak ada, `web.login` menyala | Halaman tidak disajikan (tidak turun ke halaman tanpa login); `doctor` FAIL | (user) pasang Ruby, atau matikan `web.login` |
 | `watch` tidak jalan | Halaman web tidak terjangkau; app tetap bisa menjawab | tombol pasang `watch` (S8) |
 | Papan lebih tua dari 3 menit | Aksi tetap jalan: CLI mengecek ulang ke Hermes, bukan ke `board.json` | `watch` memperbarui |
+
+## 15. Layar tambahan v1.3 (kuota model dan worker)
+| ID | Layar | Isi | Kebutuhan |
+|---|---|---|---|
+| S15 | Kuota model (app host, app worker, web) | Per mesin, per sumber: paket, tiap jendela (nama, persen terpakai, waktu reset), saldo kredit, keadaan, jam data | R64–R73, R83, R84 |
+| S16 | Kartu kesehatan worker (app host) | Per worker: tekanan suhu dan sumbernya, baterai dan daya, sisa disk, beban, restart terakhir, versi macOS, versi app, update otomatis, FileVault, terjaga atau tidak; butir yang lewat ambang; Periksa update, Perbarui app | R74–R79, R81, R82 |
+| S17 | Statistik worker (app host) | Per worker: jam terpakai per hari, job terlama, gagal dan berhasil, jumlah durasi job di worker | R80 |
+| S18 | Antrean job (app host, web) | Per job antre: urutan, label atau perintah, worker yang ditunggu, sejak kapan. Per worker: n dari `maxJobs` job berjalan dan jumlah yang menunggu | R78, R85–R87 |
+
+Letak dan bentuk S15–S18 TERBUKA (DBD §14). S6 Pengaturan menambah `quota.*`, `workers[].maxJobs`, dan
+`queue.waitMinutes` di host; di worker `worker.keepAwake`, tombol izin Keychain, dan tombol Aktifkan pembacaan suhu.
+S9 menampilkan S15 hanya untuk sesi yang sudah masuk (`[USUL]` U53, PRD Q41); S18 tampil di S9 dengan atau tanpa
+login, seperti kartu Sedang kerja. Kesehatan dan statistik tidak tampil di web. App worker tidak menampilkan S18:
+antrean hanya diketahui host.
+
+## 16. Alur tambahan v1.3
+**A24 Kuota di host.** `watch` tiap `quota.minutes` → `sidekick quota`, dilepas ke latar → per sumber: login ada di
+mesin ini → token belum kedaluwarsa → satu GET ke penerbitnya → hasil ke `state/quota.json` → berkas hasil tiap worker
+diambil lewat ssh → `board.json.quota` → S15. Tanpa `watch`, app memanggil `quota --json` selama S15 terlihat.
+
+**A25 Kuota di worker.** App worker tiap `quota.minutes` → `sidekick quota --json` → S15 di worker, dan
+`~/.sidekick/quota.json` untuk diambil host. Host tidak pernah membaca login worker.
+
+**A26 Kuota di HP.** Masuk (A15) → `GET /board.json` → S15 di S9. Tanpa `web.login` bagian itu tidak ada.
+
+**A27 Keadaan satu sumber.**
+- Ok: persen terpakai dan waktu reset tiap jendela.
+- Hampir habis (sisa satu jendela di bawah `quota.lowPct`, bawaan 10): tanda dan teks, bukan hanya warna; satu
+  pesan Telegram (A40).
+- Habis (`limited`, atau satu jendela 100%): teks habis dan waktu reset jendela itu.
+- Perlu login: teks buka CLI itu sekali. Sidekick tidak membuka CLI dan tidak punya form login.
+- Perlu izin: login ada di Keychain dan belum pernah diizinkan → tombol izin (A28).
+- Gagal: teks gagal, sebabnya, jam percobaan; angka sukses terakhir tetap tampil dengan jamnya.
+
+**A28 Izinkan Keychain.** Tombol di S15, atau `sidekick quota --keychain` → dialog izin macOS → diizinkan:
+`quota.keychain` menyala dan pembacaan berkala ikut membaca butir itu → ditolak: sumber tetap perlu izin.
+
+**A29 Sesudah login ulang.** Pengguna membuka CLI-nya sendiri → CLI itu memperbarui tokennya → pembacaan berikut,
+paling lama `quota.minutes` kemudian, kembali ok. Tidak ada yang perlu ditekan di Sidekick.
+
+**A30 Kesehatan worker.** `watch` tiap 5 menit → worker on → satu ssh menjalankan pembaca → `state/health/<worker>.json`
+→ S16. Butir lewat ambang → satu pesan Telegram; tidak diulang selama keadaannya sama.
+
+**A31 Worker tertahan sesudah restart (R76, usulan).** Worker tadinya on → ping menjawab, ssh berkunci ditolak → S16
+dan satu pesan: worker menunggu sandi di layarnya → pemilik mengetik sandi di worker → siklus berikut on lagi.
+
+**A32 Batas job (R78, K20).** `run` atau `claim` → kandidat diurutkan: slot terisi paling sedikit, lalu beban
+terendah → slot kosong pertama → jalan. Tiap worker memuat sampai `maxJobs` job (bawaan 2). Semua slot kandidat
+terisi → A37.
+
+**A33 Terjaga.** App worker dengan `worker.keepAwake` → memegang `caffeinate -s` selama app jalan → S16 menulis
+terjaga. Memakai baterai, app tidak jalan, atau setelan mati → S16 menulis worker akan tidur bila lid ditutup.
+
+**A34 Aktifkan pembacaan suhu (di worker).** Tombol di app worker → jendela sandi admin macOS → pemasang menaruh
+pembaca dan aturan sudo-nya → uji `sudo -n` → S16 menampilkan tekanan suhu dan daya. Batal atau gagal: tetap memakai
+tanda perlambatan macOS.
+
+**A35 Periksa update.** S16 → Periksa update → worker diam → `softwareupdate -l` di worker → daftar tampil → Buka
+Pengaturan di worker. Worker sibuk: ditolak dengan teks. Sidekick tidak memasang dan tidak me-restart (PRD Q33).
+
+**A36 Perbarui app worker (R81, usulan).** Versi app worker berbeda dari host → tanda di S16 → Perbarui app →
+konfirmasi → worker diam → bundel disalin, bundel lama disimpan → versi dibaca ulang.
+
+**A37 Antre (R85, K20).** `run` atau `claim` → semua slot kandidat terisi → tiket di `state/queue/` → S18 dan teks
+di terminal pemanggil: menunggu worker mana, urutan ke berapa → slot kosong dan tidak ada tiket lebih tua untuk
+worker itu → cek jangkauan → tiket dihapus → job mulai; riwayat mencatat lama tunggu terpisah dari lama job. Job
+tidak jalan di host selama masih ada kandidat yang menyala. `clean` dan `parity` tidak antre: worker yang sedang
+memegang job atau ditunggu job dilewati sampai siklus berikutnya.
+
+**A38 Batas tunggu lewat (R86, usulan).** Antre lebih lama dari `queue.waitMinutes` → perintah tidak dijalankan di
+mesin mana pun → riwayat: kedaluwarsa, dengan lama tunggu → satu pesan Telegram → pemanggil menerima kode keluar
+(`run` 4, `claim` 1) dan memutuskan sendiri. Pemulihan: jalankan ulang, atau naikkan `maxJobs` atau batas tunggu.
+
+**A39 Worker hilang selagi antre (R86, usulan).** Saklar worker dimatikan (R7) atau worker tak terjangkau → masih
+ada kandidat lain yang menyala: job tetap antre untuk kandidat itu, urutannya tidak berubah → tidak ada lagi: `run`
+jalan di host bertanda `all-off` seperti job yang datang saat semua worker mati; `claim` berhenti dengan kode 1.
+Job yang sudah berjalan di worker itu tidak disentuh (perilaku R7 yang ada). Pemanggil dihentikan selagi antre
+(Ctrl-C, batas waktu alat MCP, runner CI) → tiketnya hilang, giliran berikutnya maju, tidak ada baris riwayat.
+
+**A40 Kuota hampir habis ke Telegram (R88, K20).** `watch` memasukkan kuota ke papan → satu jendela dari sumber yang
+ok bersisa di bawah `quota.lowPct` → belum pernah diberitahukan untuk masa reset ini → satu pesan: mesin, sumber,
+jendela, sisa, waktu reset → pembacaan berikut dengan keadaan sama: tidak ada pesan → waktu reset lewat → jendela
+itu boleh memicu pesan lagi. Sumber gagal, perlu login, atau worker off: tidak ada pesan dari angka lama.
+
+## 17. Kondisi tambahan v1.3
+| Kondisi | Tampilan | Pemulihan |
+|---|---|---|
+| Belum pernah dibaca (kosong) | Teks belum ada data kuota | otomatis pada interval pertama |
+| Sedang membaca (memuat) | Indikator berteks di sumber itu saja; angka lama tetap tampil | otomatis |
+| Tidak ada sumber di mesin itu | Mesin tampil dengan teks tidak ada CLI yang login | login di CLI |
+| Hampir habis | Tanda dan teks sisa; satu Telegram per jendela per reset | menunggu reset |
+| Habis | Teks habis dan waktu reset | menunggu reset |
+| Perlu login | Teks buka CLI itu sekali | A29 |
+| Perlu izin Keychain | Teks dan tombol izin | A28 |
+| Gagal, batas waktu, atau bentuk jawaban berubah (galat) | Teks gagal, sebab, jam; angka terakhir dengan jamnya | otomatis pada interval berikut; rilis baru kalau bentuknya berubah |
+| Data lebih tua dari 2 × `quota.minutes` | Jam data ditampilkan di sumber itu | `watch` atau app worker memperbarui |
+| Worker off, atau app worker tidak jalan | Kuota worker itu: isi terakhir dengan jamnya, atau teks tidak ada data | Worker balik; buka app di worker |
+| `quota.auto` mati | S15 menulis kuota dimatikan | Pengaturan |
+| `web.login` mati | S15 tidak ada di web | pemilik menyalakan `web.login` |
+| Butir kesehatan lewat ambang | Butir itu bertanda dan berteks; satu Telegram | sesuai butirnya |
+| Worker tertahan sesudah restart | Teks menunggu sandi di layar worker | A31 |
+| Pembaca suhu belum terpasang | Sumber suhu: tanda perlambatan macOS; tombol aktifkan di app worker | A34 |
+| Semua slot worker terisi | Baris worker menulis n dari n job dan jumlah yang menunggu | otomatis saat satu job selesai |
+| Antrean kosong | S18 menulis tidak ada job yang menunggu | (tidak perlu) |
+| Job antre | S18: urutan, label atau perintah, worker yang ditunggu, sejak kapan; terminal pemanggil menulis hal yang sama | otomatis saat giliran tiba (A37) |
+| Batas tunggu lewat (galat) | Riwayat: kedaluwarsa, dengan lama tunggu; kartu di kolom Macet atau terlewat; satu Telegram | jalankan ulang; `maxJobs` atau `queue.waitMinutes` di Pengaturan (A38) |
+| Worker yang ditunggu mati atau dimatikan | Job tetap antre untuk kandidat lain, atau jalan di host bertanda fallback | A39 |
+| Data antrean lebih tua dari 3 menit (web) | Jam data terakhir ditampilkan, seperti papan (§8) | `watch` memperbarui |
+| Versi app worker berbeda | Tanda di S16 dengan kedua versi | A36 |
+| Statistik kosong | Teks belum ada job di worker dalam rentang itu | (tidak perlu) |

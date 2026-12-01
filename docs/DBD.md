@@ -1,6 +1,6 @@
 # DBD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.2 · 2026-11-30 · Status: draft 1.2; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10) dan tampilan v1.2 (§12) menunggu desainer
+- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12), dan tampilan v1.3 (§14) menunggu desainer
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - 2026-11-27: arah v1 "panel instrumen yang diam" (monokrom sistem, ikon grafit + kotak hijau) DITOLAK pemilik ("masih AI-SLOP",
   "icon aku kurang suka", "color palete terlalu basic"). §3–6 di bawah = v2 dan sesudahnya. Arsip v1 dan bahan desain
@@ -247,3 +247,86 @@ bukan kata final.
 | D-17 | Kartu basi dihitung terpisah di tab atau sidebar? | sidebar menampilkan jumlah `decide` (§8) |
 | D-18 | Teks pesan Telegram saat login terkunci | aturan §8 berlaku |
 | D-19 | Mockup dan keadaan yang perlu digambar | 19 kondisi di AFD §14 |
+
+## 13. Batas teknis tampilan v1.3 (bukan selera, jangan diubah)
+Permukaan baru: kuota model (S15) di app host, app worker, dan web; kartu kesehatan worker (S16) dan statistik worker
+(S17) di app host; antrean job (S18) di app host dan web; isian baru di Pengaturan (AFD §15). Acuan yang tetap
+berlaku: §3–§5, batas keterbacaan §7, keputusan
+§8, batas §9 dan §11, paket desain v1.0 (di luar repo). Yang sudah pasti secara teknis:
+- Kuota dikelompokkan per mesin, host lebih dulu, lalu worker menurut urutan config (sama dengan S3 dan §9). Di dalam
+  mesin, per sumber. Sumber: BSD §9.2.
+- Isi satu sumber: nama sumber, paket (kalau ada), tiap jendela dengan nama (`5h`, `7d`, `7d <model>`), persen
+  terpakai, dan waktu reset; saldo kredit (kalau ada); keadaan; jam data. Jumlah jendela per sumber tidak tetap:
+  2 pada Codex (HASIL-SPIKE); pada Claude belum terlihat (TRD T-24), dan menurut kode 9router bertambah satu per
+  model yang punya jendela sendiri.
+- Provider memberi persen TERPAKAI, bukan sisa. Kalau tampilan memakai sisa, angkanya 100 dikurangi terpakai dan
+  labelnya harus menyebut yang mana.
+- Ambang hampir habis dari pemilik dinyatakan dalam SISA: di bawah 10% (PRD K20, `quota.lowPct`). Tanda di tampilan
+  dan pesan Telegram memakai ambang yang sama, jadi angka di pesan dan angka di layar harus bisa dicocokkan tanpa
+  berhitung.
+- Waktu reset diberikan sebagai jam mutlak dengan zona. Jendela 5 jam dan 7 hari berbeda jauh, jadi tampilan harus
+  tetap terbaca untuk reset 40 menit lagi dan untuk reset 3 hari lagi.
+- Enam keadaan sumber (AFD A27) dan semua kondisi AFD §17 punya tampilan. Keadaan tidak hanya dibedakan warna:
+  hampir habis, habis, perlu login, perlu izin, dan gagal masing-masing punya teks.
+- Angka terakhir yang sukses tetap tampil saat sumber gagal, bersama jamnya, dan harus terbedakan dari angka segar.
+- Tidak ada email, nama akun, atau id akun di tampilan mana pun: datanya memang tidak dibawa (TRD §15.4 butir 5).
+- Kuota hanya-baca. Satu-satunya tombol di S15 adalah izin Keychain, dan hanya di mesin tempat butir itu berada.
+- App worker tidak punya tab Papan dan Alat (`app/Sources/Window.swift:18`), sedangkan panel pemakaian di host ada
+  di bawah papan (`app/Sources/Board.swift:128`): di worker kuota butuh tempat lain. Menu mode worker sekarang
+  berisi job dan layanan (`app/Sources/App.swift:130`).
+- Web: lebar 360–430 px (§7), sasaran sentuh 44 × 44 px (§11). Bagian yang ada sekarang, urut dari atas: Mesin, tab
+  kolom, Pemakaian 9router, Sumber (`cli/web/index.html:492`, `535`). Kuota hanya tampil untuk sesi yang masuk
+  (usulan penyusun, PRD Q41).
+- Panel Pemakaian 9router (R36) tetap ada dan berbeda artinya: hitungan request dan token hari ini, bukan kuota.
+- Kartu kesehatan: satu per worker, tidak untuk host. Isi: BSD §9.4. Tiap butir yang lewat ambang punya teks.
+  Sumber suhu disebut (pembaca terpasang atau tanda perlambatan macOS), karena keduanya tidak setara.
+- Aksi: Periksa update (tidak mengubah apa pun), Perbarui app (menimpa app di worker: wajib konfirmasi, bukan tombol
+  bawaan Return, pola §9), Aktifkan pembacaan suhu (memunculkan jendela sandi admin macOS; hanya di app worker).
+  Tombol yang mati menyertakan alasan sebagai teks (§9).
+- Statistik: angka per hari mengikuti data; rentangnya terbatas isi riwayat (TRD §15.2 butir 9), jadi rentang yang
+  tampil harus disebut. Lama job memakai format kata §4.
+- Angka mengikuti data sungguhan; satuan disk lewat `fmtBytes` (`app/Sources/Theme.swift:159`); tidak ada angka contoh.
+- Komponen yang sudah ada dipakai ulang: `Panel` (`app/Sources/Window.swift:57`), `CardBox`
+  (`app/Sources/Board.swift:495`), `FixLine` (`app/Sources/Screens.swift:65`). Token tidak bertambah; `warn` dan
+  `fail` dari `app/Sources/Theme.swift:17`–`18`.
+- Aksesibilitas: kontras teks ≥ 4,5:1 dan komponen ≥ 3:1 (`antislop-human` contrast-check.py); ukuran visual (kalau
+  ada) punya nilai teks yang dibaca VoiceOver; tiap sumber satu elemen VoiceOver berisi mesin, sumber, jendela,
+  persen, dan reset; perubahan ke habis atau perlu login diumumkan (pola `app/Sources/Board.swift:83`, di web lewat
+  `cli/web/index.html:223`); Reduce Motion dihormati.
+- Dua bahasa; tata letak muat teks Indonesia yang ±30% lebih panjang (§1).
+- Pesan Telegram kesehatan, kuota hampir habis, dan batas tunggu lewat mengikuti aturan §8: teks biasa, kejadian
+  ≤ 4 baris, baris 1 = keadaan · subjek. Isi tiap pesan: BSD §9.7.
+- Antrean (S18): satu baris per job antre, urut dari yang paling lama menunggu; isinya urutan, label atau perintah,
+  worker yang ditunggu, dan sejak kapan (BSD §9.3). Hanya-baca: tidak ada tombol batal atau ubah urutan. Jumlahnya
+  tidak dibatasi, jadi daftar harus tetap terbaca saat panjang. Job antre bukan kartu papan: empat kolom (§7) tidak
+  bertambah.
+- Tiap worker sekarang bisa memuat lebih dari satu job (bawaan 2) dan punya hitungan yang menunggu. Teks yang ada
+  hanya menyebut jumlah job (`app/Sources/App.swift:359`, `cli/web/index.html:503`); penuh atau belum penuh tidak
+  boleh hanya dibedakan warna.
+- Riwayat (S4) mendapat satu hasil baru: kedaluwarsa (batas tunggu lewat, perintah tidak pernah jalan). Ia harus
+  terbedakan dari gagal dengan teks; app v1.2 menampilkannya sebagai gagal (`app/Sources/Model.swift:135`).
+- Ikon menu bar tidak berubah di v1.3, kecuali desainer dan pemilik memutuskan lain (D-26, PRD Q38).
+
+## 14. [DESAINER] Tampilan v1.3: TERBUKA
+Belum ada arah desainer untuk permukaan ini. Pemilik memilih brief desainer lebih dulu (PRD §34): layar baru dibangun
+sesudah brief ada, logika CLI dan web boleh jalan duluan. Penyusun tidak mengisi butir di bawah; app (T46, T51, T57)
+dan halaman web (T47, T57) menunggu jawabannya. Nama di AFD §15–§17 adalah isi, bukan kata final. Jawaban pemilik
+01-12 (PRD K20) menambah antrean dan pesan kuota: D-33 sampai D-35, dan mengubah D-31 serta D-32.
+| ID | Butir | Catatan fakta (bukan usulan) |
+|---|---|---|
+| D-20 | Letak kuota di app host dan di app worker; nama EN dan ID | host: sidebar 5 butir (`app/Sources/Window.swift:5`), panel pemakaian di bawah papan; worker: tanpa Papan dan Alat |
+| D-21 | Letak kuota di web | 4 tab kolom menempel di atas (§8); Mesin di atas tab, Pemakaian dan Sumber di bawah |
+| D-22 | Rupa satu jendela kuota: angka saja atau ukuran visual; yang ditonjolkan terpakai atau sisa | provider memberi persen terpakai; satu sumber punya 2 jendela atau lebih |
+| D-23 | Cara menulis waktu reset: jam mutlak, hitung mundur, atau keduanya | rentang dari menit sampai 7 hari |
+| D-24 | Simbol dan teks untuk hampir habis, habis, perlu login, perlu izin, gagal, dan data lama | token yang ada: `warn`, `fail`, `text2` |
+| D-25 | Hierarki saat ada banyak mesin dan sumber: mana yang tampil dulu, mana yang dilipat | di rumah pemilik 2 mesin; Codex 2 jendela; jumlah jendela Claude belum terlihat; dirancang sampai 1 host dan 3 worker (§3) |
+| D-26 | Kuota ikut menandai ikon menu bar atau S2? | R16 sekarang hanya SSD dan tunnel; PRD Q38 |
+| D-27 | Hubungan visual dengan panel Pemakaian 9router | dua panel berbeda arti, bisa tampil bersamaan |
+| D-28 | Letak dan bentuk kartu kesehatan worker; butir mana yang selalu tampil dan mana yang hanya saat lewat ambang | 10 butir per worker (BSD §9.4); S3 sudah menampilkan CPU, RAM, disk per worker |
+| D-29 | Letak dan bentuk statistik worker | per worker: jumlah job, berhasil, gagal, jumlah durasi, job terlama, dan satu deret per hari (BSD §9.5) |
+| D-30 | Kata final tombol, konfirmasi, tiap kondisi AFD §17, dan teks izin Keychain serta aktifkan suhu, EN dan ID | teks di AFD adalah isi, bukan kata final |
+| D-31 | Teks pesan Telegram untuk tiap ambang kesehatan, worker tertahan sesudah restart, kuota hampir habis, dan batas tunggu lewat | aturan §8 berlaku; isi tiap pesan di BSD §9.7 |
+| D-32 | Mockup dan keadaan yang perlu digambar | 23 kondisi di AFD §17 |
+| D-33 | Letak dan bentuk antrean job di app host dan di web; hubungannya dengan kolom Sedang kerja | job antre bukan kartu; di web tampil dengan atau tanpa login; isi per baris di BSD §9.3 |
+| D-34 | Rupa baris worker saat memuat lebih dari satu job dan saat ada yang menunggu; angka di ikon menu bar ikut menghitung job antre atau tidak | S1 sekarang: angka = job berjalan (AFD §2); S3 dan web menulis jumlah job saja |
+| D-35 | Simbol dan teks hasil kedaluwarsa di Riwayat dan di kartu papan (kolom Macet atau terlewat) | token yang ada: `warn`, `fail`, `text2`; alasan kartu `expired` (BSD §9.3) |

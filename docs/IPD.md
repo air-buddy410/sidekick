@@ -1,6 +1,6 @@
 # IPD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.2 · 2026-11-30 · Status: draft 1.2; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0)
+- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12 (PRD K20); T41–T57 belum
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - Gerbang: T2–T9 selesai dan terkirim di v0.1.x. v1.0: T10 (revisi dokumen dan brief desain) jalan lebih dulu; T14
   mendapat cek pola privat yang sudah disetujui K9b; T16 dan T18 menunggu arah desainer untuk Papan dan halaman web.
@@ -212,3 +212,132 @@ pemilik karena menyentuh akun Mac.
 ### Perkiraan v1.2 (penyusun, belum dikunci)
 T31 4 · T32 3 · T33 5 · T34 6 · T35 10 · T37 8 · T38 9 · T39 4 = **±49 jam** kerja maintainer, di luar waktu
 desainer (T36). Bagian CLI saja (T33–T34): ±11 jam.
+
+## v1.3 (01-12): tugas T40–T57 (kuota model dan worker)
+Kebutuhan R64–R88 dan AC43–AC60: PRD §31, §33. Gerbang: menurut wewenang PRD §34, T41 ke atas mulai sesudah ringkasan
+T40 dikirim ke pemilik. Pemilik menjawab lima butir pada 01-12 (PRD K20): risiko endpoint tidak resmi diterima,
+`maxJobs` 2 dengan antre, sumber `9router` tidak dibangun, pesan Telegram saat sisa kuota di bawah 10%. Butir yang
+masih terbuka (PRD Q31, Q33–Q41, Q43, Q44) memakai bawaan amannya dan dicatat sebagai keputusan sementara. Rilis
+publik tidak lagi menunggu jawaban Q27 (U69 gugur).
+D-20 sampai D-35 (DBD §14) menahan T46, T47, T51, dan T57. T-24 butuh pemilik login Claude Code sekali; T-25, T-26,
+dan T-32 butuh pemilik di depan worker (lid, restart, dua job bersamaan); uji tombol suhu butuh pemilik (jendela
+sandi admin).
+
+| ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
+|---|---|---|---|---|---|---|
+| T40 | Revisi enam dokumen ke v1.3 | semua v1.3 | K18, K19, K20 | maintainer | draft 01-12 (dokumen ini), direvisi sesudah K20; di luar lima butir K20 belum ditinjau pemilik | enam dokumen memuat R64–R88 dan AC43–AC60 |
+| T41 | Uji kontrak dengan tangan: Claude sukses (T-24), Keychain (T-27), OpenRouter (T-28), Codex kedaluwarsa (T-30); di worker: lid (T-25), FileVault sesudah restart (T-26), salin bundel (T-29); `pmset -g therm` (T-31); baca skrip CI yang memanggil `claim` (T-33) | R65–R67, R76, R77, R81, R85 | T40; pemilik untuk T-24, T-25, T-26, T-28 | maintainer | belum | catatan per butir di luar repo: nama dan tipe field saja, tanpa nilai id |
+| T42 | Tiruan provider dan Keychain di tes; `quota [--json]` dengan adaptor `codex` dan `claude`; keadaan `login`, `permit`, `error`; cache dan interval; daftar izin field; kunci `quota.*` dan validasinya | R64–R66, R69, R71–R73, R83 | T40; T-24 untuk pemetaan `claude` di luar tiga jendela dasar | maintainer | belum | AC43–AC48 |
+| T43 | Adaptor `openrouter` dan `quota set openrouter` | R67 | T42; T-28; Q31 | maintainer | belum | AC45 dengan tiga sumber; kunci uji tidak ada di argv (pola AC10) |
+| T44 | Pengumpulan: `~/.sidekick/quota.json` di worker, pengambilan lewat ssh, `machines[]`, `watch` mengisi `board.json.quota`, salinan publik tanpa `quota` | R70, R84 | T42 | maintainer | belum | AC49, AC50 (bagian berkas); AC19 tetap ≤10 dtk |
+| T45 | Brief ke desainer dan arah tampilan v1.3 | R79, R80, R84, R87, R88 | T40 | **desainer** | belum | DBD §14 terisi (D-20 sampai D-35) |
+| T46 | App: kuota di host dan di worker (pembacaan berkala di worker, tombol izin Keychain), Pengaturan `quota.*`, dua bahasa, mode demo, selftest | R84 | T42, T44, T45; Q38, Q40 | maintainer | belum | AC50 (app); review desainer |
+| T47 | Halaman web: kuota untuk sesi yang masuk | R84 | T44, T45; Q41 | maintainer | belum | AC50 (web); T16 dan AC41 tetap lulus |
+| T48 | Batas job: slot kunci, `workers[].maxJobs` bawaan 2 (K20), kandidat diurutkan menurut slot terisi, `claim --exclusive` untuk `clean` dan `parity`, `maxJobs` dan `running` di `status` | R78 | T40 | maintainer | belum | AC52; AC13, AC23, dan cek kunci yang ada tetap lulus |
+| T49 | Kesehatan: pembaca di worker, `health [--json]`, `state/health/`, ambang dan Telegram, alasan `locked`, `health updates`, suhu lewat skrip atau `pmset` | R74–R76, R79, R82 | T40; T-26, T-31; Q33, Q34 | maintainer | belum | AC51, AC53; AC19 tetap ≤10 dtk |
+| T50 | `stats [--json]` dari `jobs.jsonl` | R80 | T40; Q39 | maintainer | belum | AC54 |
+| T51 | App: kartu kesehatan dan statistik di host; di worker `worker.keepAwake` dan tombol Aktifkan pembacaan suhu; `maxJobs` di Pengaturan; Periksa update | R75, R77, R79, R80, R82 | T45, T48–T50; T-25; Q37 | maintainer | belum | AC51 (tampilan), AC53; review desainer; uji tombol suhu oleh pemilik |
+| T52 | `app push <worker>` dan tanda versi berbeda | R81 | T49; T-29; Q35 | maintainer | belum | bundel di worker tiruan berganti dan bundel lama tersimpan; worker terkunci → exit 4 |
+| T53 | Integrasi di mesin pemilik dan rilis v1.3: urutan U68; README, README bahasa Indonesia, `cli/README.md`, dan INSTALL-AGENT (janji jatuh ke host saat sibuk diganti antre); tag, dmg, app di host dan worker | semua | T41–T52, T54–T57; izin pemilik per langkah yang mengubah worker | maintainer | belum | G14–G18 di kedua Mac; angka kuota sama dengan yang ditampilkan CLI masing-masing |
+| T54 | Antre di CLI: tiket `state/queue/`, aturan giliran, `claim` menunggu dan `--no-wait`, batas tunggu dan status `expired`, worker hilang selagi antre, `queue[]` dan `waiting` di `status` dan `board.json`, `queuedAt` dan `waitMs`, `queue.waitMinutes`, teks `usage` dan deskripsi alat MCP `run` | R85, R86 | T48; T-33; Q43, Q44 | maintainer | belum | AC55–AC58; AC19 tetap ≤10 dtk |
+| T55 | Pesan Telegram kuota hampir habis: `quota.lowPct`, `state/watch/quota-low`, gabung dua mesin berakun sama | R88 | T44; T-24 untuk sumber `claude` (skala persen) | maintainer | belum | AC60; AC11 tetap lulus (tidak ada pesan ganda) |
+| T56 | Ukur di worker pemilik: dua job CI bersamaan (T-32) | R78 | T48; pemilik di depan worker | maintainer | belum | catatan di luar repo: beban, memori bebas, tekanan suhu, lama tiap job |
+| T57 | App dan web: antrean (S18), baris worker dengan n dari `maxJobs` dan jumlah menunggu, hasil kedaluwarsa di Riwayat, `queue.waitMinutes` di Pengaturan, dua bahasa, mode demo, selftest | R87 | T45, T54 | maintainer | belum | AC59; T16 dan AC41 tetap lulus; review desainer |
+
+T54–T57 ditambahkan sesudah K20; T53 tetap dikerjakan terakhir.
+
+### Pengujian v1.3
+- Temuan penyusun: `cli/tests/fake-bin/curl` ada di depan PATH tes (`cli/tests/cli.sh:7`) dan hanya mengenal
+  Telegram (`cli/tests/fake-bin/curl:2`–`3`); adaptor kuota yang memanggil `curl -K -` akan jatuh ke tiruan itu. Jadi
+  tiruan provider = tiruan `curl` yang sama, diperluas: alamat yang cocok dengan `SIDEKICK_QUOTA_API_<SUMBER>` dijawab
+  dari `$FAKE_ROOT/quota/<sumber>.json` dengan kode dari `<sumber>.code`, dan tiap permintaan dicatat (metode, jalur,
+  nama header tanpa nilainya) ke `$FAKE_ROOT/quota/requests`. Dari catatan itu AC47 (hanya GET) dan AC48 (satu
+  permintaan per interval) dicek; argv `curl` sudah dicatat (`cli/tests/fake-bin/curl:4`), jadi AC46 memakai pola cek
+  token yang ada (`cli/tests/cli.sh:338`). Server lokal tidak dipakai: semua yang dicek AC46–AC48 sudah tercatat
+  oleh tiruan `curl`, dan tes yang ada tidak punya server tiruan untuk provider.
+- Temuan penyusun: tiruan Keychain `cli/tests/fake-bin/security` membaca argumen menurut urutan, layanan di `$3`
+  dan akun di `$5` (`cli/tests/fake-bin/security:6`). Butir Claude Code dibaca tanpa akun, jadi tiruan itu perlu
+  membaca menurut nama pilihan (`-s`, `-a`, `-w`) dan mencatat tiap panggilan. Dari catatan itu dicek: keadaan
+  `permit` tidak meminta isi butir (AC44), dan tidak ada perintah tulis ke butir milik alat lain (AC47).
+- Sabuk kedua untuk login sungguhan: semua tes kuota jalan dengan HOME tiruan (pola `sk2`, `cli/tests/cli.sh:204`),
+  jadi `~/.codex` dan `~/.claude` asli tidak terbaca; `SIDEKICK_QUOTA_API_*` selalu dipasang ke alamat karangan,
+  jadi kalau `curl` asli sampai terpanggil karena salah pasang, yang dihubungi bukan provider. Token uji = teks
+  karangan; satu cek memastikan teks itu tidak ada di bawah folder state, di log, dan di `board.json`.
+- Fixture jawaban provider dikarang di dalam skrip tes dari nama field BSD §9.2. Salinan spike tidak disalin ke
+  repo: isinya memuat email dan id akun.
+- Jam untuk kedaluwarsa token, interval, dan `retryAt` dipalsukan dengan `SIDEKICK_CLOCK` (`cli/sidekick:1293`).
+- Worker tiruan = `cli/tests/fake-bin/ssh`, yang menjalankan perintah dengan HOME = folder worker itu
+  (`cli/tests/fake-bin/ssh:11`): berkas hasil kuota dan pembaca kesehatan diuji di sana. `pmset`, `fdesetup`,
+  `defaults`, `sw_vers`, dan `softwareupdate` ditiru sebagai fungsi yang diekspor (pola `sysctl`,
+  `cli/tests/cli.sh:620`).
+- Temuan penyusun: tiruan `sudo` selalu keluar 1 (`cli/tests/fake-bin/sudo:3`), dan tes `clean` bergantung pada itu
+  (`cli/sidekick:645`). Untuk AC53 tiruan itu mencatat argv dan hanya berhasil untuk jalur `SIDEKICK_SUHU` saat
+  berkas penanda ada; `sudo -n true` tetap gagal.
+- Uji kontrak provider (T41), dijalankan tangan sebelum rilis dan saat ada laporan angka janggal, tidak di CI: satu
+  GET per sumber dengan login sungguhan di mesin pemilik; yang dicatat nama dan tipe field, dibandingkan dengan
+  pemetaan BSD §9.2. Tidak di CI karena butuh login sungguhan dan memanggil provider.
+- Tidak bisa ditiru dan diuji tangan di worker: lid tertutup (T-25), restart dengan FileVault (T-26), dialog
+  Keychain (T-27), jendela sandi admin untuk tombol suhu, dan dua job CI sungguhan bersamaan (T-32).
+- Temuan penyusun: config dasar tes tidak memuat `maxJobs` (`cli/tests/cli.sh:11`–`15`), dan tiga cek menguji
+  perilaku yang diubah K20 (TRD §15.2 butir 23). Config dasar itu diberi `workers[].maxJobs` 1 dan
+  `queue.waitMinutes` 0, sehingga cek yang ada menjadi uji kompatibilitas v1.2 tanpa diubah (AC58); bawaan baru
+  diuji di bagian tersendiri dengan config tanpa kedua kunci itu.
+- Antre (AC55–AC58): pemegang slot = proses `sleep` yang di-`claim` (pola `cli/tests/cli.sh:149`–`151`); penunggu
+  dijalankan di latar dan ditunggu lewat isi `state/queue/`, bukan jeda tetap (pola `locks`, `cli/tests/cli.sh:74`).
+  `SIDEKICK_QUEUE_POLL` memendekkan jeda cek. Urutan giliran diuji dengan dua penunggu yang masuk berselang lebih
+  dari satu detik, karena nama tiket berresolusi satu detik. Worker hilang selagi antre: berkas `<nama>.down` tiruan
+  ssh (`cli/tests/fake-bin/ssh:8`) dan `switch off`. Batas tunggu: umur antre dihitung dari jam masuk di tiket, jadi
+  tes memundurkan jam itu (pola memundurkan berkas kotak keluar, `cli/tests/cli.sh:307`).
+- Pesan kuota (AC60): fixture provider dengan satu jendela terpakai 91, lalu `watch --once` berturut-turut; jumlah
+  pesan dibaca dari Telegram tiruan (`cli/tests/cli.sh:262`). Lewat reset: `SIDEKICK_CLOCK` digeser melewati
+  `resetAt`. Isi pesan dicek tidak memuat token uji.
+- Tes yang ada: 206 baris berawalan `t "` di `cli/tests/cli.sh` pada `8967875`. Tidak dijalankan untuk T40, karena
+  tidak ada kode yang berubah.
+- `tools/check-private.sh` wajib exit 0 sebelum setiap push. Email, id akun, dan nama paket milik pemilik adalah
+  data rumah: contoh di dokumen dan tes memakai nilai karangan.
+
+### Rilis dan jalan mundur v1.3
+- Kuota hanya membaca, jadi tidak ada yang perlu dipulihkan di CLI lain (AC47). Mematikan: `quota.auto` `false`, atau
+  satu sumber lewat `quota.exclude[]`. `state/quota.json` dan `~/.sidekick/quota.json` boleh dihapus kapan saja.
+- Izin Keychain: `quota.keychain` `false` menghentikan pembacaan. Izin yang sudah diberikan macOS menetap di butir
+  itu sampai pengguna mencabutnya sendiri; caranya tidak dicek di sesi ini (T-27).
+- Batas job dan antre: `workers[].maxJobs` 1 dan `queue.waitMinutes` 0 di config host = perilaku v1.2 seutuhnya,
+  tanpa memasang ulang. Menghapus kedua kunci itu = bawaan K20 (2, antre). Slot dan tiket milik pid mati dibersihkan
+  seperti kunci yang ada (`cli/sidekick:158`–`163`). Job yang sedang antre saat mundur: hentikan pemanggilnya, atau
+  biarkan sampai mendapat slot.
+- Pesan kuota: `quota.lowPct` 0. `state/watch/quota-low` boleh dihapus; akibatnya jendela yang masih di bawah ambang
+  diberitahukan sekali lagi.
+- Terjaga: `worker.keepAwake` `false`, atau tutup app di worker. Tidak ada setelan daya yang diubah.
+- Pembaca suhu: `sudo rm /usr/local/sbin/sidekick-suhu /etc/sudoers.d/sidekick-suhu` (RENCANA). Sesudah itu Sidekick
+  kembali memakai tanda perlambatan macOS.
+- `app push`: bundel lama disimpan di samping yang baru; mundur = kembalikan bundel itu di worker.
+- App dan CLI v1.3 dipasang bersama di host dan worker: alasan `locked` dan kunci `workers[].maxJobs` tidak dikenal
+  app v1.2 (BSD §9.1, §9.3), dan app v1.2 tidak menampilkan antrean serta menulis job kedaluwarsa sebagai gagal
+  (BSD §9.6). Mundur = pasang ulang rilis v1.2.0 di kedua Mac; CLI v1.2 mengabaikan kunci config yang tidak ia kenal
+  (`cli/sidekick:84`–`103` hanya memeriksa kunci yang ia tahu) dan tidak membaca `state/queue/` maupun slot
+  `state/lock/<nama>.<k>`, jadi sebelum mundur antrean dan slot kedua harus kosong.
+- `[USUL]` U68, urutan pasang di mesin pemilik (T53), satu perubahan per langkah. Di host ini 114 job masuk lewat
+  `claim` pada 30-11 (dibaca 01-12 17:37) dan skrip pemanggilnya belum dibaca (T-33), jadi bawaan K20 tidak
+  dinyalakan sekaligus saat CLI dipasang:
+  1. Sebelum memasang, config host diberi `workers[].maxJobs` 1 dan `queue.waitMinutes` 0; lalu CLI dan app v1.3
+     dipasang saat CI kosong. Perilaku job sama dengan v1.2.
+  2. `quota --json` dari terminal di host, dibandingkan dengan angka yang ditampilkan CLI masing-masing; lalu hal
+     yang sama di worker.
+  3. `watch`, app, web, dan pesan kuota.
+  4. `health` dan `stats`, keduanya baca-saja.
+  5. `worker.keepAwake`, sesudah T-25.
+  6. Sesudah T-33: `queue.waitMinutes` 60 dengan `maxJobs` masih 1, diamati satu hari kerja CI.
+  7. `maxJobs` 2, bersama pengukuran T-32. Keadaan akhir = keputusan pemilik: 2, antre.
+- Semua kunci config baru opsional dan `version` tetap 1, jadi tidak ada `config.json.bak-v<n>`.
+- Rilis menurut wewenang PRD §34: sesudah tes lulus dan saat CI kosong. Risiko endpoint tidak resmi sudah diterima
+  pemilik (PRD K20), jadi rilis publik tidak lagi menunggu jawaban itu. Catatan rilis menyebut dua perubahan
+  perilaku untuk pengguna v1.2: job berlebih sekarang antre dan tidak jatuh ke host, dan `claim` menunggu. Tag
+  v1.3.0, dmg, zip, dan SHA256SUMS seperti T21; versi app dan CLI harus sama (`tools/release.sh:7`).
+
+### Perkiraan v1.3 (penyusun, belum dikunci)
+T40 7 · T41 5 · T42 8 · T43 2 · T44 4 · T46 8 · T47 4 · T48 6 · T49 8 · T50 3 · T51 10 · T52 3 · T53 5 · T54 12 ·
+T55 3 · T56 2 · T57 8 = **±98 jam** kerja maintainer, di luar waktu desainer (T45). Sebelum jawaban pemilik: ±67 jam.
+Tambahan ±31 jam dari K20: antre di CLI (T54) 12, antrean di app dan web (T57) 8, pesan kuota (T55) 3, ukur dua job
+(T56) 2, revisi dokumen (T40) 3, dan masing-masing 1 di T41, T48, T53. Keputusan tidak membangun sumber `9router`
+tidak mengurangi angka: sumber itu memang belum dihitung. Kuota sampai tampil di `board.json` dan Telegram (T42,
+T44, T55): ±15 jam. Bagian worker (T48–T52, T54, T56): ±44 jam.

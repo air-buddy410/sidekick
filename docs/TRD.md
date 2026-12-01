@@ -1,6 +1,6 @@
 # TRD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.2 · 2026-11-30 · Status: draft 1.2; bagian v1.2 (§14) belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): lima butir dijawab pemilik 01-12 (PRD K20), selebihnya belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Kebutuhan: lihat PRD.md §4.
 
 ## 1. Arsitektur
@@ -392,3 +392,320 @@ Sidekick.app ── tombol di kartu ──────────────�
 - Hanya papan `default` Hermes, hanya di host. Akun Mac bersandi kosong tidak bisa login di web.
 - Sidekick tidak tahu apakah bot benar-benar lanjut sesudah blokir terbuka; ia hanya melihat status tugas (R63).
 - Tugas yang sudah dijawab dan jatuh ke `todo` karena menunggu induknya tidak tampil di papan sampai induknya selesai.
+
+## 15. v1.3: kuota model dan worker (R64–R88)
+Tanda, HASIL-SPIKE, dan RENCANA: PRD §30. Jawaban pemilik 01-12 atas lima butir terbuka: PRD K20.
+
+### 15.1 Arsitektur
+```
+Tiap Mac (host atau worker)                                   Penerbit token
+sidekick quota ── baca login CLI lokal ── cap 10 curl -K - ──▶ GET kuota (satu permintaan per sumber)
+   └ tulis hasil: host state/quota.json · worker ~/.sidekick/quota.json   (tanpa token)
+Host: watch ── tiap quota.minutes ──▶ quota (dilepas ke latar) ── ssh cat ──▶ ~/.sidekick/quota.json tiap worker
+        └ board.json.quota ──▶ app host · server web ──▶ HP
+Worker: app (sesi layar) ── tiap quota.minutes ──▶ sidekick quota --json ──▶ tampil di app worker
+Host: watch ── tiap 5 menit ── ssh ──▶ pembaca kesehatan di worker ──▶ state/health/<worker>.json ──▶ app, Telegram
+Host: run | claim ── semua slot terisi ──▶ tiket state/queue/ ── menunggu ──▶ slot kosong, giliran tertua ──▶ jalan
+```
+- CLI tetap pusat (§1): `cmd_quota`, `cmd_health`, `cmd_stats` baru di `cli/sidekick`, didaftarkan di `case`
+  `cli/sidekick:1672`. `quota` berlaku untuk semua peran (`cli/sidekick:1676`, seperti `usage`).
+- Antrean tidak punya daemon (§1): yang menunggu adalah proses `run` atau `claim` itu sendiri.
+- Adaptor kuota memakai pola sumber papan: satu fungsi per sumber, semua jalan bersamaan, kode keluar 3 = sumber
+  tidak ada di mesin itu dan dilewati, satu sumber gagal tidak menghilangkan yang lain (`cli/sidekick:1005`–`1017`).
+- Di host hanya `watch` yang menulis `board.json` (§8); kuota masuk lewat jalur yang sama dengan `usage`
+  (`cli/sidekick:1339`–`1341`). Worker tidak punya `watch`, jadi di sana app yang memanggil CLI (U54).
+
+### 15.2 Temuan penyusun (01-12; baca kode, nama kunci, dan halaman man; endpoint provider tidak dipanggil di sesi ini)
+1. Codex (HASIL-SPIKE): `~/.codex/auth.json` dengan `auth_mode` `chatgpt` → GET `https://chatgpt.com/backend-api/wham/usage`
+   dengan `Authorization: Bearer`, `ChatGPT-Account-ID`, `OpenAI-Beta: codex-1`, `originator: codex_cli_rs` → 200, walau
+   `last_refresh` 8 hari sebelumnya. Isi: `plan_type`; `rate_limit.primary_window` (5 jam, `limit_window_seconds`
+   18000) dan `secondary_window` (7 hari, 604800), masing-masing `used_percent` dan `reset_at` (epoch);
+   `rate_limit.limit_reached`; `credits.balance` (teks); `model_usage.<model>.available_at`. Jawaban yang sama memuat
+   email dan dua id akun. Nama kunci berkas (dibaca penyusun, tanpa nilainya): `OPENAI_API_KEY`, `auth_mode`,
+   `last_refresh`, `tokens` (`access_token`, `account_id`, `id_token`, `refresh_token`); mode 600.
+2. Claude Code (HASIL-SPIKE): token di butir Keychain `Claude Code-credentials` (JSON `claudeAiOauth` dengan
+   `accessToken`, `expiresAt`, `refreshToken`) atau di `~/.claude/.credentials.json` (kunci yang sama, mode 600). Di
+   host keduanya tidak berlaku: butir Keychain bertoken kosong, berkas kedaluwarsa 27-11 → 401 `OAuth access token has
+   expired`. GET `https://api.anthropic.com/api/oauth/usage` dengan `Authorization: Bearer`, `anthropic-beta:
+   oauth-2025-04-20`, `anthropic-version: 2023-06-01`. Bentuk sukses menurut kode 9router 0.5.123, belum pernah
+   dilihat penyusun: `five_hour`, `seven_day`, `seven_day_<model>` berisi `utilization` dan `resets_at`; `limits[]`
+   (`weekly_scoped`); `extra_usage`. Skala `utilization` dan satuan `expiresAt` tidak diketahui (T-24).
+3. 9router 0.5.123 (HASIL-SPIKE): `/api/usage/<connectionId>` menjawab 401 tanpa cookie sesi dashboard
+   (`auth_token`); kunci API tidak berlaku. Membaca token dari DB 9router tidak dipilih dan tidak dilakukan.
+4. `sidekick usage` membaca `usageHistory` 9router sejak tengah malam (`cli/sidekick:1131`–`1141`): hitungan
+   request dan token, bukan kuota.
+5. Refresh token OAuth oleh Sidekick akan memutar refresh token; CLI pemiliknya lalu memegang token lama dan bisa
+   terputus dari loginnya.
+6. Membaca Keychain milik app lain memunculkan dialog izin macOS sekali per app pembaca. Spike 01-12 membaca isi
+   butir Claude Code di host (HASIL-SPIKE); apakah dialog sempat muncul tidak tercatat. Atas nama proses apa izin itu
+   melekat kalau pembacanya `/usr/bin/security`, dan apa yang terjadi lewat ssh tanpa sesi layar, belum diuji (T-27).
+   Dicek 01-12 pada butir milik Sidekick sendiri: `security find-generic-password` tanpa `-w` mengembalikan atribut
+   butir tanpa isinya.
+7. Jalur rahasia yang sudah ada di kode: token Telegram dibaca dari stdin dan disimpan di Keychain layanan
+   `io.github.sidekick` (`cli/sidekick:1150`, `1172`–`1174`, `1438`); permintaan dikirim dengan `curl -K -`, jadi token
+   tidak pernah ada di argv (`cli/sidekick:1177`).
+8. Kunci worker = satu symlink per worker (`cli/sidekick:158`–`165`); `pick` melewati worker terkunci
+   (`cli/sidekick:198`) dan `claim` menolaknya (`cli/sidekick:334`). Dari 232 job worker di `jobs.jsonl` host
+   (27-11 16:10 sampai 01-12 15:20; 212 di antaranya job luar) paling banyak 1 berjalan bersamaan.
+9. `durationMs` ditulis di tiap baris selesai (`cli/sidekick:310`, `360`): 231 dari 232 job worker punya durasi,
+   jumlahnya 11,5 jam, median 119 dtk, terlama 41 menit, 3 gagal. `prune` memangkas ke 2000 baris terakhir saat
+   berkas melewati 1 MB (`cli/sidekick:228`–`230`); tepat sesudah dipangkas tersisa kira-kira 1000 job, dan pada
+   112 job per hari (30-11) itu sekitar 9 hari.
+10. Job di worker jalan di bawah `caffeinate -i` (`cli/sidekick:296`), yang hanya menahan tidur karena diam dan
+    hanya selama job. Halaman man: `-s` menahan tidur sistem dan hanya berlaku saat memakai listrik; lid tidak
+    disebut. Worker pemilik tidur saat lid ditutup (RENCANA).
+11. Bisa dibaca tanpa sudo (dicek di host 01-12): `pmset -g therm`, `pmset -g batt`, `sysctl -n kern.boottime`,
+    `sw_vers -productVersion`, `fdesetup status`, dan `defaults read /Library/Preferences/com.apple.SoftwareUpdate`
+    (kunci `AutomaticallyInstallMacOSUpdates`, `AutomaticDownload`, `CriticalUpdateInstall`). Disk dan beban sudah
+    dibaca tiap siklus (`cli/sidekick:389`–`399`). `powermetrics` menolak jalan tanpa root.
+12. Skrip suhu (RENCANA): `/usr/local/sbin/sidekick-suhu`, milik root, tanpa argumen, satu sampel `powermetrics`
+    1 detik (tekanan suhu Nominal, Moderate, Heavy, Trapping, atau Sleeping, dan daya CPU/GPU), dengan aturan
+    `/etc/sudoers.d/sidekick-suhu` yang hanya mengizinkan perintah itu tanpa argumen. Terpasang di worker pemilik;
+    dari host `sudo -n` jalan tanpa sandi dan perintah lain ditolak (uji RENCANA 30-11).
+13. Dengan FileVault menyala, sebelum sandi diketik sesudah restart, cara masuk ssh yang biasa (kunci) tidak
+    tersedia; hanya login bersandi yang diterima, dan itu membuka volume data (man `apple_ssh_and_filevault`, sejak
+    macOS 26). `reach` membuang teks galat ssh (`cli/sidekick:121`), jadi worker seperti itu sekarang tercatat tak
+    terjangkau saja. `sshfix` memetakan `Permission denied` ke perbaikan kunci (`cli/sidekick:1499`).
+14. `softwareupdate --install` punya `--user` dan `--stdinpass` untuk masuk sebagai owner, hanya di Apple silicon
+    (`softwareupdate --help`). Apakah sandi itu selalu diminta belum diuji.
+15. App tidak punya pemeriksa pembaruan (tidak ada rujukan ke rilis di `app/Sources`); CLI ikut di dalam bundel
+    (`app/build.sh:21`) dan versi keduanya dipatok sama saat rilis (`tools/release.sh:7`).
+16. App menulis ulang seluruh `workers[]` saat menyimpan Pengaturan (`app/Sources/Model.swift:326`–`327`) dan struct
+    worker-nya hanya mengenal tujuh kunci (`app/Sources/Model.swift:279`): kunci baru di `workers[]` hilang kalau app
+    tidak ikut diubah. Kunci tingkat atas yang tidak dikenal app dipertahankan (`app/Sources/Model.swift:330`).
+
+Sesudah K20 (dibaca 01-12 16:57 dari `jobs.jsonl` host, 274 job sejak 27-11 16:10):
+17. 245 job masuk lewat `claim` dan 29 lewat `run`. Dari 262 job yang jalan di worker, 242 lewat `claim`. Dari 29
+    `run`, 8 jalan di host bertanda `all-busy` dan 1 bertanda `all-off`.
+18. `claim` tidak pernah jatuh ke host: worker terkunci → keluar 1 seketika (`cli/sidekick:334`). `clean` dan
+    `parity` memanggil `claim` dan membaca keluar 1 sebagai sibuk, lalu melewati worker itu (`cli/sidekick:722`,
+    `1279`). Skrip CI yang memanggil `claim` ada di luar repo dan tidak dilihat penyusun.
+19. `run` mencatat jam mulai sebelum memilih worker (`cli/sidekick:258`, `268`) dan baru menulis baris mulai serta
+    `running/<id>` sesudahnya (`cli/sidekick:286`–`287`). Job yang menunggu di dalam `pick` tidak akan terlihat di
+    `status` atau papan, dan `durationMs`-nya akan memuat waktu tunggu.
+20. Alat MCP `run` membunuh job sesudah `timeoutSeconds`, bawaan 600 (`cli/sidekick:1629`, `1638`). Deskripsi alat
+    itu dan teks `usage` menjanjikan jatuh ke host (`cli/sidekick:1602`, `21`), begitu juga `README.md:6`–`8`.
+21. Status akhir selain `ok` dan `rejected` dihitung gagal oleh `watch` (`cli/sidekick:1167`) dan oleh app
+    (`app/Sources/Model.swift:125`), jadi status baru ikut dinotifikasi dan tampil sebagai gagal tanpa perubahan lain.
+    Pesan kelas `info` dibuang dari kotak keluar sesudah 1 jam, kelas `fail` sesudah 24 jam
+    (`cli/sidekick:1195`–`1196`).
+22. Lama 262 job worker itu: median 118 dtk, persentil 90 253 dtk, persentil 95 444 dtk; 8 lebih dari 10 menit, 2
+    lebih dari 30 menit, terlama 2491 dtk (41 menit).
+23. Dibaca, tidak dijalankan: tiga cek di `cli/tests/cli.sh` menguji perilaku yang diubah K20, yaitu baris 85 (job
+    ketiga jalan di host), 155 (`claim` kedua keluar 1), dan 161 (`run` jalan di host bertanda `all-busy`). Dua cek
+    lain, baris 333 dan 611, menuntut `parity` dan `clean` tidak jalan di worker yang sedang memegang satu job.
+24. `watch` memulai `clean` otomatis hanya di worker yang `busy`-nya bukan true, dan menulis jam percobaan sebelum
+    `clean` jalan (`cli/sidekick:1321`–`1325`). Kalau `busy` diubah artinya menjadi semua slot terisi, worker yang
+    sedang memegang satu job terlihat diam: `clean` ditolak kunci, tetapi jam percobaannya sudah tercatat, jadi
+    pembersihan tertunda `clean.minHours`.
+25. Dari awal riwayat sampai bacaan itu paling banyak 1 job berjalan bersamaan di worker (dihitung dari pasangan
+    baris mulai dan selesai). Beban 19–27 pada 10 inti dan memori 72% bebas di RENCANA tercatat dalam keadaan itu.
+
+### 15.3 Rancangan (usulan penyusun) dan butir uji terbuka
+Kuota:
+- Sumber dan tempat token dibaca. `codex`: `tokens.access_token` dan `tokens.account_id` dari `~/.codex/auth.json`,
+  hanya kalau `auth_mode` `chatgpt`. `claude`: dari dua tempat di temuan 2, dipakai yang `expiresAt`-nya terbaru.
+  `openrouter` (`[USUL]` U49): kunci dari Keychain layanan `io.github.sidekick` akun `openrouter-api-key`, disimpan
+  lewat `sidekick quota set openrouter` dengan pola `telegram set`; GET `/api/v1/key` (HASIL-SPIKE; bentuk
+  jawabannya belum dilihat, T-28). Sumber `9router` tidak dibangun (PRD K20; U50 gugur): tidak ada adaptor, tidak
+  ada sandi dashboard di Keychain Sidekick, dan DB 9router tidak dibaca untuk kuota.
+- `[USUL]` U67 Keychain hanya atas permintaan pengguna. Berkas dibaca otomatis. Adanya butir `Claude
+  Code-credentials` dicek tanpa meminta isinya; isinya baru dibaca sesudah pengguna menekan tombol di app atau
+  menjalankan `sidekick quota --keychain`, sehingga dialog macOS muncul saat diminta. Tombol itu menyalakan
+  `quota.keychain`; sesudahnya pembacaan berkala ikut membaca butir itu. Sebelum itu sumbernya berkeadaan `permit`.
+  Lewat ssh butir itu tidak pernah dibaca. Alasan: dialog sandi yang muncul sendiri dari proses latar tiap interval
+  tidak bisa diterima, dan perilaku dialognya belum diuji (T-27; PRD Q40).
+- `[USUL]` U52: token yang menurut `expiresAt` sudah lewat tidak dikirim; sumbernya langsung `login`. Jawaban 401
+  atau 403 juga `login`. Tidak ada jalur refresh di kode (R73).
+- `[USUL]` U60 Batas waktu: tiap adaptor = `cap 10 curl -sS -m 10 -K -` (`cli/sidekick:9`); alamat, header, dan
+  token masuk lewat stdin seperti `tg`. Semua sumber jalan bersamaan. `watch` melepas `quota` ke latar seperti
+  `clean` (`cli/sidekick:1327`), jadi siklusnya tidak menunggu (AC19).
+- `[USUL]` U51 Cache dan interval: hasil tiap sumber membawa `checkedAt`. Selama umurnya di bawah `quota.minutes`
+  (bawaan 5, paling kecil 5), `quota` mengembalikan isi berkas tanpa permintaan HTTP, siapa pun pemanggilnya.
+  Sumber yang gagal dicoba lagi pada interval berikutnya, bukan lebih cepat; jawaban 429 menunda 6 interval. Nilai
+  sukses terakhir dipertahankan bersama jamnya.
+- `[USUL]` U66 Daftar izin field: dari jawaban provider hanya field BSD §9.2 yang diteruskan. Badan jawaban tidak
+  ditulis ke berkas dan tidak dicatat.
+- `[USUL]` U54 Pengumpulan: tiap mesin membaca loginnya sendiri (K18). App worker memanggil `sidekick quota --json`
+  tiap `quota.minutes`, dari sesi layar. Host tidak pernah membaca atau menerima token worker: ia mengambil
+  `~/.sidekick/quota.json` (di samping `running.json`, `cli/sidekick:181`, `450`) dengan satu ssh per
+  interval (`reach`, `cli/sidekick:114`) dan menggabungkannya ke `machines[]`. App worker tidak jalan = isi worker itu
+  menua dan ditandai umurnya.
+- Tampil: `board.json.quota` dibaca app host (`app/Sources/Board.swift:19`–`28`) dan disajikan server web
+  (`cli/web/server.rb:186`). `[USUL]` U53: salinan publik tanpa login tidak memuatnya (pola `cli/sidekick:1395`; PRD
+  Q41). Tanpa `watch`, app host memanggil `quota --json` hanya selama tampilannya terlihat (pola
+  `app/Sources/Model.swift:423`).
+- `[USUL]` U59: satu ambang untuk tampilan dan Telegram. Tanda hampir habis muncul saat sisa satu jendela di bawah
+  `quota.lowPct` (bawaan 10, angka pemilik di K20).
+- `[USUL]` U74 Notifikasi kuota (R88): dicek di host saat `watch` memasukkan kuota ke `board.json`. Yang dinilai
+  hanya jendela dari mesin `ok` dan sumber `ok`; angka lama dari sumber `error` atau mesin `off` tidak memicu pesan.
+  Sisa di bawah ambang → satu pesan kelas `fail` lewat `queue` (`cli/sidekick:1184`), berisi mesin, sumber, jendela,
+  sisa, dan waktu reset. `state/watch/quota-low` menyimpan per mesin, sumber, dan jendela nilai `resetAt` saat pesan
+  dikirim: sebelum jam itu lewat tidak ada pesan lagi untuk jendela itu, walau angkanya naik turun di sekitar ambang.
+  Tanpa `resetAt`, atau dengan `resetAt` yang sudah lewat saat dibaca, jendela itu baru boleh memicu pesan lagi
+  sesudah sisanya terbaca kembali di atas ambang. Habis (sisa 0) tidak mengirim pesan kedua. Pada pembacaan pertama
+  sesudah dipasang, jendela yang sudah di bawah ambang ikut memicu satu pesan; pada spike 01-12 jendela 7 hari Codex
+  di host sudah terpakai 100% (PRD §30.1).
+  Dua mesin yang melaporkan sumber, jendela, dan `resetAt` yang sama digabung menjadi satu pesan yang menyebut
+  keduanya: id akun tidak dibawa (U66), jadi hanya itu tanda bahwa keduanya login ke akun yang sama. Belum diuji
+  bahwa dua mesin dengan akun yang sama memang melihat `reset_at` yang sama (T-30).
+  `quota.lowPct` 0 mematikan pesan dan tanda. Kelas `fail` dipilih supaya pesan bertahan 24 jam di kotak keluar
+  (temuan 21); waktu reset di dalamnya membuat pesan yang terlambat masih bisa dinilai. Untuk `claude` ambang ini
+  baru bisa dipercaya sesudah skala `utilization` diketahui (T-24). Sumber yang hanya punya saldo (`openrouter`) tidak
+  punya persen, jadi tidak memicu pesan.
+
+Worker:
+- `[USUL]` U62 Terjaga (R77): app mode worker memegang `caffeinate -s -w <pid app>` selama `worker.keepAwake`
+  menyala di config worker; mati bersama app. Hanya berlaku saat dicolok (temuan 10). Tidak ada daemon dan tidak
+  ada perubahan `pmset`.
+- `[USUL]` U63 Batas job (R78; bawaan 2 = K20): slot kedua dan seterusnya = symlink `state/lock/<nama>.<k>`; slot
+  pertama tetap `state/lock/<nama>`. Nama worker tidak boleh memuat titik (`cli/sidekick:78`), jadi nama slot tidak
+  bisa bertabrakan dengan nama worker lain. Kandidat diurutkan menurut jumlah slot terisi, lalu beban
+  (`cli/sidekick:201`), supaya dua job yang datang bersamaan tetap jatuh ke worker berbeda (AC7 bagian pertama).
+  `clean` dan `parity` memanggil `claim --exclusive`: kalau semua slot worker itu kosong dan tidak ada tiket yang
+  menunggunya, ia mengambil semua slotnya; kalau tidak, keluar 1 seketika. Dengan begitu jaminan §13.1 tetap, job
+  yang datang selama pembersihan antre di belakangnya, dan keduanya tidak menyalip antrean. `busy` di `status` tetap
+  berarti ada slot terisi, bukan semua slot terisi, supaya pemicu `clean` di `watch` tidak berubah (temuan 24); penuh
+  atau tidaknya dibaca dari `running` dan `maxJobs`. `state/running/<id>` mencatat slot yang dipegang job itu, supaya
+  `release` melepas tepat slot itu juga saat dua job luar memakai `--pid` yang sama (sekarang kunci dilepas menurut
+  pid, `cli/sidekick:363`). App harus mengenal `maxJobs` di rilis yang sama (temuan 16).
+- `[USUL]` U71 Antre (R85, R87): `run` atau `claim` di host yang tidak langsung mendapat slot menulis tiket
+  `state/queue/<urut>-<id>` (nama berawalan jam masuk, pola kotak keluar `cli/sidekick:1186`) berisi id, jenis,
+  label, perintah, kandidat worker, jam masuk, dan pid penunggu. Aturan giliran, satu untuk semua: sebuah job boleh
+  mengambil slot kosong di worker W kalau tidak ada tiket lebih tua yang kandidatnya memuat W. Job yang baru datang
+  tunduk pada aturan yang sama, jadi ia tidak menyalip yang sudah menunggu. Penunggu ada di prosesnya sendiri dan
+  mengecek tiap 2 dtk tanpa ssh (hanya membaca folder kunci dan tiket). Tiket milik pid mati dibuang oleh siapa pun
+  yang membaca antrean; begitu juga tiket yang lebih tua dari batas tunggu ditambah satu menit, supaya tiket yatim
+  yang pid-nya terpakai ulang proses lain tidak menahan giliran selamanya. Sesudah slot didapat: cek jangkauan
+  seperti sekarang (`cli/sidekick:205`), tiket dihapus, baris mulai ditulis dengan `queuedAt` dan `waitMs`, dan jam
+  mulai dihitung dari situ, jadi `durationMs` tidak memuat waktu tunggu (temuan 19). `status --json` membaca folder
+  tiket menjadi `queue[]`; `watch` meneruskannya ke `board.json`, termasuk ke salinan publik: isinya sekelas dengan
+  kartu Sedang kerja yang sudah ada di sana (label atau perintah, mesin, sejak). Dua tiket pada detik yang sama
+  diurutkan menurut pid, bukan menurut siapa yang tiba dulu (jam bash 3.2 berresolusi satu detik,
+  `cli/sidekick:309`).
+- `[USUL]` U72 Batas tunggu dan worker hilang (R86; PRD Q43): tiap 30 dtk penunggu mengecek kandidatnya dengan
+  `wstate` (`cli/sidekick:143`), jadi saklar yang dimatikan dan worker yang tak terjangkau ketahuan tanpa `watch`.
+  Selama cek itu jalan penunggu tidak mengambil slot; kandidat yang tak terjangkau menahannya sampai 9 dtk per
+  worker (tiga jalur, `ConnectTimeout` 3). Masih ada kandidat yang menyala → tetap antre, urutan tidak berubah.
+  Tidak ada lagi → diperlakukan seperti job yang baru datang: `run` jalan di host bertanda `all-off` (perilaku
+  v1.2), `claim` keluar 1. Lebih lama dari `queue.waitMinutes` (bawaan 60, di atas job terlama di temuan 22; umur
+  dihitung dari jam masuk di tiket) → perintah tidak dijalankan di mana pun: satu baris selesai berstatus `expired`
+  (pola baris `rejected`, `cli/sidekick:262`), `run` keluar 4, `claim` keluar 1. Status itu terhitung gagal (temuan
+  21), jadi satu pesan Telegram terkirim; teksnya tersendiri, bukan Job gagal. Di papan, baris selesai tanpa baris
+  mulai menjadi kartu Macet bermesin host beralasan `failed` (`cli/sidekick:831`–`832`); untuk `expired` kartunya
+  memakai alasan `expired` dan mesin yang ditunggu, supaya tidak terbaca sebagai job yang gagal di host. Penunggu
+  yang dihentikan (Ctrl-C, batas waktu MCP) menghapus tiketnya lewat `trap`. `queue.waitMinutes` 0 = tanpa antre,
+  persis v1.2.
+- `[USUL]` U73 `claim` ikut antre secara bawaan (PRD Q44): prosesnya menunggu lalu mencetak id seperti sekarang. Ia
+  berhenti kalau pid pemilik (`--pid`) mati. `claim --no-wait` = perilaku v1.2. `claim host` tidak berubah: host
+  tidak punya kunci (`cli/sidekick:332`).
+- Alat MCP `run` (temuan 20): `timeoutSeconds` tetap dihitung sejak panggilan, jadi waktu antre ikut terhitung;
+  job yang terpotong selagi antre tidak pernah jalan. Deskripsi alat, teks `usage`, dan README diubah di rilis yang
+  sama.
+- `[USUL]` U61 Kesehatan (R79): satu skrip pembaca (pola `METRICS`, `cli/sidekick:389`) dijalankan lewat ssh tiap
+  5 menit dengan cap waktu seperti `parity-at` (`cli/sidekick:1266`), tidak di siklus status 30 detik: sampel suhu
+  saja makan 1 detik (temuan 12) dan §5 membatasi siklus status 2 detik. Isinya temuan 11 ditambah versi app
+  Sidekick di worker. Hasil ke `state/health/<worker>.json`; lewat ambang (`[USUL]` U56, PRD Q34) → satu pesan lewat
+  `queue` dengan kunci di `state/watch/problems` (`cli/sidekick:1242`), jadi tidak berulang.
+- Suhu (R82): kalau `/usr/local/sbin/sidekick-suhu` ada, pembaca menjalankan `sudo -n` untuk berkas itu saja; gagal
+  atau tidak ada → `pmset -g therm`. Tombol app menjalankan pemasang yang sama dengan skrip RENCANA lewat `osascript`
+  `with administrator privileges`; `SMAppService` ditunda sampai app bertanda tangan Developer ID (RENCANA).
+- `[USUL]` U64 Tertahan FileVault (R76): worker yang tadinya `on`, sekarang menjawab ping tetapi ssh berkunci ditolak
+  dengan `Permission denied`, dicatat dengan alasan `locked`, bukan `unreachable`, dan memicu satu pesan. Belum diuji
+  (T-26); sampai lulus, pesannya menyebut kemungkinan, bukan kepastian.
+- `[USUL]` U55 Update macOS (R74, R75): pembaca melapor `autoUpdate`. Tombol hanya menjalankan `softwareupdate -l`
+  di worker yang diam (cap 120 dtk) dan membuka panel Software Update di worker. Sidekick tidak memasang dan tidak
+  me-restart (temuan 13, 14; PRD Q33).
+- `[USUL]` U58 Statistik (R80): dihitung dari `jobs.jsonl` saat diminta, tanpa berkas baru. Waktu host yang dihemat
+  ditampilkan sebagai jumlah durasi job yang jalan di worker, dengan nama yang mengatakan itu (PRD Q39); rentangnya
+  dibatasi `prune` (temuan 9).
+- `[USUL]` U57 App worker (R81): versi app worker ikut dibaca pembaca kesehatan dan dibandingkan dengan `VERSION`
+  host (`cli/sidekick:5`). `sidekick app push <worker>` menyalin bundel yang terpasang di host ke worker yang diam,
+  atas klik pemilik (T-29).
+
+Butir uji:
+- TERBUKA T-24 (maintainer, uji kontrak; butuh pemilik login Claude Code sekali): satu GET sukses ke endpoint
+  Claude. Dicatat: bentuk jawaban, skala `utilization`, satuan `expiresAt`, isi `limits[]` dan `extra_usage`, dan
+  jawaban untuk token yang kedaluwarsa. Sampai lulus, adaptor `claude` hanya memetakan `five_hour`, `seven_day`, dan
+  `seven_day_<model>`.
+- TERBUKA T-25 (maintainer dan pemilik, uji di worker): `caffeinate -s` saat dicolok dengan lid ditutup, 10 menit:
+  ssh masih menjawab atau tidak. Juga saat memakai baterai.
+- TERBUKA T-26 (maintainer dan pemilik, uji di worker): restart dengan FileVault menyala. Dicatat: teks galat ssh
+  berkunci, jawaban ping, dan apakah keadaan itu bisa dibedakan dari kunci ssh yang memang salah.
+- TERBUKA T-27 (maintainer, uji): butir `Claude Code-credentials`: apakah mengecek adanya butir tanpa meminta isinya
+  memang tidak memunculkan dialog; membaca isinya dari CLI anak app, dari Terminal, dari `watch`, dan lewat ssh.
+  Dicatat: dialog muncul atau tidak dan atas nama proses apa; kode keluar `security` untuk ditolak, tidak ada sesi
+  layar, dan butir tidak ada (tiruan tes memakai 44, `cli/tests/fake-bin/security:6`); apakah izin menetap sesudah
+  app diperbarui. Menentukan U67.
+- TERBUKA T-28 (maintainer, uji; butuh kunci dari pemilik): bentuk jawaban OpenRouter `/api/v1/key`.
+- TERBUKA T-29 (maintainer, uji): menyalin bundel bertanda tangan ad-hoc ke worker lewat rsync selagi app jalan:
+  tanda tangan masih sah, tidak ada karantina, cara memulai ulang app di sesi layar worker. Juga perintah membuka
+  panel Software Update lewat ssh.
+- TERBUKA T-30 (maintainer, amati): jawaban Codex saat token kedaluwarsa dan saat ditanya terlalu sering. Spike
+  hanya melihat 200. Juga: apakah dua mesin yang login ke akun yang sama melihat `reset_at` yang sama (U74).
+- TERBUKA T-31 (maintainer, amati): keluaran `pmset -g therm` saat macOS memperlambat mesin; di kedua Mac yang
+  terlihat hanya keadaan tanpa peringatan. Juga arti kunci update otomatis yang tidak ada di berkas setelannya: di
+  host ketiga kunci itu ada dan bernilai 0; mesin yang belum pernah diubah belum dilihat.
+- TERBUKA T-32 (maintainer dan pemilik, ukur di worker): dua job CI bersamaan (`maxJobs` 2, K20). Dicatat: beban,
+  memori bebas, tekanan suhu dari pembaca yang terpasang, dan lama tiap job dibanding median 118 dtk (temuan 22).
+  Belum pernah terjadi (temuan 25). Hasilnya tidak mengubah keputusan pemilik; ia menentukan apakah `maxJobs` 2
+  layak jadi bawaan untuk pengguna lain dan apakah ambang Q34 perlu digeser.
+- TERBUKA T-33 (maintainer, baca di luar repo): skrip CI yang memanggil `claim`. Dicatat: apa yang ia lakukan saat
+  `claim` keluar 1 sekarang, dan batas waktu job di sisi CI, supaya `claim` yang menunggu sampai `queue.waitMinutes`
+  tidak dipotong lebih dulu. Menentukan U73 (PRD Q44).
+
+### 15.4 Keamanan
+1. Token login CLI hanya hidup di memori proses adaptor: dibaca dari berkas atau Keychain, dikirim ke `curl` lewat
+   stdin, lalu dibuang. Tidak pernah ada di argv, env, log, `state/`, `~/.sidekick/`, `board.json`, jawaban server
+   web, pesan Telegram, atau pesan galat (AC46).
+2. Tiap token hanya dikirim ke host penerbitnya, yang dipatok di kode per sumber; pengalihan HTTP tidak diikuti.
+   Alamat pengganti `SIDEKICK_QUOTA_API_<SUMBER>` hanya untuk tes (pola `SIDEKICK_TELEGRAM_API`,
+   `cli/sidekick:1151`) dan hanya bisa dipasang akun yang sama.
+3. Hanya GET. Tidak ada refresh, tidak ada tulisan ke `~/.codex`, `~/.claude`, atau Keychain app lain (AC47).
+4. Tambahan atas §4: Sidekick sekarang membaca rahasia milik alat lain. Yang disimpannya tetap hanya miliknya
+   sendiri: token Telegram dan, kalau diisi, kunci OpenRouter.
+5. Jawaban provider tak tepercaya: diurai `jq`, field di luar daftar izin dibuang, teks ditulis sebagai teks (§10
+   butir 1). Email dan id akun tidak diteruskan dan tidak disimpan.
+6. Antar-mesin hanya hasil yang berpindah. Berkas hasil bermode 600.
+7. Skrip suhu: satu-satunya perintah yang dijalankan Sidekick lewat `sudo`, selalu `sudo -n`, jalur mutlak, tanpa
+   argumen. Proses mana pun milik akun itu bisa menjalankannya; keluarannya hanya angka suhu dan daya. `[USUL]` U65:
+   pemasang menolak kalau `/usr/local/sbin` atau berkasnya bukan milik root atau bisa ditulis selain root, karena
+   berkas yang bisa diganti pengguna di balik aturan `NOPASSWD` = root tanpa sandi. `clean` tetap hanya memakai
+   `sudo -n true` untuk menolak jalan saat ada sesi sudo aktif (`cli/sidekick:645`).
+8. Tombol aktifkan suhu meminta sandi admin lewat jendela macOS; Sidekick tidak melihat dan tidak menyimpan sandinya.
+9. `health`, `stats`, dan pemeriksaan update tidak mengubah setelan worker. Yang menulis ke worker hanya `app push`,
+   atas klik pemilik.
+10. Pesan Telegram kuota (R88) hanya memuat nama mesin, nama sumber, nama jendela, persen sisa, dan waktu reset:
+    semuanya sudah ada di `board.json`. Token, email, id akun, dan nama paket tidak ikut.
+11. Tiket antre memuat perintah apa adanya, sama seperti `state/running/<id>` dan `jobs.jsonl`; tidak ada rahasia
+    baru yang disimpan. Isi tiket tidak pernah dijalankan: perintah tetap dijalankan proses penunggunya sendiri, jadi
+    menulis berkas ke `state/queue/` tidak bisa memulai job.
+
+### 15.5 Dampak bila endpoint berubah (PRD Q27: risiko diterima pemilik, K20)
+- Bentuk berubah: adaptor mengecek field yang ia pakai; tidak cocok → sumber itu `error` dengan alasan `shape`,
+  nilai sukses terakhir tetap tampil dengan jamnya. Sumber lain, papan, dan job tidak terpengaruh.
+- Endpoint ditutup atau menolak: `error` atau `login`. Memperbaikinya butuh rilis Sidekick; sementara itu sumbernya
+  bisa dimatikan lewat `quota.exclude[]`, atau semuanya lewat `quota.auto` `false`.
+- Sidekick menambah paling banyak satu GET per sumber per mesin per `quota.minutes`. Akibatnya bagi akun di sisi
+  provider tidak diketahui; risiko itu yang diterima pemilik (K20).
+- Sumber yang `error` atau `login` tidak mengirim pesan kuota (U74). Kalau endpoint berubah, peringatan R88 untuk
+  sumber itu berhenti tanpa kabar di Telegram; yang terlihat hanya keadaannya di tampilan.
+- Uji kontrak (IPD) diulang dengan tangan sebelum tiap rilis dan saat ada laporan angka yang janggal.
+
+### 15.6 Batasan v1.3
+- Kuota hanya untuk akun yang login di CLI pada mesin itu. Akun yang hanya ada di 9router tidak tampil: sumber
+  `9router` tidak dibangun (PRD K20).
+- Antrean hidup di proses penunggunya. Pemanggil yang mati, host yang restart, atau batas waktu pemanggil (alat MCP
+  `run`, runner CI) = job itu keluar dari antrean dan tidak dilanjutkan. Tidak ada prioritas dan tidak ada
+  pembatalan dari app atau web; membatalkan = menghentikan proses pemanggilnya.
+- Batas job hanya untuk worker. Host tidak punya kunci, jadi job yang jatuh ke host karena semua worker mati tidak
+  dibatasi dan tidak antre. Akibat U72: kalau satu-satunya worker yang menyala hilang selagi beberapa `run` antre,
+  semuanya jatuh ke host dalam satu cek (30 dtk), dan satu cek jangkauan yang gagal sudah cukup untuk itu. Pilihan
+  lainnya, tetap menunggu sampai batas tunggu, ada di PRD Q43.
+- Pesan kuota hampir habis paling cepat terkirim satu interval `quota.minutes` sesudah provider melaporkannya, dan
+  tidak terkirim selama `watch` atau Telegram mati lebih dari 24 jam (temuan 21). Tanpa Telegram yang disetel, kuota
+  hampir habis hanya tampil sebagai tanda di app dan web; notifikasi macOS tidak ditambahkan (K20 menyebut Telegram).
+- Kuota worker bergantung pada app worker yang jalan di sesi layar (U54).
+- Angka provider tampil apa adanya. Sidekick tidak menghitung sendiri dan tidak memperkirakan kapan habis.
+- Host tidak punya kartu kesehatan di v1.3. Tanpa skrip suhu, yang terbaca hanya tanda perlambatan macOS.
+- Statistik hanya sejauh isi `jobs.jsonl` sesudah `prune`.
