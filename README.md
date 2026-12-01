@@ -51,10 +51,22 @@ The Thunderbolt link measured 18.9 Gbit/s with iperf3 and 0.4 ms ping. Over Tail
 
 ## Status
 
-Version 1.0. The CLI and the app are in daily use on a two-Mac setup. The app has the menu bar, overview, history,
+Version 1.2. The CLI and the app are in daily use on a two-Mac setup. The app has the menu bar, overview, history,
 tools, board, settings, first-run setup and open at login. Download it from
 [Releases](https://github.com/air-buddy410/sidekick/releases/latest) (zip or dmg, Apple silicon) or build it from
 source as shown below.
+
+New in 1.2:
+
+- Answer the board from anywhere: `sidekick board answer|resume|close <id>` (text on stdin), the same buttons on the
+  app's Board cards and on the phone page. Cards show the bot's question, mark cards older than `board.staleDays`
+  (default 7) as stale, and link to the bot's Telegram chat when `board.bots` maps the profile to its username.
+  Every action is logged to `state/actions.jsonl`.
+- Phone page login (`web.login`, off by default): the password is checked by macOS (`dscl . -authonly`) for the
+  account that runs Sidekick, sessions last `web.sessionMinutes` (default 30), 5 failures in 15 minutes lock it, and
+  only requests that come through `tailscale serve` are accepted. Without `web.login` the page stays read-only.
+- `sidekick clean check|run` (1.1): frees disk space with [Mole](https://github.com/tw93/Mole), dry run first,
+  logs, deps and git-ignored paths protected; optional `clean.auto` below `clean.thresholdGB` when idle.
 
 New in 1.0:
 

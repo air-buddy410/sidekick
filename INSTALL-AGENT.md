@@ -72,6 +72,10 @@ sidekick watch install           # LaunchAgent; log at ~/Library/Logs/Sidekick/w
 For the phone board, set `web.port` in config, then the user may run `tailscale serve --bg --https=<port>
 http://127.0.0.1:<port>`.
 
+To answer cards from the phone, set `web.login` to `true` (and optionally `board.bots`, `{"<profile>": "<bot
+username>"}`), then the user runs `sidekick watch install` in their own Terminal. The user types the Mac password
+into the page; never ask for it in chat. Check with `sidekick doctor` (row `web login`).
+
 ## 8. Optional: let the agent use Sidekick (MCP)
 ```sh
 claude mcp add sidekick -- sidekick mcp       # Claude Code

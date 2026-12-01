@@ -51,10 +51,23 @@ Kabel Thunderbolt terukur 18,9 Gbit/s dengan iperf3 dan ping 0,4 ms. Lewat Tails
 
 ## Status
 
-Versi 1.0. CLI dan app sudah dipakai setiap hari pada pasangan dua Mac. App punya menu bar, ringkasan, riwayat,
+Versi 1.2. CLI dan app sudah dipakai setiap hari pada pasangan dua Mac. App punya menu bar, ringkasan, riwayat,
 alat, papan, pengaturan, penyiapan pertama, dan buka saat login. Unduh dari
 [Releases](https://github.com/air-buddy410/sidekick/releases/latest) (zip atau dmg, Apple silicon) atau bangun dari
 sumber seperti di bawah.
+
+Baru di 1.2:
+
+- Menjawab papan dari mana saja: `sidekick board answer|resume|close <id>` (teks lewat stdin), tombol yang sama di
+  kartu tab Papan app dan di halaman HP. Kartu menampilkan pertanyaan bot, menandai kartu yang lebih tua dari
+  `board.staleDays` (bawaan 7) sebagai basi, dan menautkan ke chat Telegram bot kalau `board.bots` memetakan profil
+  ke username-nya. Setiap aksi dicatat di `state/actions.jsonl`.
+- Login halaman HP (`web.login`, bawaan mati): sandi dicek macOS (`dscl . -authonly`) untuk akun yang menjalankan
+  Sidekick, sesi `web.sessionMinutes` (bawaan 30), 5 gagal dalam 15 menit mengunci, dan hanya permintaan lewat
+  `tailscale serve` yang diterima. Tanpa `web.login` halaman tetap hanya-baca.
+- `sidekick clean check|run` (1.1): mengosongkan disk dengan [Mole](https://github.com/tw93/Mole), uji kering
+  dulu, log, deps, dan path yang di-ignore git dilindungi; `clean.auto` opsional di bawah `clean.thresholdGB` saat
+  menganggur.
 
 Baru di 1.0:
 
