@@ -1,6 +1,6 @@
 # BSD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), selebihnya belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), selebihnya belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2).
 
 ## 0. Tanpa backend
@@ -515,6 +515,7 @@ Dihitung dari `jobs.jsonl` (§3) saat diminta; tidak ada berkas baru dan tidak a
 | `state/queue/<urut>-<id>` | satu tiket per job antre (`[USUL]` U71): objek `queue[]` §9.3 ditambah `pid` penunggu. `<urut>` = jam masuk dan pid, pola nama kotak keluar (`cli/sidekick:1186`). Dihapus saat job mendapat slot, kedaluwarsa, atau penunggunya mati |
 | `state/watch/quota-low` | satu baris per jendela yang sudah diberitahukan (`[USUL]` U74): mesin, sumber, jendela, dan `resetAt` saat pesan dikirim |
 | `state/watch/problems` (§6.10) | kunci baru `<worker>:locked` dan `<worker>:health:<butir>`; pesan hanya untuk kunci baru |
+| `state/claim-busy.log` | `[USUL]` U75: satu baris per `claim` tanpa `--exclusive` yang keluar 1 karena penuh atau karena giliran `run`: jam, worker, alasan (`full` atau `turn`), label. Hanya untuk pengukuran TRD T-34 |
 Tidak ada berkas yang memuat token, kunci API, email, atau id akun.
 
 `state/jobs.jsonl` (§3), field baru, semua opsional (`[USUL]` U71, U72):
@@ -536,12 +537,12 @@ Tidak ada berkas yang memuat token, kunci API, email, atau id akun.
 | `sidekick stats [<worker>] [--json]` | §9.5 | 0; 2 nama tak dikenal |
 | `sidekick app push <worker>` (`[USUL]` U57) | menyalin bundel app yang terpasang di host ke worker; bundel lama disimpan di sampingnya | 0; 1 gagal; 4 worker sibuk atau off |
 - Peran: `quota` untuk semua peran (seperti `usage`, `cli/sidekick:1676`). `health`, `stats`, `app push` hanya host.
-- Kontrak yang BERUBAH dari §4 dan §6.6 (PRD K20, K21; cara kerjanya U71–U73 di TRD §15.3):
+- Kontrak yang BERUBAH dari §4 dan §6.6 (PRD K20, K21, K22; cara kerjanya U71–U73 di TRD §15.3):
   | Perintah | v1.2 | v1.3 |
   |---|---|---|
   | `sidekick run …` saat semua slot kandidat terisi | jalan di host, `pick` `all-busy` | menunggu giliran, lalu jalan di worker. Kode keluar baru 4 = batas tunggu lewat, perintah tidak dijalankan |
   | `sidekick run …` saat semua kandidat mati | jalan di host, `pick` `all-off` | sama, juga kalau itu terjadi selagi antre |
-  | `sidekick claim <worker> …` saat semua slot terisi | exit 1 seketika | tidak berubah (K21): exit 1 seketika, tanpa tiket. Yang berubah hanya kapan worker penuh: sesudah `maxJobs` job, bawaan 2. `[USUL]` juga exit 1 kalau slot yang kosong sedang ditunggu job antre yang lebih tua |
+  | `sidekick claim <worker> …` saat semua slot terisi | exit 1 seketika | tidak berubah (K21): exit 1 seketika, tanpa tiket. Yang berubah hanya kapan worker penuh: sesudah `maxJobs` job, bawaan 2. Juga exit 1 kalau slot yang kosong sedang ditunggu job antre yang lebih tua (K22) |
   | `sidekick claim <worker> … --wait` (baru, K21) | | menunggu giliran, lalu mencetak id. Exit 1 = batas tunggu lewat, worker mati, atau pid pemilik mati |
   | `sidekick claim <worker> … --exclusive` (baru; dipakai `clean` dan `parity`) | | mengambil semua slot worker itu kalau semuanya kosong dan tidak ada job antre untuknya; selain itu exit 1 seketika |
 

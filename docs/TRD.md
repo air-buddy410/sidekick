@@ -1,6 +1,6 @@
 # TRD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), selebihnya belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), selebihnya belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Kebutuhan: lihat PRD.md §4.
 
 ## 1. Arsitektur
@@ -394,7 +394,8 @@ Sidekick.app ── tombol di kartu ──────────────�
 - Tugas yang sudah dijawab dan jatuh ke `todo` karena menunggu induknya tidak tampil di papan sampai induknya selesai.
 
 ## 15. v1.3: kuota model dan worker (R64–R88)
-Tanda, HASIL-SPIKE, dan RENCANA: PRD §30. Jawaban pemilik 01-12 atas tujuh butir terbuka: PRD K20 dan K21.
+Tanda, HASIL-SPIKE, dan RENCANA: PRD §30. Jawaban pemilik 01-12 atas tujuh butir terbuka: PRD K20 dan K21;
+persetujuan atas rincian `claim` dan batasan job CI: K22.
 
 ### 15.1 Arsitektur
 ```
@@ -601,11 +602,11 @@ Worker:
 - U73 `claim` tidak antre secara bawaan (disetujui pemilik, PRD K21; menggantikan usulan semula bahwa `claim` ikut
   antre, yang ditulis sebelum T-33): saat semua slot worker itu terisi `claim` keluar 1 seketika dan tidak menulis
   tiket, seperti v1.0 (`cli/sidekick:334`). `claim --wait` ikut antre dengan aturan U71 dan batas U72, berhenti
-  kalau pid pemilik (`--pid`) mati, lalu mencetak id seperti biasa. `[USUL]` Satu rincian yang tidak disebut K21:
-  `claim` tanpa `--wait` tunduk pada aturan giliran U71, jadi ia juga keluar 1 kalau slot yang kosong sedang
-  ditunggu tiket lebih tua untuk worker itu. Tanpa itu `claim` yang datang dalam jeda cek penunggu (2 dtk, sampai 9
-  dtk selama cek kandidat) mengambil slot yang sudah menjadi giliran `run` yang antre. Bagi pemanggilnya hasilnya
-  sama dengan worker penuh: keluar 1 seketika.
+  kalau pid pemilik (`--pid`) mati, lalu mencetak id seperti biasa. Disetujui lewat PRD K22: `claim` tanpa
+  `--wait` tunduk pada aturan giliran U71, jadi ia juga keluar 1 kalau slot yang kosong sedang ditunggu tiket lebih
+  tua untuk worker itu. Tanpa itu `claim` yang datang dalam jeda cek penunggu (2 dtk, sampai 9 dtk selama cek
+  kandidat) mengambil slot yang sudah menjadi giliran `run` yang antre. Bagi pemanggilnya hasilnya sama dengan
+  worker penuh: keluar 1 seketika.
   `claim host` tidak berubah: host tidak punya kunci (`cli/sidekick:332`).
 - Alat MCP `run` (temuan 20): `timeoutSeconds` tetap dihitung sejak panggilan, jadi waktu antre ikut terhitung;
   job yang terpotong selagi antre tidak pernah jalan. Deskripsi alat, teks `usage`, dan README diubah di rilis yang
@@ -668,6 +669,21 @@ Butir uji:
   host, hanya 60 dtk lebih lambat; selama menunggu supervisor tidak mengambil job lain; tiket antrenya tertinggal
   tanpa pemilik sampai pembaca berikutnya membuangnya (U71). Hasil: U73 diganti, `claim` tidak antre (PRD K21). Job
   CI mendapat manfaat K20 lewat slot kedua: ia jalan di worker selagi worker memegang satu `run`.
+- TERBUKA T-34 (maintainer, ukur di mesin pemilik; PRD K22): dua minggu sejak `maxJobs` 2 menyala (IPD U68 langkah
+  7; titik mulai itu tafsiran penyusun), berapa bagian job `claim` yang jatuh ke host karena worker penuh. Ambang
+  tinjau ulang: lebih dari 10%. Di atas ambang ada dua opsi untuk ditinjau, belum dipilih: `maxJobs` 3 bila memori
+  worker cukup (angka T-32), lalu supervisor CI memakai `claim --wait` dengan batas di bawah 60 dtk. Temuan
+  penyusun (dibaca 01-12 23:50): baris `all-busy` yang disebut K22 hanya ditulis `run` (`cli/sidekick:209`, `285`)
+  dan tidak ditulis lagi selama antre menyala (BSD §9.6). `claim` yang ditolak tidak menulis apa pun
+  (`cli/sidekick:334`, `46`), dan tidak ada job berlabel CI yang tercatat jalan di host: 8 baris `all-busy` yang ada
+  semuanya `run`, dan dari 3 `claim` bermesin host tidak satu pun berlabel CI. Jadi dari log tidak terbedakan antara
+  job CI tidak pernah jatuh ke host dan jatuh tanpa tercatat; yang ada hanya penyebutnya, `claim` yang diterima.
+  `[USUL]` U75: `claim` tanpa `--exclusive` yang keluar 1 karena penuh atau karena giliran `run` menambah satu
+  baris ke `state/claim-busy.log` (jam, worker, alasan, label); tidak ke `jobs.jsonl`, karena app membaca tiap id
+  di berkas itu sebagai satu job di Riwayat (`app/Sources/Model.swift:148`–`168`). Pilihan lainnya: hitungan dari
+  log supervisor CI, yang ada di luar repo dan belum dibaca untuk itu. Bagian yang diukur = `claim` ditolak dibagi
+  ditolak ditambah diterima, untuk label job CI. Dibaca tiap minggu: `jobs.jsonl` dipangkas ke 2000 baris terakhir
+  saat melewati 1 MB (`cli/sidekick:230`), dan pada 01-12 ia bertambah 290 baris.
 
 ### 15.4 Keamanan
 1. Token login CLI hanya hidup di memori proses adaptor: dibaca dari berkas atau Keychain, dikirim ke `curl` lewat
@@ -715,7 +731,7 @@ Butir uji:
   tidak ada pembatalan dari app atau web; membatalkan = menghentikan proses pemanggilnya.
 - Job CI tidak antre (PRD K21). Saat kedua slot worker terisi, `claim` keluar 1 dan pemanggilnya menjalankan job CI
   di host, seperti v1.2. Jadi G17 hanya berlaku untuk `run`; pada bacaan temuan 17, 245 dari 274 job masuk lewat
-  `claim`.
+  `claim`. Batasan ini diterima pemilik untuk sementara (PRD K22) dan diukur dua minggu (T-34).
 - Batas job hanya untuk worker. Host tidak punya kunci, jadi job yang jatuh ke host karena semua worker mati tidak
   dibatasi dan tidak antre. Akibat U72: kalau satu-satunya worker yang menyala hilang selagi beberapa `run` antre,
   semuanya jatuh ke host dalam satu cek (30 dtk), dan satu cek jangkauan yang gagal sudah cukup untuk itu. Perilaku

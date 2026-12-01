@@ -1,6 +1,6 @@
 # AFD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), selebihnya belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), selebihnya belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Desain visual: DBD.md.
 
 ## 1. Peran
@@ -286,7 +286,8 @@ di terminal pemanggil: menunggu worker mana, urutan ke berapa → slot kosong da
 worker itu → cek jangkauan → tiket dihapus → job mulai; riwayat mencatat lama tunggu terpisah dari lama job. Job
 tidak jalan di host selama masih ada kandidat yang menyala. `clean` dan `parity` tidak antre: worker yang sedang
 memegang job atau ditunggu job dilewati sampai siklus berikutnya. Job luar (`claim`, dipakai CI) juga tidak antre:
-saat penuh pemanggilnya menerima kode 1 dan memutuskan sendiri; `claim --wait` ikut alur ini atas pilihan pemanggil.
+saat penuh, atau saat slot yang kosong sudah menjadi giliran job antre (K22), pemanggilnya menerima kode 1 dan
+memutuskan sendiri; `claim --wait` ikut alur ini atas pilihan pemanggil.
 
 **A38 Batas tunggu lewat (R86, K21).** Antre lebih lama dari `queue.waitMinutes` → perintah tidak dijalankan di
 mesin mana pun → riwayat: kedaluwarsa, dengan lama tunggu → satu pesan Telegram → pemanggil menerima kode keluar

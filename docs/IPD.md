@@ -1,6 +1,6 @@
 # IPD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12 (PRD K20, K21); T41–T57 belum
+- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12 (PRD K20, K21, K22); T41–T58 belum
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - Gerbang: T2–T9 selesai dan terkirim di v0.1.x. v1.0: T10 (revisi dokumen dan brief desain) jalan lebih dulu; T14
   mendapat cek pola privat yang sudah disetujui K9b; T16 dan T18 menunggu arah desainer untuk Papan dan halaman web.
@@ -213,20 +213,21 @@ pemilik karena menyentuh akun Mac.
 T31 4 · T32 3 · T33 5 · T34 6 · T35 10 · T37 8 · T38 9 · T39 4 = **±49 jam** kerja maintainer, di luar waktu
 desainer (T36). Bagian CLI saja (T33–T34): ±11 jam.
 
-## v1.3 (01-12): tugas T40–T57 (kuota model dan worker)
+## v1.3 (01-12): tugas T40–T58 (kuota model dan worker)
 Kebutuhan R64–R88 dan AC43–AC60: PRD §31, §33. Gerbang: menurut wewenang PRD §34, T41 ke atas mulai sesudah ringkasan
 T40 dikirim ke pemilik. Pemilik menjawab lima butir pada 01-12 (PRD K20): risiko endpoint tidak resmi diterima,
 `maxJobs` 2 dengan antre, sumber `9router` tidak dibangun, pesan Telegram saat sisa kuota di bawah 10%. Lewat K21
-pemilik menyetujui usulan untuk dua butir sisanya: batas tunggu 60 menit, dan `claim` tidak antre. Butir yang
-masih terbuka (PRD Q31, Q33–Q41) memakai bawaan amannya dan dicatat sebagai keputusan sementara. Rilis
-publik tidak lagi menunggu jawaban Q27 (U69 gugur).
+pemilik menyetujui usulan untuk dua butir sisanya: batas tunggu 60 menit, dan `claim` tidak antre. Lewat K22:
+`claim` juga keluar 1 saat slot kosong menjadi giliran `run`, dan job CI yang jatuh ke host saat worker penuh
+diterima sementara lalu diukur dua minggu (T58). Butir yang masih terbuka (PRD Q31, Q33–Q41) memakai bawaan amannya
+dan dicatat sebagai keputusan sementara. Rilis publik tidak lagi menunggu jawaban Q27 (U69 gugur).
 D-20 sampai D-35 (DBD §14) menahan T46, T47, T51, dan T57. T-24 butuh pemilik login Claude Code sekali; T-25, T-26,
 dan T-32 butuh pemilik di depan worker (lid, restart, dua job bersamaan); uji tombol suhu butuh pemilik (jendela
 sandi admin).
 
 | ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
 |---|---|---|---|---|---|---|
-| T40 | Revisi enam dokumen ke v1.3 | semua v1.3 | K18, K19, K20, K21 | maintainer | draft 01-12 (dokumen ini), direvisi sesudah K20 dan K21; di luar tujuh butir yang dijawab belum ditinjau pemilik | enam dokumen memuat R64–R88 dan AC43–AC60 |
+| T40 | Revisi enam dokumen ke v1.3 | semua v1.3 | K18, K19, K20, K21, K22 | maintainer | draft 01-12 (dokumen ini), direvisi sesudah K20, K21, dan K22; di luar butir yang dijawab belum ditinjau pemilik | enam dokumen memuat R64–R88 dan AC43–AC60 |
 | T41 | Uji kontrak dengan tangan: Claude sukses (T-24), Keychain (T-27), OpenRouter (T-28), Codex kedaluwarsa (T-30); di worker: lid (T-25), FileVault sesudah restart (T-26), salin bundel (T-29); `pmset -g therm` (T-31) | R65–R67, R76, R77, R81 | T40; pemilik untuk T-24, T-25, T-26, T-28 | maintainer | belum; T-33 (baca skrip CI pemanggil `claim`) selesai 01-12, hasilnya di TRD §15.3 | catatan per butir di luar repo: nama dan tipe field saja, tanpa nilai id |
 | T42 | Tiruan provider dan Keychain di tes; `quota [--json]` dengan adaptor `codex` dan `claude`; keadaan `login`, `permit`, `error`; cache dan interval; daftar izin field; kunci `quota.*` dan validasinya | R64–R66, R69, R71–R73, R83 | T40; T-24 untuk pemetaan `claude` di luar tiga jendela dasar | maintainer | belum | AC43–AC48 |
 | T43 | Adaptor `openrouter` dan `quota set openrouter` | R67 | T42; T-28; Q31 | maintainer | belum | AC45 dengan tiga sumber; kunci uji tidak ada di argv (pola AC10) |
@@ -240,12 +241,13 @@ sandi admin).
 | T51 | App: kartu kesehatan dan statistik di host; di worker `worker.keepAwake` dan tombol Aktifkan pembacaan suhu; `maxJobs` di Pengaturan; Periksa update | R75, R77, R79, R80, R82 | T45, T48–T50; T-25; Q37 | maintainer | belum | AC51 (tampilan), AC53; review desainer; uji tombol suhu oleh pemilik |
 | T52 | `app push <worker>` dan tanda versi berbeda | R81 | T49; T-29; Q35 | maintainer | belum | bundel di worker tiruan berganti dan bundel lama tersimpan; worker terkunci → exit 4 |
 | T53 | Integrasi di mesin pemilik dan rilis v1.3: urutan U68; README, README bahasa Indonesia, `cli/README.md`, dan INSTALL-AGENT (janji jatuh ke host saat sibuk diganti antre); tag, dmg, app di host dan worker | semua | T41–T52, T54–T57; izin pemilik per langkah yang mengubah worker | maintainer | belum | G14–G18 di kedua Mac; angka kuota sama dengan yang ditampilkan CLI masing-masing |
-| T54 | Antre di CLI untuk `run`: tiket `state/queue/`, aturan giliran, batas tunggu dan status `expired`, worker hilang selagi antre, `queue[]` dan `waiting` di `status` dan `board.json`, `queuedAt` dan `waitMs`, `queue.waitMinutes`, teks `usage` dan deskripsi alat MCP `run`. `claim` bawaan tidak berubah; `claim --wait` sebagai pilihan (K21) | R85, R86 | T48 | maintainer | belum | AC55–AC58; AC19 tetap ≤10 dtk |
+| T54 | Antre di CLI untuk `run`: tiket `state/queue/`, aturan giliran, batas tunggu dan status `expired`, worker hilang selagi antre, `queue[]` dan `waiting` di `status` dan `board.json`, `queuedAt` dan `waitMs`, `queue.waitMinutes`, teks `usage` dan deskripsi alat MCP `run`. `claim` bawaan tidak antre dan keluar 1 juga saat slot kosong menjadi giliran `run` (K21, K22); `claim --wait` sebagai pilihan; catatan penolakan `claim` (`[USUL]` U75) | R85, R86 | T48 | maintainer | belum | AC55–AC58; AC19 tetap ≤10 dtk |
 | T55 | Pesan Telegram kuota hampir habis: `quota.lowPct`, `state/watch/quota-low`, gabung dua mesin berakun sama | R88 | T44; T-24 untuk sumber `claude` (skala persen) | maintainer | belum | AC60; AC11 tetap lulus (tidak ada pesan ganda) |
 | T56 | Ukur di worker pemilik: dua job bersamaan, satu job CI dan satu `run` (T-32) | R78 | T48; pemilik di depan worker | maintainer | belum | catatan di luar repo: beban, memori bebas, tekanan suhu, lama tiap job |
 | T57 | App dan web: antrean (S18), baris worker dengan n dari `maxJobs` dan jumlah menunggu, hasil kedaluwarsa di Riwayat, `queue.waitMinutes` di Pengaturan, dua bahasa, mode demo, selftest | R87 | T45, T54 | maintainer | belum | AC59; T16 dan AC41 tetap lulus; review desainer |
+| T58 | Ukur dua minggu di mesin pemilik: bagian job `claim` yang jatuh ke host karena worker penuh (T-34, K22) | R78, R85 | T53 (U68 langkah 7); sumber angka: U75 atau log supervisor CI | maintainer | belum | catatan di luar repo: `claim` diterima, ditolak, dan persennya per minggu; di atas 10% → ringkasan dan dua opsi K22 ke pemilik |
 
-T54–T57 ditambahkan sesudah K20; T53 tetap dikerjakan terakhir.
+T54–T57 ditambahkan sesudah K20 dan T58 sesudah K22; T53 tetap tugas terakhir sebelum rilis, T58 jalan sesudahnya.
 
 ### Pengujian v1.3
 - Temuan penyusun: `cli/tests/fake-bin/curl` ada di depan PATH tes (`cli/tests/cli.sh:7`) dan hanya mengenal
@@ -290,7 +292,8 @@ T54–T57 ditambahkan sesudah K20; T53 tetap dikerjakan terakhir.
   ssh (`cli/tests/fake-bin/ssh:8`) dan `switch off`. Batas tunggu: umur antre dihitung dari jam masuk di tiket, jadi
   tes memundurkan jam itu (pola memundurkan berkas kotak keluar, `cli/tests/cli.sh:307`). `claim` (AC56): dua
   `claim` memegang kedua slot, yang ketiga keluar 1 dan `state/queue/` tetap kosong; `claim --wait` diuji seperti
-  penunggu `run`.
+  penunggu `run`. Giliran (K22): satu `run` antre dengan jeda cek dipanjangkan, satu slot dilepas, lalu `claim`
+  keluar 1 selagi slot itu kosong dan tiketnya masih ada.
 - Pesan kuota (AC60): fixture provider dengan satu jendela terpakai 91, lalu `watch --once` berturut-turut; jumlah
   pesan dibaca dari Telegram tiruan (`cli/tests/cli.sh:262`). Lewat reset: `SIDEKICK_CLOCK` digeser melewati
   `resetAt`. Isi pesan dicek tidak memuat token uji.
@@ -332,19 +335,22 @@ T54–T57 ditambahkan sesudah K20; T53 tetap dikerjakan terakhir.
   6. `queue.waitMinutes` 60 dengan `maxJobs` masih 1. Hanya `run` yang terpengaruh; dicek dengan satu `run` selagi
      worker memegang job CI: ia antre lalu jalan di worker, dan job CI berikutnya tetap mendapat jawaban seketika.
   7. `maxJobs` 2, bersama pengukuran T-32. Keadaan akhir = keputusan pemilik: 2, antre.
+  8. Dua minggu sejak langkah 7: pengukuran T-34 (T58). Tidak mengubah setelan; hasilnya ke pemilik.
 - Semua kunci config baru opsional dan `version` tetap 1, jadi tidak ada `config.json.bak-v<n>`.
 - Rilis menurut wewenang PRD §34: sesudah tes lulus dan saat CI kosong. Risiko endpoint tidak resmi sudah diterima
   pemilik (PRD K20), jadi rilis publik tidak lagi menunggu jawaban itu. Catatan rilis menyebut dua perubahan
   perilaku untuk pengguna v1.2: `run` berlebih sekarang antre dan tidak jatuh ke host, dan tiap worker memuat dua
-  job secara bawaan, jadi `claim` kedua pada worker yang sama berhasil. Selain itu `claim` tidak berubah (K21). Tag
-  v1.3.0, dmg, zip, dan SHA256SUMS seperti T21; versi app dan CLI harus sama (`tools/release.sh:7`).
+  job secara bawaan, jadi `claim` kedua pada worker yang sama berhasil. `claim` tetap tidak menunggu (K21); ia juga
+  keluar 1 saat slot kosong sudah menjadi giliran `run` yang antre (K22). Tag v1.3.0, dmg, zip, dan SHA256SUMS
+  seperti T21; versi app dan CLI harus sama (`tools/release.sh:7`).
 
 ### Perkiraan v1.3 (penyusun, belum dikunci)
-T40 8 · T41 4 · T42 8 · T43 2 · T44 4 · T46 8 · T47 4 · T48 6 · T49 8 · T50 3 · T51 10 · T52 3 · T53 5 · T54 11 ·
-T55 3 · T56 2 · T57 8 = **±97 jam** kerja maintainer, di luar waktu desainer (T45). Sebelum jawaban pemilik: ±67 jam.
-Tambahan ±30 jam dari K20 dan K21: antre di CLI (T54) 11, antrean di app dan web (T57) 8, pesan kuota (T55) 3, ukur
-dua job (T56) 2, revisi dokumen (T40) 4, dan masing-masing 1 di T48 dan T53. Terhadap angka sesudah K20 (±98), K21
-mengurangi bersih 1 jam: T-33 sudah selesai (T41 berkurang 1), `claim` bawaan tidak berubah sehingga kontrak dan
-uji pemanggil lama tidak disentuh (T54 berkurang 1), revisi dokumen bertambah 1 (T40). Keputusan tidak membangun
-sumber `9router` tidak mengurangi angka: sumber itu memang belum dihitung. Kuota sampai tampil di `board.json` dan
-Telegram (T42, T44, T55): ±15 jam. Bagian worker (T48–T52, T54, T56): ±43 jam.
+T40 9 · T41 4 · T42 8 · T43 2 · T44 4 · T46 8 · T47 4 · T48 6 · T49 8 · T50 3 · T51 10 · T52 3 · T53 5 · T54 11 ·
+T55 3 · T56 2 · T57 8 · T58 1 = **±99 jam** kerja maintainer, di luar waktu desainer (T45). Sebelum jawaban pemilik:
+±67 jam. Tambahan ±32 jam dari K20, K21, dan K22: antre di CLI (T54) 11, antrean di app dan web (T57) 8, pesan kuota
+(T55) 3, ukur dua job (T56) 2, ukur job CI dua minggu (T58) 1, revisi dokumen (T40) 5, dan masing-masing 1 di T48
+dan T53. Terhadap angka sesudah K20 (±98), K21 mengurangi bersih 1 jam: T-33 sudah selesai (T41 berkurang 1),
+`claim` bawaan tidak antre sehingga uji pemanggil lama tidak disentuh (T54 berkurang 1), revisi dokumen bertambah 1
+(T40). K22 menambah 2: revisi dokumen (T40) dan pengukuran (T58); catatan penolakan U75 tidak mengubah angka T54.
+Keputusan tidak membangun sumber `9router` tidak mengurangi angka: sumber itu memang belum dihitung. Kuota sampai
+tampil di `board.json` dan Telegram (T42, T44, T55): ±15 jam. Bagian worker (T48–T52, T54, T56, T58): ±44 jam.
