@@ -1,0 +1,3 @@
+#!/bin/bash
+# Fake sudo for tests: CI runners have passwordless sudo, which clean run rightly refuses (TRD 13). No session here.
+exit 1
