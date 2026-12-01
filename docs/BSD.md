@@ -1,6 +1,6 @@
 # BSD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): lima butir dijawab pemilik 01-12 (PRD K20), selebihnya belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), selebihnya belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2).
 
 ## 0. Tanpa backend
@@ -390,7 +390,7 @@ ada database dan tidak ada akun buatan Sidekick. Contoh JSON di bagian ini conto
 | `quota.exclude[]` | nama sumber | kosong | R71 | `[USUL]` U70: sumber yang tidak dibaca di mesin itu, supaya pengguna bisa menahan token satu CLI atau mematikan satu sumber yang rusak tanpa mematikan semuanya |
 | `quota.keychain` | bool | `false` | R66 | `[USUL]` U67; dinyalakan `quota --keychain` sesudah butir terbaca |
 | `workers[].maxJobs` | int 1–8 | 2 | R78 | bawaan 2 = keputusan pemilik (PRD K20); bentuk kuncinya `[USUL]` U63. Hanya di config host |
-| `queue.waitMinutes` | int 0–1440 | 60 | R86 | `[USUL]` U72; TERBUKA PRD Q43. 0 = tanpa antre, perilaku v1.2. Hanya di config host |
+| `queue.waitMinutes` | int 0–1440 | 60 | R86 | U72, disetujui pemilik (PRD K21). 0 = tanpa antre, perilaku v1.2. Hanya di config host |
 | `worker.keepAwake` | bool | `false` | R77 | `[USUL]` U62; hanya dibaca di config berperan worker |
 Validasi di `load_conf` seperti `web.port` (`cli/sidekick:84`–`96`): nilai di luar tipe atau rentang → `config set`
 exit 2, berkas lama tidak disentuh. `quota.*` dibaca di tiap mesin dari config mesin itu sendiri. App v1.2
@@ -455,11 +455,12 @@ dilihat (TRD T-28).
   yang sebenarnya = isi `jobs[]` untuk mesin itu.
 - `status --json` dan `board.json` menambah `queue[]` (`[USUL]` U71), urut dari yang paling lama menunggu:
   ```json
-  "queue":[{"id":"…","kind":"external","label":"ci: build","cmd":"gh run 12","workers":["macbook"],
+  "queue":[{"id":"…","kind":"run","label":"render","cmd":"npx hyperframes render .","workers":["macbook"],
             "since":"2026-12-01T14:00:00+08:00","pos":1}]
   ```
-  `kind`: `run` atau `external` (dari `claim`). `workers` = kandidat yang ditunggu (satu nama untuk `--on` dan
-  `claim`, selain itu semua yang cocok). `since` = jam masuk antre. `pos` = urutan di seluruh antrean, mulai 1.
+  `kind`: `run`, atau `external` untuk `claim --wait`; `claim` tanpa `--wait` tidak pernah masuk antrean (PRD K21).
+  `workers` = kandidat yang ditunggu (satu nama untuk `--on` dan `claim --wait`, selain itu semua yang cocok).
+  `since` = jam masuk antre. `pos` = urutan di seluruh antrean, mulai 1.
   Kosong = `[]`. Salinan publik `state/web/board.json` ikut memuatnya: isinya sekelas dengan kartu `working` yang
   sudah ada di sana. Job antre bukan kartu dan tidak masuk `cards[]`: empat nilai `state` di §6.4 tidak berubah.
 - `cards[].reason` (§6.4) menambah `expired` untuk `state` `stuck` (`[USUL]` U72): job Sidekick yang batas tunggunya
@@ -535,16 +536,17 @@ Tidak ada berkas yang memuat token, kunci API, email, atau id akun.
 | `sidekick stats [<worker>] [--json]` | §9.5 | 0; 2 nama tak dikenal |
 | `sidekick app push <worker>` (`[USUL]` U57) | menyalin bundel app yang terpasang di host ke worker; bundel lama disimpan di sampingnya | 0; 1 gagal; 4 worker sibuk atau off |
 - Peran: `quota` untuk semua peran (seperti `usage`, `cli/sidekick:1676`). `health`, `stats`, `app push` hanya host.
-- Kontrak yang BERUBAH dari §4 dan §6.6 (PRD K20; rinciannya `[USUL]` U71–U73, PRD Q43 dan Q44):
+- Kontrak yang BERUBAH dari §4 dan §6.6 (PRD K20, K21; cara kerjanya U71–U73 di TRD §15.3):
   | Perintah | v1.2 | v1.3 |
   |---|---|---|
   | `sidekick run …` saat semua slot kandidat terisi | jalan di host, `pick` `all-busy` | menunggu giliran, lalu jalan di worker. Kode keluar baru 4 = batas tunggu lewat, perintah tidak dijalankan |
   | `sidekick run …` saat semua kandidat mati | jalan di host, `pick` `all-off` | sama, juga kalau itu terjadi selagi antre |
-  | `sidekick claim <worker> …` saat semua slot terisi | exit 1 seketika | menunggu giliran, lalu mencetak id. Exit 1 = batas tunggu lewat, worker mati, atau pid pemilik mati |
-  | `sidekick claim <worker> … --no-wait` (baru) | | exit 1 seketika, seperti v1.2 |
+  | `sidekick claim <worker> …` saat semua slot terisi | exit 1 seketika | tidak berubah (K21): exit 1 seketika, tanpa tiket. Yang berubah hanya kapan worker penuh: sesudah `maxJobs` job, bawaan 2. `[USUL]` juga exit 1 kalau slot yang kosong sedang ditunggu job antre yang lebih tua |
+  | `sidekick claim <worker> … --wait` (baru, K21) | | menunggu giliran, lalu mencetak id. Exit 1 = batas tunggu lewat, worker mati, atau pid pemilik mati |
   | `sidekick claim <worker> … --exclusive` (baru; dipakai `clean` dan `parity`) | | mengambil semua slot worker itu kalau semuanya kosong dan tidak ada job antre untuknya; selain itu exit 1 seketika |
 
-  `claim host` dan `release` tidak berubah. `queue.waitMinutes` 0 dan `maxJobs` 1 = kontrak v1.2 seutuhnya.
+  `claim host` dan `release` tidak berubah. `queue.waitMinutes` 0 dan `maxJobs` 1 = kontrak v1.2 seutuhnya; dengan
+  `queue.waitMinutes` 0, `claim --wait` tidak menunggu.
   Antrean tidak punya perintah sendiri: isinya dibaca dari `status --json`.
 - Kode 4 memakai arti yang sama dengan §7.6: tidak dijalankan, bukan gagal. `run` meneruskan kode keluar perintahnya
   (§4), jadi perintah yang sendiri keluar 4 tidak terbedakan dari batas tunggu lewat lewat kode saja; pembedanya

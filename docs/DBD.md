@@ -299,7 +299,7 @@ berlaku: §3–§5, batas keterbacaan §7, keputusan
 - Antrean (S18): satu baris per job antre, urut dari yang paling lama menunggu; isinya urutan, label atau perintah,
   worker yang ditunggu, dan sejak kapan (BSD §9.3). Hanya-baca: tidak ada tombol batal atau ubah urutan. Jumlahnya
   tidak dibatasi, jadi daftar harus tetap terbaca saat panjang. Job antre bukan kartu papan: empat kolom (§7) tidak
-  bertambah.
+  bertambah. Yang antre adalah job `run`; job CI tidak antre (PRD K21), jadi ia hanya muncul sebagai job berjalan.
 - Tiap worker sekarang bisa memuat lebih dari satu job (bawaan 2) dan punya hitungan yang menunggu. Teks yang ada
   hanya menyebut jumlah job (`app/Sources/App.swift:359`, `cli/web/index.html:503`); penuh atau belum penuh tidak
   boleh hanya dibedakan warna.

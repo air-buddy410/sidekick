@@ -1,6 +1,6 @@
 # TRD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): lima butir dijawab pemilik 01-12 (PRD K20), selebihnya belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), selebihnya belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Kebutuhan: lihat PRD.md §4.
 
 ## 1. Arsitektur
@@ -394,7 +394,7 @@ Sidekick.app ── tombol di kartu ──────────────�
 - Tugas yang sudah dijawab dan jatuh ke `todo` karena menunggu induknya tidak tampil di papan sampai induknya selesai.
 
 ## 15. v1.3: kuota model dan worker (R64–R88)
-Tanda, HASIL-SPIKE, dan RENCANA: PRD §30. Jawaban pemilik 01-12 atas lima butir terbuka: PRD K20.
+Tanda, HASIL-SPIKE, dan RENCANA: PRD §30. Jawaban pemilik 01-12 atas tujuh butir terbuka: PRD K20 dan K21.
 
 ### 15.1 Arsitektur
 ```
@@ -405,11 +405,11 @@ Host: watch ── tiap quota.minutes ──▶ quota (dilepas ke latar) ── 
         └ board.json.quota ──▶ app host · server web ──▶ HP
 Worker: app (sesi layar) ── tiap quota.minutes ──▶ sidekick quota --json ──▶ tampil di app worker
 Host: watch ── tiap 5 menit ── ssh ──▶ pembaca kesehatan di worker ──▶ state/health/<worker>.json ──▶ app, Telegram
-Host: run | claim ── semua slot terisi ──▶ tiket state/queue/ ── menunggu ──▶ slot kosong, giliran tertua ──▶ jalan
+Host: run ── semua slot terisi ──▶ tiket state/queue/ ── menunggu ──▶ slot kosong, giliran tertua ──▶ jalan
 ```
 - CLI tetap pusat (§1): `cmd_quota`, `cmd_health`, `cmd_stats` baru di `cli/sidekick`, didaftarkan di `case`
   `cli/sidekick:1672`. `quota` berlaku untuk semua peran (`cli/sidekick:1676`, seperti `usage`).
-- Antrean tidak punya daemon (§1): yang menunggu adalah proses `run` atau `claim` itu sendiri.
+- Antrean tidak punya daemon (§1): yang menunggu adalah proses `run` (atau `claim --wait`) itu sendiri.
 - Adaptor kuota memakai pola sumber papan: satu fungsi per sumber, semua jalan bersamaan, kode keluar 3 = sumber
   tidak ada di mesin itu dan dilewati, satu sumber gagal tidak menghilangkan yang lain (`cli/sidekick:1005`–`1017`).
 - Di host hanya `watch` yang menulis `board.json` (§8); kuota masuk lewat jalur yang sama dengan `usage`
@@ -479,7 +479,7 @@ Sesudah K20 (dibaca 01-12 16:57 dari `jobs.jsonl` host, 274 job sejak 27-11 16:1
     `run`, 8 jalan di host bertanda `all-busy` dan 1 bertanda `all-off`.
 18. `claim` tidak pernah jatuh ke host: worker terkunci → keluar 1 seketika (`cli/sidekick:334`). `clean` dan
     `parity` memanggil `claim` dan membaca keluar 1 sebagai sibuk, lalu melewati worker itu (`cli/sidekick:722`,
-    `1279`). Skrip CI yang memanggil `claim` ada di luar repo dan tidak dilihat penyusun.
+    `1279`). Skrip CI yang memanggil `claim` ada di luar repo; dibaca kemudian (T-33, §15.3).
 19. `run` mencatat jam mulai sebelum memilih worker (`cli/sidekick:258`, `268`) dan baru menulis baris mulai serta
     `running/<id>` sesudahnya (`cli/sidekick:286`–`287`). Job yang menunggu di dalam `pick` tidak akan terlihat di
     `status` atau papan, dan `durationMs`-nya akan memuat waktu tunggu.
@@ -569,8 +569,8 @@ Worker:
   atau tidaknya dibaca dari `running` dan `maxJobs`. `state/running/<id>` mencatat slot yang dipegang job itu, supaya
   `release` melepas tepat slot itu juga saat dua job luar memakai `--pid` yang sama (sekarang kunci dilepas menurut
   pid, `cli/sidekick:363`). App harus mengenal `maxJobs` di rilis yang sama (temuan 16).
-- `[USUL]` U71 Antre (R85, R87): `run` atau `claim` di host yang tidak langsung mendapat slot menulis tiket
-  `state/queue/<urut>-<id>` (nama berawalan jam masuk, pola kotak keluar `cli/sidekick:1186`) berisi id, jenis,
+- `[USUL]` U71 Antre (R85, R87): `run` (dan `claim --wait`, U73) di host yang tidak langsung mendapat slot menulis
+  tiket `state/queue/<urut>-<id>` (nama berawalan jam masuk, pola kotak keluar `cli/sidekick:1186`) berisi id, jenis,
   label, perintah, kandidat worker, jam masuk, dan pid penunggu. Aturan giliran, satu untuk semua: sebuah job boleh
   mengambil slot kosong di worker W kalau tidak ada tiket lebih tua yang kandidatnya memuat W. Job yang baru datang
   tunduk pada aturan yang sama, jadi ia tidak menyalip yang sudah menunggu. Penunggu ada di prosesnya sendiri dan
@@ -583,22 +583,30 @@ Worker:
   kartu Sedang kerja yang sudah ada di sana (label atau perintah, mesin, sejak). Dua tiket pada detik yang sama
   diurutkan menurut pid, bukan menurut siapa yang tiba dulu (jam bash 3.2 berresolusi satu detik,
   `cli/sidekick:309`).
-- `[USUL]` U72 Batas tunggu dan worker hilang (R86; PRD Q43): tiap 30 dtk penunggu mengecek kandidatnya dengan
-  `wstate` (`cli/sidekick:143`), jadi saklar yang dimatikan dan worker yang tak terjangkau ketahuan tanpa `watch`.
+- U72 Batas tunggu dan worker hilang (R86). Pokoknya disetujui pemilik (PRD K21): batas 60 menit, lalu `expired`
+  dan satu Telegram tanpa jatuh ke host; worker mati selagi antre → `run` ke host. Cara kerjanya di bawah tetap
+  rancangan penyusun. Tiap 30 dtk penunggu mengecek kandidatnya dengan `wstate` (`cli/sidekick:143`), jadi saklar
+  yang dimatikan dan worker yang tak terjangkau ketahuan tanpa `watch`.
   Selama cek itu jalan penunggu tidak mengambil slot; kandidat yang tak terjangkau menahannya sampai 9 dtk per
   worker (tiga jalur, `ConnectTimeout` 3). Masih ada kandidat yang menyala → tetap antre, urutan tidak berubah.
   Tidak ada lagi → diperlakukan seperti job yang baru datang: `run` jalan di host bertanda `all-off` (perilaku
-  v1.2), `claim` keluar 1. Lebih lama dari `queue.waitMinutes` (bawaan 60, di atas job terlama di temuan 22; umur
-  dihitung dari jam masuk di tiket) → perintah tidak dijalankan di mana pun: satu baris selesai berstatus `expired`
-  (pola baris `rejected`, `cli/sidekick:262`), `run` keluar 4, `claim` keluar 1. Status itu terhitung gagal (temuan
-  21), jadi satu pesan Telegram terkirim; teksnya tersendiri, bukan Job gagal. Di papan, baris selesai tanpa baris
-  mulai menjadi kartu Macet bermesin host beralasan `failed` (`cli/sidekick:831`–`832`); untuk `expired` kartunya
-  memakai alasan `expired` dan mesin yang ditunggu, supaya tidak terbaca sebagai job yang gagal di host. Penunggu
-  yang dihentikan (Ctrl-C, batas waktu MCP) menghapus tiketnya lewat `trap`. `queue.waitMinutes` 0 = tanpa antre,
-  persis v1.2.
-- `[USUL]` U73 `claim` ikut antre secara bawaan (PRD Q44): prosesnya menunggu lalu mencetak id seperti sekarang. Ia
-  berhenti kalau pid pemilik (`--pid`) mati. `claim --no-wait` = perilaku v1.2. `claim host` tidak berubah: host
-  tidak punya kunci (`cli/sidekick:332`).
+  v1.2), `claim --wait` keluar 1. Lebih lama dari `queue.waitMinutes` (bawaan 60, di atas job terlama di temuan 22;
+  umur dihitung dari jam masuk di tiket) → perintah tidak dijalankan di mana pun: satu baris selesai berstatus
+  `expired` (pola baris `rejected`, `cli/sidekick:262`), `run` keluar 4, `claim --wait` keluar 1. Status itu
+  terhitung gagal (temuan 21), jadi satu pesan Telegram terkirim; teksnya tersendiri, bukan Job gagal. Di papan,
+  baris selesai tanpa baris mulai menjadi kartu Macet bermesin host beralasan `failed` (`cli/sidekick:831`–`832`);
+  untuk `expired` kartunya memakai alasan `expired` dan mesin yang ditunggu, supaya tidak terbaca sebagai job yang
+  gagal di host. Penunggu yang dihentikan (Ctrl-C, batas waktu MCP) menghapus tiketnya lewat `trap`.
+  `queue.waitMinutes` 0 = tanpa antre, persis v1.2.
+- U73 `claim` tidak antre secara bawaan (disetujui pemilik, PRD K21; menggantikan usulan semula bahwa `claim` ikut
+  antre, yang ditulis sebelum T-33): saat semua slot worker itu terisi `claim` keluar 1 seketika dan tidak menulis
+  tiket, seperti v1.0 (`cli/sidekick:334`). `claim --wait` ikut antre dengan aturan U71 dan batas U72, berhenti
+  kalau pid pemilik (`--pid`) mati, lalu mencetak id seperti biasa. `[USUL]` Satu rincian yang tidak disebut K21:
+  `claim` tanpa `--wait` tunduk pada aturan giliran U71, jadi ia juga keluar 1 kalau slot yang kosong sedang
+  ditunggu tiket lebih tua untuk worker itu. Tanpa itu `claim` yang datang dalam jeda cek penunggu (2 dtk, sampai 9
+  dtk selama cek kandidat) mengambil slot yang sudah menjadi giliran `run` yang antre. Bagi pemanggilnya hasilnya
+  sama dengan worker penuh: keluar 1 seketika.
+  `claim host` tidak berubah: host tidak punya kunci (`cli/sidekick:332`).
 - Alat MCP `run` (temuan 20): `timeoutSeconds` tetap dihitung sejak panggilan, jadi waktu antre ikut terhitung;
   job yang terpotong selagi antre tidak pernah jalan. Deskripsi alat, teks `usage`, dan README diubah di rilis yang
   sama.
@@ -646,13 +654,20 @@ Butir uji:
 - TERBUKA T-31 (maintainer, amati): keluaran `pmset -g therm` saat macOS memperlambat mesin; di kedua Mac yang
   terlihat hanya keadaan tanpa peringatan. Juga arti kunci update otomatis yang tidak ada di berkas setelannya: di
   host ketiga kunci itu ada dan bernilai 0; mesin yang belum pernah diubah belum dilihat.
-- TERBUKA T-32 (maintainer dan pemilik, ukur di worker): dua job CI bersamaan (`maxJobs` 2, K20). Dicatat: beban,
+- TERBUKA T-32 (maintainer dan pemilik, ukur di worker): dua job bersamaan (`maxJobs` 2, K20), yaitu satu job CI
+  dan satu `run`; dua job CI bersamaan tidak terjadi dari pemanggil yang ada (T-33). Dicatat: beban,
   memori bebas, tekanan suhu dari pembaca yang terpasang, dan lama tiap job dibanding median 118 dtk (temuan 22).
   Belum pernah terjadi (temuan 25). Hasilnya tidak mengubah keputusan pemilik; ia menentukan apakah `maxJobs` 2
   layak jadi bawaan untuk pengguna lain dan apakah ambang Q34 perlu digeser.
-- TERBUKA T-33 (maintainer, baca di luar repo): skrip CI yang memanggil `claim`. Dicatat: apa yang ia lakukan saat
-  `claim` keluar 1 sekarang, dan batas waktu job di sisi CI, supaya `claim` yang menunggu sampai `queue.waitMinutes`
-  tidak dipotong lebih dulu. Menentukan U73 (PRD Q44).
+- SELESAI T-33 (01-12, maintainer, baca-saja di luar repo): pemanggil `claim` di host hanya satu, yaitu supervisor
+  runner CI. Ia memanggil `claim <worker> --label … --quiet --pid <pid>` dengan batas waktu 60 dtk. Keluar 0 dan id
+  → job CI jalan di worker. Keluar 1 → job CI jalan di host. Batas waktu lewat atau galat → ia jatuh ke kunci
+  berkas lama `state/lock/<worker>` (symlink berisi pid); nama itu = slot pertama di U63, jadi jalur itu tetap
+  terbaca sebagai satu slot terisi. Supervisor memproses satu job CI sekali jalan, jadi CI sendiri tidak pernah
+  butuh dua slot. Kalau `claim` antre secara bawaan: `claim` terpotong sesudah 60 dtk dan job CI tetap berakhir di
+  host, hanya 60 dtk lebih lambat; selama menunggu supervisor tidak mengambil job lain; tiket antrenya tertinggal
+  tanpa pemilik sampai pembaca berikutnya membuangnya (U71). Hasil: U73 diganti, `claim` tidak antre (PRD K21). Job
+  CI mendapat manfaat K20 lewat slot kedua: ia jalan di worker selagi worker memegang satu `run`.
 
 ### 15.4 Keamanan
 1. Token login CLI hanya hidup di memori proses adaptor: dibaca dari berkas atau Keychain, dikirim ke `curl` lewat
@@ -696,12 +711,15 @@ Butir uji:
 - Kuota hanya untuk akun yang login di CLI pada mesin itu. Akun yang hanya ada di 9router tidak tampil: sumber
   `9router` tidak dibangun (PRD K20).
 - Antrean hidup di proses penunggunya. Pemanggil yang mati, host yang restart, atau batas waktu pemanggil (alat MCP
-  `run`, runner CI) = job itu keluar dari antrean dan tidak dilanjutkan. Tidak ada prioritas dan tidak ada
-  pembatalan dari app atau web; membatalkan = menghentikan proses pemanggilnya.
+  `run`, pemanggil `claim --wait`) = job itu keluar dari antrean dan tidak dilanjutkan. Tidak ada prioritas dan
+  tidak ada pembatalan dari app atau web; membatalkan = menghentikan proses pemanggilnya.
+- Job CI tidak antre (PRD K21). Saat kedua slot worker terisi, `claim` keluar 1 dan pemanggilnya menjalankan job CI
+  di host, seperti v1.2. Jadi G17 hanya berlaku untuk `run`; pada bacaan temuan 17, 245 dari 274 job masuk lewat
+  `claim`.
 - Batas job hanya untuk worker. Host tidak punya kunci, jadi job yang jatuh ke host karena semua worker mati tidak
   dibatasi dan tidak antre. Akibat U72: kalau satu-satunya worker yang menyala hilang selagi beberapa `run` antre,
-  semuanya jatuh ke host dalam satu cek (30 dtk), dan satu cek jangkauan yang gagal sudah cukup untuk itu. Pilihan
-  lainnya, tetap menunggu sampai batas tunggu, ada di PRD Q43.
+  semuanya jatuh ke host dalam satu cek (30 dtk), dan satu cek jangkauan yang gagal sudah cukup untuk itu. Perilaku
+  ini bagian dari U72 yang disetujui (PRD K21).
 - Pesan kuota hampir habis paling cepat terkirim satu interval `quota.minutes` sesudah provider melaporkannya, dan
   tidak terkirim selama `watch` atau Telegram mati lebih dari 24 jam (temuan 21). Tanpa Telegram yang disetel, kuota
   hampir habis hanya tampil sebagai tanda di app dan web; notifikasi macOS tidak ditambahkan (K20 menyebut Telegram).

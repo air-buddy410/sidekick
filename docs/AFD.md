@@ -1,6 +1,6 @@
 # AFD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): lima butir dijawab pemilik 01-12 (PRD K20), selebihnya belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), selebihnya belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Desain visual: DBD.md.
 
 ## 1. Peran
@@ -266,7 +266,7 @@ dan satu pesan: worker menunggu sandi di layarnya → pemilik mengetik sandi di 
 
 **A32 Batas job (R78, K20).** `run` atau `claim` → kandidat diurutkan: slot terisi paling sedikit, lalu beban
 terendah → slot kosong pertama → jalan. Tiap worker memuat sampai `maxJobs` job (bawaan 2). Semua slot kandidat
-terisi → A37.
+terisi → `run`: A37; `claim`: berhenti dengan kode 1 seketika, seperti v1.2 (K21).
 
 **A33 Terjaga.** App worker dengan `worker.keepAwake` → memegang `caffeinate -s` selama app jalan → S16 menulis
 terjaga. Memakai baterai, app tidak jalan, atau setelan mati → S16 menulis worker akan tidur bila lid ditutup.
@@ -281,21 +281,23 @@ Pengaturan di worker. Worker sibuk: ditolak dengan teks. Sidekick tidak memasang
 **A36 Perbarui app worker (R81, usulan).** Versi app worker berbeda dari host → tanda di S16 → Perbarui app →
 konfirmasi → worker diam → bundel disalin, bundel lama disimpan → versi dibaca ulang.
 
-**A37 Antre (R85, K20).** `run` atau `claim` → semua slot kandidat terisi → tiket di `state/queue/` → S18 dan teks
+**A37 Antre (R85, K20, K21).** `run` → semua slot kandidat terisi → tiket di `state/queue/` → S18 dan teks
 di terminal pemanggil: menunggu worker mana, urutan ke berapa → slot kosong dan tidak ada tiket lebih tua untuk
 worker itu → cek jangkauan → tiket dihapus → job mulai; riwayat mencatat lama tunggu terpisah dari lama job. Job
 tidak jalan di host selama masih ada kandidat yang menyala. `clean` dan `parity` tidak antre: worker yang sedang
-memegang job atau ditunggu job dilewati sampai siklus berikutnya.
+memegang job atau ditunggu job dilewati sampai siklus berikutnya. Job luar (`claim`, dipakai CI) juga tidak antre:
+saat penuh pemanggilnya menerima kode 1 dan memutuskan sendiri; `claim --wait` ikut alur ini atas pilihan pemanggil.
 
-**A38 Batas tunggu lewat (R86, usulan).** Antre lebih lama dari `queue.waitMinutes` → perintah tidak dijalankan di
+**A38 Batas tunggu lewat (R86, K21).** Antre lebih lama dari `queue.waitMinutes` → perintah tidak dijalankan di
 mesin mana pun → riwayat: kedaluwarsa, dengan lama tunggu → satu pesan Telegram → pemanggil menerima kode keluar
-(`run` 4, `claim` 1) dan memutuskan sendiri. Pemulihan: jalankan ulang, atau naikkan `maxJobs` atau batas tunggu.
+(`run` 4, `claim --wait` 1) dan memutuskan sendiri. Pemulihan: jalankan ulang, atau naikkan `maxJobs` atau batas
+tunggu.
 
-**A39 Worker hilang selagi antre (R86, usulan).** Saklar worker dimatikan (R7) atau worker tak terjangkau → masih
+**A39 Worker hilang selagi antre (R86, K21).** Saklar worker dimatikan (R7) atau worker tak terjangkau → masih
 ada kandidat lain yang menyala: job tetap antre untuk kandidat itu, urutannya tidak berubah → tidak ada lagi: `run`
-jalan di host bertanda `all-off` seperti job yang datang saat semua worker mati; `claim` berhenti dengan kode 1.
-Job yang sudah berjalan di worker itu tidak disentuh (perilaku R7 yang ada). Pemanggil dihentikan selagi antre
-(Ctrl-C, batas waktu alat MCP, runner CI) → tiketnya hilang, giliran berikutnya maju, tidak ada baris riwayat.
+jalan di host bertanda `all-off` seperti job yang datang saat semua worker mati; `claim --wait` berhenti dengan
+kode 1. Job yang sudah berjalan di worker itu tidak disentuh (perilaku R7 yang ada). Pemanggil dihentikan selagi
+antre (Ctrl-C, batas waktu alat MCP) → tiketnya hilang, giliran berikutnya maju, tidak ada baris riwayat.
 
 **A40 Kuota hampir habis ke Telegram (R88, K20).** `watch` memasukkan kuota ke papan → satu jendela dari sumber yang
 ok bersisa di bawah `quota.lowPct` → belum pernah diberitahukan untuk masa reset ini → satu pesan: mesin, sumber,

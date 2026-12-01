@@ -1,7 +1,7 @@
 # PRD — Sidekick
 
 - Pemilik: pemilik proyek · Penyusun: maintainer
-- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), selebihnya menunggu tinjauan pemilik
+- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), selebihnya menunggu tinjauan pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2); keputusan tetap dari pemilik.
 
 ## 1. Masalah
@@ -409,7 +409,7 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
 | G14 | Kuota terlihat tanpa bertanya dan tanpa login baru | untuk tiap CLI yang sudah login di sebuah Mac, persen terpakai dan waktu reset tampil di app host, app worker, dan web, paling tua 2 × `quota.minutes`; nol layar login di Sidekick |
 | G15 | Kuota tidak mengganggu yang lain | satu sumber gagal atau lambat: sumber lain, papan, dan siklus `watch` (AC19, ≤10 dtk) tidak berubah; berkas kredensial dan login CLI tidak berubah sesudah 100 kali baca |
 | G16 | Worker yang tidak siap ketahuan sebelum job gagal | tiap keadaan R74–R77 dan R79 tampil paling lama 2 pembacaan kesehatan (10 menit) sesudah terjadi; satu pesan per kejadian, tidak berulang |
-| G17 | Job berlebih menunggu worker, tidak membebani host (K20) | selama ada worker yang menyala: nol job jalan di host bertanda `all-busy`; job yang antre memegang slot paling lama 10 dtk sesudah slot itu kosong (kandidatnya terjangkau), menurut urutan masuk |
+| G17 | Job `run` berlebih menunggu worker, tidak membebani host (K20, K21) | selama ada worker yang menyala: nol job jalan di host bertanda `all-busy`; job yang antre memegang slot paling lama 10 dtk sesudah slot itu kosong (kandidatnya terjangkau), menurut urutan masuk |
 | G18 | Kuota hampir habis ketahuan tanpa membuka app (K20) | satu pesan Telegram paling lama 2 × `quota.minutes` sesudah sisa satu jendela turun di bawah 10%; nol pesan lagi untuk jendela itu sampai reset |
 
 ## 31. Kebutuhan v1.3 (lanjutan §24)
@@ -436,8 +436,8 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
 | R82 | Pembaca suhu opsional (K19): tanpa skrip, tanda perlambatan macOS tanpa sudo; dengan skrip, tekanan suhu dan daya. Tombol aktifkan memakai jendela sandi admin macOS | sebaiknya |
 | R83 | Interval: tiap sumber ditanya paling sering sekali per `quota.minutes` (`[USUL]` U51: 5), berapa pun pemanggilnya | wajib |
 | R84 | Kuota tampil di app host, app worker, dan halaman web (K18) | wajib |
-| R85 | Antre (K20): job yang datang saat semua slot worker yang menyala terisi menunggu gilirannya dan tidak jalan di host; giliran menurut waktu masuk. Semua worker mati → host, seperti v1.2 | wajib |
-| R86 | `[USUL]` U72 Batas tunggu: job yang antre lebih lama dari `queue.waitMinutes` tidak dijalankan, tercatat, dan diberitahukan. Worker yang ditunggu mati atau dimatikan → job itu diperlakukan seperti job yang baru datang. Rinciannya TERBUKA (Q43) | wajib |
+| R85 | Antre (K20, K21): job `run` yang datang saat semua slot worker yang menyala terisi menunggu gilirannya dan tidak jalan di host; giliran menurut waktu masuk. Semua worker mati → host, seperti v1.2. `claim` tidak antre kecuali dipanggil dengan `--wait`: saat penuh ia keluar 1 seketika, seperti v1.0 | wajib |
+| R86 | Batas tunggu (U72, disetujui pemilik lewat K21): job yang antre lebih lama dari `queue.waitMinutes` (bawaan 60) tidak dijalankan, tercatat, dan diberitahukan. Worker yang ditunggu mati atau dimatikan → job itu diperlakukan seperti job yang baru datang | wajib |
 | R87 | Antrean tampil di app host dan halaman web: job apa, menunggu worker mana, sejak kapan, urutan ke berapa (K20) | wajib |
 | R88 | Notifikasi kuota (K20): sisa satu jendela di bawah `quota.lowPct` (bawaan 10) → satu pesan Telegram; tidak diulang untuk jendela itu sampai reset | wajib |
 
@@ -452,13 +452,13 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
   Di luar §5 tentang antrean sekarang masuk, dan bagian R18 tentang semua worker sibuk → host diganti R85.
   Akibatnya AC7 (job ketiga jalan di host) dan AC8 (`run` berikutnya jalan di host bertanda `all-busy`,
   `docs/SPEC-v1.md:284`) hanya berlaku dengan `maxJobs` 1 dan `queue.waitMinutes` 0. Tidak berubah: semua worker
-  mati → host, dan sinkron gagal → host.
+  mati → host, dan sinkron gagal → host. Kontrak job luar (R21: `claim` dan `release`) juga tidak berubah (K21).
 - Di luar: login, logout, atau refresh akun dari Sidekick; sumber `9router` (R68, K20) dan membaca token dari DB
   9router; riwayat kuota dan grafik; perkiraan kapan kuota habis; memilih model atau memindah job berdasarkan kuota;
   provider selain yang disebut R65–R67; prioritas job, membatalkan job antre dari app atau web, antrean yang
   bertahan sesudah host restart, dan batas job di host; mengubah setelan update, FileVault, atau daya worker;
   membuka FileVault dari jauh; alat MCP untuk kuota dan kesehatan; pembaca suhu di host (RENCANA: belum perlu).
-- TERBUKA, memakai bawaan aman sampai dijawab: Q31, Q33–Q41, Q43, Q44.
+- TERBUKA, memakai bawaan aman sampai dijawab: Q31, Q33–Q41.
 
 ## 33. Kriteria penerimaan v1.3
 Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
@@ -491,14 +491,15 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
   `queue[]` pada `status --json`. Satu slot dilepas → job itu memegang slot paling lama 10 dtk kemudian dan jalan di
   worker itu; `waitMs` terisi dan `durationMs` tidak memuat waktu tunggu. Dua job antre → yang masuk lebih dulu
   mendapat slot lebih dulu.
-- AC56 (R85): `claim` saat penuh menunggu dan mencetak id sesudah `release` (`[USUL]` U73); `claim --no-wait` exit 1
-  seketika. `clean` dan `parity` tidak pernah menunggu dan tidak jalan selama ada slot terisi atau job antre untuk
-  worker itu; AC13 dan AC23 tetap lulus.
+- AC56 (R85, K21): `claim` saat semua slot terisi exit 1 seketika dan tidak menulis tiket, seperti v1.2;
+  `claim --wait` menunggu dan mencetak id sesudah `release`. `[USUL]` Slot kosong yang sedang ditunggu `run` yang
+  antre → `claim` tanpa `--wait` exit 1. `clean` dan `parity` tidak pernah menunggu dan tidak jalan selama ada slot
+  terisi atau job antre untuk worker itu; AC13 dan AC23 tetap lulus.
 - AC57 (R86): batas tunggu lewat → `run` exit 4 dan perintahnya tidak dijalankan di mesin mana pun, satu baris
-  berstatus `expired`, satu pesan Telegram; `claim` exit 1. Pemanggil mati selagi antre → tiketnya hilang dan giliran
-  berikutnya maju.
+  berstatus `expired`, satu pesan Telegram; `claim --wait` exit 1. Pemanggil mati selagi antre → tiketnya hilang dan
+  giliran berikutnya maju.
 - AC58 (R86): worker yang ditunggu dimatikan atau tak terjangkau → masih ada kandidat lain yang menyala: job tetap
-  antre dengan urutan yang sama; tidak ada: `run` jalan di host bertanda `all-off`, `claim` exit 1. Dengan
+  antre dengan urutan yang sama; tidak ada: `run` jalan di host bertanda `all-off`, `claim --wait` exit 1. Dengan
   `queue.waitMinutes` 0 dan `maxJobs` 1, AC7 dan AC8 lulus seperti di v1.2.
 - AC59 (R87): `board.json` memuat `queue[]` dan, per worker, `running`, `maxJobs`, `waiting`; app host dan halaman
   web menampilkan tiap job antre dengan urutan dan sejak kapan. Aksesibilitas seperti AC50.
@@ -533,13 +534,22 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
     jawaban itu: Q42 dan U69 gugur, rilis mengikuti Wewenang di atas.
   - Q32: `maxJobs` bawaan 2; job berlebih antre, tidak jatuh ke host (R78, R85). Jawaban itu tidak menyebut batas
     tunggu, nasib job sesudah batas itu, keadaan worker mati selagi antre, dan apakah `claim` ikut antre. Keempatnya
-    diisi usulan penyusun dan tetap TERBUKA (R86, Q43, Q44). Untuk `claim` usulannya ya: RENCANA butir 2 menyebut
-    batas itu untuk job CI, dan job CI masuk lewat `claim`.
+    diisi usulan penyusun (R86, Q43, Q44) dan dijawab pemilik di K21.
   - Q30: sumber `9router` tidak dibangun; R68 keluar dari lingkup v1.3 dan U50 gugur. Bagian K18 yang lain tidak
     berubah: Sidekick tetap jalan penuh tanpa 9router.
   - Q28: notifikasi saat sisa kuota satu jendela di bawah 10%, dikirim ke Telegram (R88). Kata telegram dibaca juga
     sebagai jawaban Q29: kuota ikut ke Telegram sebagai kejadian, sekali per jendela per reset; ringkasan harian
     tidak berubah.
+- K21 (01-12) Jawaban pemilik atas usulan penyusun untuk Q43 dan Q44 (§36), disalin apa adanya: "aku ikut saran mu".
+  Isi usulan yang disetujui, bukan kata pemilik:
+  - Q44: `claim` tidak antre secara bawaan. Kontrak v1.0 tetap: keluar 1 seketika saat worker penuh. `claim --wait`
+    ditambahkan sebagai pilihan. Antre berlaku untuk `run`. Dasarnya T-33 (TRD §15.3): pemanggil `claim`
+    satu-satunya di host adalah supervisor runner CI, yang memotong `claim` sesudah 60 dtk dan menjalankan job CI di
+    host sendiri kalau worker penuh. `claim` yang antre hanya menunda job CI 60 dtk dan meninggalkan tiket yatim.
+    Manfaat K20 untuk job CI datang dari `maxJobs` 2. Ini menggantikan usulan semula di U73 (`claim` ikut antre),
+    yang ditulis sebelum skrip itu dibaca.
+  - Q43: U72 diterima. `queue.waitMinutes` 60; lewat batas itu job tidak dijalankan, tercatat `expired`, satu pesan
+    Telegram, tidak jatuh ke host. Worker yang ditunggu mati selagi antre → `run` jatuh ke host.
 
 ## 35. Temuan penyusun yang mengubah rancangan (rincian TRD §15.2)
 - Endpoint kuota Codex dan Claude tidak terdokumentasi resmi. Codex menjawab 200 dengan token yang terakhir
@@ -568,6 +578,9 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
   (bacaan 17:37: 247 dari 250 job `claim` di worker berlabel CI).
   `claim` tidak pernah jatuh ke host: saat worker penuh ia keluar 1 seketika (`cli/sidekick:334`) dan pemanggilnya,
   yang ada di luar repo, memutuskan sendiri. Antre yang hanya berlaku untuk `run` tidak menyentuh job CI (Q44).
+- T-33 (01-12, sesudah K20): pemanggil itu dibaca. Ia supervisor runner CI: saat `claim` keluar 1 ia menjalankan
+  job CI di host, ia memotong `claim` sesudah 60 dtk, dan ia memproses satu job CI sekali jalan. `claim` yang antre
+  tidak menambah job CI di worker, hanya menundanya (TRD §15.3). Jawaban Q44 mengikuti temuan ini (K21).
 - Beban 19–27 pada 10 inti (§30.1) tercatat saat kunci hanya mengizinkan satu job per worker
   (`cli/sidekick:158`). Dengan dua job bersamaan, beban, memori, dan suhu worker belum pernah diukur (TRD T-32).
 - PRD §5 menaruh antrean di luar lingkup dan menetapkan semua worker sibuk → job jalan di host. README
@@ -575,8 +588,8 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
   itu; yang tersisa hanya semua worker mati → host.
 
 ## 36. Pertanyaan terbuka v1.3
-Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20, §34); Q42 gugur. Barisnya dibiarkan supaya nomornya tidak
-dipakai ulang. Yang masih TERBUKA: Q31, Q33–Q41, Q43, Q44.
+Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20, §34), Q43 dan Q44 lewat K21; Q42 gugur. Barisnya dibiarkan
+supaya nomornya tidak dipakai ulang. Yang masih TERBUKA: Q31, Q33–Q41.
 | ID | Hal | Bawaan aman sampai dijawab | Pemutus |
 |---|---|---|---|
 | Q27 | Endpoint kuota Claude dan Codex tidak resmi dan bisa berubah atau ditutup. Terima risiko itu? | DIJAWAB (K20): diterima. Fitur menyala; sumber yang gagal tampil gagal tanpa mengganggu lainnya (R71) | pemilik |
@@ -584,7 +597,7 @@ dipakai ulang. Yang masih TERBUKA: Q31, Q33–Q41, Q43, Q44.
 | Q29 | Kuota ikut ke Telegram (kejadian atau ringkasan harian)? | DIJAWAB (K20, tafsiran penyusun atas kata telegram di jawaban Q28): ya, sebagai kejadian; ringkasan harian tidak berubah | pemilik |
 | Q30 | Sumber 9router (R68) dibangun dengan sandi dashboard di Keychain Sidekick? | DIJAWAB (K20): tidak dibangun. U50 gugur; akun yang hanya ada di 9router tidak tampil | pemilik |
 | Q31 | Sumber `openrouter` masuk v1.3? | `[USUL]` U49: dibangun, mati sampai pengguna menyimpan kunci | pemilik |
-| Q32 | `maxJobs`: berapa, dan job berlebih antre atau jatuh ke host? | DIJAWAB (K20): 2, antre (R78, R85). Yang tidak disebut jawaban itu: Q43, Q44 | pemilik |
+| Q32 | `maxJobs`: berapa, dan job berlebih antre atau jatuh ke host? | DIJAWAB (K20): 2, antre (R78, R85). Yang tidak disebut jawaban itu: Q43, Q44 (dijawab K21) | pemilik |
 | Q33 | Tombol pasang update: sampai mana? Memasang bisa meminta sandi owner, dan restart berhenti di FileVault | `[USUL]` U55: tombol hanya menampilkan daftar update dan membuka Pengaturan Sistem di worker; Sidekick tidak memasang dan tidak me-restart | pemilik |
 | Q34 | Ambang kesehatan worker | `[USUL]` U56: disk < `clean.thresholdGB`; tekanan suhu Heavy ke atas; baterai < 20% dan tidak dicolok; update otomatis menyala; restart sejak siklus lalu | pemilik |
 | Q35 | Cara app worker ikut diperbarui | `[USUL]` U57: host hanya memberi tahu versi berbeda; tombol di host menyalin bundel yang terpasang ke worker saat diam, atas klik pemilik. Tidak ada yang otomatis | pemilik |
@@ -595,7 +608,7 @@ dipakai ulang. Yang masih TERBUKA: Q31, Q33–Q41, Q43, Q44.
 | Q40 | Login Claude Code biasanya ada di Keychain, dan membacanya bisa memunculkan dialog izin macOS. Siapa yang memicu dialog itu? | `[USUL]` U67: hanya pengguna, lewat satu tombol atau `quota --keychain`; proses latar dan ssh tidak pernah memicunya; berkas `.credentials.json` dibaca otomatis | pemilik |
 | Q41 | Kuota di halaman web saat `web.login` mati? | `[USUL]` U53: tidak tampil; salinan publik `board.json` tanpa `quota` dan tanpa kesehatan worker | pemilik |
 | Q42 | Rilis publik v1.3 dengan kuota boleh jalan sebelum Q27 dijawab? | GUGUR (K20): Q27 sudah dijawab, U69 gugur; rilis mengikuti Wewenang §34 | pemilik |
-| Q43 | Batas tunggu antrean: berapa lama, dan sesudah itu job tidak dijalankan atau jalan di host? Juga: kalau worker yang ditunggu mati selagi antre, job jatuh ke host atau tetap menunggu? Jawaban K20 tidak menyebutnya. Data 01-12 16:57: dari 262 job worker, median 118 dtk, 8 lebih dari 10 menit, terlama 41 menit | `[USUL]` U72: `queue.waitMinutes` 60, di atas job terlama yang pernah tercatat; sesudah itu job tidak dijalankan, tercatat `expired`, satu pesan Telegram, tidak jatuh ke host. Worker mati selagi antre = aturan v1.2 untuk worker mati: `run` jalan di host, `claim` keluar 1. Akibatnya beberapa `run` yang antre bisa jatuh ke host bersamaan (TRD §15.6) | pemilik |
-| Q44 | `claim` (job CI) ikut antre secara bawaan? Sekarang `claim` keluar 1 seketika saat worker penuh, dan itu kontrak yang sudah dirilis (BSD §6.6). Skrip pemanggilnya ada di luar repo dan tidak dilihat penyusun | `[USUL]` U73: ya, karena 242 dari 262 job worker masuk lewat `claim`; tanpa itu antre hampir tidak berpengaruh. Akibatnya pemanggil yang dulu langsung gagal sekarang menunggu sampai batas Q43. `claim --no-wait` dan `queue.waitMinutes` 0 mengembalikan perilaku lama. Di mesin pemilik antre baru dinyalakan sesudah skrip CI dibaca (TRD T-33, IPD U68) | pemilik |
+| Q43 | Batas tunggu antrean: berapa lama, dan sesudah itu job tidak dijalankan atau jalan di host? Juga: kalau worker yang ditunggu mati selagi antre, job jatuh ke host atau tetap menunggu? Jawaban K20 tidak menyebutnya. Data 01-12 16:57: dari 262 job worker, median 118 dtk, 8 lebih dari 10 menit, terlama 41 menit | DIJAWAB (K21): U72 diterima. `queue.waitMinutes` 60, di atas job terlama yang pernah tercatat; sesudah itu job tidak dijalankan, tercatat `expired`, satu pesan Telegram, tidak jatuh ke host. Worker mati selagi antre: `run` jalan di host. Akibatnya beberapa `run` yang antre bisa jatuh ke host bersamaan (TRD §15.6) | pemilik |
+| Q44 | `claim` (job CI) ikut antre secara bawaan? Sekarang `claim` keluar 1 seketika saat worker penuh, dan itu kontrak yang sudah dirilis (BSD §6.6). Skrip pemanggilnya ada di luar repo | DIJAWAB (K21): tidak. `claim` keluar 1 seketika saat penuh, seperti v1.0; `claim --wait` pilihan; antre berlaku untuk `run`. Usulan semula (U73: ya) diganti sesudah skrip itu dibaca (TRD T-33): pemanggilnya memotong `claim` sesudah 60 dtk dan menjalankan job CI di host sendiri | pemilik |
 
-Butir uji teknis (pemutus maintainer): T-24 sampai T-33 di TRD §15.3.
+Butir uji teknis (pemutus maintainer): T-24 sampai T-32 di TRD §15.3; T-33 selesai 01-12.
