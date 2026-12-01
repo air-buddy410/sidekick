@@ -5,6 +5,8 @@ set -u
 VERSION=1.2.0
 # readlink -f: installs symlink the CLI into ~/.local/bin, and web/index.html lives next to the real file.
 SELF=$(readlink -f "$0")
+# cap <secs> <cmd...>: /usr/bin/timeout is new in macOS 27.2; older systems get perl's alarm (exit 142 instead of 124).
+cap() { if [ -x "${SIDEKICK_TIMEOUT-/usr/bin/timeout}" ]; then "${SIDEKICK_TIMEOUT-/usr/bin/timeout}" "$@"; else perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; fi; }
 SK_HOME=${SIDEKICK_HOME:-"$HOME/Library/Application Support/Sidekick"}
 CONF=${SIDEKICK_CONFIG:-"$SK_HOME/config.json"}   # SIDEKICK_CONFIG: the app tests an unsaved draft with doctor
 ST="$SK_HOME/state"
@@ -576,6 +578,7 @@ fpath() {
 # Prints TAB lines: mole <version|->, free <bytes>, auto <bytes> <items>, ni <bytes> <items>, partial 0|1,
 # freed <bytes>, err <text>. Only `mo clean` runs; purge stays off (K15).
 CLEAN_SH=$(cat <<'EOF2'
+cap() { if [ -x "${SIDEKICK_TIMEOUT-/usr/bin/timeout}" ]; then "${SIDEKICK_TIMEOUT-/usr/bin/timeout}" "$@"; else perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; fi; }
 set -u
 mode=$1; shift
 export PATH="$PATH:${SIDEKICK_MO_PATHS-/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin}"   # brew and the install.sh copy (/usr/local/bin) both count
@@ -604,7 +607,7 @@ block() {
   grep -qxF "$HOME/.Trash" "$W" || fail "whitelist block not written"
 }
 # The old list is removed first, so a stale list from an earlier run never counts (bash 3.2 -nt has 1 s resolution).
-dry() { rm -f "$C/clean-list.txt"; /usr/bin/timeout 300 /usr/sbin/taskpolicy -b "$M" clean --dry-run < /dev/null > /dev/null 2>&1; DRC=$?; [ -f "$C/clean-list.txt" ]; }
+dry() { rm -f "$C/clean-list.txt"; cap 300 /usr/sbin/taskpolicy -b "$M" clean --dry-run < /dev/null > /dev/null 2>&1; DRC=$?; [ -f "$C/clean-list.txt" ]; }
 # Mole's project-cache stage (.next, __pycache__, .dart_tool, build under purge_paths) is protected outright: its scan
 # has a 6 s budget, so a dry run can miss roots that the real run then finds and deletes (30-11: 39 items, 6.97 GB).
 # path <TAB> bytes <TAB> auto|ni; last line "#items N". Caches under ~/Library and ~/.* are auto; anything else only
@@ -642,7 +645,7 @@ fi
 sudo -n true 2> /dev/null && fail "a sudo session is active; refusing so Mole stays user-level"
 sums "$list"
 f0=$(free); O=$HOME/Library/Logs/mole/operations.log; o0=$(wc -l < "$O" 2>/dev/null || echo 0)
-/usr/bin/timeout 900 /usr/sbin/taskpolicy -b "$M" clean < /dev/null > /dev/null 2>&1; r=$?
+cap 900 /usr/sbin/taskpolicy -b "$M" clean < /dev/null > /dev/null 2>&1; r=$?
 f1=$(free); printf 'freed\t%s\nfree\t%s\n' "$(( f1 > f0 ? f1 - f0 : 0 ))" "$f1"
 # Anything Mole removed that the dry run did not list is reported, so a divergence is never silent.
 un=$(tail -n +$((o0 + 1)) "$O" 2>/dev/null | awk -F' REMOVED ' 'NF > 1 {p = $2; sub(/ \([^)]*\)$/, "", p); print p}' \
@@ -1059,8 +1062,8 @@ hermes_bin() {
 
 # hk <args...>: one hermes kanban call on the board the adaptor reads (env pinned), 30 s cap, no shell.
 hk() {
-  env -u HERMES_KANBAN_TASK -u HERMES_KANBAN_DB -u HERMES_KANBAN_BOARD HERMES_KANBAN_HOME="$HOME/.hermes" \
-    /usr/bin/timeout 30 "$HK" kanban --board default "$@" < /dev/null > /dev/null 2>&1
+  cap 30 env -u HERMES_KANBAN_TASK -u HERMES_KANBAN_DB -u HERMES_KANBAN_BOARD HERMES_KANBAN_HOME="$HOME/.hermes" \
+    "$HK" kanban --board default "$@" < /dev/null > /dev/null 2>&1
 }
 
 # kq <sql>: one value from the Kanban database, read-only. Ids are checked against a strict pattern first.

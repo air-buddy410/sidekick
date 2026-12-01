@@ -149,7 +149,8 @@ state/clean/<mesin>.json (hasil check dan run terakhir) ◀── dibaca app
 - Worker lewat jalur ssh yang ada (`reach`, `cli/sidekick:97`) dengan `REMOTE_ENV` (`cli/sidekick:13`).
 - Non-interaktif, stdin `/dev/null`. Temuan penyusun: tanpa TTY `mo clean` langsung jalan di tingkat user
   (`mole:bin/clean.sh:1742`), dan `mo purge` menolak tanpa `--yes` (`mole:lib/clean/project.sh:2441`).
-- Batas waktu memakai `/usr/bin/timeout` (ada di kedua Mac, macOS 27.2.1). `[USUL]` U21: check 300 dtk, run 900 dtk;
+- Batas waktu memakai `/usr/bin/timeout` (baru ada sejak macOS 27.2; runner CI 27.0.1 belum punya), lewat fungsi `cap`
+  yang jatuh ke `perl` `alarm` kalau berkas itu tidak ada (kode keluar 142, bukan 124). `[USUL]` U21: check 300 dtk, run 900 dtk;
   lewat batas = gagal, dicatat, dicoba lagi paling cepat sesudah `minHours`.
 - Kunci worker: `run` memakai `claim`/`release`, pola `watch_parity` (`cli/sidekick:986`–`989`); worker terkunci atau
   off ditolak (`cli/sidekick:317`), jadi tidak bentrok dengan job. Host tidak punya kunci (`cli/sidekick:315`): diam
