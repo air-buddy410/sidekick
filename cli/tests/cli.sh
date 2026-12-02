@@ -9,7 +9,7 @@ mkdir -p "$SIDEKICK_HOME" "$FAKE_ROOT" "$FAKE_TG" "$T/data/proj"
 D=$(cd "$T/data" && pwd -P)
 J="$SIDEKICK_HOME/state/jobs.jsonl"
 cat > "$SIDEKICK_HOME/config.json" <<EOF
-{"version":1,"role":"host","dataRoot":"$D","pollSeconds":30,"forwardPorts":[1],
+{"version":1,"role":"host","dataRoot":"$D","pollSeconds":30,"forwardPorts":[1],"queue":{"waitMinutes":0},
  "workers":[{"name":"w1","kind":"MacBook Air","lan":"w1","tags":["render"],"maxJobs":1},
             {"name":"w2","kind":"Mac mini","lan":"w2","maxJobs":1}]}
 EOF
@@ -636,7 +636,8 @@ done
 
 t "every jobs.jsonl line is valid JSON" sh -c "while IFS= read -r l; do printf '%s' \"\$l\" | plutil -extract id raw -o - - >/dev/null || exit 1; done < '$J'"
 
-# v1.3 T48 (AC52, R78): slots. The base config pins maxJobs 1 (v1.2); here the key is absent = default 2.
+# v1.3 T48 (AC52, R78): slots. The base config pins maxJobs 1 and queue.waitMinutes 0 (v1.2); here maxJobs is
+# absent = default 2. The queue stays off until the T54 block below.
 C6="$T/c6.json"; jq 'del(.workers[].maxJobs)' "$SIDEKICK_HOME/config.json" > "$C6"
 sk6() { SIDEKICK_CONFIG="$C6" "$SK" "$@"; }
 L6="$SIDEKICK_HOME/state/lock"
@@ -676,6 +677,105 @@ wait
 t "AC52 two runs at once, two workers: fewest slots first, so different workers" eval '[ "$(wk "$T/o61")" != "$(wk "$T/o62")" ] && grep -q "$FAKE_ROOT/w" "$T/o61" && grep -q "$FAKE_ROOT/w" "$T/o62"'
 jq '.workers[0].maxJobs = 9' "$C6" > "$T/c7.json"
 SIDEKICK_CONFIG="$T/c7.json" "$SK" check 2>/dev/null; t "config: maxJobs 9 rejected, exit 2" [ $? = 2 ]
+
+# v1.3 T54 + K21/K22/K24 (AC55-AC58): the queue. maxJobs 1 keeps one claim = one full worker; queue.waitMinutes
+# absent = default 60. Waiters run in the background and are awaited through state/queue/, never a fixed sleep.
+C8="$T/c8.json"; jq 'del(.queue)' "$SIDEKICK_HOME/config.json" > "$C8"
+sk8() { SIDEKICK_CONFIG="$C8" "$SK" "$@"; }
+export SIDEKICK_QUEUE_POLL=0.2
+Q="$SIDEKICK_HOME/state/queue"; CB="$SIDEKICK_HOME/state/claim-busy.log"
+qn() { for _ in $(seq 1 100); do [ "$(ls "$Q" | grep -vc '\.tmp$')" = "$1" ] && return 0; sleep 0.1; done; return 1; }
+cbl() { grep -c . "$CB" 2>/dev/null || echo 0; }
+sleep 300 & P1=$!
+h1=$(sk8 claim w1 --label hold1 --pid $P1); h2=$(sk8 claim w2 --label hold2 --pid $P1)
+sk8 run --label q1 pwd > "$T/q1" 2>/dev/null & Q1=$!
+qn 1
+t "AC55 all slots taken: run waits, no start line, nothing on the host" eval '! grep -q "\"label\":\"q1\",\"kind\":\"run\"" "$J" && [ ! -s "$T/q1" ]'
+sk8 status --json > "$T/sq.json"
+t "AC55 status queue[]: kind, label, both candidates, since, pos 1, no pid" [ "$(jq -c '.queue | map([.kind, .label, .workers, (.since | length > 0), .pos, has("pid")])' "$T/sq.json")" = '[["run","q1",["w1","w2"],true,1,false]]' ]
+t "status workers[].waiting counts the ticket" [ "$(jq -c '[.workers[].waiting]' "$T/sq.json")" = '[1,1]' ]
+t "board --json carries queue[] and running/maxJobs/waiting" [ "$(sk8 board --json | jq -c '[(.queue | length), .workers[0].running, .workers[0].maxJobs, .workers[0].waiting]')" = '[1,1,1,1]' ]
+n=$(cbl); sk8 claim w1 --label "ci: full" --pid $P1 >/dev/null 2>&1; rc=$?
+t "AC56 claim on a full worker: exit 1, no ticket, one claim-busy line 'full'" eval '[ $rc = 1 ] && qn 1 && [ $(cbl) = $((n + 1)) ] && tail -1 "$CB" | grep -q "	w1	full	ci: full$"'
+sleep 1.2; sk8 claim w1 --label q2 --wait --pid $P1 > "$T/q2" 2>/dev/null & Q2=$!
+qn 2
+t "AC56 claim --wait queues as kind external for its one worker, behind the run" [ "$(sk8 status --json | jq -c '.queue | map([.kind, .workers, .pos])')" = '[["run",["w1","w2"],1],["external",["w1"],2]]' ]
+sk8 release "$h1"
+wait $Q1
+t "AC55 a freed slot goes to the oldest ticket: run on w1" grep -q "$FAKE_ROOT/w1" "$T/q1"
+s=$(grep '"label":"q1","kind":"run"' "$J" | head -1)
+t "AC55 start line has queuedAt and waitMs, pick unchanged" eval '[ -n "$(field "$s" queuedAt)" ] && [ "$(field "$s" waitMs)" -ge 0 ] && [ "$(field "$s" pick)" = idle-load ]'
+wait $Q2
+q2=$(cat "$T/q2")
+t "AC56 claim --wait prints its id once the slot is free" [ -n "$q2" -a -f "$SIDEKICK_HOME/state/running/$q2" ]
+t "claim --wait start line has waitMs" [ -n "$(field "$(grep "\"id\":\"$q2\",\"event\":\"start\"" "$J")" waitMs)" ]
+# Turn (K22): a waiter with a long poll; the slot is free but it is the run's turn.
+SIDEKICK_QUEUE_POLL=4 sk8 run --on w1 --label turn pwd > "$T/q3" 2>/dev/null & Q3=$!
+qn 1
+sk8 release "$q2"
+n=$(cbl); sk8 claim w1 --label "ci: turn" --pid $P1 >/dev/null 2>&1; rc=$?
+t "K22 free slot that is a queued run's turn: claim exits 1, line 'turn'" eval '[ $rc = 1 ] && [ $(cbl) = $((n + 1)) ] && tail -1 "$CB" | grep -q "	w1	turn	ci: turn$"'
+n=$(cbl); sk8 claim w1 --label ex --exclusive --pid $P1 >/dev/null 2>&1; rc=$?
+t "AC56 --exclusive with a ticket waiting for the worker: exit 1, not logged (U75)" [ $rc = 1 -a "$(cbl)" = "$n" ]
+wait $Q3
+t "the queued run got its turn on w1" grep -q "$FAKE_ROOT/w1" "$T/q3"
+# Order: two waiters more than a second apart; the first in gets the slot first.
+h1=$(sk8 claim w1 --label hold1 --pid $P1)
+sk8 run --on w1 --label q-first pwd >/dev/null 2>&1 & Q4=$!; qn 1; sleep 1.1
+sk8 run --on w1 --label q-second pwd >/dev/null 2>&1 & Q5=$!; qn 2
+sk8 release "$h1"; wait $Q4 $Q5
+t "AC55 two waiters: the one that came first starts first" [ "$(grep '"event":"start"' "$J" | grep -oE '"label":"q-(first|second)"' | tr '\n' ' ')" = '"label":"q-first" "label":"q-second" ' ]
+# Waiter dies (AC57): kill -9 skips its trap; the next reader drops the ticket.
+h1=$(sk8 claim w1 --label hold1 --pid $P1)
+SIDEKICK_CONFIG="$C8" "$SK" run --on w1 --label dies pwd >/dev/null 2>&1 & Q6=$!; qn 1
+kill -9 $Q6; wait $Q6 2>/dev/null
+t "AC57 dead waiter: its ticket is gone at the next read" eval '[ "$(sk8 status --json | jq ".queue | length")" = 0 ] && qn 0'
+SIDEKICK_CONFIG="$C8" "$SK" run --on w1 --label term pwd >/dev/null 2>&1 & Q6=$!; qn 1
+kill -TERM $Q6; wait $Q6 2>/dev/null
+t "a stopped waiter removes its own ticket" qn 0
+# Wait limit (AC57): age comes from the ticket, so the test moves its time back past 60 minutes.
+C9="$T/c9.json"; jq 'del(.queue) | .parity.auto = false' "$C2" > "$C9"
+sk9() { HOME="$H" SIDEKICK_CONFIG="$C9" "$SK" "$@"; }
+sk9 watch --once >/dev/null 2>&1; n=$(sent)
+sk8 run --on w1 --label late sh -c 'touch ran-late' 2>"$T/late.err" & Q7=$!; qn 1
+touch -t "$(date -v-60M +%Y%m%d%H%M)" "$Q"/*
+wait $Q7; rc=$?
+e=$(grep '"status":"expired"' "$J" | tail -1)
+t "AC57 wait limit: run exits 4, not run anywhere, one expired line, no start line" eval '[ $rc = 4 ] && [ ! -e ran-late ] && [ "$(field "$e" label)" = late ] && [ "$(field "$e" kind)" = run ] && [ "$(field "$e" waitMs)" -ge 3600000 ] && ! grep "\"event\":\"start\"" "$J" | grep -q "\"label\":\"late\""'
+t "AC57 expired says why on stderr" grep -q "not run anywhere" "$T/late.err"
+sk9 watch --once >/dev/null 2>&1; sk9 watch --once >/dev/null 2>&1
+t "AC57 one Telegram message for the expired job" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Expired · late" && lastsent | grep -qx "Machine: w1"'
+t "BSD 9.3 expired today = stuck card, reason expired, machine = the worker it waited for" [ "$(sk8 board --json | jq -c '[.cards[] | select(.agent == "late") | [.state, .reason, .machine]]')" = '[["stuck","expired","w1"]]' ]
+sk8 claim w1 --label wl --wait --pid $P1 >/dev/null 2>&1 & Q8=$!; qn 1
+touch -t "$(date -v-60M +%Y%m%d%H%M)" "$Q"/*
+wait $Q8; rc=$?
+t "AC57 claim --wait past the limit exits 1" [ $rc = 1 ]
+# Worker gone while waiting (AC58).
+sk8 run --on w1 --label gone pwd > "$T/q9" 2>/dev/null & Q9=$!; qn 1
+"$SK" switch w1 off >/dev/null
+wait $Q9
+t "AC58 the only worker switched off while waiting: run on the host, all-off" eval '[ "$(cat "$T/q9")" = "$D/proj" ] && [ "$(field "$(grep "\"label\":\"gone\",\"kind\":\"run\"" "$J")" pick)" = all-off ]'
+"$SK" switch w1 on >/dev/null
+sk8 claim w1 --label cw --wait --pid $P1 >/dev/null 2>&1 & Q8=$!; qn 1
+"$SK" switch w1 off >/dev/null; wait $Q8; rc=$?; "$SK" switch w1 on >/dev/null
+t "AC58 claim --wait: worker off while waiting = exit 1" [ $rc = 1 ]
+sk8 run --label stay pwd > "$T/q10" 2>/dev/null & Q10=$!; qn 1
+"$SK" switch w1 off >/dev/null; sleep 4
+t "AC58 another candidate still on: the job keeps waiting" qn 1
+sk8 release "$h2"; wait $Q10; "$SK" switch w1 on >/dev/null
+t "AC58 then it runs on that candidate" grep -q "$FAKE_ROOT/w2" "$T/q10"
+sk8 release "$h1"
+SIDEKICK_CONFIG="$SIDEKICK_HOME/config.json" "$SK" claim w1 --label h --pid $P1 > "$T/m1"
+"$SK" run --on w1 pwd > "$T/q11" 2>/dev/null
+t "AC58 queue.waitMinutes 0: run goes to the host as all-busy (v1.2)" eval '[ "$(cat "$T/q11")" = "$D/proj" ] && [ "$(field "$(starts)" pick)" = all-busy ]'
+"$SK" claim w1 --label w0 --wait --pid $P1 >/dev/null 2>&1; rc=$?
+t "BSD 9.7 queue.waitMinutes 0: claim --wait does not wait" eval '[ $rc = 1 ] && qn 0'
+"$SK" release "$(cat "$T/m1")"
+kill $P1; wait $P1 2>/dev/null
+jq '.queue.waitMinutes = 2000' "$C8" > "$T/c10.json"
+SIDEKICK_CONFIG="$T/c10.json" "$SK" check 2>/dev/null; t "config: queue.waitMinutes 2000 rejected, exit 2" [ $? = 2 ]
+unset SIDEKICK_QUEUE_POLL
+t "every jobs.jsonl line is still valid JSON" sh -c "while IFS= read -r l; do printf '%s' \"\$l\" | plutil -extract id raw -o - - >/dev/null || exit 1; done < '$J'"
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail

@@ -18,9 +18,9 @@ INVENTORY='export PATH=/opt/homebrew/bin:$HOME/.local/bin:$PATH; echo "#brew"; {
 
 usage() {
   cat >&2 <<'EOF'
-sidekick — run heavy jobs on a worker Mac, fall back to the host.
-  sidekick run [--on <worker>] [--tag <tag>] [--label <t>] <command...>   run from a folder inside dataRoot
-  sidekick claim <worker|host> --label <t> [--cmd <t>] [--quiet] [--pid <n>]   job run elsewhere; prints its id
+sidekick — run heavy jobs on a worker Mac; when every slot is taken they wait in a queue, the host only when all are off.
+  sidekick run [--on <worker>] [--tag <tag>] [--label <t>] <command...>   run from a folder inside dataRoot; exit 4 = waited queue.waitMinutes, not run
+  sidekick claim <worker|host> --label <t> [--cmd <t>] [--quiet] [--pid <n>] [--wait] [--exclusive]   job run elsewhere; prints its id
   sidekick release <id> [--exit <n>]                         end a claimed job, free the worker
   sidekick switch <worker> on|off                            worker leaves / comes back
   sidekick check [<worker>]                                  one line per worker
@@ -86,6 +86,7 @@ load_conf() {
   WEB_PORT=$(cfg web.port) || WEB_PORT=""
   [ -z "$WEB_PORT" ] || { [[ $WEB_PORT =~ ^[0-9]+$ ]] && [ "$WEB_PORT" -ge 1024 ] && [ "$WEB_PORT" -le 65535 ]; } \
     || die 2 "config: web.port must be a number 1024-65535"
+  x=$(cfg queue.waitMinutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -le 1440 ]; } && die 2 "config: queue.waitMinutes must be 0-1440"
   x=$(cfg telegram.summaryTime) && ! [[ $x =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] && die 2 "config: telegram.summaryTime must be HH:MM"
   x=$(cfg telegram.lang) && [ "$x" != en ] && [ "$x" != id ] && die 2 "config: telegram.lang must be en or id"
   x=$(cfg clean.thresholdGB) && ! [[ $x =~ ^[0-9]+(\.[0-9]+)?$ && $x != 0 && $x != 0.0 ]] && die 2 "config: clean.thresholdGB must be a number > 0"
@@ -102,7 +103,7 @@ load_conf() {
   while IFS= read -r x; do   # Mole's own rules for whitelist lines (TRD 13.4)
     [[ $x == /* || $x == "~/"* ]] && [[ $x != *..* ]] && [[ $x != *[[:cntrl:]]* ]] || die 2 "config: clean.whitelist entry must be an absolute or ~/ path without .."
   done < <(cfglist clean.whitelist)
-  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable" "$ST/watch/outbox" "$ST/clean"
+  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable" "$ST/watch/outbox" "$ST/clean" "$ST/queue"
 }
 
 wname() { cfg "workers.$1.name"; }
@@ -171,6 +172,70 @@ used() { local f n=0; for f in "$ST/lock/$1" "$ST/lock/$1".*; do locked "${f##*/
 slot() { local k s; for ((k = 1; k <= $3; k++)); do s=$1; [ $k = 1 ] || s=$1.$k; lock "$s" "$2" && { echo "$s"; return 0; }; done; return 1; }
 unslot() { local s; for s in $1; do unlock "$s" "${2:-$$}"; done; }
 
+# R85 R86 queue (TRD U71-U73): one ticket per waiting job in state/queue/<epoch>-<pid>-<id>. Name order = turn
+# order (same second: pid); mtime = entry time, so age and waitMs come from the file. No daemon: the waiter polls.
+qmin() { cfg queue.waitMinutes || echo 60; }
+qpid() { sed -n 's/.*"pid":\([0-9]*\).*/\1/p' "$1"; }
+qkey() { local b=${1##*/}; echo $((10#${b:0:10}${b:11:5})); }
+# Whoever reads the queue drops tickets of dead waiters and ones past the limit plus a minute (reused pids).
+qsweep() {
+  local f t lim
+  t=$(date +%s) lim=$((($(qmin) + 1) * 60))
+  for f in "$ST/queue"/*; do
+    [ -f "$f" ] || continue
+    kill -0 "$(qpid "$f")" 2>/dev/null && [ $((t - $(stat -f %m "$f"))) -le $lim ] || rm -f "$f"
+  done
+}
+# qahead <worker>: a ticket older than MYQ (any ticket when MYQ is empty) waits for this worker.
+qahead() {
+  local f
+  for f in "$ST/queue"/*; do
+    [ -f "$f" ] || continue
+    [ -n "${MYQ:-}" ] && [ "$(qkey "$f")" -ge "$(qkey "$MYQ")" ] && continue
+    grep -q "\"workers\":\[[^]]*\"$1\"" "$f" && return 0
+  done
+  return 1
+}
+qwaiting() { grep -l "\"workers\":\[[^]]*\"$1\"" "$ST/queue"/* 2>/dev/null | wc -l | tr -d ' '; }
+queue_json() { local f; for f in "$ST/queue"/*; do [ -f "$f" ] && cat "$f"; done | jq -sc '[to_entries[] | .value + {pos: (.key + 1)} | del(.pid)]' 2>/dev/null || printf '[]'; }
+# qwait <kind> <label> <cmd> <try> <worker...>: writes the ticket, then calls <try> each poll until it gets a slot.
+# Every 15 polls (30 s) the workers are checked with wstate. Returns 0 slot, 1 every worker off, 2 OWNER pid gone,
+# 4 wait limit passed. Sets QAT (entry epoch) and QID (ticket id; preset to reuse a job id).
+qwait() {
+  local kind=$1 label=$2 cmd=$3 try=$4 w="" x f n=0 on rc poll=${SIDEKICK_QUEUE_POLL:-2} lim
+  shift 4
+  lim=$(($(qmin) * 60))
+  for x in "$@"; do w="$w${w:+,}$(js "$x")"; done
+  QAT=$(date +%s)
+  printf -v MYQ '%010d-%05d-%s' "$QAT" $$ "$QID"
+  f="$ST/queue/$MYQ"
+  printf '{"id":%s,"kind":"%s","label":%s,"cmd":%s,"workers":[%s],"since":%s,"pid":%s}\n' "$(js "$QID")" "$kind" \
+    "$(jsn "$label")" "$(js "$cmd")" "$w" "$(js "$(now "$QAT")")" $$ > "$f.tmp" && mv -f "$f.tmp" "$f"
+  trap 'rm -f "$ST/queue/$MYQ"' EXIT
+  trap 'exit 130' INT TERM HUP
+  echo "sidekick: every slot is taken, waiting in the queue (up to $(qmin) min)" >&2
+  while :; do
+    sleep "$poll"
+    QAT=$(stat -f %m "$f" 2>/dev/null || echo "$QAT")
+    [ $(($(date +%s) - QAT)) -ge $lim ] && { rc=4; break; }
+    [ -n "${OWNER:-}" ] && ! kill -0 "$OWNER" 2>/dev/null && { rc=2; break; }
+    if [ $((++n % 15)) = 0 ]; then
+      on=0; for x in "$@"; do wstate "$(widx "$x")" && on=1; done
+      [ $on = 1 ] || { rc=1; break; }
+    fi
+    "$try" && { rc=0; break; }
+  done
+  rm -f "$f"; trap - EXIT
+  MYQ=""
+  return $rc
+}
+# The expired line (BSD 9.6): like rejected, plus the wait and the workers it waited for.
+qexpired() {
+  local w="" x; for x in "${@:4}"; do w="$w${w:+,}$(js "$x")"; done
+  rec "{\"id\":$(js "$QID"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"cmd\":$(js "$3"),\"dir\":$(js "$(pwd -P)"),\"machine\":null,\"exit\":null,\"durationMs\":0,\"status\":\"expired\",\"waitMs\":$((($(date +%s) - QAT) * 1000)),\"label\":$(jsn "$2"),\"kind\":\"$1\",\"workers\":[$w]}"
+  echo "sidekick: waited $(qmin) min for a slot, not run anywhere" >&2
+}
+
 # R23: the jobs this host has on worker $1, as the worker's ~/.sidekick/running.json (BSD §6.2).
 wrunning() {
   local f sep=""
@@ -202,10 +267,11 @@ pick() {
   else
     c=$(seq 0 $((NW - 1))) why=idle-load
   fi
-  PICK_C=$c
+  PICK_C=$c PWHY=$why
+  qsweep
   for i in $c; do
     n=$(wname $i) u=$(used "$(wname $i)")
-    [ "$u" -ge "$(wmax $i)" ] && { seen_on=1; continue; }
+    { [ "$u" -ge "$(wmax $i)" ] || qahead "$n"; } && { seen_on=1; continue; }
     wstate $i || continue
     seen_on=1
     l=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "sysctl -n vm.loadavg" 2>/dev/null | awk '{print $2}')
@@ -219,6 +285,29 @@ pick() {
   PICK=-1 SLOT=""
   if [ $seen_on = 1 ]; then WHY=all-busy; else WHY=all-off; fi
 }
+# A waiting run's turn (U71): no ssh until a slot is held; fewest filled slots first, manual or unreachable off skipped.
+qtry() {
+  local i n u
+  for i in $(for i in $PICK_C; do
+      n=$(wname $i) u=$(used "$(wname $i)")
+      [ "$(sed -n 1p "$ST/switch/$n" 2>/dev/null)" = off ] || [ "$u" -ge "$(wmax $i)" ] || qahead "$n" || echo "$u $i"
+    done | sort -n | awk '{print $2}'); do
+    SLOT=$(slot "$(wname $i)" $$ "$(wmax $i)") || continue
+    wstate $i && { PICK=$i WHY=$PWHY; return 0; }
+    unlock "$SLOT"; SLOT=""
+  done
+  return 1
+}
+
+# claim's one try (K22): full, or a free slot that is an older ticket's turn, both refuse. Sets CSLOT or CWHY.
+ctry() {
+  if [ "$(used "$CM")" -ge "$(wmax "$CI")" ]; then CWHY=full
+  elif qahead "$CM"; then CWHY=turn
+  else CSLOT=$(slot "$CM" "$CPID" "$(wmax "$CI")") && return 0; CWHY=full; fi
+  return 1
+}
+# U75 (K24): every refused claim leaves one TAB line for T-34: time, worker, full|turn, label. Not jobs.jsonl.
+cbusy() { printf '%s\t%s\t%s\t%s\n' "$(now)" "$2" "$1" "$3" >> "$ST/claim-busy.log"; die 1 "$2 is busy"; }
 
 running_json() {
   local f p first=1
@@ -277,6 +366,17 @@ cmd_run() {
   EX=()
   while IFS= read -r x; do [ -n "$x" ] && EX+=(--exclude "$x") && keep="$keep ! -name $(printf %q "$x")"; done < <(excludes)
   if [ "$ROLE" = host ]; then pick; else PICK=-1 WHY=local; fi
+  local qat="" qn=() rcq
+  if [ "$WHY" = all-busy ] && [ "$(qmin)" != 0 ]; then   # R85: wait for a slot instead of the host
+    for x in $PICK_C; do qn+=("$(wname "$x")"); done
+    QID=$JOB_ID; OWNER=""
+    qwait run "$LABEL" "$*" qtry "${qn[@]}"; rcq=$?
+    case $rcq in
+      0) qat=$QAT T0=$(date +%s) ;;
+      4) qexpired run "$LABEL" "$*" "${qn[@]}"; exit 4 ;;
+      *) qat=$QAT T0=$(date +%s) PICK=-1 WHY=all-off ;;   # R86: every worker it waited for went off -> host, as v1.2
+    esac
+  fi
   if [ "$PICK" -ge 0 ]; then
     MACHINE=$(wname "$PICK")
     b=$(basename "$src"); b=${b//[^A-Za-z0-9._-]/_}
@@ -294,6 +394,7 @@ cmd_run() {
   prune
   log="$ST/logs/$JOB_ID.log"
   start="{\"id\":$(js "$JOB_ID"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "$*"),\"dir\":$(js "$src"),\"machine\":$(js "$MACHINE"),\"fallback\":$fallback,\"pick\":$(js "$WHY"),\"label\":$(jsn "$LABEL"),\"kind\":\"run\",\"quiet\":false,\"path\":$(jsn "$([ "$MACHINE" = host ] || echo "${W_PATH:-}")")"
+  [ -n "$qat" ] && start="$start,\"queuedAt\":$(js "$(now "$qat")"),\"waitMs\":$(((T0 - qat) * 1000))"
   rec "$start}"
   printf '%s,"startedAt":%s,"pid":%s,"slot":%s}' "$start" "$(js "$(now)")" $$ "$(jsn "$SLOT")" > "$ST/running/$JOB_ID"   # BSD §2: the app needs startedAt; slot: TRD U63
   trap finish EXIT
@@ -324,7 +425,8 @@ cmd_run() {
 }
 
 cmd_claim() {
-  local m=${1:-} label="" c="" quiet=false pid=$PPID i id start excl=0 sl="" k
+  local m=${1:-} label="" c="" quiet=false pid=$PPID i id start excl=0 sl="" k wait=0 qat=""
+  QID=""
   [ $# -gt 0 ] && shift
   while [ $# -gt 0 ]; do
     case $1 in
@@ -333,6 +435,7 @@ cmd_claim() {
       --pid) [ $# -ge 2 ] || usage; pid=$2; shift 2 ;;
       --quiet) quiet=true; shift ;;
       --exclusive) excl=1; shift ;;
+      --wait) wait=1; shift ;;
       *) die 2 "claim: unknown option $1" ;;
     esac
   done
@@ -343,19 +446,33 @@ cmd_claim() {
   kill -0 "$pid" 2>/dev/null || die 2 "claim: pid $pid is not running"
   if [ "$m" != host ]; then
     i=$(widx "$m") || die 2 "unknown worker: $m"
-    if [ $excl = 1 ]; then   # clean, parity: every slot or nothing (TRD U63)
-      [ "$(used "$m")" = 0 ] || die 1 "$m is busy"
+    qsweep
+    if [ $excl = 1 ]; then   # clean, parity: every slot or nothing, never ahead of the queue (TRD U63)
+      [ "$(used "$m")" = 0 ] && ! qahead "$m" || die 1 "$m is busy"
       for ((k = 1; k <= $(wmax "$i"); k++)); do
         lock "$m$([ $k = 1 ] || echo ".$k")" "$pid" || { unslot "$sl" "$pid"; die 1 "$m is busy"; }
         sl="$sl $m$([ $k = 1 ] || echo ".$k")"
       done
     else
-      sl=$(slot "$m" "$pid" "$(wmax "$i")") || die 1 "$m is busy"
+      CM=$m CI=$i CPID=$pid
+      if ! ctry; then
+        [ $wait = 1 ] && [ "$(qmin)" != 0 ] || cbusy "$CWHY" "$m" "$label"   # K21: no ticket without --wait
+        QID=$(uuidgen | tr 'A-Z' 'a-z') OWNER=$pid
+        qwait external "$label" "${c:-$label}" ctry "$m"
+        case $? in
+          0) qat=$QAT ;;
+          4) qexpired external "$label" "${c:-$label}" "$m"; exit 1 ;;
+          2) die 1 "pid $pid ended while waiting" ;;
+          *) die 1 "$m went off while waiting" ;;
+        esac
+      fi
+      sl=$CSLOT
     fi
     wstate "$i" || { unslot "$sl" "$pid"; die 1 "$m is $W_STATE"; }
   fi
-  id=$(uuidgen | tr 'A-Z' 'a-z')
+  id=${QID:-$(uuidgen | tr 'A-Z' 'a-z')}
   start="{\"id\":$(js "$id"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "${c:-$label}"),\"dir\":$(js "$(pwd -P)"),\"machine\":$(js "$m"),\"fallback\":false,\"pick\":\"claim\",\"label\":$(js "$label"),\"kind\":\"external\",\"quiet\":$quiet,\"path\":$(jsn "$([ "$m" = host ] || echo "${W_PATH:-}")")"
+  [ -n "$qat" ] && start="$start,\"queuedAt\":$(js "$(now "$qat")"),\"waitMs\":$((($(date +%s) - qat) * 1000))"
   rec "$start}"
   printf '%s,"startedAt":%s,"pid":%s,"slot":%s}' "$start" "$(js "$(now)")" "$pid" "$(jsn "${sl# }")" > "$ST/running/$id"
   [ "$m" = host ] || wpush "$m"
@@ -459,7 +576,7 @@ wjson() {
     [ "$2" = manual ] && set -- "$1" "$2" "$(now "$(stat -f %m "$ST/switch/$n")")"
     printf '"reason":"%s","since":%s,"path":null,"latencyMs":null,"ssd":null,"ports":{},"load":null,"memFreePct":null,"diskFree":null,"cpuPct":null,"memFreeBytes":null,"diskFreeBytes":null,"iface":null,' "$2" "$(jsn "${3:-}")"
   fi
-  printf '"busy":%s,"running":%s,"maxJobs":%s}' $busy "$u" "$(wmax "$i")"
+  printf '"busy":%s,"running":%s,"maxJobs":%s,"waiting":%s}' $busy "$u" "$(wmax "$i")" "$(qwaiting "$n")"
 }
 
 cmd_status() {
@@ -477,6 +594,7 @@ cmd_status() {
     return
   fi
   tmp=$(mktemp -d)
+  qsweep
   # nothing here may read inside dataRoot: from the app that would raise a removable-volume privacy prompt and block
   for ((i = 0; i < NW; i++)); do wjson $i > "$tmp/$i" & done
   bash -c "$(metrics_cmd)" > "$tmp/host" 2>/dev/null &
@@ -485,7 +603,7 @@ cmd_status() {
   printf '{"ts":%s,"role":"host","dataRoot":%s,"dataFreeBytes":%s,"host":{"kind":%s,%s},"workers":[' "$(js "$(now)")" "$(js "$DATA")" \
     "$(num "$(df -k | awk -v m="$DATA/" 'index(m, $NF "/") == 1 && length($NF) > l {l = length($NF); f = $4 * 1024} END {print f}')")" "$(jsn "$(cat "$tmp/kind")")" "$(metrics_json "$(cat "$tmp/host")")"
   for ((i = 0; i < NW; i++)); do [ $i = 0 ] || printf ,; cat "$tmp/$i"; done
-  printf '],"jobs":['; running_json; printf ']}\n'
+  printf '],"queue":%s,"jobs":[' "$(queue_json)"; running_json; printf ']}\n'
   rm -rf "$tmp"
 }
 
@@ -850,7 +968,8 @@ src_sidekick() {
     [($run[] | {id, agent: (.label // .cmd), title: .cmd, machine, state: "working", t: .startedAt}),
      (jobs[] | select(.e != null and (.e.ts // "")[0:10] == $today and .e.status != "rejected")
        | {id, agent: name, title: (.s.cmd // .e.cmd), machine: (.s.machine // "host"), t: .e.ts}
-         + (if failed then {state: "stuck", reason: "failed", exit: .e.exit} else {state: "done"} end))]
+         + (if .e.status == "expired" then {state: "stuck", reason: "expired", machine: (.e.workers[0] // "host")}
+            elif failed then {state: "stuck", reason: "failed", exit: .e.exit} else {state: "done"} end))]
     | map(card("sidekick"; "Sidekick"))' "$ST/jobs.jsonl"
 }
 
@@ -1048,9 +1167,9 @@ board_json() {
   # title = model name from status (config kind / system_profiler); kind = drawing; up: up | off (manual) | down.
   mh=$(printf '%s' "${1:-}" | jq -c 'def dk: ascii_downcase | if test("studio") then "studio" elif test("book") then "laptop" else "mini" end;
     {host: (.host | if . then {title: (.kind // "Host"), kind: ((.kind // "") | dk)} else null end),
-     workers: [.workers[]? | {name, title: (.kind // .name), kind: ((.kind // .name) | dk), switch, path, busy, running, maxJobs,
-       up: (if .switch == "on" then "up" elif .reason == "manual" then "off" else "down" end)}]}' 2>/dev/null)
-  [ -n "$mh" ] || mh='{"host":null,"workers":[]}'
+     workers: [.workers[]? | {name, title: (.kind // .name), kind: ((.kind // .name) | dk), switch, path, busy, running, maxJobs, waiting,
+       up: (if .switch == "on" then "up" elif .reason == "manual" then "off" else "down" end)}], queue: (.queue // [])}' 2>/dev/null)
+  [ -n "$mh" ] || mh='{"host":null,"workers":[],"queue":[]}'
   # sources[].since = first failed read, carried over from the last board.json while the source keeps failing.
   prev=$(jq -c '[.sources[]? | select(.ok == false and .since != null) | {(.name): .since}] | add // {}' "$ST/board.json" 2>/dev/null)
   [ -n "$prev" ] || prev='{}'
@@ -1068,7 +1187,7 @@ board_json() {
          since: (if .ok then null else ($prev[$n] // $ts) end)}],
        cards: (($cards | map(select(.state == "decide")) | sort_by(.since))
                + [("working", "done", "stuck") as $s | $cards | map(select(.state == $s)) | sort_by(.since) | reverse | .[]]),
-       workers: $mh.workers}' "$tmp/all"
+       workers: $mh.workers, queue: $mh.queue}' "$tmp/all"
   rc=$?
   rm -rf "$tmp"
   return $rc
@@ -1176,12 +1295,12 @@ TXT='def T: {en: {start: "Job started", done: "Job finished", failed: "Job faile
   exit: "Exit", cmd: "Command", off: "is unreachable since", ssd: "shared SSD disconnected", port: "tunnel down, port",
   sum: "Sidekick daily summary", jobs: "Jobs", none: "none", fail: "Failed", longest: "Longest", ext: "External jobs",
   extfail: "failed", tools: "Tools", same: "same", differ: "differ", offw: "off", decide: "Needs your decision",
-  oldest: "oldest", test: "Sidekick test message from"},
+  oldest: "oldest", test: "Sidekick test message from", expired: "Expired", waited: "Waited"},
  id: {start: "Job mulai", done: "Job selesai", failed: "Job gagal", machine: "Mesin", time: "Lama", exit: "Kode keluar",
   cmd: "Perintah", off: "tidak terjangkau sejak", ssd: "SSD bersama terputus", port: "tunnel mati, port",
   sum: "Ringkasan harian Sidekick", jobs: "Job", none: "tidak ada", fail: "Gagal", longest: "Terlama", ext: "Job luar",
   extfail: "gagal", tools: "Alat", same: "sama", differ: "selisih", offw: "mati", decide: "Perlu keputusanmu",
-  oldest: "tertua", test: "Pesan uji Sidekick dari"}} | .[$lang] // .en;
+  oldest: "tertua", test: "Pesan uji Sidekick dari", expired: "Kedaluwarsa", waited: "Menunggu"}} | .[$lang] // .en;
 def dur: floor | if . >= 3600 then "\(./3600|floor)h \(.%3600/60|floor)m" elif . >= 60 then "\(./60|floor)m \(.%60)s" else "\(.)s" end;
 def jobs: [inputs | fromjson? | objects | select(.id | type == "string")] | group_by(.id)
   | map({id: .[0].id, s: (map(select(.event == "start")) | first), e: (map(select(.event == "end")) | first)});
@@ -1237,11 +1356,12 @@ watch_jobs() {
       ($new[] | . as $ev | ($j.s.quiet // false) as $q
         | select(if $ev == "s" then ($new | index("e") | not) and $L == 0 and ($q | not)
                  else ($j | failed) or (($q | not) and $j.e.status == "ok" and ($L == 0 or ($j.e.durationMs // 0) / 1000 >= $L)) end)
-        | (if $ev == "s" then "start" elif ($j | failed) then "failed" else "done" end) as $k
-        | "N\u001f\(if $k == "failed" then "fail" else "info" end)\u001f" + ([
+        | (if $ev == "s" then "start" elif $j.e.status == "expired" then "expired" elif ($j | failed) then "failed" else "done" end) as $k
+        | "N\u001f\(if $k == "failed" or $k == "expired" then "fail" else "info" end)\u001f" + ([
             "\($t[$k]) · \($j | name)",
-            "\($t.machine): \($j.s.machine // $j.e.machine // "host")\(if $j.s.path then " (\($j.s.path))" else "" end)",
-            (if $ev == "e" and $j.e.durationMs != null then "\($t.time): \($j.e.durationMs / 1000 | dur)" else empty end),
+            "\($t.machine): \($j.s.machine // $j.e.machine // ($j.e.workers // [] | join(", ") | select(. != "")) // "host")\(if $j.s.path then " (\($j.s.path))" else "" end)",
+            (if $k == "expired" then "\($t.waited): \($j.e.waitMs / 1000 | dur)"
+             elif $ev == "e" and $j.e.durationMs != null then "\($t.time): \($j.e.durationMs / 1000 | dur)" else empty end),
             (if $ev == "e" and $j.e.exit != null then "\($t.exit): \($j.e.exit)" else empty end),
             "\($t.cmd): \(($j.s.cmd // $j.e.cmd // "")[0:80])"] | join("\n") | out))' "$ST/jobs.jsonl" 2>/dev/null) \
     || { wlog "jobs.jsonl unreadable, nothing sent"; return 0; }   # an empty seen list would resend every job
@@ -1620,7 +1740,7 @@ MCP_TOOLS=$(cat <<'EOF'
 {"name":"status","description":"Full Sidekick status as JSON: each worker's switch, path (cable/lan/vpn), shared SSD mount, forwarded ports, load, free RAM/disk, busy flag, plus running jobs.","inputSchema":{"type":"object","properties":{}},"annotations":{"readOnlyHint":true,"openWorldHint":true}},
 {"name":"check","description":"One line per worker: '<name> on <path>' or '<name> off manual|unreachable <since>'. Error result when no worker is on.","inputSchema":{"type":"object","properties":{"worker":{"type":"string","description":"Worker name from status, e.g. 'macbook'. Omit for all."}}},"annotations":{"readOnlyHint":true,"openWorldHint":true}},
 {"name":"switch","description":"Take a worker out of rotation (off) or put it back (on). A manual off stays off until switched on.","inputSchema":{"type":"object","properties":{"worker":{"type":"string"},"state":{"type":"string","enum":["on","off"]}},"required":["worker","state"]},"annotations":{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
-{"name":"run","description":"Run a heavy, rerunnable command on the least-loaded free worker (falls back to this Mac) and sync results back into dir. dir must be inside dataRoot, otherwise the call is refused. Returns the last 20000 characters of output.","inputSchema":{"type":"object","properties":{"dir":{"type":"string","description":"Absolute project folder inside dataRoot, e.g. /Volumes/Work/my-video"},"command":{"type":"array","items":{"type":"string"},"minItems":1,"description":"argv, e.g. [\"npx\",\"hyperframes\",\"render\",\".\"]"},"on":{"type":"string","description":"Force this worker"},"tag":{"type":"string","description":"Only workers with this tag"},"timeoutSeconds":{"type":"integer","minimum":1,"maximum":86400,"default":600}},"required":["dir","command"]},"annotations":{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":true}},
+{"name":"run","description":"Run a heavy, rerunnable command on the least-loaded free worker and sync results back into dir. When every worker slot is taken it waits in the queue (counted in timeoutSeconds); it runs on this Mac only when every worker is off. dir must be inside dataRoot, otherwise the call is refused. Returns the last 20000 characters of output.","inputSchema":{"type":"object","properties":{"dir":{"type":"string","description":"Absolute project folder inside dataRoot, e.g. /Volumes/Work/my-video"},"command":{"type":"array","items":{"type":"string"},"minItems":1,"description":"argv, e.g. [\"npx\",\"hyperframes\",\"render\",\".\"]"},"on":{"type":"string","description":"Force this worker"},"tag":{"type":"string","description":"Only workers with this tag"},"timeoutSeconds":{"type":"integer","minimum":1,"maximum":86400,"default":600}},"required":["dir","command"]},"annotations":{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":true}},
 {"name":"tools","description":"Per worker: brew/cask/npm/uv tools installed on this Mac but missing, older or newer on the worker. Read-only; installing is 'sidekick tools sync' in a terminal.","inputSchema":{"type":"object","properties":{"worker":{"type":"string"}}},"annotations":{"readOnlyHint":true,"openWorldHint":true}}
 ]}
 EOF
