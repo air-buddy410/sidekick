@@ -202,6 +202,19 @@ ID |= {"stats.ok": "Berhasil", "setting.off": "Mati", " and ": " dan ", "%@ · h
        "needs restart": "perlu restart", "on battery": "pakai baterai", "over the limit": "lewat batas", "plugged in": "dicolok", "read after the password": "terbaca sesudah sandi",
        "setting off or app closed": "setelan mati atau app tutup", "sleeps when idle": "tidur saat diam", "source: macOS signal": "sumber: tanda macOS",
        "source: temperature reader": "sumber: pembaca suhu", "today %@": "hari ini %@"}
+# v1.3 K25 worker sleep (working names of PRD K25 until DBD D-36) and T52 app push (brief D-30 words)
+ID |= {"Stay awake while a worker": "Tahan tetap bangun saat jadi worker", "Automatic": "Otomatis",
+       "Automatic: macOS does not sleep, even with the lid closed or on battery, while the host has this Mac switched on as a worker. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.":
+         "Otomatis: macOS tidak tidur, juga saat lid ditutup atau pakai baterai, selama host menyalakan Mac ini sebagai worker. Kembali normal saat dimatikan, saat Sidekick ditutup, atau baterai di bawah 20%.",
+       "Not working yet: the sudo rule is not installed. Until then this Mac sleeps when the lid closes.": "Belum bekerja: aturan sudo belum dipasang. Sampai itu, Mac ini tidur saat lid ditutup.",
+       "Install sleep rule…": "Pasang aturan tidur…", "Sleep rule": "Aturan tidur",
+       "Installs one sudo rule that lets Sidekick run only “pmset -a disablesleep 0” and “… 1” without a password. macOS asks for an admin password once. To remove it: sudo rm /etc/sudoers.d/sidekick-awake":
+         "Memasang satu aturan sudo yang hanya mengizinkan Sidekick menjalankan “pmset -a disablesleep 0” dan “… 1” tanpa sandi. macOS meminta sandi admin sekali. Mencabutnya: sudo rm /etc/sudoers.d/sidekick-awake",
+       "Sidekick could not read the sudo rule for this account.": "Sidekick tidak bisa membaca aturan sudo untuk akun ini.",
+       "Sleep turned off by Sidekick while it is a worker": "Tidur dimatikan Sidekick selama jadi worker",
+       "Back on when you switch %@ off, when Sidekick quits there, or below 20%% battery.": "Kembali menyala saat %@ dimatikan, saat Sidekick di sana ditutup, atau baterai di bawah 20%%.",
+       "Stays awake, lid closed too": "Tetap bangun, juga lid tertutup", "by Sidekick": "oleh Sidekick", "outside Sidekick": "di luar Sidekick"}
+ID |= {"Opens Software Update in System Settings on that Mac's screen.": "Membuka Pembaruan Perangkat Lunak di Pengaturan Sistem pada layar Mac itu."}
 # English plurals: "1 job running", not "1 jobs running".
 PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs")}
 d = json.loads(P.read_text())

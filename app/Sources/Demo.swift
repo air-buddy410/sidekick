@@ -140,6 +140,7 @@ enum Demo {
   // MARK: v1.3 quota (mockup v1.3-part-1 quotaA); BSD 9.2 shape, so it goes through the same decoder as real data
   nonisolated(unsafe) static var keychainAllowed = false
   nonisolated(unsafe) static var suhuOn = false
+  nonisolated(unsafe) static var awake = Awake(want: 0, sleepDisabled: false, rule: false, reason: "no-rule")   // S6 worker: rule not yet installed
   static func quota(worker: Bool) -> Quota? {
     let cx = #"{"name":"codex","state":"ok","plan":"Plus","checkedAt":"2026-12-02T14:30:00+08:00","okAt":"2026-12-02T14:30:00+08:00","limited":false,"windows":[{"name":"5h","usedPct":91,"resetAt":"2026-12-02T15:10:00+08:00"},{"name":"7d","usedPct":64,"resetAt":"2026-12-05T09:00:00+08:00"}]}"#
     let cl = #"{"name":"claude","state":"ok","plan":"Max","checkedAt":"2026-12-02T14:30:00+08:00","okAt":"2026-12-02T14:30:00+08:00","windows":[{"name":"5h","usedPct":22,"resetAt":"2026-12-02T17:00:00+08:00"},{"name":"7d","usedPct":48,"resetAt":"2026-12-03T10:00:00+08:00"},{"name":"7d opus","usedPct":81,"resetAt":"2026-12-03T10:00:00+08:00"}]}"#

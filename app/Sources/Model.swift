@@ -351,7 +351,7 @@ struct Config: Codable, Equatable {
   struct Web: Codable, Equatable { var port: Int?, login: Bool? }
   struct Queue: Codable, Equatable { var waitMinutes: Int? }   // v1.3 BSD 9.1, host only; nil = 60
   /// v1.3 BSD 9.1; nil = default (auto true, 5 min, 10 %). quota.keychain belongs to `quota --keychain`, kept by encoded(keeping:).
-  struct WorkerOpts: Codable, Equatable { var keepAwake: Bool? }   // v1.3 U62, read only in a worker config
+  struct WorkerOpts: Codable, Equatable { var keepAwake: Bool?, disableSleep: Bool? }   // v1.3 U62, U77; read only in a worker config
   struct QuotaOpts: Codable, Equatable { var auto: Bool?, minutes: Int?, lowPct: Int?, exclude: [String]? }
   var version = 1, role = "host", dataRoot = ""
   var share: Share?, forwardPorts: [Int]?
@@ -382,7 +382,8 @@ struct Config: Codable, Equatable {
     let qo = QuotaOpts(auto: quota?.auto == false ? false : nil, minutes: quota?.minutes == 5 ? nil : quota?.minutes,
                        lowPct: quota?.lowPct == 10 ? nil : quota?.lowPct, exclude: l(quota?.exclude))
     c.quota = qo == QuotaOpts() ? nil : qo
-    c.worker = worker?.keepAwake == true ? worker : nil
+    let wo = WorkerOpts(keepAwake: worker?.keepAwake == true ? true : nil, disableSleep: worker?.disableSleep == false ? false : nil)   // defaults not written
+    c.worker = wo == WorkerOpts() ? nil : wo
     c.workers = workers?.map { w in
       var w = w
       w.name = t(w.name) ?? ""; w.lan = t(w.lan) ?? ""; w.kind = t(w.kind); w.tags = l(w.tags); w.cable = t(w.cable); w.vpn = t(w.vpn)
@@ -403,7 +404,7 @@ struct Config: Codable, Equatable {
     let own: [String: Set<String>?] = ["version": nil, "role": nil, "dataRoot": nil, "share": nil, "forwardPorts": nil,
       "pollSeconds": nil, "syncExclude": nil, "workers": nil, "notify": ["longJobSeconds"], "tools": ["exclude"],
       "telegram": ["summaryTime", "lang"], "board": ["exclude", "bots", "staleDays"], "web": ["port", "login"], "queue": ["waitMinutes"],
-      "quota": ["auto", "minutes", "lowPct", "exclude"], "worker": ["keepAwake"]]
+      "quota": ["auto", "minutes", "lowPct", "exclude"], "worker": ["keepAwake", "disableSleep"]]
     for (k, v) in o {
       guard let sub = own[k] else { n[k] = v; continue }
       guard let sub, let ov = v as? [String: Any] else { continue }
@@ -474,6 +475,7 @@ struct Problem: Equatable {
   var updatesPending: String?
   var cleanGB = 20                       // clean.thresholdGB, for "limit 20 GB" (C-6)
   var keepAwake = false                  // worker.keepAwake of this Mac (worker app, U62)
+  var awake: Awake?                      // worker app: last `awake --json` (U77, BSD 9.6)
   @ObservationIgnored private var demoActed: Set<String> = []
   let demo = UserDefaults.standard.string(forKey: "demo")
   @ObservationIgnored private var lastLink: [String: Link] = [:]
@@ -485,6 +487,13 @@ struct Problem: Equatable {
   init() {
     seenFailuresAt = demo == nil ? (UserDefaults.standard.object(forKey: "seenFailuresAt") as? Date ?? .distantPast) : Demo.seenFailuresAt
     if demo == nil { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
+    // R89 (TRD temuan 28): quitting the worker app releases disablesleep at once. A forced quit or crash cannot run
+    // this; the next start (or the host going quiet for 10 min) releases it instead.
+    if demo == nil {
+      NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated { if self?.role == "worker" { _ = try? runCLI(["awake", "off"], ok: [0, 1]) } }
+      }
+    }
     loop = Task { [weak self] in
       while let self, !Task.isCancelled {
         await self.refresh()
@@ -527,6 +536,8 @@ struct Problem: Equatable {
     // A25: the worker app reads its own quota every quota.minutes, which also writes ~/.sidekick/quota.json for the host
     if role != "worker" { await loadHealth() }   // state/health/*.json, written by watch; small files
     holdAwake(role == "worker" && keepAwake)
+    // U77: every poll the worker app lets the CLI decide disablesleep; the first one also clears a crash leftover (R90)
+    if role == "worker" { await loadAwake() }
     if role == "worker" ? now.timeIntervalSince(quotaAt) >= Double(quotaMinutes * 60) : board?.quota != nil {
       quotaAt = now; await loadQuota()
     }
@@ -603,6 +614,10 @@ struct Problem: Equatable {
   /// Saves through the CLI (validate, `.bak`, atomic replace), then reads status again.
   func save(_ c: Config) async throws {
     if demo != nil { try await Task.sleep(for: .milliseconds(600)); return }
+    // A41: moving the setting to off releases first; with the setting off `awake` never touches it again
+    if c.role == "worker", c.worker?.disableSleep == false, loadConfig()?.worker?.disableSleep != false {
+      _ = try? await cli(["awake", "off"], ok: [0, 1])
+    }
     _ = try await cli(["config", "set"], input: try c.encoded(keeping: try? Data(contentsOf: Paths.config)))
     await refresh()
   }
@@ -945,6 +960,21 @@ enum SelfCheck {
     precondition((m7["workers"] as! [[String: Any]]).map { $0["maxJobs"] as? Int } == [nil, 3] && m7["worker"] == nil, "\(m7)")
     let si = suhuInstaller(user: "me")
     precondition(si.contains(suhuRule(user: "me")) && si.contains("visudo -cf") && suhuRule(user: "me") == #"me ALL=(root) NOPASSWD: /usr/local/sbin/sidekick-suhu """#)
+    // K25: worker.disableSleep true (default) not written, false written; root's pattern check takes the exact line
+    // and refuses a one-letter change or a name instead of the id (TRD §15.4 butir 12). Runs /bin/sh on strings only.
+    var c8 = Config(role: "worker"); c8.worker = .init(keepAwake: nil, disableSleep: true)
+    precondition((try! JSONSerialization.jsonObject(with: try! c8.encoded()) as! [String: Any])["worker"] == nil)
+    c8.worker = .init(keepAwake: nil, disableSleep: false)
+    precondition(((try! JSONSerialization.jsonObject(with: try! c8.encoded()) as! [String: Any])["worker"] as? [String: Bool]) == ["disableSleep": false])
+    func rootCheck(_ l: String) -> Int32 {
+      let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", "set -eu; l=\"$1\"; " + awakeCheck, "sh", l]
+      try! p.run(); p.waitUntilExit(); return p.terminationStatus
+    }
+    let good = "#501" + awakeTail
+    precondition(rootCheck(good) == 0 && rootCheck(good.replacingOccurrences(of: "disablesleep 1", with: "disablesleep 2")) == 3
+                 && rootCheck("me" + awakeTail) == 3 && rootCheck("#5x1" + awakeTail) == 3 && rootCheck(good + ", /bin/sh") == 3)
+    let ai = awakeInstaller(line: good)
+    precondition(ai.contains("visudo -cf") && ai.contains("/var/root/") && ai.contains("-m 440") && ai.contains("rm -f /etc/sudoers.d/sidekick-awake"))
     print("selftest ok")
   }
 }

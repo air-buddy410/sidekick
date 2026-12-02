@@ -32,6 +32,7 @@ sidekick — run heavy jobs on a worker Mac; when every slot is taken they wait 
   sidekick quota [--json] [--keychain] | quota set openrouter   model quota from the CLI logins on this Mac (read only)
   sidekick health [<worker>] [--json]                        worker health reading (host only)
   sidekick health updates <worker>                           'softwareupdate -l' on the worker, installs nothing
+  sidekick awake [--json] | awake off | awake rule           worker: hold disablesleep while the switch is on (sudo rule)
   sidekick stats [<worker>] [--json]                         job time spent in each worker, from jobs.jsonl
   sidekick clean check|run [host|<worker>] [--json]          disk cleanup with Mole: rebuildable caches only
   sidekick watch [install|uninstall|--once]                  Telegram + parity loop on the host (LaunchAgent)
@@ -104,6 +105,7 @@ load_conf() {
   while IFS= read -r x; do case $x in codex | claude | openrouter) ;; *) die 2 "config: quota.exclude entries must be codex, claude or openrouter" ;; esac; done < <(cfglist quota.exclude)
   x=$(cfg quota.claudeConfigDir) && { case $x in '~/'* | /*) ;; *) die 2 "config: quota.claudeConfigDir must be an absolute path" ;; esac; }
   x=$(cfg web.login) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: web.login must be true or false"
+  x=$(cfg worker.disableSleep) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: worker.disableSleep must be true or false"
   x=$(cfg web.sessionMinutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 5 ] && [ "$x" -le 720 ]; } && die 2 "config: web.sessionMinutes must be 5-720"
   if plutil -extract board.bots raw -o - "$CONF" > /dev/null 2>&1; then   # BSD 8.1: {"<profile>": "<username>"}
     jq -e '.board.bots | type == "object" and all(to_entries[]; (.key | test("^[a-z0-9_-]{1,32}$")) and (.value | type == "string" and test("^[A-Za-z0-9_]{5,32}$")))' "$CONF" > /dev/null \
@@ -277,6 +279,8 @@ wrunning() {
 # Remote shell snippet that replaces the worker's running.json atomically; never fails the command it is part of.
 wput() { printf '(mkdir -p ~/.sidekick && printf %%s %q > ~/.sidekick/running.json.tmp && mv -f ~/.sidekick/running.json.tmp ~/.sidekick/running.json) 2>/dev/null;' "$(wrunning "$1")"; }
 wpush() { ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(wput "$1")" 2>/dev/null; }
+# U77: the worker switch as the worker sees it (~/.sidekick/switch.json, on|off); its mtime there is its age.
+sput() { printf '(mkdir -p ~/.sidekick && printf %%s %q > ~/.sidekick/switch.json.tmp && mv -f ~/.sidekick/switch.json.tmp ~/.sidekick/switch.json) 2>/dev/null;' "{\"switch\":\"$1\"}"; }
 
 # Sets PICK (worker index, -1 = host), SLOT, PICK_C (candidates) and WHY (jobs.jsonl "pick").
 # Order: --on, --tag, then fewest filled slots, then lowest load (TRD U63).
@@ -533,7 +537,9 @@ cmd_switch() {
   widx "$1" >/dev/null || die 2 "unknown worker: $1"
   case $2 in
     on) echo on > "$ST/switch/$1" ;;
-    off) printf 'off\nmanual\n' > "$ST/switch/$1" ;;
+    off) printf 'off\nmanual\n' > "$ST/switch/$1"
+      # U77: tell the worker once, detached; a worker out of reach releases by itself after 10 min.
+      (i=$(widx "$1") && reach "$i" && ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(sput off)") < /dev/null > /dev/null 2>&1 & ;;
     *) usage ;;
   esac
   echo "$1: $2"
@@ -593,13 +599,14 @@ wjson() {
   set -- $W_STATE
   printf '{"name":%s,"kind":%s,"switch":"%s",' "$(js "$n")" "$(jsn "$(cfg "workers.$i.kind")")" "$1"
   if [ "$1" = on ]; then
-    out=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(metrics_cmd)" 2>/dev/null)
+    # U77: the metrics ssh also tells the worker its switch is on and brings back its awake.json (BSD 9.3)
+    out=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(sput on) printf 'awake=%s\n' \"\$(cat ~/.sidekick/awake.json 2>/dev/null)\"; $(metrics_cmd)" 2>/dev/null)
     h=$(ssh -G $W_OPT "$W_HOST" 2>/dev/null | awk '/^hostname /{print $2; exit}')
     lat=$([ -n "$h" ] && ping -c1 -t2 -q "$h" 2>/dev/null | awk -F/ '/round-trip/{print $5}')
-    printf '"reason":null,"since":null,"path":"%s","latencyMs":%s,%s,' "$2" "$(num "$lat")" "$(metrics_json "$out")"
+    printf '"reason":null,"since":null,"path":"%s","latencyMs":%s,%s,"awake":%s,' "$2" "$(num "$lat")" "$(metrics_json "$out")" "$(jq -c 'objects' <<< "$(kv awake "$out")" 2>/dev/null | grep . || echo null)"
   else
     [ "$2" = manual ] && set -- "$1" "$2" "$(now "$(stat -f %m "$ST/switch/$n")")"
-    printf '"reason":"%s","since":%s,"path":null,"latencyMs":null,"ssd":null,"ports":{},"load":null,"memFreePct":null,"diskFree":null,"cpuPct":null,"memFreeBytes":null,"diskFreeBytes":null,"iface":null,' "$2" "$(jsn "${3:-}")"
+    printf '"reason":"%s","since":%s,"path":null,"latencyMs":null,"ssd":null,"ports":{},"load":null,"memFreePct":null,"diskFree":null,"cpuPct":null,"memFreeBytes":null,"diskFreeBytes":null,"iface":null,"awake":null,' "$2" "$(jsn "${3:-}")"
   fi
   printf '"busy":%s,"running":%s,"maxJobs":%s,"waiting":%s}' $busy "$u" "$(wmax "$i")" "$(qwaiting "$n")"
 }
@@ -607,7 +614,8 @@ wjson() {
 cmd_status() {
   local i tmp
   if [ "$ROLE" != host ]; then
-    printf '{"ts":%s,"role":"%s",%s,"jobs":' "$(js "$(now)")" "$ROLE" "$(metrics_json "$(bash -c "$(metrics_cmd)" 2>/dev/null)")"
+    printf '{"ts":%s,"role":"%s",%s,"awake":%s,"jobs":' "$(js "$(now)")" "$ROLE" "$(metrics_json "$(bash -c "$(metrics_cmd)" 2>/dev/null)")" \
+      "$(jq -c 'objects' "$HOME/.sidekick/awake.json" 2>/dev/null | grep . || echo null)"
     # BSD §6.7: the host's list carries id and label; without it (host older than v1.0) fall back to ps.
     # shortcut: a host that dies mid-job leaves running.json stale until its next job on this worker.
     if jq -ce '.jobs | arrays' "$HOME/.sidekick/running.json" 2>/dev/null; then printf '}\n'; return; fi
@@ -1549,6 +1557,8 @@ printf 'filevault=%s\n' "$fv"
 printf 'keepawake=%s\n' "$(ps -Ao args= | awk '$1 ~ /(^|\/)caffeinate$/ && / -[a-z]*s/ {f = 1} END {print f + 0}')"
 # pmset -g is read-only here; the T-25 finding (SleepDisabled 1) is only reported, never changed.
 printf 'sleepdisabled=%s\n' "$(pmset -g 2>/dev/null | awk '$1 == "SleepDisabled"{print $2; exit}')"
+# U79: Sidekick holds it = awake.json younger than 10 min with reason on (BSD 9.4 sleepAuto).
+a=~/.sidekick/awake.json; [ -n "$(find "$a" -mmin -10 2>/dev/null)" ] && grep -q '"reason":"on"' "$a" && echo sleepauto=1
 printf 'read=1\n'
 EOF2
 )
@@ -1568,7 +1578,7 @@ hjson() {
        else {source: "pmset", level: ($o.level // null), cpuW: null} end) as $t
     | if $st != "ok" then
         ({thermal: null, battery: null, diskFreeBytes: null, load: null, bootAt: null, macos: null, app: null,
-          autoUpdate: null, fileVault: null, keepAwake: null} + ($p // {})
+          autoUpdate: null, fileVault: null, keepAwake: null, sleepDisabled: null, sleepAuto: null} + ($p // {})
          + {name: $n, state: $st, checkedAt: (if $st == "failed" then $ts else (($p.checkedAt) // $ts) end), warn: []})
       else
         ($o.batt | n) as $b
@@ -1585,7 +1595,7 @@ hjson() {
            bootAt: (if $boot == null then null else ($boot | liso) end),
            macos: ($o.macos // null), app: ($o.app // null), autoUpdate: ($o.autoupdate | on),
            fileVault: (if $o.filevault == null or $o.filevault == "" then null else ($o.filevault | on) end),
-           keepAwake: ($o.keepawake | on), warn: $w}
+           keepAwake: ($o.keepawake | on), sleepDisabled: ($o.sleepdisabled | on), sleepAuto: ($o.sleepauto | on), warn: $w}
       end'
 }
 HJQ='def g: if . == null then "-" else "\(. / 1073741824 * 10 | floor / 10) GB" end;
@@ -1616,6 +1626,53 @@ hupdates() {
   cap 120 ssh "${SSHO[@]}" $W_OPT "$W_HOST" "softwareupdate -l" < /dev/null
   rc=$?
   [ $rc = 0 ] || die 1 "softwareupdate -l on $1 exited $rc"
+}
+
+# --- v1.3 T59 worker sleep (R89-R91, TRD U77; BSD 9.6-9.8). Runs on the worker only. ---
+AWAKE_RULE=${SIDEKICK_AWAKE_RULE:-/etc/sudoers.d/sidekick-awake}
+awake_line() { printf '#%s ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1\n' "$1"; }
+# SleepDisabled as pmset -g prints it (TRD temuan 29). shortcut: a missing line counts as 0; the shape at 0 is T-35 (a).
+sleep_now() { [ "$(pmset -g 2>/dev/null | awk '$1 == "SleepDisabled"{print $2; exit}')" = 1 ] && echo 1 || echo 0; }
+cmd_awake() {
+  local json=0 quit=0 u want=0 why cur rule=false f=$HOME/.sidekick/awake.json sw=$HOME/.sidekick/switch.json b pct prev auto
+  case ${1:-} in
+    rule) [ $# = 1 ] || usage; u=$(id -u 2>/dev/null); [[ $u =~ ^[0-9]+$ ]] || die 2 "cannot read the account id"; awake_line "$u"; return 0 ;;
+    off) [ $# = 1 ] || usage; quit=1 ;;
+    --json) [ $# = 1 ] || usage; json=1 ;;
+    '') ;;
+    *) usage ;;
+  esac
+  [ -e "$AWAKE_RULE" ] && rule=true
+  auto=$(cfg worker.disableSleep) || auto=true
+  prev=$(jq -r '.reason // empty' "$f" 2>/dev/null)
+  cur=$(sleep_now) why=""
+  if [ "$auto" = false ]; then why=disabled   # never sudo with the setting off (AC61)
+  elif [ $rule = false ]; then why=no-rule
+  elif [ $quit = 1 ]; then why=quit
+  elif [ -z "$(find "$sw" -mmin -10 2>/dev/null)" ]; then why=stale
+  elif ! grep -q '"switch":"on"' "$sw" 2>/dev/null; then why=off
+  else
+    b=$(pmset -g batt 2>/dev/null) || b=fail
+    pct=$(printf '%s\n' "$b" | sed -n 's/.*[^0-9]\([0-9][0-9]*\)%.*/\1/p' | head -1)
+    if [ "$b" = fail ] || { [ -n "$pct" ] && [ "$pct" -lt 20 ] && ! printf '%s\n' "$b" | head -1 | grep -q "'AC Power'"; }; then
+      why=battery
+      # U77: the first cycle only records it, so the host reads it before a closed lid sleeps; the next releases
+      [ "$prev" = battery ] || want=$cur
+    else want=1 why=on; fi
+  fi
+  if [ "$auto" != false ] && [ $rule = true ] && [ "$cur" != "$want" ]; then
+    sudo -n /usr/bin/pmset -a disablesleep "$want" < /dev/null > /dev/null 2>&1
+    cur=$(sleep_now)
+    [ "$cur" = "$want" ] || why=failed
+  fi
+  mkdir -p "$HOME/.sidekick"
+  printf '{"ts":%s,"want":%s,"sleepDisabled":%s,"rule":%s,"reason":"%s"}\n' "$(js "$(now)")" "$want" "$([ "$cur" = 1 ] && echo true || echo false)" "$rule" "$why" > "$f.tmp" && mv -f "$f.tmp" "$f"
+  if [ $json = 1 ]; then cat "$f"
+  else
+    echo "disablesleep $cur ($why)"
+    [ $why = no-rule ] && echo "the sudo rule is not installed: nothing changed (see: sidekick awake rule)"
+  fi
+  [ $why != failed ]
 }
 
 cmd_health() {
@@ -1777,6 +1834,8 @@ health_keys() {
       . as $w
       | if $w.state == "ok" then
           $w.warn[]? as $k
+        # U79: SleepDisabled held by Sidekick stays in warn[] but sends nothing
+        | select($k != "sleepDisabled" or ($w.sleepAuto != true))
           | "\($w.name):health:\($k)\u001f" + ((
               if $k == "disk" then [(head("\($w.name): disk")),
                  (if id then "Sisa \($w.diskFreeBytes | gb) GB, batas \($th) GB" else "\($w.diskFreeBytes | gb) GB free, below the \($th) GB limit" end)]
@@ -1816,10 +1875,15 @@ watch_problems() {
            (if $lang == "id" then "Ketik sandi di Mac itu. Job baru ke worker lain." else "Type the password on that Mac. New jobs go to other workers." end)] | join("\u001e"))
          else "\($n):off\u001f\($n) \($t.off) \(.since // "?")" end),
       (select(.ssd == false) | "\($n):ssd\u001f\($n): \($t.ssd)"),
+      # U79: sleep released for the battery; same key as the health battery item, so one event = one message
+      (select(.awake.reason? == "battery") | "\($n):health:battery\u001f" + ([(if $lang == "id" then "Kesehatan · \($n): baterai" else "Health · \($n): battery" end),
+         (if $lang == "id" then "Baterai di bawah 20%, tidak dicolok: tidur dikembalikan" else "Battery below 20%, not plugged in: sleep is back on" end),
+         (if $lang == "id" then "Colok charger supaya tetap bangun saat lid ditutup" else "Plug in the charger to stay awake with the lid closed" end)] | join("\u001e"))),
       (.ports // {} | to_entries[] | select(.value == false) | "\($n):port\(.key)\u001f\($n): \($t.port) \(.key)")' <<< "$1" 2>/dev/null
     health_keys
   } | { : > "$w/problems.new"
       while IFS=$'\037' read -r k b; do
+        grep -qxF -- "$k" "$w/problems.new" && continue   # status and health may both carry one key
         echo "$k" >> "$w/problems.new"
         grep -qxF -- "$k" "$w/problems" 2>/dev/null || { queue fail "$b"; wlog "queued: $b"; }
       done
@@ -2298,11 +2362,13 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | quota | health | stats | clean) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | quota | health | stats | clean | awake) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
-[ "$CMD" = status ] || [ "$CMD" = run ] || [ "$CMD" = board ] || [ "$CMD" = usage ] || [ "$CMD" = quota ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"
+# awake: the first command a host refuses (BSD 9.7); `awake rule` needs no worker setting, so it runs anywhere
+if [ "$CMD" = awake ]; then [ "$ROLE" = worker ] || [ "${1:-}" = rule ] || die 2 "'awake' needs role worker"
+else [ "$CMD" = status ] || [ "$CMD" = run ] || [ "$CMD" = board ] || [ "$CMD" = usage ] || [ "$CMD" = quota ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"; fi
 case $CMD in
   run) cmd_run "$@" ;;
   claim) cmd_claim "$@" ;;
@@ -2322,4 +2388,5 @@ case $CMD in
   health) cmd_health "$@" ;;
   stats) cmd_stats "$@" ;;
   clean) cmd_clean "$@" ;;
+  awake) cmd_awake "$@" ;;
 esac

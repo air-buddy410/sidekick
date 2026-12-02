@@ -11,6 +11,7 @@ struct Health: Decodable, Equatable {
   var name: String, state: String, checkedAt: Date?
   var thermal: Thermal?, battery: Battery?, diskFreeBytes: Int64?, load: Double?, cores: Int?
   var bootAt: Date?, macos: String?, app: String?, autoUpdate: Bool?, fileVault: Bool?, keepAwake: Bool?
+  var sleepDisabled: Bool?, sleepAuto: Bool?   // R90, U79
   var warn: [String]?
   var warns: [String] { warn ?? [] }
   static func decode(_ d: Data) throws -> Health { try JSONDecoder.iso.decode(Health.self, from: d) }
@@ -112,6 +113,55 @@ extension Store {
     let e = Pipe(); p.standardError = e; p.standardOutput = FileHandle.nullDevice
     do { try p.run() } catch { return error.localizedDescription }
     await Task.detached { p.waitUntilExit() }.value
+    if p.terminationStatus == 0 { return nil }
+    let msg = String(decoding: e.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    return msg.contains("-128") ? nil : msg.trimmingCharacters(in: .whitespacesAndNewlines)   // -128 = Cancel
+  }
+}
+
+// MARK: worker sleep (R89-R91, TRD U77, §15.4 butir 12)
+
+struct Awake: Decodable, Equatable { var want: Int?, sleepDisabled: Bool?, rule: Bool?, reason: String? }
+let awakeTail = " ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1"
+/// Root's own check of the one line that crosses over: "#", digits only, then `awakeTail` letter for letter. So no
+/// free text reaches sudoers (visudo -c only checks syntax). Exit 3 = refused.
+let awakeCheck = "u=${l%% *}; u=${u#\\#}; case $u in ''|*[!0-9]*) exit 3 ;; esac; [ \"$l\" = \"#$u" + awakeTail + "\" ] || exit 3"
+/// Installer run once as root via the macOS admin dialog. The temp file lives in root's own folder, so it cannot be
+/// swapped between check and install; a rule `sudo -n` does not honour for the account is removed again.
+/// Undo (IPD): `sudo rm /etc/sudoers.d/sidekick-awake`, then `sudo pmset -a disablesleep 0` if it is still 1.
+func awakeInstaller(line: String) -> String {
+  """
+  set -eu
+  l='\(line)'
+  \(awakeCheck)
+  t=$(mktemp -d /var/root/sidekick-awake.XXXXXX)
+  printf '%s\\n' "$l" > "$t/rule"
+  /usr/sbin/visudo -cf "$t/rule" >/dev/null
+  install -o root -g wheel -m 440 "$t/rule" /etc/sudoers.d/sidekick-awake
+  rm -rf "$t"
+  v=$(pmset -g | awk '$1 == "SleepDisabled" {print $2; exit}'); [ "$v" = 1 ] || v=0
+  sudo -u "#$u" sudo -n /usr/bin/pmset -a disablesleep "$v" || { rm -f /etc/sudoers.d/sidekick-awake; exit 4; }
+  """
+}
+extension Store {
+  /// U77: one `awake` per poll in the worker app; the CLI decides and writes awake.json (BSD 9.6).
+  func loadAwake() async {
+    if demo != nil { awake = Demo.awake; return }
+    if let d = try? await cli(["awake", "--json"], ok: [0, 1]) { awake = try? JSONDecoder().decode(Awake.self, from: d) }
+  }
+  /// R91 A43: only on click; macOS asks for an admin password. Cancel = no file and no message.
+  func installAwake() async -> String? {
+    if demo != nil { try? await Task.sleep(for: .milliseconds(900)); Demo.awake.rule = true; Demo.awake.reason = "on"; Demo.awake.sleepDisabled = true; await loadAwake(); return nil }
+    guard let d = try? await cli(["awake", "rule"]), case let line = String(decoding: d, as: UTF8.self).trimmingCharacters(in: .newlines),
+          line.range(of: "^#[0-9]+" + NSRegularExpression.escapedPattern(for: awakeTail) + "$", options: .regularExpression) != nil
+    else { return String(localized: "Sidekick could not read the sudo rule for this account.") }
+    let sh = awakeInstaller(line: line).replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+    let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+    p.arguments = ["-e", "do shell script \"\(sh)\" with administrator privileges"]
+    let e = Pipe(); p.standardError = e; p.standardOutput = FileHandle.nullDevice
+    do { try p.run() } catch { return error.localizedDescription }
+    await Task.detached { p.waitUntilExit() }.value
+    await loadAwake()
     if p.terminationStatus == 0 { return nil }
     let msg = String(decoding: e.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
     return msg.contains("-128") ? nil : msg.trimmingCharacters(in: .whitespacesAndNewlines)   // -128 = Cancel
@@ -245,7 +295,10 @@ struct HealthCard: View {
     case "rebooted":
       return .init(sym: "restart", title: String(localized: "Restarted at \(h.bootAt.map(hm) ?? "?"), connected again"), hint: String(localized: "Check History for cut-off jobs."))
     case "sleepDisabled":
-      return .init(sym: "moon.zzz", title: String(localized: "A macOS setting keeps this Mac awake (SleepDisabled 1)"), hint: String(localized: "Turn it off on \(n): sudo pmset -a disablesleep 0"))
+      // A41/A42: held by Sidekick (sleepAuto) vs set outside it; D-36 open, working words
+      return h.sleepAuto == true
+        ? .init(sym: "moon.zzz", title: String(localized: "Sleep turned off by Sidekick while it is a worker"), hint: String(localized: "Back on when you switch \(n) off, when Sidekick quits there, or below 20% battery."))
+        : .init(sym: "moon.zzz", title: String(localized: "A macOS setting keeps this Mac awake (SleepDisabled 1)"), hint: String(localized: "Turn it off on \(n): sudo pmset -a disablesleep 0"))
     case "app":
       return .init(sym: "arrow.down.app", title: String(localized: "Sidekick app \(h.app ?? "?"), host has \(appVersion)"), hint: String(localized: "Update the app once the worker has no job."))
     default:
@@ -285,6 +338,7 @@ struct HealthCard: View {
   }
   /// B2: battery Macs sleep with the lid closed whatever keepAwake says; the text picks itself from keepAwake and battery.
   private func awakeText(_ h: Health) -> (String, String?) {
+    if h.sleepDisabled == true { return (String(localized: "Stays awake, lid closed too"), h.sleepAuto == true ? String(localized: "by Sidekick") : String(localized: "outside Sidekick")) }
     guard let k = h.keepAwake else { return ("–", nil) }
     if let b = h.battery {
       if k && b.ac == true { return (String(localized: "Stays awake on power"), nil) }

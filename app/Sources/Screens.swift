@@ -619,9 +619,38 @@ struct WorkerSelf: View {
   let t: T
   @State private var busy = false
   @State private var note: String?
+  @State private var ruleNote: String?
+  @State private var ruleBusy = false
   var body: some View {
-    let on = Binding(get: { draft.worker?.keepAwake ?? false }, set: { draft.worker = .init(keepAwake: $0) })
+    let on = Binding(get: { draft.worker?.keepAwake ?? false }, set: { draft.worker = .init(keepAwake: $0, disableSleep: draft.worker?.disableSleep) })
+    // D-36 open: working names of PRD K25 until the designer gives the final words
+    let auto = Binding(get: { draft.worker?.disableSleep ?? true }, set: { draft.worker = .init(keepAwake: draft.worker?.keepAwake, disableSleep: $0) })
     Section {
+      LabeledContent {
+        Picker("Stay awake while a worker", selection: auto) {
+          Text("Automatic").tag(true)
+          Text(verbatim: String(localized: "setting.off", defaultValue: "Off")).tag(false)
+        }
+        .labelsHidden().pickerStyle(.segmented).fixedSize()
+      } label: {
+        Text("Stay awake while a worker")
+        Text("Automatic: macOS does not sleep, even with the lid closed or on battery, while the host has this Mac switched on as a worker. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.")
+        if auto.wrappedValue, store.awake?.rule != true {
+          Text("Not working yet: the sudo rule is not installed. Until then this Mac sleeps when the lid closes.").foregroundStyle(t.warn)
+        }
+      }
+      if store.awake?.rule != true {
+        LabeledContent {
+          Button { Task { ruleBusy = true; ruleNote = await store.installAwake(); ruleBusy = false } } label: {
+            Label("Install sleep rule…", systemImage: "moon.zzz")
+          }
+          .disabled(ruleBusy).accessibilityHint(Text("macOS asks for an admin password once."))
+        } label: {
+          Text("Sleep rule")
+          Text("Installs one sudo rule that lets Sidekick run only “pmset -a disablesleep 0” and “… 1” without a password. macOS asks for an admin password once. To remove it: sudo rm /etc/sudoers.d/sidekick-awake")
+        }
+        if let ruleNote { Text(verbatim: ruleNote).font(.system(size: 12)).foregroundStyle(t.fail) }
+      }
       LabeledContent {
         Toggle("Stay awake on power", isOn: on).toggleStyle(Switch(t: t, big: true)).labelsHidden()
       } label: {

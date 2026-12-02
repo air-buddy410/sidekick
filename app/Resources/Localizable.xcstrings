@@ -1081,6 +1081,16 @@
         }
       }
     },
+    "Automatic": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otomatis"
+          }
+        }
+      }
+    },
     "Automatic macOS updates are on": {
       "localizations": {
         "id": {
@@ -1101,6 +1111,16 @@
         }
       }
     },
+    "Automatic: macOS does not sleep, even with the lid closed or on battery, while the host has this Mac switched on as a worker. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otomatis: macOS tidak tidur, juga saat lid ditutup atau pakai baterai, selama host menyalakan Mac ini sebagai worker. Kembali normal saat dimatikan, saat Sidekick ditutup, atau baterai di bawah 20%."
+          }
+        }
+      }
+    },
     "Awake": {
       "localizations": {
         "id": {
@@ -1117,6 +1137,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kembali"
+          }
+        }
+      }
+    },
+    "Back on when you switch %@ off, when Sidekick quits there, or below 20%% battery.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kembali menyala saat %@ dimatikan, saat Sidekick di sana ditutup, atau baterai di bawah 20%%."
           }
         }
       }
@@ -2025,6 +2055,16 @@
         }
       }
     },
+    "Install sleep rule…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasang aturan tidur…"
+          }
+        }
+      }
+    },
     "Installed on %@": {
       "localizations": {
         "id": {
@@ -2041,6 +2081,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Memasang di %@…"
+          }
+        }
+      }
+    },
+    "Installs one sudo rule that lets Sidekick run only “pmset -a disablesleep 0” and “… 1” without a password. macOS asks for an admin password once. To remove it: sudo rm /etc/sudoers.d/sidekick-awake": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memasang satu aturan sudo yang hanya mengizinkan Sidekick menjalankan “pmset -a disablesleep 0” dan “… 1” tanpa sandi. macOS meminta sandi admin sekali. Mencabutnya: sudo rm /etc/sudoers.d/sidekick-awake"
           }
         }
       }
@@ -2921,6 +2971,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tidak menerima job"
+          }
+        }
+      }
+    },
+    "Not working yet: the sudo rule is not installed. Until then this Mac sleeps when the lid closes.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum bekerja: aturan sudo belum dipasang. Sampai itu, Mac ini tidur saat lid ditutup."
           }
         }
       }
@@ -3954,6 +4014,16 @@
         }
       }
     },
+    "Sidekick could not read the sudo rule for this account.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick tidak bisa membaca aturan sudo untuk akun ini."
+          }
+        }
+      }
+    },
     "Sidekick does not install updates. Install them on %@; a restart stops at the FileVault password there.": {
       "localizations": {
         "id": {
@@ -4062,6 +4132,26 @@
         }
       }
     },
+    "Sleep rule": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aturan tidur"
+          }
+        }
+      }
+    },
+    "Sleep turned off by Sidekick while it is a worker": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidur dimatikan Sidekick selama jadi worker"
+          }
+        }
+      }
+    },
     "Sleeps when the lid closes": {
       "localizations": {
         "id": {
@@ -4142,6 +4232,16 @@
         }
       }
     },
+    "Stay awake while a worker": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tahan tetap bangun saat jadi worker"
+          }
+        }
+      }
+    },
     "Stays awake": {
       "localizations": {
         "id": {
@@ -4158,6 +4258,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tetap bangun saat dicolok"
+          }
+        }
+      }
+    },
+    "Stays awake, lid closed too": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tetap bangun, juga lid tertutup"
           }
         }
       }
@@ -5109,6 +5219,16 @@
         }
       }
     },
+    "by Sidekick": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "oleh Sidekick"
+          }
+        }
+      }
+    },
     "checked %@": {
       "localizations": {
         "id": {
@@ -5315,6 +5435,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "pakai baterai"
+          }
+        }
+      }
+    },
+    "outside Sidekick": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "di luar Sidekick"
           }
         }
       }

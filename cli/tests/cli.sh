@@ -943,6 +943,8 @@ pmset() {
     "-g therm") cat "$HOME/.therm" 2>/dev/null || printf 'Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\nNote: No CPU power status has been recorded\n' ;;
     "-g batt") cat "$HOME/.batt" 2>/dev/null || printf "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t80%%; AC attached; not charging\n" ;;
     "-g") printf 'SleepDisabled\t%s\n' "$(cat "$HOME/.sleep" 2>/dev/null || echo 0)" ;;
+    "-a disablesleep 0" | "-a disablesleep 1") [ "${FAKE_SUDO:-}" = 1 ] && { echo "${3}" > "$HOME/.sleep"; return 0; }
+      echo "pmset $*" >> "$FAKE_TG/pmset-write"; return 1 ;;   # not root: real pmset refuses too
     *) echo "pmset $*" >> "$FAKE_TG/pmset-write"; return 1 ;;
   esac
 }
@@ -1055,6 +1057,67 @@ rm -f "$HS/at"; skh watch --once > /dev/null 2>&1
 for _ in $(seq 50); do [ -f "$HS/at" ] && break; sleep 0.2; done
 t "U61 watch reads health in the background once per 5 min" [ -s "$HS/at" ]
 date -v+10y +%s > "$HS/at"
+
+# v1.3 T59 worker sleep (AC61-AC63, U77, U79): the worker is $FAKE_ROOT/w1; pmset is the exported fake above and the
+# fake sudo only runs the two R91 argv while the fake rule file exists. No real sudo, pmset or /etc/sudoers.d.
+WH="$FAKE_ROOT/w1" AWR="$T/awake-rule"; mkdir -p "$T/awk"; rm -f "$WH/.sleep" "$WH/.batt" "$AWR"
+printf '{"version":1,"role":"worker","dataRoot":"%s"}' "$D" > "$T/awk/config.json"
+aw() { HOME="$WH" SIDEKICK_HOME="$T/awk" SIDEKICK_AWAKE_RULE="$AWR" "$SK" awake "$@"; }
+swj() { mkdir -p "$WH/.sidekick"; printf '{"switch":"%s"}' "$1" > "$WH/.sidekick/switch.json"; }
+areason() { jq -r .reason "$WH/.sidekick/awake.json"; }
+nsudo() { grep -c disablesleep "$FAKE_TG/sudo.log"; }
+: > "$FAKE_TG/sudo.log"
+skh awake > /dev/null 2>&1; t "BSD 9.7 awake on a host exits 2" [ $? = 2 ]
+l=$(aw rule); u=$(id -u); printf '%s\n' "$l" > "$T/rule.txt"
+t "AC63 awake rule: one line, the account id and the two R91 commands, no wildcard" eval '[ "$(printf "%s\n" "$l" | wc -l | tr -d " ")" = 1 ] && [ "$l" = "#$u ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1" ] && [[ $l != *"*"* ]]'
+t "AC63 awake rule passes visudo -cf (read only)" /usr/sbin/visudo -cf "$T/rule.txt"
+swj on; out=$(aw); rc=$?
+t "AC61 no rule: nothing changed, exit 0, says the rule is not installed" eval '[ $rc = 0 ] && [ "$(areason)" = no-rule ] && grep -q "not installed" <<< "$out" && [ "$(nsudo)" = 0 ]'
+touch "$AWR"; aw > /dev/null; rc=$?
+t "AC61 rule + switch on: sudo -n pmset -a disablesleep 1 exactly once" eval '[ $rc = 0 ] && [ "$(cat "$WH/.sleep")" = 1 ] && [ "$(areason)" = on ] && [ "$(nsudo)" = 1 ]'
+aw > /dev/null; t "AC61 same state again: no sudo call" [ "$(nsudo)" = 1 ]
+t "BSD 9.6 awake.json: ts, want, sleepDisabled, rule, reason" [ "$(jq -c '[.want, .sleepDisabled, .rule, .reason, (.ts | length > 0)]' "$WH/.sidekick/awake.json")" = '[1,true,true,"on",true]' ]
+t "BSD 9.3 worker status --json carries awake" [ "$(HOME="$WH" SIDEKICK_HOME="$T/awk" "$SK" status --json | jq -r .awake.reason)" = on ]
+swj off; aw > /dev/null; t "AC61 switch off: disablesleep 0" eval '[ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = off ]'
+swj on; aw > /dev/null; touch -t "$(date -v-11M +%Y%m%d%H%M)" "$WH/.sidekick/switch.json"; aw > /dev/null
+t "AC61 switch state older than 10 min: disablesleep 0, reason stale" eval '[ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = stale ]'
+rm -f "$WH/.sidekick/switch.json"; echo 1 > "$WH/.sleep"; aw > /dev/null
+t "AC61 no switch file: disablesleep 0" [ "$(cat "$WH/.sleep")" = 0 ]
+swj on; aw > /dev/null; aw off > /dev/null; rc=$?
+t "AC61 awake off: disablesleep 0, reason quit" eval '[ $rc = 0 ] && [ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = quit ]'
+echo 1 > "$WH/.sleep"; swj off; aw > /dev/null
+t "AC62 first awake with disablesleep 1 and the switch off: back to 0" [ "$(cat "$WH/.sleep")" = 0 ]
+swj on; aw > /dev/null; printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t19%%; discharging\n" > "$WH/.batt"; n0=$(nsudo)
+aw > /dev/null; t "AC62 battery 19% on battery: first awake only records reason battery" eval '[ "$(areason)" = battery ] && [ "$(cat "$WH/.sleep")" = 1 ] && [ "$(nsudo)" = $n0 ]'
+aw > /dev/null; t "AC62 next awake: disablesleep 0" eval '[ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = battery ]'
+rm -f "$WH/.batt"; aw > /dev/null; t "AC62 charger plugged in: disablesleep 1 again" eval '[ "$(cat "$WH/.sleep")" = 1 ] && [ "$(areason)" = on ]'
+touch "$WH/.sudo-deny"; swj off; aw > /dev/null; rc=$?; rm -f "$WH/.sudo-deny"
+t "BSD 9.7 sudo refused: exit 1, reason failed" eval '[ $rc = 1 ] && [ "$(areason)" = failed ]'
+jq '.worker.disableSleep = false' "$T/awk/config.json" > "$T/awk/c2" && mv "$T/awk/c2" "$T/awk/config.json"; n0=$(nsudo)
+swj on; aw > /dev/null; swj off; aw > /dev/null; aw off > /dev/null
+t "AC61 setting off: zero sudo calls in any state, value left alone" eval '[ "$(nsudo)" = $n0 ] && [ "$(cat "$WH/.sleep")" = 1 ] && [ "$(areason)" = disabled ]'
+t "AC61 every sudo argv was one of the two R91 argv" eval '! grep -v -x -e "-n /usr/bin/pmset -a disablesleep 0" -e "-n /usr/bin/pmset -a disablesleep 1" "$FAKE_TG/sudo.log"'
+jq '.worker.disableSleep = "x"' "$T/awk/config.json" | HOME="$WH" SIDEKICK_HOME="$T/awk" "$SK" config set > /dev/null 2>&1
+t "BSD 9.1 worker.disableSleep must be true or false" [ $? = 2 ]
+jq '.worker.disableSleep = true' "$T/awk/config.json" > "$T/awk/c2" && mv "$T/awk/c2" "$T/awk/config.json"
+# host side: status writes switch.json on and reads awake.json back; switch off writes off once
+rm -f "$WH/.sidekick/switch.json"; skh status --json > "$T/st10.json"
+t "U77 host status writes switch.json on in the worker" grep -q '"switch":"on"' "$WH/.sidekick/switch.json"
+t "BSD 9.3 status workers[].awake = the worker's awake.json, null without one" [ "$(jq -c '[.workers[] | .awake.reason // null]' "$T/st10.json")" = '["disabled",null]' ]
+"$SK" switch w1 off > /dev/null
+for _ in $(seq 50); do grep -q '"switch":"off"' "$WH/.sidekick/switch.json" && break; sleep 0.1; done
+t "U77 switch off writes switch.json off on the worker" grep -q '"switch":"off"' "$WH/.sidekick/switch.json"
+"$SK" switch w1 on > /dev/null
+# U79: held by Sidekick = in warn[] but no Telegram; battery release = one message under the battery key
+echo 1 > "$WH/.sleep"; swj on; aw > /dev/null
+skh health --json w1 > "$T/h13.json"
+t "U79 health: sleepDisabled and sleepAuto true, still in warn[]" [ "$(jq -c '.workers[0] | [.sleepDisabled, .sleepAuto, (.warn | index("sleepDisabled") != null)]' "$T/h13.json")" = '[true,true,true]' ]
+n=$(sent); skh watch --once > /dev/null 2>&1
+t "U79 sleepDisabled held by Sidekick: no message" [ "$(sent)" = "$n" ]
+printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t15%%; discharging\n" > "$WH/.batt"; aw > /dev/null
+n=$(sent); skh watch --once > /dev/null 2>&1; aw > /dev/null; skh health --json w1 > /dev/null; skh watch --once > /dev/null 2>&1
+t "R90 battery release: one message, health battery the next cycle adds none" eval '[ "$(sent)" = $((n + 1)) ] && grep -rlq "sleep is back on" "$FAKE_TG"/sent-*'
+rm -f "$WH/.batt" "$WH/.sleep" "$AWR" "$WH/.sidekick/awake.json" "$WH/.sidekick/switch.json"; skh health --json w1 > /dev/null; skh watch --once > /dev/null 2>&1
 
 # T-24 follow-up (maintainer option, not yet in the docs): quota.claudeConfigDir points Claude Code at another config
 # folder; the Keychain item is "Claude Code-credentials-" + sha256(absolute path, no trailing slash)[:8].
