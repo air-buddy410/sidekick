@@ -5,13 +5,15 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SK="$HERE/../sidekick"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export SIDEKICK_HOME="$T/home" FAKE_ROOT="$T/remote" FAKE_TG="$T/tg" PATH="$HERE/fake-bin:$PATH"
+# IPD v1.3: provider addresses are always made up, so even a real curl reached by mistake never calls a provider.
+export SIDEKICK_QUOTA_API_CODEX=https://codex.invalid SIDEKICK_QUOTA_API_CLAUDE=https://claude.invalid SIDEKICK_QUOTA_API_OPENROUTER=https://openrouter.invalid
 mkdir -p "$SIDEKICK_HOME" "$FAKE_ROOT" "$FAKE_TG" "$T/data/proj"
 D=$(cd "$T/data" && pwd -P)
 J="$SIDEKICK_HOME/state/jobs.jsonl"
 cat > "$SIDEKICK_HOME/config.json" <<EOF
-{"version":1,"role":"host","dataRoot":"$D","pollSeconds":30,"forwardPorts":[1],
- "workers":[{"name":"w1","kind":"MacBook Air","lan":"w1","tags":["render"]},
-            {"name":"w2","kind":"Mac mini","lan":"w2"}]}
+{"version":1,"role":"host","dataRoot":"$D","pollSeconds":30,"forwardPorts":[1],"queue":{"waitMinutes":0},"quota":{"auto":false},
+ "workers":[{"name":"w1","kind":"MacBook Air","lan":"w1","tags":["render"],"maxJobs":1},
+            {"name":"w2","kind":"Mac mini","lan":"w2","maxJobs":1}]}
 EOF
 fail=0
 # Fake brew/npm/uv read ~/.fi/* (empty = nothing installed) and log every other call to ~/.fi/log; exported
@@ -26,6 +28,8 @@ field() { plutil -extract "$2" raw -o - - <<< "$1" 2>/dev/null; }
 last() { tail -1 "$J"; }
 starts() { grep '"event":"start"' "$J" | tail -1; }
 cd "$D/proj"
+# T49: no background health read during the tests above their own block (state/health/at is what `watch` reads).
+mkdir -p "$SIDEKICK_HOME/state/health"; date -v+10y +%s > "$SIDEKICK_HOME/state/health/at"
 
 (cd /tmp && "$SK" run true 2>/dev/null); rc=$?
 t "AC3 outside dataRoot exits 3" [ $rc = 3 ]
@@ -568,7 +572,7 @@ for _ in $(seq 40); do /usr/bin/curl -s -o /dev/null "http://127.0.0.1:$WP/" && 
 code() { /usr/bin/curl -s -o /dev/null -m 3 -w '%{http_code}' --path-as-is "http://$1:$WP/$2"; }
 t "U8 web: index.html and board.json answer 200 on 127.0.0.1" eval '[ "$(code 127.0.0.1 "")" = 200 -a "$(code 127.0.0.1 board.json)" = 200 ]'
 t "R35 symlinked CLI serves the real web/index.html" cmp -s "$HERE/../web/index.html" "$SIDEKICK_HOME/state/web/index.html"
-t "U8 web: board.json is the board watch wrote, minus ask/actions/chat (AC41)" eval '[ "$(jq -c ".cards |= map(del(.ask, .actions, .chat))" "$bj")" = "$(jq -c . "$SIDEKICK_HOME/state/web/board.json")" ]'
+t "U8 web: board.json is the board watch wrote, minus ask/actions/chat (AC41) and quota (U53)" eval '[ "$(jq -c ".cards |= map(del(.ask, .actions, .chat)) | del(.quota)" "$bj")" = "$(jq -c . "$SIDEKICK_HOME/state/web/board.json")" ]'
 t "U8 web: ../ outside state/web is refused" eval '[ "$(code 127.0.0.1 ../board.json)" != 200 -a "$(code 127.0.0.1 ../../config.json)" != 200 ]'
 lan=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null)
 t "U8 web: not reachable on the LAN address" eval '[ -z "$lan" ] || [ "$(code "$lan" "")" = 000 ]'
@@ -635,6 +639,580 @@ for bad in '{"clean":{"thresholdGB":0}}' '{"clean":{"minHours":200}}' '{"clean":
 done
 
 t "every jobs.jsonl line is valid JSON" sh -c "while IFS= read -r l; do printf '%s' \"\$l\" | plutil -extract id raw -o - - >/dev/null || exit 1; done < '$J'"
+
+# v1.3 T48 (AC52, R78): slots. The base config pins maxJobs 1 and queue.waitMinutes 0 (v1.2); here maxJobs is
+# absent = default 2. The queue stays off until the T54 block below.
+C6="$T/c6.json"; jq 'del(.workers[].maxJobs)' "$SIDEKICK_HOME/config.json" > "$C6"
+sk6() { SIDEKICK_CONFIG="$C6" "$SK" "$@"; }
+L6="$SIDEKICK_HOME/state/lock"
+sleep 60 & P1=$!
+a=$(sk6 claim w1 --label s1 --pid $P1); ra=$?
+b=$(sk6 claim w1 --label s2 --pid $P1); rb=$?
+t "AC52 no maxJobs: two claims on one worker both get a slot" [ $ra = 0 -a $rb = 0 -a -L "$L6/w1" -a -L "$L6/w1.2" ]
+sk6 status --json > "$T/st6.json"
+t "AC52 status: running 2, maxJobs 2, busy true" [ "$(jq -c '.workers[0] | [.running, .maxJobs, .busy]' "$T/st6.json")" = '[2,2,true]' ]
+t "AC52 idle worker: running 0, busy false" [ "$(jq -c '.workers[1] | [.running, .maxJobs, .busy]' "$T/st6.json")" = '[0,2,false]' ]
+sk6 claim w1 --label s3 --pid $P1 >/dev/null 2>&1; rc=$?
+t "AC52 third claim on a full worker exits 1" [ $rc = 1 ]
+sk6 release "$a"
+t "U63 release frees exactly its own slot (same --pid)" [ ! -e "$L6/w1" -a -L "$L6/w1.2" ]
+skc run w1 2>/dev/null >/dev/null; rc=$?
+t "AC56 clean: one slot taken = busy, exit 4" [ $rc = 4 ]
+sk6 release "$b"
+c=$(sk6 claim w1 --label ex --exclusive --pid $P1); rc=$?
+t "U63 claim --exclusive takes every slot" [ $rc = 0 -a -L "$L6/w1" -a -L "$L6/w1.2" ]
+sk6 claim w1 --label s4 --pid $P1 >/dev/null 2>&1; rc=$?
+t "U63 nothing else fits next to an exclusive job" [ $rc = 1 ]
+sk6 release "$c"
+t "U63 release of an exclusive job frees every slot" [ -z "$(ls -A "$L6")" ]
+a=$(sk6 claim w1 --label s1 --pid $P1)
+sk6 claim w1 --label ex --exclusive --pid $P1 >/dev/null 2>&1; rc=$?
+t "U63 --exclusive with one slot taken exits 1, takes nothing" [ $rc = 1 -a "$(ls -A "$L6")" = w1 ]
+sk6 release "$a"
+kill $P1; wait $P1 2>/dev/null
+SIDEKICK_CONFIG="$SIDEKICK_HOME/config.json" "$SK" claim w1 --label one --pid $$ > "$T/m1" && "$SK" claim w1 --label two --pid $$ >/dev/null 2>&1; rc=$?
+"$SK" release "$(cat "$T/m1")"
+t "AC52 maxJobs 1: the second claim gets no slot" [ $rc = 1 ]
+sk6 run sh -c 'sleep 4; pwd' > "$T/o61" &
+locks 1
+sk6 run sh -c 'sleep 4; pwd' > "$T/o62" &
+locks 2
+wait
+t "AC52 two runs at once, two workers: fewest slots first, so different workers" eval '[ "$(wk "$T/o61")" != "$(wk "$T/o62")" ] && grep -q "$FAKE_ROOT/w" "$T/o61" && grep -q "$FAKE_ROOT/w" "$T/o62"'
+jq '.workers[0].maxJobs = 9' "$C6" > "$T/c7.json"
+SIDEKICK_CONFIG="$T/c7.json" "$SK" check 2>/dev/null; t "config: maxJobs 9 rejected, exit 2" [ $? = 2 ]
+
+# v1.3 T54 + K21/K22/K24 (AC55-AC58): the queue. maxJobs 1 keeps one claim = one full worker; queue.waitMinutes
+# absent = default 60. Waiters run in the background and are awaited through state/queue/, never a fixed sleep.
+C8="$T/c8.json"; jq 'del(.queue)' "$SIDEKICK_HOME/config.json" > "$C8"
+sk8() { SIDEKICK_CONFIG="$C8" "$SK" "$@"; }
+export SIDEKICK_QUEUE_POLL=0.2
+Q="$SIDEKICK_HOME/state/queue"; CB="$SIDEKICK_HOME/state/claim-busy.log"
+qn() { for _ in $(seq 1 100); do [ "$(ls "$Q" | grep -vc '\.tmp$')" = "$1" ] && return 0; sleep 0.1; done; return 1; }
+cbl() { grep -c . "$CB" 2>/dev/null || echo 0; }
+sleep 300 & P1=$!
+h1=$(sk8 claim w1 --label hold1 --pid $P1); h2=$(sk8 claim w2 --label hold2 --pid $P1)
+sk8 run --label q1 pwd > "$T/q1" 2>/dev/null & Q1=$!
+qn 1
+t "AC55 all slots taken: run waits, no start line, nothing on the host" eval '! grep -q "\"label\":\"q1\",\"kind\":\"run\"" "$J" && [ ! -s "$T/q1" ]'
+sk8 status --json > "$T/sq.json"
+t "AC55 status queue[]: kind, label, both candidates, since, pos 1, no pid" [ "$(jq -c '.queue | map([.kind, .label, .workers, (.since | length > 0), .pos, has("pid")])' "$T/sq.json")" = '[["run","q1",["w1","w2"],true,1,false]]' ]
+t "status workers[].waiting counts the ticket" [ "$(jq -c '[.workers[].waiting]' "$T/sq.json")" = '[1,1]' ]
+t "board --json carries queue[] and running/maxJobs/waiting" [ "$(sk8 board --json | jq -c '[(.queue | length), .workers[0].running, .workers[0].maxJobs, .workers[0].waiting]')" = '[1,1,1,1]' ]
+t "T57 board --json carries waitMinutes and workers[].reason for the page" [ "$(sk8 board --json | jq -c '[(.waitMinutes | numbers | . >= 0), (.workers[0] | has("reason"))]')" = '[true,true]' ]
+n=$(cbl); sk8 claim w1 --label "ci: full" --pid $P1 >/dev/null 2>&1; rc=$?
+t "AC56 claim on a full worker: exit 1, no ticket, one claim-busy line 'full'" eval '[ $rc = 1 ] && qn 1 && [ $(cbl) = $((n + 1)) ] && tail -1 "$CB" | grep -q "	w1	full	ci: full$"'
+sleep 1.2; sk8 claim w1 --label q2 --wait --pid $P1 > "$T/q2" 2>/dev/null & Q2=$!
+qn 2
+t "AC56 claim --wait queues as kind external for its one worker, behind the run" [ "$(sk8 status --json | jq -c '.queue | map([.kind, .workers, .pos])')" = '[["run",["w1","w2"],1],["external",["w1"],2]]' ]
+sk8 release "$h1"
+wait $Q1
+t "AC55 a freed slot goes to the oldest ticket: run on w1" grep -q "$FAKE_ROOT/w1" "$T/q1"
+s=$(grep '"label":"q1","kind":"run"' "$J" | head -1)
+t "AC55 start line has queuedAt and waitMs, pick unchanged" eval '[ -n "$(field "$s" queuedAt)" ] && [ "$(field "$s" waitMs)" -ge 0 ] && [ "$(field "$s" pick)" = idle-load ]'
+wait $Q2
+q2=$(cat "$T/q2")
+t "AC56 claim --wait prints its id once the slot is free" [ -n "$q2" -a -f "$SIDEKICK_HOME/state/running/$q2" ]
+t "claim --wait start line has waitMs" [ -n "$(field "$(grep "\"id\":\"$q2\",\"event\":\"start\"" "$J")" waitMs)" ]
+# Turn (K22): a waiter with a long poll; the slot is free but it is the run's turn.
+SIDEKICK_QUEUE_POLL=4 sk8 run --on w1 --label turn pwd > "$T/q3" 2>/dev/null & Q3=$!
+qn 1
+sk8 release "$q2"
+n=$(cbl); sk8 claim w1 --label "ci: turn" --pid $P1 >/dev/null 2>&1; rc=$?
+t "K22 free slot that is a queued run's turn: claim exits 1, line 'turn'" eval '[ $rc = 1 ] && [ $(cbl) = $((n + 1)) ] && tail -1 "$CB" | grep -q "	w1	turn	ci: turn$"'
+n=$(cbl); sk8 claim w1 --label ex --exclusive --pid $P1 >/dev/null 2>&1; rc=$?
+t "AC56 --exclusive with a ticket waiting for the worker: exit 1, not logged (U75)" [ $rc = 1 -a "$(cbl)" = "$n" ]
+wait $Q3
+t "the queued run got its turn on w1" grep -q "$FAKE_ROOT/w1" "$T/q3"
+# Order: two waiters more than a second apart; the first in gets the slot first.
+h1=$(sk8 claim w1 --label hold1 --pid $P1)
+sk8 run --on w1 --label q-first pwd >/dev/null 2>&1 & Q4=$!; qn 1; sleep 1.1
+sk8 run --on w1 --label q-second pwd >/dev/null 2>&1 & Q5=$!; qn 2
+sk8 release "$h1"; wait $Q4 $Q5
+t "AC55 two waiters: the one that came first starts first" [ "$(grep '"event":"start"' "$J" | grep -oE '"label":"q-(first|second)"' | tr '\n' ' ')" = '"label":"q-first" "label":"q-second" ' ]
+# Waiter dies (AC57): kill -9 skips its trap; the next reader drops the ticket.
+h1=$(sk8 claim w1 --label hold1 --pid $P1)
+SIDEKICK_CONFIG="$C8" "$SK" run --on w1 --label dies pwd >/dev/null 2>&1 & Q6=$!; qn 1
+kill -9 $Q6; wait $Q6 2>/dev/null
+t "AC57 dead waiter: its ticket is gone at the next read" eval '[ "$(sk8 status --json | jq ".queue | length")" = 0 ] && qn 0'
+SIDEKICK_CONFIG="$C8" "$SK" run --on w1 --label term pwd >/dev/null 2>&1 & Q6=$!; qn 1
+kill -TERM $Q6; wait $Q6 2>/dev/null
+t "a stopped waiter removes its own ticket" qn 0
+# Wait limit (AC57): age comes from the ticket, so the test moves its time back past 60 minutes.
+C9="$T/c9.json"; jq 'del(.queue) | .parity.auto = false' "$C2" > "$C9"
+sk9() { HOME="$H" SIDEKICK_CONFIG="$C9" "$SK" "$@"; }
+sk9 watch --once >/dev/null 2>&1; n=$(sent)
+sk8 run --on w1 --label late sh -c 'touch ran-late' 2>"$T/late.err" & Q7=$!; qn 1
+touch -t "$(date -v-60M +%Y%m%d%H%M)" "$Q"/*
+wait $Q7; rc=$?
+e=$(grep '"status":"expired"' "$J" | tail -1)
+t "AC57 wait limit: run exits 4, not run anywhere, one expired line, no start line" eval '[ $rc = 4 ] && [ ! -e ran-late ] && [ "$(field "$e" label)" = late ] && [ "$(field "$e" kind)" = run ] && [ "$(field "$e" waitMs)" -ge 3600000 ] && ! grep "\"event\":\"start\"" "$J" | grep -q "\"label\":\"late\""'
+t "AC57 expired says why on stderr" grep -q "not run anywhere" "$T/late.err"
+sk9 watch --once >/dev/null 2>&1; sk9 watch --once >/dev/null 2>&1
+t "AC57 one Telegram message for the expired job" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Expired · late" && lastsent | grep -qx "Machine: w1"'
+t "BSD 9.3 expired today = stuck card, reason expired, machine = the worker it waited for" [ "$(sk8 board --json | jq -c '[.cards[] | select(.agent == "late") | [.state, .reason, .machine]]')" = '[["stuck","expired","w1"]]' ]
+sk8 claim w1 --label wl --wait --pid $P1 >/dev/null 2>&1 & Q8=$!; qn 1
+touch -t "$(date -v-60M +%Y%m%d%H%M)" "$Q"/*
+wait $Q8; rc=$?
+t "AC57 claim --wait past the limit exits 1" [ $rc = 1 ]
+# Worker gone while waiting (AC58).
+sk8 run --on w1 --label gone pwd > "$T/q9" 2>/dev/null & Q9=$!; qn 1
+"$SK" switch w1 off >/dev/null
+wait $Q9
+t "AC58 the only worker switched off while waiting: run on the host, all-off" eval '[ "$(cat "$T/q9")" = "$D/proj" ] && [ "$(field "$(grep "\"label\":\"gone\",\"kind\":\"run\"" "$J")" pick)" = all-off ]'
+"$SK" switch w1 on >/dev/null
+sk8 claim w1 --label cw --wait --pid $P1 >/dev/null 2>&1 & Q8=$!; qn 1
+"$SK" switch w1 off >/dev/null; wait $Q8; rc=$?; "$SK" switch w1 on >/dev/null
+t "AC58 claim --wait: worker off while waiting = exit 1" [ $rc = 1 ]
+sk8 run --label stay pwd > "$T/q10" 2>/dev/null & Q10=$!; qn 1
+"$SK" switch w1 off >/dev/null; sleep 4
+t "AC58 another candidate still on: the job keeps waiting" qn 1
+sk8 release "$h2"; wait $Q10; "$SK" switch w1 on >/dev/null
+t "AC58 then it runs on that candidate" grep -q "$FAKE_ROOT/w2" "$T/q10"
+sk8 release "$h1"
+SIDEKICK_CONFIG="$SIDEKICK_HOME/config.json" "$SK" claim w1 --label h --pid $P1 > "$T/m1"
+"$SK" run --on w1 pwd > "$T/q11" 2>/dev/null
+t "AC58 queue.waitMinutes 0: run goes to the host as all-busy (v1.2)" eval '[ "$(cat "$T/q11")" = "$D/proj" ] && [ "$(field "$(starts)" pick)" = all-busy ]'
+"$SK" claim w1 --label w0 --wait --pid $P1 >/dev/null 2>&1; rc=$?
+t "BSD 9.7 queue.waitMinutes 0: claim --wait does not wait" eval '[ $rc = 1 ] && qn 0'
+"$SK" release "$(cat "$T/m1")"
+kill $P1; wait $P1 2>/dev/null
+jq '.queue.waitMinutes = 2000' "$C8" > "$T/c10.json"
+SIDEKICK_CONFIG="$T/c10.json" "$SK" check 2>/dev/null; t "config: queue.waitMinutes 2000 rejected, exit 2" [ $? = 2 ]
+unset SIDEKICK_QUEUE_POLL
+t "every jobs.jsonl line is still valid JSON" sh -c "while IFS= read -r l; do printf '%s' \"\$l\" | plutil -extract id raw -o - - >/dev/null || exit 1; done < '$J'"
+
+# T42 quota (AC43-AC48): fake providers = fake-bin/curl, fake Keychain = fake-bin/security, fake HOME, made-up tokens.
+QH="$T/qh"; QS="$SIDEKICK_HOME/state"; QR="$FAKE_ROOT/quota"; mkdir -p "$QH/.codex" "$QH/.claude" "$QR"
+CQ="$T/cq.json"; jq '.quota = {minutes: 5}' "$C9" > "$CQ"
+skq() { HOME="$QH" SIDEKICK_CONFIG="$CQ" "$SK" "$@"; }
+export SIDEKICK_CLOCK="$(date +%Y-%m-%d) 12:00"
+E0=$(date -j -f '%Y-%m-%d %H:%M:%S' "$SIDEKICK_CLOCK:00" +%s)
+clk() { SIDEKICK_CLOCK=$(date -r $((E0 + $1 * 60)) '+%Y-%m-%d %H:%M'); }   # clk <minutes after E0>
+iso8() { date -r "$1" +%Y-%m-%dT%H:%M:%S%z | sed 's/..$/:&/'; }
+reqs() { grep -c . "$QR/requests" 2>/dev/null || echo 0; }
+date -v+10y +%s > "$QS/watch/quota-at"   # watch must not start its own quota run in the middle of these checks
+skq quota --json > "$T/q0.json"; rc=$?
+t "AC45 no login anywhere: exit 0, host has no sources, no request" eval '[ $rc = 0 ] && [ "$(jq -c ".machines[0] | [.name, .sources]" "$T/q0.json")" = "[\"host\",[]]" ] && [ "$(reqs)" = 0 ]'
+TOKX=tok-codex-made-up-1 TOKC=tok-claude-made-up-2 TOKK=tok-claude-keychain-3
+printf '{"auth_mode":"chatgpt","last_refresh":"2026-11-20T00:00:00Z","tokens":{"access_token":"%s","account_id":"acct-made-up","refresh_token":"rt-made-up"}}' "$TOKX" > "$QH/.codex/auth.json"
+chmod 600 "$QH/.codex/auth.json"
+printf '{"plan_type":"example","email":"someone@example.com","user_id":"user-made-up","rate_limit":{"allowed":true,"limit_reached":false,"primary_window":{"used_percent":12,"limit_window_seconds":18000,"reset_after_seconds":18000,"reset_at":%s},"secondary_window":{"used_percent":64,"limit_window_seconds":604800,"reset_at":%s}},"credits":{"has_credits":false,"balance":"0"},"model_usage":{"m":{"available_at":1}}}' \
+  $((E0 + 18000)) $((E0 + 3 * 86400)) > "$QR/codex.json"
+rm -f "$QS/quota.json"; skq quota --json > "$T/q1.json"
+t "AC43 codex ok: 5h and 7d, usedPct, ISO resetAt, limited, plan, credits" [ "$(jq -c '.machines[0].sources[0] | [.name, .state, .plan, .limited, .credits.balance, [.windows[] | [.name, .usedPct, .resetAt]]]' "$T/q1.json")" = \
+  "[\"codex\",\"ok\",\"example\",false,0,[[\"5h\",12,\"$(iso8 $((E0 + 18000)))\"],[\"7d\",64,\"$(iso8 $((E0 + 3 * 86400)))\"]]]" ]
+t "BSD 9.2 document: ts, minutes, lowPct, machines with host first, workers none" [ "$(jq -c '[.minutes, .lowPct, [.machines[] | [.name, .state]]]' "$T/q1.json")" = '[5,10,[["host","ok"],["w1","none"],["w2","none"]]]' ]
+t "U66 allow-list: no email, user id, account id or model_usage in the result" eval '! grep -qE "example.com|user-made-up|acct-made-up|model_usage|available_at" "$T/q1.json" "$QS/quota.json"'
+t "state/quota.json mode 600" [ "$(stat -f %Lp "$QS/quota.json")" = 600 ]
+t "AC47 codex: one GET to the quota path with the four headers" [ "$(cat "$QR/requests")" = "GET /wham/usage Authorization ChatGPT-Account-ID OpenAI-Beta originator" ]
+skq quota --json >/dev/null; clk 4; skq quota >/dev/null; clk 0
+t "AC48 two quota calls inside quota.minutes = one request" [ "$(reqs)" = 1 ]
+skq quota > "$T/q1.txt"
+t "R64 text: one line per machine, source and window" eval 'grep -qx "host codex ok 5h 12% used, resets $(iso8 $((E0 + 18000)))" "$T/q1.txt" && grep -qx "w1 none no CLI logged in" "$T/q1.txt"'
+# Claude: file and Keychain, the later expiresAt (ms) wins; Keychain content only with quota.keychain (U67).
+printf '{"five_hour":{"utilization":20,"resets_at":"%s"},"seven_day":{"utilization":50.5,"resets_at":null},"seven_day_opus":{"utilization":5,"resets_at":"%s"},"limits":[{"x":1}],"extra_usage":{"y":2}}' \
+  "$(date -u -r $((E0 + 3600)) +%Y-%m-%dT%H:%M:%S.000000Z)" "$(iso8 $((E0 + 86400)))" > "$QR/claude.json"
+KCC="$FAKE_TG/kc/Claude Code-credentials."
+printf '{"claudeAiOauth":{"accessToken":"%s","expiresAt":%s000,"refreshToken":"rt-k"}}' "$TOKK" $((E0 + 7200)) > "$KCC"
+rm -f "$QS/quota.json"; : > "$FAKE_TG/kc.log"; skq quota --json > "$T/q2.json"
+t "AC44 Keychain item, quota.keychain off, no file: permit, item content never asked (U67)" eval '[ "$(jq -r ".machines[0].sources[] | select(.name == \"claude\") | .state" "$T/q2.json")" = permit ] && ! grep -q "find s w" "$FAKE_TG/kc.log" && ! grep -q "claude.invalid\|/api/oauth" "$QR/requests"'
+printf '{"claudeAiOauth":{"accessToken":"%s","expiresAt":%s000,"refreshToken":"rt-f"}}' "$TOKC" $((E0 - 60)) > "$QH/.claude/.credentials.json"
+rm -f "$QS/quota.json"; skq quota --json > "$T/q3.json"
+t "AC44 file expired and Keychain not allowed: permit" [ "$(jq -r '.machines[0].sources[] | select(.name == "claude") | .state' "$T/q3.json")" = permit ]
+n=$(reqs); skq quota --keychain --json > "$T/q4.json"
+t "A28 --keychain reads the item once, Keychain token is newer: claude ok" eval '[ "$(jq -c ".machines[0].sources[] | select(.name == \"claude\") | [.state, [.windows[].name]]" "$T/q4.json")" = "[\"ok\",[\"5h\",\"7d\",\"7d opus\"]]" ] && grep -q "find s w" "$FAKE_TG/kc.log"'
+t "A28 --keychain turns quota.keychain on" [ "$(plutil -extract quota.keychain raw -o - "$CQ")" = true ]
+t "BSD 9.2 claude map: utilization, resets_at to local ISO, null kept; limits and extra_usage dropped" eval '[ "$(jq -c ".machines[0].sources[] | select(.name == \"claude\") | [.windows[] | [.usedPct, .resetAt]]" "$T/q4.json")" = "[[20,\"$(iso8 $((E0 + 3600)))\"],[50.5,null],[5,\"$(iso8 $((E0 + 86400)))\"]]" ] && ! grep -q "extra_usage\|limits" "$QS/quota.json"'
+t "AC47 claude: GET with bearer, beta and version headers" grep -qx "GET /api/oauth/usage Authorization anthropic-beta anthropic-version" "$QR/requests"
+printf '{"claudeAiOauth":{"accessToken":"%s","expiresAt":%s000}}' "$TOKK" $((E0 - 120)) > "$KCC"
+rm -f "$QS/quota.json"; n=$(grep -c oauth "$QR/requests"); skq quota --json > "$T/q5.json"
+t "AC44 both expired: login and no request (U52)" eval '[ "$(jq -r ".machines[0].sources[] | select(.name == \"claude\") | .state" "$T/q5.json")" = login ] && [ "$(grep -c oauth "$QR/requests")" = "$n" ]'
+printf '{"claudeAiOauth":{"accessToken":"%s","expiresAt":%s000}}' "$TOKC" $((E0 + 7200)) > "$QH/.claude/.credentials.json"
+echo 401 > "$QR/claude.code"; rm -f "$QS/quota.json"; skq quota --json > "$T/q6.json"
+t "AC44 401 from the provider: login" [ "$(jq -r '.machines[0].sources[] | select(.name == "claude") | .state' "$T/q6.json")" = login ]
+rm -f "$QR/claude.code"; touch "$KCC.deny"; : > "$FAKE_TG/kc.log"; rm -f "$QS/quota.json"
+SSH_CONNECTION="1 2 3 4" skq quota --json > "$T/q7.json"
+t "U67 over ssh the item is never read, even with quota.keychain on" eval '! grep -q "find s w" "$FAKE_TG/kc.log"'
+rm -f "$QH/.claude/.credentials.json" "$QS/quota.json"; skq quota --json > "$T/q8.json"
+t "A28 Keychain read refused by the user: claude stays permit" [ "$(jq -r '.machines[0].sources[] | select(.name == "claude") | .state' "$T/q8.json")" = permit ]
+rm -f "$KCC.deny"; printf '{"claudeAiOauth":{"accessToken":"%s","expiresAt":%s000}}' "$TOKC" $((E0 + 7200)) > "$QH/.claude/.credentials.json"
+# AC45: one source 500 or timeout = error, the other ok, exit 0; error keeps the last good values with okAt.
+rm -f "$QS/quota.json"; skq quota --json >/dev/null
+echo 500 > "$QR/codex.code"; clk 6; skq quota --json > "$T/q9.json"; rc=$?
+t "AC45 codex 500: error 'http 500', claude still ok, exit 0" [ $rc = 0 -a "$(jq -c '[.machines[0].sources[] | [.name, .state, .error]]' "$T/q9.json")" = '[["codex","error","http 500"],["claude","ok",null]]' ]
+t "BSD 9.2 error keeps the last windows and okAt of the last success" [ "$(jq -c '.machines[0].sources[0] | [(.windows | length), .okAt, .checkedAt != .okAt]' "$T/q9.json")" = "[2,\"$(iso8 $E0)\",true]" ]
+echo timeout > "$QR/codex.code"; clk 12; skq quota --json > "$T/q10.json"
+t "AC45 timeout: error 'timeout'" [ "$(jq -r '.machines[0].sources[0].error' "$T/q10.json")" = timeout ]
+echo 200 > "$QR/codex.code"; echo '{"rate_limit":{"primary_window":{"used_percent":"x"}}}' > "$T/badshape"; cp "$QR/codex.json" "$T/codex.good"; cp "$T/badshape" "$QR/codex.json"
+clk 18; skq quota --json > "$T/q11.json"; cp "$T/codex.good" "$QR/codex.json"
+t "TRD 15.5 changed shape: error 'shape', last values kept" [ "$(jq -c '.machines[0].sources[0] | [.state, .error, (.windows | length)]' "$T/q11.json")" = '["error","shape",2]' ]
+echo 429 > "$QR/codex.code"; clk 24; skq quota --json > "$T/q12.json"; n=$(grep -c wham "$QR/requests")
+clk 30; skq quota --json >/dev/null
+t "U51 429: retryAt six intervals on, no request before it" eval '[ "$(jq -r ".machines[0].sources[0].retryAt" "$T/q12.json")" = "$(iso8 $((E0 + 24 * 60 + 1800)))" ] && [ "$(grep -c wham "$QR/requests")" = "$n" ]'
+rm -f "$QR/codex.code"; clk 0
+jq '.quota.exclude = ["codex"]' "$CQ" > "$CQ.t" && mv "$CQ.t" "$CQ"; rm -f "$QS/quota.json"; skq quota --json > "$T/q13.json"
+t "U70 quota.exclude: that source is not read and not listed" [ "$(jq -c '[.machines[0].sources[].name]' "$T/q13.json")" = '["claude"]' ]
+jq 'del(.quota.exclude)' "$CQ" > "$CQ.t" && mv "$CQ.t" "$CQ"
+for x in '.quota.minutes = 4' '.quota.minutes = 1441' '.quota.lowPct = 100' '.quota.lowPct = -1' '.quota.auto = "yes"' '.quota.keychain = 1' '.quota.exclude = ["9router"]'; do
+  jq "$x" "$CQ" | skq config set >/dev/null 2>&1; [ $? = 2 ] || echo "accepted: $x"; done > "$T/badq"
+t "BSD 9.1 bad quota.* config rejected, exit 2" [ ! -s "$T/badq" ]
+t "AC47 every provider request was a GET to a quota path" eval '[ -z "$(grep -vE "^GET (/wham/usage|/api/oauth/usage|/api/v1/key) " "$QR/requests")" ]'
+t "AC47 Keychain: only reads of the Claude item, never a write" eval '! grep -q "write Claude\|other" "$FAKE_TG/kc.log"'
+t "AC46 made-up login tokens not in curl argv or under state/" [ -z "$(grep -rlF -e "$TOKX" -e "$TOKC" -e "$TOKK" "$FAKE_TG/argv" "$QS" 2>/dev/null)" ]
+
+# T43 openrouter (R67): key from stdin only, checked with the provider, kept in Sidekick's Keychain.
+KOR=sk-or-v1-madeup0123456789abcdef
+echo 'not a key!' | skq quota set openrouter 2>/dev/null; rc=$?
+t "quota set openrouter: malformed key exits 2, nothing saved" [ $rc = 2 -a ! -e "$FAKE_TG/kc/io.github.sidekick.openrouter-api-key" ]
+echo 401 > "$QR/openrouter.code"; echo "$KOR" | skq quota set openrouter 2>/dev/null; rc=$?
+t "quota set openrouter: key rejected by the provider exits 2, nothing saved" [ $rc = 2 -a ! -e "$FAKE_TG/kc/io.github.sidekick.openrouter-api-key" ]
+rm -f "$QR/openrouter.code"; echo '{"data":{"label":"made-up","usage":1.5,"limit":10,"limit_remaining":8.5,"is_free_tier":false}}' > "$QR/openrouter.json"
+echo "$KOR" | skq quota set openrouter >/dev/null; rc=$?
+t "quota set openrouter saves the key in Sidekick's Keychain" [ $rc = 0 -a "$(cat "$FAKE_TG/kc/io.github.sidekick.openrouter-api-key")" = "$KOR" ]
+skq quota set 2>/dev/null; t "quota set without a source exits 2" [ $? = 2 ]
+rm -f "$QS/quota.json"; skq quota --json > "$T/q14.json"
+t "AC45 three sources: codex, claude, openrouter with only credits.balance" [ "$(jq -c '[.machines[0].sources[] | [.name, .state]], (.machines[0].sources[2] | [.credits, .windows, .plan])' "$T/q14.json" | tr -d '\n')" = '[["codex","ok"],["claude","ok"],["openrouter","ok"]][{"balance":8.5},[],null]' ]
+t "openrouter: GET /api/v1/key with a bearer header" grep -qx "GET /api/v1/key Authorization" "$QR/requests"
+
+# T44 collection (AC49, AC50): the worker writes ~/.sidekick/quota.json itself; the host fetches it over ssh.
+WQ="$FAKE_ROOT/w1"; mkdir -p "$WQ/.codex" "$T/tgw"; cp "$QH/.codex/auth.json" "$WQ/.codex/"
+printf '{"version":1,"role":"worker","dataRoot":"%s"}' "$D" > "$T/cw1.json"
+# the worker has its own (empty) Keychain: the host's Claude item and OpenRouter key are not on it
+HOME="$WQ" SIDEKICK_HOME="$WQ/sk" SIDEKICK_CONFIG="$T/cw1.json" FAKE_TG="$T/tgw" "$SK" quota --json > "$T/wq.json"; rc=$?
+t "R64 quota on a worker: one machine named local, codex ok" [ $rc = 0 -a "$(jq -c '[.machines[] | [.name, .state, [.sources[].name]]]' "$T/wq.json")" = '[["local","ok",["codex"]]]' ]
+t "BSD 9.2 worker file: {ts, sources}, mode 600" eval '[ "$(jq -c "keys" "$WQ/.sidekick/quota.json")" = "[\"sources\",\"ts\"]" ] && [ "$(stat -f %Lp "$WQ/.sidekick/quota.json")" = 600 ]'
+rm -f "$QS/quota.json"; skq quota --json > "$T/q15.json"
+t "AC49 host machines[] has w1 from its own file, w2 none" [ "$(jq -c '[.machines[] | [.name, .state, [.sources[].name]]]' "$T/q15.json")" = '[["host","ok",["codex","claude","openrouter"]],["w1","ok",["codex"]],["w2","none",[]]]' ]
+touch "$FAKE_ROOT/w1.down"; clk 6; skq quota --json > "$T/q16.json"; rm -f "$FAKE_ROOT/w1.down"; clk 0
+t "AC49 w1 off: last entry kept, state off" [ "$(jq -c '.machines[1] | [.name, .state, [.sources[].name]]' "$T/q16.json")" = '["w1","off",["codex"]]' ]
+"$SK" check w1 >/dev/null
+bj="$QS/board.json"; WP=$((20000 + RANDOM % 20000)); jq --argjson p $WP '.web.port = $p' "$CQ" > "$T/cqw.json"
+rm -f "$bj"; HOME="$QH" SIDEKICK_CONFIG="$T/cqw.json" "$SK" watch --once >/dev/null 2>&1
+t "AC50 watch puts state/quota.json into board.json.quota" [ "$(jq -c '.quota.machines | map(.name)' "$bj")" = '["host","w1","w2"]' ]
+t "AC50 web.login off: the public copy has no quota" eval 'jq -e "has(\"quota\") | not" "$QS/web/board.json" >/dev/null && jq -e ".cards | arrays" "$QS/web/board.json" >/dev/null'
+jq '.quota.auto = false' "$CQ" > "$T/cqa.json"; rm -f "$bj"; HOME="$QH" SIDEKICK_CONFIG="$T/cqa.json" "$SK" watch --once >/dev/null 2>&1
+t "BSD 9.3 quota.auto off: board.json.quota null" jq -e '.quota == null' "$bj"
+rm -f "$QS/watch/quota-at"; mv "$QS/quota.json" "$T/q.keep"; HOME="$QH" SIDEKICK_CONFIG="$CQ" "$SK" watch --once >/dev/null 2>&1
+for _ in $(seq 50); do [ -f "$QS/quota.json" ] && break; sleep 0.1; done
+t "U54 watch starts quota in the background once per quota.minutes" eval '[ -f "$QS/quota.json" ] && [ -s "$QS/watch/quota-at" ]'
+sleep 0.5; date -v+10y +%s > "$QS/watch/quota-at"
+t "AC46 made-up tokens nowhere: argv, state, worker files, board, logs" [ -z "$(grep -rlF -e "$TOKX" -e "$TOKC" -e "$TOKK" -e "$KOR" "$FAKE_TG/argv" "$T/tgw/argv" "$QS" "$WQ/.sidekick" "$T/watch.log" "$T"/q*.json 2>/dev/null)" ]
+s1=$(shasum -a 256 "$QH/.codex/auth.json" "$QH/.claude/.credentials.json"); skq quota --keychain >/dev/null
+t "AC47 auth.json and .credentials.json unchanged (sha256)" [ "$(shasum -a 256 "$QH/.codex/auth.json" "$QH/.claude/.credentials.json")" = "$s1" ]
+
+# T55 quota almost used up (AC60, U74): fixtures written straight into state/quota.json, watch --once each cycle.
+qdoc() { printf '{"ts":"%s","minutes":5,"lowPct":10,"machines":[%s]}' "$(iso8 $E0)" "$1" > "$QS/quota.json"; }
+qm() { printf '{"name":"%s","state":"%s","ts":null,"sources":[{"name":"codex","state":"%s","windows":[{"name":"5h","usedPct":%s,"resetAt":%s}]}]}' "$@"; }
+wq() { HOME="$QH" SIDEKICK_CONFIG="$CQ" "$SK" watch --once >> "$T/watch.log" 2>&1; }
+R1="\"$(iso8 $((E0 + 2400)))\""
+wq; n=$(sent)
+qdoc "$(qm host ok ok 90 "$R1")"; wq
+t "AC60 sisa 10%: no message" [ "$(sent)" = "$n" ]
+echo "$(sed "s/\"usedPct\":90/\"usedPct\":91/" "$QS/quota.json")" > "$QS/quota.json"; wq
+t "AC60 sisa 9%: one message with machine, source, window, left and reset" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Quota almost used up · Codex on host" && lastsent | grep -qx "5-hour window: 9% left" && lastsent | grep -qx "Resets 12:40, in 40 min"'
+t "AC60 state/watch/quota-low holds machine, source, window and resetAt" grep -qxF "host	codex	5h	${R1//\"/}" "$QS/watch/quota-low"
+wq; wq
+t "AC60 next cycles with the same value: no message" [ "$(sent)" = $((n + 1)) ]
+qdoc "$(qm host ok ok 85 "$R1")"; wq; qdoc "$(qm host ok ok 92 "$R1")"; wq
+t "U74 up and down around the limit before resetAt: no new message" [ "$(sent)" = $((n + 1)) ]
+clk 45; R2="\"$(iso8 $((E0 + 45 * 60 + 18000)))\""; qdoc "$(qm host ok ok 95 "$R2")"; wq
+t "AC60 after resetAt passed and below again: one more message" [ "$(sent)" = $((n + 2)) ]
+clk 0; n=$(sent); : > "$QS/watch/quota-low"
+qdoc "$(qm host ok error 95 "$R1"),$(qm w1 off ok 95 "$R1")"; wq
+t "AC60 source error or machine off: no message" [ "$(sent)" = "$n" ]
+jq '.quota.lowPct = 0' "$CQ" > "$T/cq0.json"; qdoc "$(qm host ok ok 99 "$R1")"; HOME="$QH" SIDEKICK_CONFIG="$T/cq0.json" "$SK" watch --once >/dev/null 2>&1
+t "AC60 quota.lowPct 0: no message" [ "$(sent)" = "$n" ]
+jq '.telegram.lang = "id"' "$CQ" > "$T/cqi.json"
+qdoc "$(qm host ok ok 91 "$R1"),$(qm w1 ok ok 91 "$R1")"; HOME="$QH" SIDEKICK_CONFIG="$T/cqi.json" "$SK" watch --once >/dev/null 2>&1
+t "U74 two machines, same source, window and resetAt: one message naming both" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Kuota hampir habis · Codex di host dan w1" && lastsent | grep -qx "Jendela 5 jam: sisa 9%" && lastsent | grep -qx "Reset 12:40, 40 mnt lagi"'
+: > "$QS/watch/quota-low"; qdoc "$(qm host ok ok 91 "$R1"),$(qm w1 ok ok 92 "$R1")"; HOME="$QH" SIDEKICK_CONFIG="$T/cqi.json" "$SK" watch --once >/dev/null 2>&1
+t "brief D-31: different left on two machines = one message, one figure per machine" eval '[ "$(sent)" = $((n + 2)) ] && lastsent | grep -qx "Jendela 5 jam: sisa 9% di host, 8% di w1"'
+: > "$QS/watch/quota-low"; qdoc "$(qm host ok ok 95 null)"; wq; wq
+t "U74 no resetAt: one message, then none while it stays low" [ "$(sent)" = $((n + 3)) ]
+qdoc "$(qm host ok ok 50 null)"; wq; qdoc "$(qm host ok ok 95 null)"; wq
+t "U74 no resetAt: read above the limit, then below again = one more" [ "$(sent)" = $((n + 4)) ]
+t "AC60 quota messages carry no token, email or account id" [ -z "$(grep -lF -e "$TOKX" -e "$TOKC" -e example.com -e acct-made-up "$FAKE_TG"/sent-* 2>/dev/null)" ]
+unset SIDEKICK_CLOCK
+
+# v1.3 T49 health (AC51, AC53, U56, U64, U76) and T50 stats (AC54): worker commands are exported functions (like
+# sysctl above) and worker files live under $FAKE_ROOT/<name> (fake ssh). No real worker, no launchctl, no sudo.
+export SIDEKICK_CLOCK="$(date +%Y-%m-%d) 12:00"
+pmset() {
+  case "$*" in
+    "-g therm") cat "$HOME/.therm" 2>/dev/null || printf 'Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\nNote: No CPU power status has been recorded\n' ;;
+    "-g batt") cat "$HOME/.batt" 2>/dev/null || printf "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t80%%; AC attached; not charging\n" ;;
+    "-g") printf 'SleepDisabled\t%s\n' "$(cat "$HOME/.sleep" 2>/dev/null || echo 0)" ;;
+    "-a disablesleep 0" | "-a disablesleep 1") [ "${FAKE_SUDO:-}" = 1 ] && { echo "${3}" > "$HOME/.sleep"; return 0; }
+      echo "pmset $*" >> "$FAKE_TG/pmset-write"; return 1 ;;   # not root: real pmset refuses too
+    *) echo "pmset $*" >> "$FAKE_TG/pmset-write"; return 1 ;;
+  esac
+}
+fdesetup() { [ -f "$HOME/.nofv" ] && echo "FileVault is Off." || echo "FileVault is On."; }
+sw_vers() { [ "${1:-}" = -productVersion ] && echo 27.2.1; }
+defaults() {
+  [ "${1:-}" = read ] || return 1
+  shift
+  case "$1" in
+    /Library/Preferences/com.apple.SoftwareUpdate) [ "${2:-}" = AutomaticallyInstallMacOSUpdates ] && { cat "$HOME/.autoupdate" 2>/dev/null || echo 0; } ;;
+    /Applications/Sidekick.app/Contents/Info.plist) cat "$HOME/.appver" 2>/dev/null || echo 1.2.0 ;;
+    *) return 1 ;;
+  esac
+}
+softwareupdate() { echo "$*" >> "$HOME/.su"; printf 'Software Update Tool\n\nFinding available software\nNo new software available.\n'; }
+export -f pmset fdesetup sw_vers defaults softwareupdate
+jq '.clean.thresholdGB = 1' "$C2" > "$T/ch2.json"   # 1 GB: the test machine's free disk is never a warning here
+skh() { HOME="$H" SIDEKICK_CONFIG="$T/ch2.json" "$SK" "$@"; }
+HS="$SIDEKICK_HOME/state/health"; HB=$(($(date +%s) - 100))
+for w in w1 w2; do
+  mkdir -p "$FAKE_ROOT/$w"; rm -f "$FAKE_ROOT/$w".{therm,batt,sleep,autoupdate,appver,nofv,healthfail,locked,down}
+  echo "$HB" > "$FAKE_ROOT/$w/.boot"; : > "$FAKE_ROOT/$w/.su"
+done
+"$SK" switch w1 on > /dev/null; "$SK" switch w2 on > /dev/null
+: > "$FAKE_TG/sudo.log"; rm -f "$FAKE_TG/pmset-write"
+skh health --json > "$T/h1.json"; rc=$?
+t "AC51 health --json: one document per worker, pmset thermal, sudo never called" eval '[ $rc = 0 ] && [ "$(jq -c "[.workers[] | [.name, .state, .thermal.source, .thermal.level]]" "$T/h1.json")" = "[[\"w1\",\"ok\",\"pmset\",\"Nominal\"],[\"w2\",\"ok\",\"pmset\",\"Nominal\"]]" ] && [ ! -s "$FAKE_TG/sudo.log" ]'
+t "BSD 9.4 reading: battery 80 on AC, bootAt, macOS, app, no warn" eval '[ "$(jq -c ".workers[0] | [.battery, .bootAt, .macos, .app, .autoUpdate, .fileVault, .warn]" "$T/h1.json")" = "[{\"pct\":80,\"ac\":true},\"$(iso8 $HB)\",\"27.2.1\",\"1.2.0\",false,true,[]]" ]'
+t "BSD 9.4 state/health/<worker>.json and state/health/at" eval '[ "$(jq -r .state "$HS/w1.json")" = ok ] && [ -s "$HS/at" ]'
+t "health text: one line per worker" [ "$(skh health | wc -l | tr -d ' ')" = 2 ]
+skh health nope > /dev/null 2>&1; t "health: unknown worker exits 2" [ $? = 2 ]
+printf 'Thermal warning level: 1\n' > "$FAKE_ROOT/w2/.therm"
+skh health --json > "$T/h2.json"
+t "U76 pmset warning: thermal in warn[] on that worker only" [ "$(jq -c '[.workers[] | [.name, (.warn | index("thermal") != null)]]' "$T/h2.json")" = '[["w1",false],["w2",true]]' ]
+n=$(sent); skh watch --once > /dev/null 2>&1; skh watch --once > /dev/null 2>&1
+t "AC51 thermal warn: one Telegram message, the next cycle none" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Health · w2: heat" && lastsent | grep -qx "Source: macOS slowdown sign"'
+rm -f "$FAKE_ROOT/w2/.therm"
+printf '#!/bin/bash\nprintf "Current pressure level: Heavy\\nCPU Power: 5000 mW\\n"\n' > "$T/suhu"; chmod +x "$T/suhu"; : > "$FAKE_TG/sudo.log"
+SIDEKICK_SUHU="$T/suhu" skh health --json w1 > "$T/h3.json"; rc=$?
+t "AC53 script: source script, Heavy, 5.0 W, one sudo argv only" eval '[ $rc = 0 ] && jq -e ".workers[0].thermal == {source: \"script\", level: \"Heavy\", cpuW: 5}" "$T/h3.json" > /dev/null && [ "$(cat "$FAKE_TG/sudo.log")" = "-n $T/suhu" ]'
+t "U56 Heavy: thermal in warn[]" [ "$(jq -r '.workers[0].warn | index("thermal") != null' "$T/h3.json")" = true ]
+skh health --json w1 > /dev/null; skh watch --once > /dev/null 2>&1   # back to pmset: the key drops, nothing sent
+: > "$FAKE_ROOT/w1/.su"
+skh health updates w1 > /dev/null; rc=$?
+t "AC51 health updates sends only 'softwareupdate -l', installs nothing" eval '[ $rc = 0 ] && [ "$(cat "$FAKE_ROOT/w1/.su")" = "-l" ]'
+sleep 300 & PHPID=$!
+c=$(skh claim w1 --label busy --pid $PHPID)
+skh health updates w1 > /dev/null 2>&1; rc=$?; skh release "$c"
+t "health updates: busy worker exits 4, nothing sent" [ $rc = 4 ]
+"$SK" switch w2 off > /dev/null; skh health updates w2 > /dev/null 2>&1; rc=$?; "$SK" switch w2 on > /dev/null
+t "health updates: off worker exits 4, nothing sent" eval '[ $rc = 4 ] && [ ! -s "$FAKE_ROOT/w2/.su" ]'
+echo 1 > "$FAKE_ROOT/w1/.autoupdate"
+skh health --json w1 > "$T/h4.json"
+t "AC51 update otomatis on: autoUpdate true, warn, no setting written" eval '[ "$(jq -r ".workers[0].autoUpdate" "$T/h4.json")" = true ] && [ "$(jq -r ".workers[0].warn | index(\"autoUpdate\") != null" "$T/h4.json")" = true ] && [ ! -e "$FAKE_TG/pmset-write" ] && ! grep -q write "$FAKE_TG/sudo.log"'
+n=$(sent); skh watch --once > /dev/null 2>&1
+t "brief A3 automatic-updates message: title, cause, where to turn it off" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Health · w1: automatic updates" && lastsent | grep -qx "Turn it off in System Settings on w1"'
+printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t14%%; discharging\n" > "$FAKE_ROOT/w1/.batt"
+skh health --json w1 > "$T/h5.json"
+t "U56 battery under 20 and not plugged in = warn" [ "$(jq -c '.workers[0] | [.battery, (.warn | index("battery") != null)]' "$T/h5.json")" = '[{"pct":14,"ac":false},true]' ]
+n=$(sent); skh watch --once > /dev/null 2>&1
+t "brief A3 battery message" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Health · w1: battery" && lastsent | grep -qx "Battery 14%, not plugged in"'
+rm -f "$FAKE_ROOT/w1/.batt"
+echo 1 > "$FAKE_ROOT/w1/.sleep"
+skh health --json w1 > "$T/h6.json"
+t "T-25 SleepDisabled 1: warning only, no pmset write" eval '[ "$(jq -r ".workers[0].warn | index(\"sleepDisabled\") != null" "$T/h6.json")" = true ] && [ ! -e "$FAKE_TG/pmset-write" ]'
+n=$(sent); skh watch --once > /dev/null 2>&1
+t "T-25 message names the setting and how to turn it off on the worker" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Health · w1: sleep" && lastsent | grep -q "sudo pmset -a disablesleep 0"'
+rm -f "$FAKE_ROOT/w1/.sleep"; echo 1 > "$FAKE_ROOT/w1/.autoupdate"; rm -f "$FAKE_ROOT/w1/.autoupdate"
+jq '.clean.thresholdGB = 100000' "$T/ch2.json" > "$T/cdh.json"
+HOME="$H" SIDEKICK_CONFIG="$T/cdh.json" "$SK" health --json w1 > "$T/h7.json"
+t "U56 disk under clean.thresholdGB = warn" [ "$(jq -r '.workers[0].warn | index("disk") != null' "$T/h7.json")" = true ]
+echo $((HB + 500)) > "$FAKE_ROOT/w1/.boot"
+skh health --json w1 > "$T/h8.json"; skh health --json w1 > "$T/h9.json"
+t "U56 restart since the last reading = warn once" eval '[ "$(jq -r ".workers[0].warn | index(\"rebooted\") != null" "$T/h8.json")" = true ] && [ "$(jq -c ".workers[0].warn" "$T/h9.json")" = "[]" ]'
+# U64: a key refused with no earlier contact is not locked; after the worker answered, the same refusal is locked.
+rm -f "$HS/w2.seen" "$SIDEKICK_HOME/state/switch/w2"; touch "$FAKE_ROOT/w2.locked"
+t "U64 key refused with no earlier contact: unreachable, not locked" [ "$(skh check w2 | cut -d' ' -f2-3)" = "off unreachable" ]
+rm -f "$FAKE_ROOT/w2.locked"; skh check w2 > /dev/null; touch "$FAKE_ROOT/w2.locked"
+skh check w2 > /dev/null
+t "U64 worker that was on and is now refused: reason locked" [ "$(skh check w2 | cut -d' ' -f3)" = locked ]
+skh status --json > "$T/st9.json"
+t "BSD 9.3 status: switch off, reason locked, since time" [ "$(jq -c '.workers[1] | [.switch, .reason, (.since | length > 0)]' "$T/st9.json")" = '["off","locked",true]' ]
+skh health --json w2 > "$T/h10.json"
+t "BSD 9.4 health: state locked, last reading kept, no warn" [ "$(jq -c '.workers[0] | [.state, .macos, .warn]' "$T/h10.json")" = '["locked","27.2.1",[]]' ]
+n=$(sent); skh watch --once > /dev/null 2>&1; skh watch --once > /dev/null 2>&1
+t "AC51/U64 locked: one message with the password screen time, next cycle none" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Waiting for its password · w2" && lastsent | grep -q "At the password screen since"'
+rm -f "$FAKE_ROOT/w2.locked"; skh check w2 > /dev/null
+# Audit: the health file still says locked, status says on: the locked key goes (status owns it, with its own time).
+skh watch --once > /dev/null 2>&1
+t "U64 unlocked worker: no locked key left from an older health reading" eval '! grep -qx w2:locked "$SIDEKICK_HOME/state/watch/problems"'
+# Audit: at the FileVault screen the VPN is down too; the LAN refusal must not be hidden by the last path's error.
+jq '.workers[1].vpn = "w2vpn"' "$T/ch2.json" > "$T/ch3.json"; touch "$FAKE_ROOT/w2.locked" "$FAKE_ROOT/w2vpn.down"
+t "U64 locked with a VPN path that is down: still locked" [ "$(HOME="$H" SIDEKICK_CONFIG="$T/ch3.json" "$SK" check w2 | cut -d' ' -f3)" = locked ]
+rm -f "$FAKE_ROOT/w2.locked" "$FAKE_ROOT/w2vpn.down"; skh check w2 > /dev/null
+# Audit: keepAwake reads real caffeinate processes only (the reader's own grep once matched itself). Real caffeinate
+# lines on the test Mac are hidden; ~/.ps adds made-up ones.
+ps() { command ps "$@" | grep -vE '^(/usr/bin/)?caffeinate( |$)'; cat "$HOME/.ps" 2> /dev/null; }; export -f ps
+echo '/usr/bin/caffeinate -i -w 1' > "$FAKE_ROOT/w1/.ps"
+t "BSD 9.4 keepAwake false without caffeinate -s" [ "$(skh health --json w1 | jq -r '.workers[0].keepAwake')" = false ]
+echo '/usr/bin/caffeinate -i -s -w 1' > "$FAKE_ROOT/w1/.ps"
+t "BSD 9.4 keepAwake true with caffeinate -i -s" [ "$(skh health --json w1 | jq -r '.workers[0].keepAwake')" = true ]
+# Audit F-1: a job runs as `caffeinate -i <cmd>`; an -s in the child's arguments is not caffeinate's own option.
+echo '/usr/bin/caffeinate -i curl -sS https://example.invalid' > "$FAKE_ROOT/w1/.ps"
+t "F-1 keepAwake false: caffeinate -i curl -sS (the -s belongs to the job)" [ "$(skh health --json w1 | jq -r '.workers[0].keepAwake')" = false ]
+echo 'caffeinate -t 5 make -s' > "$FAKE_ROOT/w1/.ps"
+t "F-1 keepAwake false: caffeinate -t 5 make -s" [ "$(skh health --json w1 | jq -r '.workers[0].keepAwake')" = false ]
+echo '/usr/bin/caffeinate -w 12 -is' > "$FAKE_ROOT/w1/.ps"
+t "F-1 keepAwake true: caffeinate -w 12 -is (option after an option value)" [ "$(skh health --json w1 | jq -r '.workers[0].keepAwake')" = true ]
+rm -f "$FAKE_ROOT/w1/.ps"; unset -f ps
+touch "$FAKE_ROOT/w1.healthfail"
+skh health --json w1 > "$T/h11.json"; rc=$?
+t "BSD 9.4 reader failed: state failed, exit 1, last values kept" eval '[ $rc = 1 ] && [ "$(jq -c ".workers[0] | [.state, .macos]" "$T/h11.json")" = "[\"failed\",\"27.2.1\"]" ]'
+rm -f "$FAKE_ROOT/w1.healthfail"
+"$SK" switch w1 off > /dev/null; skh health --json w1 > "$T/h12.json"; "$SK" switch w1 on > /dev/null
+t "BSD 9.4 manual off: state off, last reading kept" jq -e '.workers[0] | .state == "off" and .load == 1' "$T/h12.json" > /dev/null
+rm -f "$HS/at"; skh watch --once > /dev/null 2>&1
+for _ in $(seq 50); do [ -f "$HS/at" ] && break; sleep 0.2; done
+t "U61 watch reads health in the background once per 5 min" [ -s "$HS/at" ]
+date -v+10y +%s > "$HS/at"
+
+# v1.3 T59 worker sleep (AC61-AC63, U77, U79): the worker is $FAKE_ROOT/w1; pmset is the exported fake above and the
+# fake sudo only runs the two R91 argv while the fake rule file exists. No real sudo, pmset or /etc/sudoers.d.
+WH="$FAKE_ROOT/w1" AWR="$T/awake-rule"; mkdir -p "$T/awk"; rm -f "$WH/.sleep" "$WH/.batt" "$AWR"
+printf '{"version":1,"role":"worker","dataRoot":"%s"}' "$D" > "$T/awk/config.json"
+aw() { HOME="$WH" SIDEKICK_HOME="$T/awk" SIDEKICK_AWAKE_RULE="$AWR" "$SK" awake "$@"; }
+swj() { mkdir -p "$WH/.sidekick"; printf '{"switch":"%s"}' "$1" > "$WH/.sidekick/switch.json"; }
+areason() { jq -r .reason "$WH/.sidekick/awake.json"; }
+nsudo() { grep -c disablesleep "$FAKE_TG/sudo.log"; }
+: > "$FAKE_TG/sudo.log"
+skh awake > /dev/null 2>&1; t "BSD 9.7 awake on a host exits 2" [ $? = 2 ]
+l=$(aw rule); u=$(id -u); printf '%s\n' "$l" > "$T/rule.txt"
+t "AC63 awake rule: one line, the account id and the two R91 commands, no wildcard" eval '[ "$(printf "%s\n" "$l" | wc -l | tr -d " ")" = 1 ] && [ "$l" = "#$u ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1" ] && [[ $l != *"*"* ]]'
+t "AC63 awake rule passes visudo -cf (read only)" /usr/sbin/visudo -cf "$T/rule.txt"
+swj on; out=$(aw); rc=$?
+t "AC61 no rule: nothing changed, exit 0, says the rule is not installed" eval '[ $rc = 0 ] && [ "$(areason)" = no-rule ] && grep -q "not installed" <<< "$out" && [ "$(nsudo)" = 0 ]'
+touch "$AWR"; aw > /dev/null; rc=$?
+t "AC61 rule + switch on: sudo -n pmset -a disablesleep 1 exactly once" eval '[ $rc = 0 ] && [ "$(cat "$WH/.sleep")" = 1 ] && [ "$(areason)" = on ] && [ "$(nsudo)" = 1 ]'
+aw > /dev/null; t "AC61 same state again: no sudo call" [ "$(nsudo)" = 1 ]
+t "BSD 9.6 awake.json: ts, want, sleepDisabled, rule, reason" [ "$(jq -c '[.want, .sleepDisabled, .rule, .reason, (.ts | length > 0)]' "$WH/.sidekick/awake.json")" = '[1,true,true,"on",true]' ]
+t "BSD 9.3 worker status --json carries awake" [ "$(HOME="$WH" SIDEKICK_HOME="$T/awk" "$SK" status --json | jq -r .awake.reason)" = on ]
+swj off; aw > /dev/null; t "AC61 switch off: disablesleep 0" eval '[ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = off ]'
+swj on; aw > /dev/null; touch -t "$(date -v-11M +%Y%m%d%H%M)" "$WH/.sidekick/switch.json"; aw > /dev/null
+t "AC61 switch state older than 10 min: disablesleep 0, reason stale" eval '[ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = stale ]'
+rm -f "$WH/.sidekick/switch.json"; echo 1 > "$WH/.sleep"; aw > /dev/null
+t "AC61 no switch file: disablesleep 0" [ "$(cat "$WH/.sleep")" = 0 ]
+swj on; aw > /dev/null; aw off > /dev/null; rc=$?
+t "AC61 awake off: disablesleep 0, reason quit" eval '[ $rc = 0 ] && [ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = quit ]'
+echo 1 > "$WH/.sleep"; swj off; aw > /dev/null
+t "AC62 first awake with disablesleep 1 and the switch off: back to 0" [ "$(cat "$WH/.sleep")" = 0 ]
+swj on; aw > /dev/null; printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t19%%; discharging\n" > "$WH/.batt"; n0=$(nsudo)
+aw > /dev/null; t "AC62 battery 19% on battery: first awake only records reason battery" eval '[ "$(areason)" = battery ] && [ "$(cat "$WH/.sleep")" = 1 ] && [ "$(nsudo)" = $n0 ]'
+aw > /dev/null; t "AC62 next awake: disablesleep 0" eval '[ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = battery ]'
+rm -f "$WH/.batt"; aw > /dev/null; t "AC62 charger plugged in: disablesleep 1 again" eval '[ "$(cat "$WH/.sleep")" = 1 ] && [ "$(areason)" = on ]'
+touch "$WH/.sudo-deny"; swj off; aw > /dev/null; rc=$?; rm -f "$WH/.sudo-deny"
+t "BSD 9.7 sudo refused: exit 1, reason failed" eval '[ $rc = 1 ] && [ "$(areason)" = failed ]'
+jq '.worker.disableSleep = false' "$T/awk/config.json" > "$T/awk/c2" && mv "$T/awk/c2" "$T/awk/config.json"; n0=$(nsudo)
+swj on; aw > /dev/null; swj off; aw > /dev/null; aw off > /dev/null
+t "AC61 setting off: zero sudo calls in any state, value left alone" eval '[ "$(nsudo)" = $n0 ] && [ "$(cat "$WH/.sleep")" = 1 ] && [ "$(areason)" = disabled ]'
+t "AC61 every sudo argv was one of the two R91 argv" eval '! grep -v -x -e "-n /usr/bin/pmset -a disablesleep 0" -e "-n /usr/bin/pmset -a disablesleep 1" "$FAKE_TG/sudo.log"'
+jq '.worker.disableSleep = "x"' "$T/awk/config.json" | HOME="$WH" SIDEKICK_HOME="$T/awk" "$SK" config set > /dev/null 2>&1
+t "BSD 9.1 worker.disableSleep must be true or false" [ $? = 2 ]
+jq '.worker.disableSleep = true' "$T/awk/config.json" > "$T/awk/c2" && mv "$T/awk/c2" "$T/awk/config.json"
+# host side: status writes switch.json on and reads awake.json back; switch off writes off once
+rm -f "$WH/.sidekick/switch.json"; skh status --json > "$T/st10.json"
+t "U77 host status writes switch.json on in the worker" grep -q '"switch":"on"' "$WH/.sidekick/switch.json"
+t "BSD 9.3 status workers[].awake = the worker's awake.json, null without one" [ "$(jq -c '[.workers[] | .awake.reason // null]' "$T/st10.json")" = '["disabled",null]' ]
+"$SK" switch w1 off > /dev/null
+for _ in $(seq 50); do grep -q '"switch":"off"' "$WH/.sidekick/switch.json" && break; sleep 0.1; done
+t "U77 switch off writes switch.json off on the worker" grep -q '"switch":"off"' "$WH/.sidekick/switch.json"
+"$SK" switch w1 on > /dev/null
+# U79: held by Sidekick = in warn[] but no Telegram; battery release = one message under the battery key
+echo 1 > "$WH/.sleep"; swj on; aw > /dev/null
+skh health --json w1 > "$T/h13.json"
+t "U79 health: sleepDisabled and sleepAuto true, still in warn[]" [ "$(jq -c '.workers[0] | [.sleepDisabled, .sleepAuto, (.warn | index("sleepDisabled") != null)]' "$T/h13.json")" = '[true,true,true]' ]
+n=$(sent); skh watch --once > /dev/null 2>&1
+t "U79 sleepDisabled held by Sidekick: no message" [ "$(sent)" = "$n" ]
+printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t15%%; discharging\n" > "$WH/.batt"; aw > /dev/null
+n=$(sent); skh watch --once > /dev/null 2>&1; aw > /dev/null; skh health --json w1 > /dev/null; skh watch --once > /dev/null 2>&1
+t "R90 battery release: one message, health battery the next cycle adds none" eval '[ "$(sent)" = $((n + 1)) ] && grep -rlq "sleep is back on" "$FAKE_TG"/sent-*'
+rm -f "$WH/.batt" "$WH/.sleep" "$AWR" "$WH/.sidekick/awake.json" "$WH/.sidekick/switch.json"; skh health --json w1 > /dev/null; skh watch --once > /dev/null 2>&1
+
+# v1.3 T52 app push (R81, U57) and `health settings` (R75, T-29). The worker's /Applications is the relative
+# "Applications" under its fake home (SIDEKICK_APP_REMOTE), and open, pgrep and osascript are exported fakes that log
+# to ~/.gui, so nothing reaches the real /Applications, the owner's running app or System Settings.
+open() { echo "open $*" >> "$HOME/.gui"; }
+pgrep() { [ -f "$HOME/.apprunning" ]; }
+osascript() { echo "osascript $*" >> "$HOME/.gui"; }
+export -f open pgrep osascript
+HA="$T/hostapp/Sidekick.app"; mkdir -p "$HA/Contents/MacOS" "$WH/Applications/Sidekick.app/Contents"
+plutil -create xml1 "$HA/Contents/Info.plist"; plutil -insert CFBundleShortVersionString -string 1.3.0 "$HA/Contents/Info.plist"
+echo new > "$HA/Contents/MacOS/Sidekick"; echo old > "$WH/Applications/Sidekick.app/Contents/marker"; rm -f "$WH/.gui" "$WH/.apprunning"
+ap() { SIDEKICK_APP="$HA" SIDEKICK_APP_REMOTE=Applications skh app push "$@"; }
+out=$(ap w1); rc=$?
+t "AC T52 app push: bundle replaced on the worker, old one kept as Sidekick.app.old" eval '[ $rc = 0 ] && [ "$(cat "$WH/Applications/Sidekick.app/Contents/MacOS/Sidekick")" = new ] && [ "$(cat "$WH/Applications/Sidekick.app.old/Contents/marker")" = old ] && grep -q "app 1.3.0" <<< "$out"'
+t "T52 app push: app not running on the worker = not started, nothing opened" [ ! -s "$WH/.gui" ]
+t "T52 app push frees every slot and records the job" eval '[ "$(skh status --json | jq ".workers[0].running")" = 0 ] && grep -q "\"label\":\"sidekick: app push\"" "$J"'
+touch "$WH/.apprunning"; ap w1 > /dev/null
+t "T52 app push with the app running: quit, then open the new bundle" eval 'grep -q "^osascript -e quit app" "$WH/.gui" && grep -qx "open Sidekick.app" "$WH/.gui"'
+# Audit F-2 (TRD U57): quitting the worker app runs its quit hook (`awake off`); during app push that must not drop
+# disablesleep. The fake quit runs the hook through a wrapper of this CLI; the fake open starts the app again.
+WCLI="$T/wcli"; printf '#!/bin/bash\nunset SIDEKICK_CONFIG; HOME=%q SIDEKICK_HOME=%q SIDEKICK_AWAKE_RULE=%q exec %q "$@"\n' "$WH" "$T/awk" "$AWR" "$SK" > "$WCLI"; chmod +x "$WCLI"
+mkdir -p "$HA/Contents/Resources"; cp "$WCLI" "$HA/Contents/Resources/sidekick"; export WCLI
+jq '.worker.disableSleep = true' "$T/awk/config.json" > "$T/awk/c2" && mv "$T/awk/c2" "$T/awk/config.json"
+osascript() { echo "osascript $*" >> "$HOME/.gui"; rm -f "$HOME/.apprunning"; "$WCLI" awake off > /dev/null; }
+open() { echo "open $*" >> "$HOME/.gui"; touch "$HOME/.apprunning"; }; export -f osascript open
+touch "$AWR" "$WH/.apprunning"; swj on; aw > /dev/null; ap w1 > /dev/null; rc=$?
+t "F-2 app push with disablesleep held: still 1 across the quit, no mark left" eval '[ $rc = 0 ] && [ "$(cat "$WH/.sleep")" = 1 ] && [ "$(areason)" = push ] && [ ! -e "$WH/.sidekick/push" ]'
+open() { echo "open $*" >> "$HOME/.gui"; }; sleep() { :; }; export -f open sleep; touch "$WH/.apprunning"; ap w1 > /dev/null; unset -f sleep
+t "F-2 app push and the app does not come back: disablesleep released" eval '[ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = quit ]'
+swj on; aw > /dev/null; aw off > /dev/null; t "F-2 awake off without a push mark: releases as before" eval '[ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = quit ]'
+osascript() { echo "osascript $*" >> "$HOME/.gui"; }; export -f osascript
+rm -f "$WH/.apprunning" "$AWR"
+c=$(skh claim w1 --label busy --pid $PHPID); ap w1 > /dev/null 2>&1; rc=$?; skh release "$c"
+t "AC T52 busy worker: app push exits 4" [ $rc = 4 ]
+touch "$FAKE_ROOT/w1.locked"; ap w1 > /dev/null 2>&1; rc=$?; rm -f "$FAKE_ROOT/w1.locked"; skh check w1 > /dev/null
+t "AC T52 locked worker: app push exits 4" [ $rc = 4 ]
+SIDEKICK_APP="$T/none.app" skh app push w1 > /dev/null 2>&1; t "T52 no app on the host: exit 1" [ $? = 1 ]
+skh app push nope > /dev/null 2>&1; t "T52 unknown worker: exit 2" [ $? = 2 ]
+rm -f "$WH/.gui"; skh health settings w1; rc=$?
+t "R75 health settings opens the Software Update pane on the worker, nothing else" eval '[ $rc = 0 ] && [ "$(cat "$WH/.gui")" = "open x-apple.systempreferences:com.apple.Software-Update-Settings.extension" ]'
+"$SK" switch w2 off > /dev/null; skh health settings w2 > /dev/null 2>&1; rc=$?; "$SK" switch w2 on > /dev/null
+t "health settings: off worker exits 4" eval '[ $rc = 4 ] && [ ! -s "$FAKE_ROOT/w2/.gui" ]'
+unset -f open pgrep osascript; rm -rf "$WH/Applications" "$WH/.gui"
+# T-24 follow-up (maintainer option, not yet in the docs): quota.claudeConfigDir points Claude Code at another config
+# folder; the Keychain item is "Claude Code-credentials-" + sha256(absolute path, no trailing slash)[:8].
+CLD="$T/claude-dir"; mkdir -p "$CLD"; HEX=$(printf %s "$CLD" | shasum -a 256 | cut -c1-8)
+jq -nc --arg t "$TOKC" --argjson x "$((E0 + 7200))" '{claudeAiOauth: {accessToken: $t, expiresAt: ($x * 1000)}}' > "$CLD/.credentials.json"
+printf '{"five_hour":null,"seven_day":{"utilization":42,"resets_at":null}}' > "$QR/claude.json"
+mv "$QH/.claude/.credentials.json" "$T/cred.bak"
+jq --arg d "$CLD/" '.quota.claudeConfigDir = $d | .quota.keychain = false' "$CQ" > "$T/cqc.json"
+rm -f "$QS/quota.json"
+HOME="$QH" SIDEKICK_CONFIG="$T/cqc.json" "$SK" quota --json > "$T/q17.json"
+t "T-24 quota.claudeConfigDir: .credentials.json from that folder is read (no trailing slash in the hash)" [ "$(jq -c '.machines[0].sources[] | select(.name == "claude") | [.state, .windows[0].usedPct]' "$T/q17.json")" = '["ok",42]' ]
+jq -nc --arg t "$TOKK" --argjson x "$((E0 + 7200))" '{claudeAiOauth: {accessToken: $t, expiresAt: ($x * 1000)}}' > "$FAKE_TG/kc/Claude Code-credentials-$HEX."
+rm -f "$CLD/.credentials.json" "$QS/quota.json"
+HOME="$QH" SIDEKICK_CONFIG="$T/cqc.json" "$SK" quota --keychain --json > "$T/q18.json"
+t "T-24 quota.claudeConfigDir: Keychain item Claude Code-credentials-<sha256[:8]>" [ "$(jq -r '.machines[0].sources[] | select(.name == "claude") | .state' "$T/q18.json")" = ok ]
+mv "$T/cred.bak" "$QH/.claude/.credentials.json"; rm -f "$FAKE_TG/kc/Claude Code-credentials-$HEX."
+for x in 'quota.claudeConfigDir = "rel/path"' 'quota.claudeConfigDir = 7'; do
+  jq "$x" "$CQ" | skq config set > /dev/null 2>&1; [ $? = 2 ] || echo "accepted: $x"; done > "$T/badq2"
+t "config: quota.claudeConfigDir must be an absolute path" [ ! -s "$T/badq2" ]
+
+# T50 stats (AC54, R80): made-up jobs.jsonl, counted by hand: w1 2100 s over 2 jobs (1 failed), w2 60 s, host left out.
+SHOME="$T/stathome"; mkdir -p "$SHOME/state"
+jq '.telegram.lang = "id"' "$SIDEKICK_HOME/config.json" > "$SHOME/config.json"
+cat > "$SHOME/state/jobs.jsonl" <<'EOF2'
+{"id":"o","event":"start","ts":"2026-11-29T08:00:00+08:00","cmd":"o","machine":"host","label":"oldest, on the host"}
+{"id":"o","event":"end","ts":"2026-11-29T08:01:00+08:00","exit":0,"durationMs":60000,"status":"ok"}
+{"id":"a","event":"start","ts":"2026-11-30T10:00:00+08:00","cmd":"x","machine":"w1","label":"build"}
+{"id":"a","event":"end","ts":"2026-11-30T10:30:00+08:00","exit":0,"durationMs":1800000,"status":"ok"}
+{"id":"b","event":"start","ts":"2026-11-30T11:00:00+08:00","cmd":"y","machine":"w1","label":"test"}
+{"id":"b","event":"end","ts":"2026-11-30T11:05:00+08:00","exit":2,"durationMs":300000,"status":"failed"}
+{"id":"c","event":"start","ts":"2026-12-01T09:00:00+08:00","cmd":"z","machine":"w2","label":"render"}
+{"id":"c","event":"end","ts":"2026-12-01T09:01:00+08:00","exit":0,"durationMs":60000,"status":"ok"}
+{"id":"d","event":"start","ts":"2026-12-01T09:30:00+08:00","cmd":"h","machine":"host","label":"on the host"}
+{"id":"d","event":"end","ts":"2026-12-01T09:40:00+08:00","exit":0,"durationMs":600000,"status":"ok"}
+EOF2
+sst() { HOME="$H" SIDEKICK_HOME="$SHOME" "$SK" "$@"; }
+sst stats --json > "$T/s1.json"
+t "AC54 stats: jobs, ok, failed, seconds, longest and days per worker" [ "$(jq -c '.workers[] | [.name, .jobs, .ok, .failed, .seconds, .longest.label, .longest.seconds, .longest.day, [.days[] | [.day, .jobs, .seconds, .failed]]]' "$T/s1.json" | tr -d '\n')" = '["w1",2,1,1,2100,"build",1800,"2026-11-30",[["2026-11-30",2,2100,1]]]["w2",1,1,0,60,"render",60,"2026-12-01",[["2026-12-01",1,60,0]]]' ]
+t "BSD 9.5 since = oldest job in the file; jobs on the host are left out" eval '[ "$(jq -r .since "$T/s1.json")" = "2026-11-29T08:00:00+08:00" ] && [ "$(jq -c "[.workers[].name]" "$T/s1.json")" = "[\"w1\",\"w2\"]" ]'
+sst stats > "$T/s1.txt"
+t "R80 text says job time in the worker, never 'saved'" eval 'grep -q "durasi job di worker" "$T/s1.txt" && ! grep -qi "dihemat\|saved" "$T/s1.txt" && grep -q build "$T/s1.txt"'
+t "stats <worker> keeps that worker only" [ "$(sst stats w2 --json | jq -c '[.workers[].name]')" = '["w2"]' ]
+sst stats nope > /dev/null 2>&1; t "stats: unknown worker exits 2" [ $? = 2 ]
+unset SIDEKICK_CLOCK
+unset -f pmset fdesetup sw_vers defaults softwareupdate
+kill $PHPID 2> /dev/null; wait $PHPID 2> /dev/null
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail

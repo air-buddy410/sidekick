@@ -21,8 +21,8 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--canvas);color:var(--text);font:15px/1.45 var(--sans);font-variant-numeric:tabular-nums}
-h1,h2,h3,p,ul,dl,dd,dt{margin:0;padding:0;font-size:inherit;font-weight:inherit}
-ul{list-style:none}
+h1,h2,h3,p,ul,ol,dl,dd,dt{margin:0;padding:0;font-size:inherit;font-weight:inherit}
+ul,ol{list-style:none}
 :focus{outline:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .wrap{max-width:1280px;margin:0 auto;padding:0 var(--pad) 32px}
@@ -96,6 +96,49 @@ section{margin-top:24px}
 .r2.mono{font-size:14px}
 .r3{display:flex;align-items:center;flex-wrap:wrap;column-gap:6px;font-size:13px;color:var(--text2)}
 .r3 .w{color:var(--warn);font-weight:500}.r3 .f{color:var(--fail);font-weight:500}
+
+/* v1.3 queue (S18, D-33): rows, not cards */
+.qhead{display:flex;align-items:baseline;gap:6px;margin-top:20px;font-size:15px;font-weight:600}
+.qhead .sym{align-self:center}
+.qrows li{display:flex;gap:10px;align-items:flex-start;padding:10px 13px;border-top:1px solid var(--line)}
+.qrows li:first-child{border-top:0}
+.qrows .pos{width:16px;text-align:right;font-weight:600;color:var(--text2);flex:none}
+.qrows .q{flex:1;min-width:0}
+.qrows .q p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qrows .q .l{font-weight:500}
+.qrows .q .c{font-family:var(--mono);font-size:13px;color:var(--text2)}
+.qrows .q .o{font-size:13px;color:var(--text2)}
+.qrows .tm{text-align:right;flex:none}
+.qrows .tm .s{font-size:12px;color:var(--text2)}
+.m .jobs{margin-left:auto;font-size:13px;color:var(--text2);text-align:right;white-space:pre-line}
+.m .jobs.full{color:var(--text);font-weight:500}
+.m .st.lock{color:var(--warn);font-weight:500;display:flex;align-items:center;gap:4px}
+
+/* v1.3 quota (D-21, D-22): signed-in sessions only */
+.qband{display:flex;align-items:center;gap:6px;padding:0 13px;height:32px;font-size:13px;font-weight:600;color:var(--text2);background:color-mix(in srgb,var(--raised) 45%,transparent);border-top:1px solid var(--line)}
+.qband:first-child{border-top:0}
+@media (prefers-color-scheme:dark){.qband{background:color-mix(in srgb,var(--raised) 35%,transparent)}}
+.qsrc{padding:13px;border-top:1px solid var(--line)}
+.qband + .qsrc{border-top:0}
+.qsrc .qh{display:flex;align-items:baseline;gap:6px;margin-bottom:10px}
+.qsrc .qh .n{font-weight:600}
+.qsrc .qh .p{font-size:13px;color:var(--text2)}
+.qsrc .qh .s{margin-left:auto;font-size:13px;font-weight:500;display:flex;align-items:center;gap:4px}
+.qsrc .note{font-size:13px;margin-bottom:6px}
+.wcell{margin-top:10px}
+.wcell:first-of-type{margin-top:0}
+.wcell .top{display:flex;align-items:center;gap:4px}
+.wcell .top .l{font-size:13px;color:var(--text2);flex:1}
+.wcell .top .v{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.wcell .bar{height:6px;border-radius:3px;background:var(--raised);margin:4px 0;overflow:hidden}
+.wcell .bar i{display:block;height:100%;background:var(--text2);border-radius:3px}
+.wcell.low .v{color:var(--warn)}
+.wcell.low .bar i{background:var(--warn)}
+.wcell.out .v{color:var(--fail)}
+.wcell.out .bar{box-shadow:inset 0 0 0 1px var(--fail)}
+.wcell .r{font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}
+.qfold{padding:13px;font-size:13px;text-wrap:pretty;color:var(--text2);border-top:1px solid var(--line)}
+.c-fail{color:var(--fail)}
 
 /* show more */
 details.more{margin-top:8px}
@@ -214,6 +257,21 @@ footer .btn{padding-left:0}
     <symbol id="s-pw" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.8"/>
     </symbol>
+    <symbol id="s-expired" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <path d="M13.5 7A5.5 5.5 0 1 0 8 13.5M8 4.5V8l2 1.3M11 11l3 3M14 11l-3 3"/>
+    </symbol>
+    <symbol id="s-out" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M5.5 1.8h5l3.7 3.7v5l-3.7 3.7h-5l-3.7-3.7v-5Z"/><path d="M6 6l4 4M10 6l-4 4"/>
+    </symbol>
+    <symbol id="s-err" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <circle cx="8" cy="8" r="6.25"/><path d="M8 4.8v3.8"/><circle cx="8" cy="11.2" r=".9" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="s-person" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <circle cx="7" cy="5.5" r="2.6"/><path d="M2 13.8c.6-2.6 2.6-4 5-4 1 0 1.9.2 2.6.7M13 9v2.6"/><circle cx="13" cy="13.6" r=".8" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="s-lock" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+      <rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>
+    </symbol>
     <symbol id="s-wait" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
       <path d="M4 1.5h8M4 14.5h8M5 1.5v2.2c0 1.2 3 2.4 3 4.3s-3 3.1-3 4.3v2.2M11 1.5v2.2c0 1.2-3 2.4-3 4.3s3 3.1 3 4.3v2.2"/>
     </symbol>
@@ -269,6 +327,16 @@ const T = {
       tailnet: 'This page only works through Tailscale.', expired: 'Session ended. Sign in again; your draft is kept.',
       who: u => `Signed in as ${u}. Actions go to Hermes on the host.`, out: 'Sign out'},
     paths: {cable: 'Thunderbolt', lan: 'LAN', wifi: 'Wi-Fi', vpn: 'VPN'},
+    jobsOf: (k, m) => `${k} of ${m} jobs`, full: 'full', nWaiting: n => `${n} waiting`, lock: 'Waiting for password',
+    expired: t => `Expired ${t}`, queue: 'Waiting for a slot', qSub: m => m > 0 ? `Oldest first. Not run after ${m} min.` : 'Oldest first.',
+    qEmpty: 'No jobs waiting.', qFor: w => `for ${w}`, qSince: t => `since ${t}`,
+    quota: 'Model quota', quotaRead: t => `left · read ${t}`, left: n => `${n}% left`, usedUp: 'Used up', almost: 'Almost used up',
+    needsLogin: 'Needs login', needsKey: 'Needs Keychain access', readFailed: t => `Read failed ${t}`, oldData: t => `Old data · ${t}`,
+    win: {'5h': '5 hours', '7d': '7 days'}, reset: (t, l) => l ? `resets ${t} · in ${l}` : `resets ${t}`,
+    loginNote: (s, m) => `Open ${s} CLI once on ${m}.`, keyNote: m => `The login is in the Keychain of ${m}. Allow it from Sidekick on that Mac.`,
+    blocked: (s, t) => `${s} cannot be used until ${t}.`, credit: b => `Credit balance ${b}`,
+    fold: (list, n) => n > 0 ? `${list}: all above ${n}%.` : `${list}: no problems.`, srcOn: (s, m) => `${s} on ${m}`, and: 'and', and3: ' and ',
+    noLogin: 'Quota and worker health show only after you sign in on a page with login turned on.',
   },
   id: {
     updated: 'Diperbarui', data: 'Data',
@@ -314,6 +382,16 @@ const T = {
       tailnet: 'Halaman ini hanya bisa dibuka lewat Tailscale.', expired: 'Sesi berakhir. Masuk lagi; drafmu tetap ada.',
       who: u => `Masuk sebagai ${u}. Aksi dikirim ke Hermes di host.`, out: 'Keluar'},
     paths: {cable: 'Thunderbolt', lan: 'LAN', wifi: 'Wi-Fi', vpn: 'VPN'},
+    jobsOf: (k, m) => `${k} dari ${m} job`, full: 'penuh', nWaiting: n => `${n} menunggu`, lock: 'Menunggu sandi',
+    expired: t => `Kedaluwarsa ${t}`, queue: 'Menunggu giliran', qSub: m => m > 0 ? `Yang paling lama di atas. Tidak dijalankan sesudah ${m} mnt.` : 'Yang paling lama di atas.',
+    qEmpty: 'Tidak ada job yang menunggu.', qFor: w => `untuk ${w}`, qSince: t => `sejak ${t}`,
+    quota: 'Kuota model', quotaRead: t => `sisa · dibaca ${t}`, left: n => `sisa ${n}%`, usedUp: 'Habis', almost: 'Hampir habis',
+    needsLogin: 'Perlu login', needsKey: 'Perlu izin Keychain', readFailed: t => `Gagal dibaca ${t}`, oldData: t => `Data lama · ${t}`,
+    win: {'5h': '5 jam', '7d': '7 hari'}, reset: (t, l) => l ? `reset ${t} · ${l} lagi` : `reset ${t}`,
+    loginNote: (s, m) => `Buka ${s} CLI sekali di ${m}.`, keyNote: m => `Login ada di Keychain ${m}. Izinkan dari Sidekick di Mac itu.`,
+    blocked: (s, t) => `${s} tidak bisa dipakai sampai ${t}.`, credit: b => `Saldo kredit ${b}`,
+    fold: (list, n) => n > 0 ? `${list}: semua di atas ${n}%.` : `${list}: tidak ada masalah.`, srcOn: (s, m) => `${s} di ${m}`, and: 'dan', and3: ', dan ',
+    noLogin: 'Kuota dan kesehatan worker hanya tampil sesudah masuk, di halaman yang login-nya menyala.',
   },
 };
 // language: the app setting wins (board.json lang), else the browser; setLang() swaps it at runtime.
@@ -329,7 +407,7 @@ document.documentElement.lang = LANG;
 
 let data = null, failed = false, prevDecide = null, moreOpen = false;
 let auth, staleView = false, flash = null; // auth: undefined = booting, false = no login server, {user, csrf} = signed in
-let tab = 'decide'; // DBD §8: every page load opens Decide; a data refresh keeps the chosen tab
+let tab = ['working', 'done', 'stuck'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'decide'; // DBD §8: a load opens Decide (#working etc. for review links); a refresh keeps the tab
 
 // Every data string goes in through append()/textContent, never innerHTML (AC15).
 function h(tag, attrs, ...kids) {
@@ -417,10 +495,10 @@ function when(c) {
     case 'working': return h('span', {}, S.since(t));
     case 'done': return h('span', {}, S.doneAt(t));
     default: {
-      const warn = c.reason === 'triage' || c.reason === 'waiting-bot';
-      const r = c.reason === 'failed' ? S.failed(str(c.exit ?? '?')) : c.reason === 'blocked' ? S.blocked(t)
+      const warn = c.reason === 'triage' || c.reason === 'waiting-bot' || c.reason === 'expired';
+      const r = c.reason === 'failed' ? S.failed(str(c.exit ?? '?')) : c.reason === 'blocked' ? S.blocked(t) : c.reason === 'expired' ? S.expired(t)
         : c.reason === 'triage' ? S.triage(t) : c.reason === 'waiting-bot' ? S.waitingBot(t) : S.silent(t);
-      return h('span', {class: warn ? 'w' : 'f'}, warn ? sym(c.reason === 'triage' ? 's-decide' : 's-wait', 'c-warn', 16, 16) : null, r);
+      return h('span', {class: warn ? 'w' : 'f'}, warn ? sym(c.reason === 'triage' ? 's-decide' : c.reason === 'expired' ? 's-expired' : 's-wait', 'c-warn', 16, 16) : null, r);
     }
   }
 }
@@ -474,6 +552,90 @@ function colBody(k, cs) {
   return out;
 }
 
+// S18 (D-33): under the working cards, with or without sign-in; read only.
+function queueList() {
+  const q = Array.isArray(data.queue) ? data.queue : [];
+  if (!Array.isArray(data.queue)) return null; // CLI before v1.3
+  return h('div', {},
+    h('h3', {class: 'qhead'}, sym('s-wait', 'c-done', 14, 14), h('span', {}, S.queue), h('span', {class: 'meta'}, q.length)),
+    h('p', {class: 'meta', style: 'margin:4px 0 8px'}, S.qSub(Number(data.waitMinutes ?? 60))),
+    q.length ? h('ol', {class: 'panel qrows'}, q.map(j => h('li', {},
+      h('span', {class: 'pos'}, j.pos),
+      h('div', {class: 'q'}, h('p', {class: 'l'}, str(j.label || j.cmd)), j.label ? h('p', {class: 'c'}, str(j.cmd)) : null,
+        h('p', {class: 'o'}, S.qFor((Array.isArray(j.workers) ? j.workers : []).map(mTitle).join(', ')))),
+      h('div', {class: 'tm'}, h('p', {}, dur((toDate(data.ts) || now()) - (toDate(j.since) || now()))), h('p', {class: 's'}, S.qSince(hm(j.since))))))) 
+      : h('p', {class: 'empty'}, S.qEmpty));
+}
+
+const SRC = {codex: 'Codex', claude: 'Claude', openrouter: 'OpenRouter'};
+const winTitle = n => S.win[n] || (/^7d /.test(n) ? `${S.win['7d']} · ${n.slice(3).replace(/^./, c => c.toUpperCase())}` : str(n));
+// D-23 on the web: today = time · countdown; later = day and time only (the 7-day line drops its countdown)
+function resetText(iso) {
+  const r = toDate(iso); if (!r) return '';
+  const n = toDate(data.ts) || now();
+  if (r.toDateString() === n.toDateString()) return S.reset(hm(iso), dur(r - n));
+  const d = new Intl.DateTimeFormat(S.loc, {weekday: 'short', day: 'numeric', month: 'short'}).formatToParts(r).filter(p => p.type !== 'literal').map(p => p.value).join(' ');
+  return S.reset(`${d} ${hm(iso)}`);
+}
+// state per source, same rules as the app (D-24)
+function qState(s, low, stale) {
+  if (s.state === 'login') return 'login';
+  if (s.state === 'permit') return 'permit';
+  if (s.state === 'error') return 'error';
+  if (stale) return 'stale';
+  const w = Array.isArray(s.windows) ? s.windows : [];
+  if (s.limited === true || w.some(x => Number(x.usedPct) >= 100)) return 'out';
+  if (low > 0 && w.some(x => 100 - Number(x.usedPct) < low)) return 'low';
+  return 'ok';
+}
+// "a, b and c" in EN (mockup), "a, b, dan c" in ID (PUEBI); Intl.ListFormat en-US would add the Oxford comma
+const andList = l => l.length < 2 ? (l[0] || '') : l.slice(0, -1).join(', ') + (l.length > 2 ? S.and3 : ` ${S.and} `) + l[l.length - 1];
+function quotaSection(q) {
+  const low = Number(q.lowPct ?? 10), mins = Number(q.minutes ?? 5), ref = toDate(data.ts) || now();
+  const name = m => m.name === 'host' ? mTitle('host') : mTitle(m.name);
+  const body = [], folded = [];
+  for (const m of q.machines) {
+    const src = Array.isArray(m.sources) ? m.sources : [];
+    const shown = src.filter(s => {
+      const stale = m.state === 'off' || (toDate(s.okAt || m.ts) && ref - toDate(s.okAt || m.ts) > 2 * mins * 60000);
+      const st = qState(s, low, stale);
+      // fold ok sources, except the host's own windows that the mockup shows in full
+      if (st === 'ok' && !(m.name === 'host' && s.name !== 'openrouter')) { folded.push([SRC[s.name] || str(s.name), name(m)]); return false; }
+      if (st === 'stale') { folded.push([SRC[s.name] || str(s.name), name(m)]); return false; }
+      s._st = st; return true;
+    });
+    if (!shown.length) continue;
+    body.push(h('p', {class: 'qband'}, machineArt(kindOf(m.name), null, 'up'), h('span', {}, name(m) + (m.name === 'host' ? ' · Host' : ''))));
+    for (const s of shown) {
+      const st = s._st, wins = Array.isArray(s.windows) ? s.windows : [];
+      const tag = {low: ['s-stuck', 'c-warn', S.almost], out: ['s-out', 'c-fail', S.usedUp], login: ['s-person', 'c-warn', S.needsLogin],
+                   permit: ['s-lock', 'c-warn', S.needsKey], error: ['s-err', 'c-fail', S.readFailed(hm(s.checkedAt))]}[st];
+      const note = st === 'login' ? S.loginNote(SRC[s.name], name(m)) : st === 'permit' ? S.keyNote(name(m))
+        : st === 'out' ? S.blocked(SRC[s.name], hm((wins.find(w => Number(w.usedPct) >= 100) || wins[0] || {}).resetAt)) : null;
+      body.push(h('div', {class: 'qsrc'},
+        h('p', {class: 'qh'}, h('span', {class: 'n'}, SRC[s.name] || str(s.name)), h('span', {class: 'p'}, str(s.plan)),
+          tag ? h('span', {class: 's ' + tag[1]}, sym(tag[0], tag[1], 12, 12), tag[2]) : null),
+        note ? h('p', {class: 'note'}, note) : null,
+        s.credits && s.credits.balance != null && !wins.length ? h('p', {class: 'note'}, S.credit(new Intl.NumberFormat(S.loc, {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(s.credits.balance))) : null,
+        wins.map(w => {
+          const left = Math.max(0, Math.min(100, Math.round(100 - Number(w.usedPct)))), out = left <= 0, lw = !out && low > 0 && left < low;
+          return h('div', {class: 'wcell' + (out ? ' out' : lw ? ' low' : ''), role: 'group', 'aria-label': `${winTitle(w.name)}, ${out ? S.usedUp : S.left(left)}`},
+            h('p', {class: 'top'}, h('span', {class: 'l'}, winTitle(w.name)), lw ? sym('s-stuck', 'c-warn', 11, 11) : out ? sym('s-out', 'c-fail', 11, 11) : null, h('span', {class: 'v'}, out ? S.usedUp : S.left(left))),
+            h('div', {class: 'bar', 'aria-hidden': 'true'}, h('i', {style: `width:${left}%`})),
+            h('p', {class: 'r'}, resetText(w.resetAt)));
+        })));
+    }
+  }
+  if (folded.length) {
+    // B-8: one source on several Macs is named once ("Claude on A, B and C"); groups keep config order
+    const groups = [...new Set(folded.map(f => f[0]))].map(src => S.srcOn(src, andList(folded.filter(f => f[0] === src).map(f => f[1]))));
+    body.push(h('p', {class: 'qfold'}, S.fold(andList(groups), low)));
+  }
+  return h('section', {'aria-labelledby': 'h-q'},
+    h('h2', {class: 'sh', id: 'h-q'}, h('span', {}, S.quota), h('span', {class: 'meta'}, S.quotaRead(hm(q.ts)))),
+    h('div', {class: 'panel'}, body));
+}
+
 function build() {
   const out = [];
   if (!data) {
@@ -497,12 +659,19 @@ function build() {
   rows.push(h('li', {class: 'm'}, machineArt(kindOf('host'), null, 'up'),
     h('div', {class: 't'}, h('p', {class: 'name'}, mTitle('host')), h('p', {class: 'st'}, `${S.host} · ${hn ? S.nWorking(hn) : S.idle}`))));
   for (const w of workers()) {
-    const st = w.switch === 'off' || w.up === 'off' ? 'off' : w.up === 'down' ? 'down' : 'up';
+    const lock = w.reason === 'locked';
+    const st = lock ? 'off' : w.switch === 'off' || w.up === 'off' ? 'off' : w.up === 'down' ? 'down' : 'up';
     const path = Object.hasOwn(S.paths, w.path) ? w.path : 'cable';
     const bn = busy(w.name);
-    const txt = st === 'off' ? S.off : st === 'down' ? S.down : `${S.paths[path]} · ${bn ? S.nWorking(bn) : S.idle}`;
-    rows.push(h('li', {class: 'm' + (st === 'off' ? ' off' : '')}, machineArt(kindOf(w.name), path, st),
-      h('div', {class: 't'}, h('p', {class: 'name'}, mTitle(w.name)), h('p', {class: 'st' + (st === 'down' ? ' down' : '')}, txt))));
+    // v1.3 D-34: with maxJobs the line is the path, and the job count sits right, "full" in words
+    const slots = st === 'up' && typeof w.maxJobs === 'number';
+    const txt = st === 'off' ? S.off : st === 'down' ? S.down : slots ? S.paths[path] : `${S.paths[path]} · ${bn ? S.nWorking(bn) : S.idle}`;
+    const run = Number(w.running) || 0, wait = Number(w.waiting) || 0, full = slots && run >= w.maxJobs;
+    const jobs = slots && (run || wait) ? [S.jobsOf(run, w.maxJobs) + (full ? ` · ${S.full}` : ''), wait ? S.nWaiting(wait) : null].filter(Boolean).join('\n') : '';
+    rows.push(h('li', {class: 'm' + (st === 'off' ? ' off' : '')}, machineArt(kindOf(w.name), lock ? null : path, st),
+      h('div', {class: 't'}, h('p', {class: 'name'}, mTitle(w.name)),
+        lock ? h('p', {class: 'st lock'}, sym('s-lock', '', 12, 12), S.lock) : h('p', {class: 'st' + (st === 'down' ? ' down' : '')}, txt)),
+      jobs ? h('p', {class: 'jobs' + (full ? ' full' : '')}, jobs) : null));
   }
   out.push(h('section', {'aria-labelledby': 'h-m'}, h('h2', {class: 'sh', id: 'h-m'}, S.machines), h('ul', {class: 'panel machines'}, rows)));
 
@@ -529,8 +698,11 @@ function build() {
   out.push(h('div', {class: 'cols'}, COLS.map(k => {
     return h('section', {class: 'col', id: 'col-' + k, role: 'tabpanel', 'aria-labelledby': 'tab-' + k, tabindex: '0', 'data-k': 'p-' + k, hidden: k !== tab},
       h('h2', {class: 'sh', id: 'h-' + k}, state(k), h('span', {class: 't'}, S.col[k]), h('span', {class: 'meta'}, by[k].length)),
-      colBody(k, by[k]));
+      colBody(k, by[k]), k === 'working' ? queueList() : null);
   })));
+
+  // v1.3 D-21: quota under the queue, above usage, only in a signed-in session (the public copy has no .quota)
+  if (auth && data.quota && Array.isArray(data.quota.machines)) out.push(quotaSection(data.quota));
 
   // Usage (gone without 9router, "not available" on a failed read)
   const u = data.usage;
@@ -554,6 +726,7 @@ function build() {
   // Sources + footer
   const ok = (data.sources || []).filter(s => s && s.ok).length;
   out.push(h('div', {class: 'src'}, h('p', {class: 'meta'}, `${S.srcRead(ok)} · ${S.srcNote}`)));
+  if (auth === false) out.push(h('p', {class: 'meta', style: 'margin-top:6px'}, S.noLogin));
   out.push(footer());
 
   // aria-live: only when the decide count grows

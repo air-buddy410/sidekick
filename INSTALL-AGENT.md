@@ -81,4 +81,19 @@ into the page; never ask for it in chat. Check with `sidekick doctor` (row `web 
 claude mcp add sidekick -- sidekick mcp       # Claude Code
 ```
 Other clients: run `sidekick mcp` as a stdio server (see README). Tools: `status`, `check`, `switch`, `run`,
-`tools`. `run` only works for folders inside `dataRoot`.
+`tools`. `run` only works for folders inside `dataRoot`. When every worker slot is taken, `run` waits in the queue
+and that time counts toward `timeoutSeconds`; it runs on the host only when every worker is off.
+
+## 9. Optional: quota, worker health and sleep (1.3)
+Defaults work without changes: two jobs per worker (`workers[].maxJobs`), a 60-minute queue (`queue.waitMinutes`),
+quota read every 5 minutes. Check with `sidekick quota` and `sidekick health`.
+
+- OpenRouter quota, 🔒 USER: `sidekick quota set openrouter` in their own Terminal; the key is typed without echo and
+  stored in the Keychain. The agent never sees it.
+- Claude Code quota when the login lives only in the Keychain (row state `permit`), 🔒 USER: `sidekick quota
+  --keychain` in their own Terminal; macOS asks to allow access once. Never run it for them.
+- On each worker, 🔒 USER: open Sidekick → Settings and click to install the temperature reader and the sleep rule.
+  Each is one sudo rule for one command, and macOS asks for an admin password once. Undo:
+  `sudo rm /usr/local/sbin/sidekick-suhu /etc/sudoers.d/sidekick-suhu` and `sudo rm /etc/sudoers.d/sidekick-awake`.
+  Without them nothing uses sudo; `sidekick awake` on the worker says `no-rule`.
+- After updating the app on the host, `sidekick app push <worker>` copies it to an idle worker.

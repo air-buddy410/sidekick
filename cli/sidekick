@@ -18,9 +18,9 @@ INVENTORY='export PATH=/opt/homebrew/bin:$HOME/.local/bin:$PATH; echo "#brew"; {
 
 usage() {
   cat >&2 <<'EOF'
-sidekick — run heavy jobs on a worker Mac, fall back to the host.
-  sidekick run [--on <worker>] [--tag <tag>] [--label <t>] <command...>   run from a folder inside dataRoot
-  sidekick claim <worker|host> --label <t> [--cmd <t>] [--quiet] [--pid <n>]   job run elsewhere; prints its id
+sidekick — run heavy jobs on a worker Mac; when every slot is taken they wait in a queue, the host only when all are off.
+  sidekick run [--on <worker>] [--tag <tag>] [--label <t>] <command...>   run from a folder inside dataRoot; exit 4 = waited queue.waitMinutes, not run
+  sidekick claim <worker|host> --label <t> [--cmd <t>] [--quiet] [--pid <n>] [--wait] [--exclusive]   job run elsewhere; prints its id
   sidekick release <id> [--exit <n>]                         end a claimed job, free the worker
   sidekick switch <worker> on|off                            worker leaves / comes back
   sidekick check [<worker>]                                  one line per worker
@@ -29,6 +29,13 @@ sidekick — run heavy jobs on a worker Mac, fall back to the host.
   sidekick files [sync] [--json] [<worker>]                  config files[] host vs worker; sync copies, keeps a backup
   sidekick board [--json]                                    harness board: agents waiting, working, done, stuck
   sidekick usage [--json]                                    9router requests and tokens today, per provider and model
+  sidekick quota [--json] [--keychain] | quota set openrouter   model quota from the CLI logins on this Mac (read only)
+  sidekick health [<worker>] [--json]                        worker health reading (host only)
+  sidekick health updates <worker>                           'softwareupdate -l' on the worker, installs nothing
+  sidekick health settings <worker>                          open Software Update in System Settings on the worker
+  sidekick app push <worker>                                 copy this Mac's Sidekick.app to an idle worker, keep the old one
+  sidekick awake [--json] | awake off | awake rule           worker: hold disablesleep while the switch is on (sudo rule)
+  sidekick stats [<worker>] [--json]                         job time spent in each worker, from jobs.jsonl
   sidekick clean check|run [host|<worker>] [--json]          disk cleanup with Mole: rebuildable caches only
   sidekick watch [install|uninstall|--once]                  Telegram + parity loop on the host (LaunchAgent)
   sidekick telegram set|link|test                            bot token (stdin, Keychain), chat id, one test message
@@ -69,6 +76,7 @@ load_conf() {
   case $ROLE in host | worker) ;; *) die 2 "config: role must be host or worker" ;; esac
   DATA=$(cfg dataRoot) || die 2 "config: dataRoot is required"
   NW=0
+  local x a
   if [ "$ROLE" = host ]; then
     NW=$(cfg workers) || NW=0
     [ "$NW" -gt 0 ] 2>/dev/null || die 2 "config: a host needs at least one worker"
@@ -78,13 +86,14 @@ load_conf() {
       [[ $n =~ ^[a-z0-9-]+$ ]] || die 2 "config: worker name '$n' may only use a-z 0-9 -"
       case $seen in *" $n "*) die 2 "config: duplicate worker name '$n'" ;; esac
       cfg "workers.$i.lan" >/dev/null || die 2 "config: workers[$i].lan is required"
+      x=$(cfg "workers.$i.maxJobs") && ! { [[ $x =~ ^[1-8]$ ]]; } && die 2 "config: workers[$i].maxJobs must be 1-8"
       seen="$seen$n "
     done
   fi
   WEB_PORT=$(cfg web.port) || WEB_PORT=""
   [ -z "$WEB_PORT" ] || { [[ $WEB_PORT =~ ^[0-9]+$ ]] && [ "$WEB_PORT" -ge 1024 ] && [ "$WEB_PORT" -le 65535 ]; } \
     || die 2 "config: web.port must be a number 1024-65535"
-  local x
+  x=$(cfg queue.waitMinutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -le 1440 ]; } && die 2 "config: queue.waitMinutes must be 0-1440"
   x=$(cfg telegram.summaryTime) && ! [[ $x =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] && die 2 "config: telegram.summaryTime must be HH:MM"
   x=$(cfg telegram.lang) && [ "$x" != en ] && [ "$x" != id ] && die 2 "config: telegram.lang must be en or id"
   x=$(cfg clean.thresholdGB) && ! [[ $x =~ ^[0-9]+(\.[0-9]+)?$ && $x != 0 && $x != 0.0 ]] && die 2 "config: clean.thresholdGB must be a number > 0"
@@ -92,7 +101,13 @@ load_conf() {
   x=$(cfg clean.notifyGB) && ! [[ $x =~ ^[0-9]+(\.[0-9]+)?$ ]] && die 2 "config: clean.notifyGB must be a number >= 0"
   x=$(cfg clean.auto) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: clean.auto must be true or false"
   x=$(cfg board.staleDays) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 1 ] && [ "$x" -le 365 ]; } && die 2 "config: board.staleDays must be 1-365"
+  for x in auto keychain; do a=$(cfg quota.$x) && [ "$a" != true ] && [ "$a" != false ] && die 2 "config: quota.$x must be true or false"; done
+  x=$(cfg quota.minutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 5 ] && [ "$x" -le 1440 ]; } && die 2 "config: quota.minutes must be 5-1440"
+  x=$(cfg quota.lowPct) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -le 99 ]; } && die 2 "config: quota.lowPct must be 0-99"
+  while IFS= read -r x; do case $x in codex | claude | openrouter) ;; *) die 2 "config: quota.exclude entries must be codex, claude or openrouter" ;; esac; done < <(cfglist quota.exclude)
+  x=$(cfg quota.claudeConfigDir) && { case $x in '~/'* | /*) ;; *) die 2 "config: quota.claudeConfigDir must be an absolute path" ;; esac; }
   x=$(cfg web.login) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: web.login must be true or false"
+  x=$(cfg worker.disableSleep) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: worker.disableSleep must be true or false"
   x=$(cfg web.sessionMinutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 5 ] && [ "$x" -le 720 ]; } && die 2 "config: web.sessionMinutes must be 5-720"
   if plutil -extract board.bots raw -o - "$CONF" > /dev/null 2>&1; then   # BSD 8.1: {"<profile>": "<username>"}
     jq -e '.board.bots | type == "object" and all(to_entries[]; (.key | test("^[a-z0-9_-]{1,32}$")) and (.value | type == "string" and test("^[A-Za-z0-9_]{5,32}$")))' "$CONF" > /dev/null \
@@ -101,7 +116,7 @@ load_conf() {
   while IFS= read -r x; do   # Mole's own rules for whitelist lines (TRD 13.4)
     [[ $x == /* || $x == "~/"* ]] && [[ $x != *..* ]] && [[ $x != *[[:cntrl:]]* ]] || die 2 "config: clean.whitelist entry must be an absolute or ~/ path without .."
   done < <(cfglist clean.whitelist)
-  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable" "$ST/watch/outbox" "$ST/clean"
+  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable" "$ST/watch/outbox" "$ST/clean" "$ST/queue" "$ST/health"
 }
 
 wname() { cfg "workers.$1.name"; }
@@ -111,18 +126,22 @@ has_tag() { cfglist "workers.$1.tags" | grep -qxF -- "$2"; }
 excludes() { local x; x=$(cfglist syncExclude); printf '%s\n' "${x:-$(printf 'node_modules\n.DS_Store')}"; }
 
 # Find a live path to worker $1: cable, then LAN, then VPN. Sets W_PATH, W_HOST, W_OPT.
+# On failure REACH_ERR holds every path's ssh error: U64 reads "Permission denied" from it (no extra ssh call). All of
+# them, because at the FileVault screen the VPN path is down and would hide the LAN path's refusal.
 reach() {
-  local i=$1 p a ov
+  local i=$1 p a ov e
+  REACH_ERR=""
   for p in cable lan vpn; do
     a=$(cfg "workers.$i.$p") || continue
     W_OPT=""
     [ $p = cable ] && ov=$(cat "$ST/cable/$(wname "$i")" 2>/dev/null) && W_OPT="-o HostName=$ov"
     # W_OPT is unquoted on purpose: empty must expand to nothing (bash 3.2 + set -u rejects empty arrays).
-    if ssh "${SSHO[@]}" $W_OPT "$a" true 2>/dev/null; then
+    if e=$(ssh "${SSHO[@]}" $W_OPT "$a" true 2>&1); then
       W_PATH=$p W_HOST=$a
       [ $p = lan ] && recable "$i"
       return 0
     fi
+    REACH_ERR="$REACH_ERR$e"$'\n'
   done
   return 1
 }
@@ -138,15 +157,27 @@ recable() {
   W_PATH=cable W_HOST=$a W_OPT="-o HostName=$ip"
 }
 
-# Updates worker $1's switch file. Sets W_STATE: "on <path>" | "off manual" | "off unreachable <since>".
-# A manual off stays off; an unreachable worker turns itself back on once it answers.
+# Updates worker $1's switch file. Sets W_STATE: "on <path>" | "off manual" | "off unreachable <since>" |
+# "off locked <since>". A manual off stays off; an unreachable worker turns itself back on once it answers.
+# U64 (K24): ssh refused with our key on a worker that answered ssh before = held at the FileVault screen, not
+# unreachable. T-26: identical error text to a wrong key, so only the earlier contact tells them apart; the banner
+# ("This system is locked") would be a second sign. Ping is never part of "on" (T-26: it failed while ssh worked).
 wstate() {
-  local i=$1 f s r
+  local i=$1 f s r lk=""
   f="$ST/switch/$(wname "$i")"
   s=$(sed -n 1p "$f" 2>/dev/null); r=$(sed -n 2p "$f" 2>/dev/null)
   if [ "$s" = off ] && [ "$r" = manual ]; then W_STATE="off manual"; return 1; fi
-  if reach "$i"; then echo on > "$f"; W_STATE="on $W_PATH"; return 0; fi
-  case $r in unreachable*) ;; *) r="unreachable $(now)" ;; esac
+  if reach "$i"; then
+    echo on > "$f"
+    echo "$(date +%s)" > "$ST/health/$(wname "$i").seen"   # answered ssh with our key: the "was on" of U64
+    W_STATE="on $W_PATH"; return 0
+  fi
+  case $REACH_ERR in *"Permission denied"* | *"This system is locked"*) lk=1 ;; esac
+  if [ -n "$lk" ] && [ -f "$ST/health/$(wname "$i").seen" ]; then
+    case $r in locked*) ;; *) r="locked $(now)" ;; esac
+  else
+    case $r in unreachable*) ;; *) r="unreachable $(now)" ;; esac
+  fi
   printf 'off\n%s\n' "$r" > "$f"
   W_STATE="off $r"
   return 1
@@ -163,6 +194,76 @@ lock() {
 }
 locked() { local p; p=$(readlink "$ST/lock/$1" 2>/dev/null) && kill -0 "$p" 2>/dev/null; }
 unlock() { [ "$(readlink "$ST/lock/$1" 2>/dev/null)" = "${2:-$$}" ] && rm -f "$ST/lock/$1"; }
+# R78 slots (TRD U63): slot 1 = lock/<name>, slot k = lock/<name>.<k>; worker names have no dot, so no clash.
+wmax() { cfg "workers.$1.maxJobs" || echo 2; }
+used() { local f n=0; for f in "$ST/lock/$1" "$ST/lock/$1".*; do locked "${f##*/}" && n=$((n + 1)); done; echo $n; }
+# slot <name> <pid> <max>: takes the first free slot and prints its lock name.
+slot() { local k s; for ((k = 1; k <= $3; k++)); do s=$1; [ $k = 1 ] || s=$1.$k; lock "$s" "$2" && { echo "$s"; return 0; }; done; return 1; }
+unslot() { local s; for s in $1; do unlock "$s" "${2:-$$}"; done; }
+
+# R85 R86 queue (TRD U71-U73): one ticket per waiting job in state/queue/<epoch>-<pid>-<id>. Name order = turn
+# order (same second: pid); mtime = entry time, so age and waitMs come from the file. No daemon: the waiter polls.
+qmin() { cfg queue.waitMinutes || echo 60; }
+qpid() { sed -n 's/.*"pid":\([0-9]*\).*/\1/p' "$1"; }
+qkey() { local b=${1##*/}; echo $((10#${b:0:10}${b:11:5})); }
+# Whoever reads the queue drops tickets of dead waiters and ones past the limit plus a minute (reused pids).
+qsweep() {
+  local f t lim
+  t=$(date +%s) lim=$((($(qmin) + 1) * 60))
+  for f in "$ST/queue"/*; do
+    [ -f "$f" ] || continue
+    kill -0 "$(qpid "$f")" 2>/dev/null && [ $((t - $(stat -f %m "$f"))) -le $lim ] || rm -f "$f"
+  done
+}
+# qahead <worker>: a ticket older than MYQ (any ticket when MYQ is empty) waits for this worker.
+qahead() {
+  local f
+  for f in "$ST/queue"/*; do
+    [ -f "$f" ] || continue
+    [ -n "${MYQ:-}" ] && [ "$(qkey "$f")" -ge "$(qkey "$MYQ")" ] && continue
+    grep -q "\"workers\":\[[^]]*\"$1\"" "$f" && return 0
+  done
+  return 1
+}
+qwaiting() { grep -l "\"workers\":\[[^]]*\"$1\"" "$ST/queue"/* 2>/dev/null | wc -l | tr -d ' '; }
+queue_json() { local f; for f in "$ST/queue"/*; do [ -f "$f" ] && cat "$f"; done | jq -sc '[to_entries[] | .value + {pos: (.key + 1)} | del(.pid)]' 2>/dev/null || printf '[]'; }
+# qwait <kind> <label> <cmd> <try> <worker...>: writes the ticket, then calls <try> each poll until it gets a slot.
+# Every 15 polls (30 s) the workers are checked with wstate. Returns 0 slot, 1 every worker off, 2 OWNER pid gone,
+# 4 wait limit passed. Sets QAT (entry epoch) and QID (ticket id; preset to reuse a job id).
+qwait() {
+  local kind=$1 label=$2 cmd=$3 try=$4 w="" x f n=0 on rc poll=${SIDEKICK_QUEUE_POLL:-2} lim
+  shift 4
+  lim=$(($(qmin) * 60))
+  for x in "$@"; do w="$w${w:+,}$(js "$x")"; done
+  QAT=$(date +%s)
+  printf -v MYQ '%010d-%05d-%s' "$QAT" $$ "$QID"
+  f="$ST/queue/$MYQ"
+  printf '{"id":%s,"kind":"%s","label":%s,"cmd":%s,"workers":[%s],"since":%s,"pid":%s}\n' "$(js "$QID")" "$kind" \
+    "$(jsn "$label")" "$(js "$cmd")" "$w" "$(js "$(now "$QAT")")" $$ > "$f.tmp" && mv -f "$f.tmp" "$f"
+  trap 'rm -f "$ST/queue/$MYQ"' EXIT
+  trap 'exit 130' INT TERM HUP
+  echo "sidekick: every slot is taken, waiting in the queue (up to $(qmin) min)" >&2
+  while :; do
+    sleep "$poll"
+    QAT=$(stat -f %m "$f" 2>/dev/null || echo "$QAT")
+    [ $(($(date +%s) - QAT)) -ge $lim ] && { rc=4; break; }
+    [ -n "${OWNER:-}" ] && ! kill -0 "$OWNER" 2>/dev/null && { rc=2; break; }
+    if [ $((++n % 15)) = 0 ]; then
+      on=0; for x in "$@"; do wstate "$(widx "$x")" && on=1; done
+      [ $on = 1 ] || { rc=1; break; }
+    fi
+    "$try" && { rc=0; break; }
+  done
+  rm -f "$f"; trap - EXIT
+  MYQ=""
+  return $rc
+}
+# The expired line (BSD 9.6): like rejected, plus the wait and the workers it waited for.
+qexpired() {
+  local w="" x; for x in "${@:4}"; do w="$w${w:+,}$(js "$x")"; done
+  rec "{\"id\":$(js "$QID"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"cmd\":$(js "$3"),\"dir\":$(js "$(pwd -P)"),\"machine\":null,\"exit\":null,\"durationMs\":0,\"status\":\"expired\",\"waitMs\":$((($(date +%s) - QAT) * 1000)),\"label\":$(jsn "$2"),\"kind\":\"$1\",\"workers\":[$w]}"
+  echo "sidekick: waited $(qmin) min for a slot, not run anywhere" >&2
+}
 
 # R23: the jobs this host has on worker $1, as the worker's ~/.sidekick/running.json (BSD §6.2).
 wrunning() {
@@ -180,10 +281,13 @@ wrunning() {
 # Remote shell snippet that replaces the worker's running.json atomically; never fails the command it is part of.
 wput() { printf '(mkdir -p ~/.sidekick && printf %%s %q > ~/.sidekick/running.json.tmp && mv -f ~/.sidekick/running.json.tmp ~/.sidekick/running.json) 2>/dev/null;' "$(wrunning "$1")"; }
 wpush() { ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(wput "$1")" 2>/dev/null; }
+# U77: the worker switch as the worker sees it (~/.sidekick/switch.json, on|off); its mtime there is its age.
+sput() { printf '(mkdir -p ~/.sidekick && printf %%s %q > ~/.sidekick/switch.json.tmp && mv -f ~/.sidekick/switch.json.tmp ~/.sidekick/switch.json) 2>/dev/null;' "{\"switch\":\"$1\"}"; }
 
-# Sets PICK (worker index, -1 = host) and WHY (jobs.jsonl "pick"). Order: --on, --tag, idle with lowest load.
+# Sets PICK (worker index, -1 = host), SLOT, PICK_C (candidates) and WHY (jobs.jsonl "pick").
+# Order: --on, --tag, then fewest filled slots, then lowest load (TRD U63).
 pick() {
-  local i c="" l why ranked="" seen_on=0
+  local i c="" l why ranked="" seen_on=0 n u
   if [ -n "$ON" ]; then
     i=$(widx "$ON") || die 2 "unknown worker: $ON"
     c=$i why=on
@@ -194,20 +298,47 @@ pick() {
   else
     c=$(seq 0 $((NW - 1))) why=idle-load
   fi
+  PICK_C=$c PWHY=$why
+  qsweep
   for i in $c; do
-    locked "$(wname $i)" && { seen_on=1; continue; }
+    n=$(wname $i) u=$(used "$(wname $i)")
+    { [ "$u" -ge "$(wmax $i)" ] || qahead "$n"; } && { seen_on=1; continue; }
     wstate $i || continue
     seen_on=1
     l=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "sysctl -n vm.loadavg" 2>/dev/null | awk '{print $2}')
-    ranked="$ranked${l:-99} $i"$'\n'
+    ranked="$ranked$u ${l:-99} $i"$'\n'
   done
-  for i in $(printf '%s' "$ranked" | sort -n | awk '{print $2}'); do
-    lock "$(wname $i)" && wstate $i && { PICK=$i WHY=$why; return; }
-    unlock "$(wname $i)"
+  for i in $(printf '%s' "$ranked" | sort -k1,1n -k2,2n | awk '{print $3}'); do
+    SLOT=$(slot "$(wname $i)" $$ "$(wmax $i)") || continue
+    wstate $i && { PICK=$i WHY=$why; return; }
+    unlock "$SLOT"
   done
-  PICK=-1
+  PICK=-1 SLOT=""
   if [ $seen_on = 1 ]; then WHY=all-busy; else WHY=all-off; fi
 }
+# A waiting run's turn (U71): no ssh until a slot is held; fewest filled slots first, manual or unreachable off skipped.
+qtry() {
+  local i n u
+  for i in $(for i in $PICK_C; do
+      n=$(wname $i) u=$(used "$(wname $i)")
+      [ "$(sed -n 1p "$ST/switch/$n" 2>/dev/null)" = off ] || [ "$u" -ge "$(wmax $i)" ] || qahead "$n" || echo "$u $i"
+    done | sort -n | awk '{print $2}'); do
+    SLOT=$(slot "$(wname $i)" $$ "$(wmax $i)") || continue
+    wstate $i && { PICK=$i WHY=$PWHY; return 0; }
+    unlock "$SLOT"; SLOT=""
+  done
+  return 1
+}
+
+# claim's one try (K22): full, or a free slot that is an older ticket's turn, both refuse. Sets CSLOT or CWHY.
+ctry() {
+  if [ "$(used "$CM")" -ge "$(wmax "$CI")" ]; then CWHY=full
+  elif qahead "$CM"; then CWHY=turn
+  else CSLOT=$(slot "$CM" "$CPID" "$(wmax "$CI")") && return 0; CWHY=full; fi
+  return 1
+}
+# U75 (K24): every refused claim leaves one TAB line for T-34: time, worker, full|turn, label. Not jobs.jsonl.
+cbusy() { printf '%s\t%s\t%s\t%s\n' "$(now)" "$2" "$1" "$3" >> "$ST/claim-busy.log"; die 1 "$2 is busy"; }
 
 running_json() {
   local f p first=1
@@ -233,7 +364,7 @@ prune() {
 
 finish() {
   rm -f "$ST/running/$JOB_ID"
-  [ "$MACHINE" != host ] && unlock "$MACHINE" && wpush "$MACHINE"
+  [ "$MACHINE" != host ] && unslot "$SLOT" && wpush "$MACHINE"
   [ "$JOB_DONE" = 1 ] && return
   rec "{\"id\":$(js "$JOB_ID"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"exit\":null,\"durationMs\":$((($(date +%s) - T0) * 1000)),\"status\":\"interrupted\"}"
 }
@@ -255,7 +386,7 @@ cmd_run() {
   LABEL=$(clean_label "$LABEL")
   local src root inside=0 fallback=false rp="" b keep="" x rc st log sshe start
   src=$(pwd -P)
-  JOB_ID=$(uuidgen | tr 'A-Z' 'a-z') T0=$(date +%s) JOB_DONE=0 MACHINE=host
+  JOB_ID=$(uuidgen | tr 'A-Z' 'a-z') T0=$(date +%s) JOB_DONE=0 MACHINE=host SLOT=""
   root=$(cd "$DATA" 2>/dev/null && pwd -P) || root=""
   [ -n "$root" ] && case "$src/" in "$root"/*) inside=1 ;; esac
   if [ $inside = 0 ] || [ ! -w "$src" ]; then
@@ -266,14 +397,25 @@ cmd_run() {
   EX=()
   while IFS= read -r x; do [ -n "$x" ] && EX+=(--exclude "$x") && keep="$keep ! -name $(printf %q "$x")"; done < <(excludes)
   if [ "$ROLE" = host ]; then pick; else PICK=-1 WHY=local; fi
+  local qat="" qn=() rcq
+  if [ "$WHY" = all-busy ] && [ "$(qmin)" != 0 ]; then   # R85: wait for a slot instead of the host
+    for x in $PICK_C; do qn+=("$(wname "$x")"); done
+    QID=$JOB_ID; OWNER=""
+    qwait run "$LABEL" "$*" qtry "${qn[@]}"; rcq=$?
+    case $rcq in
+      0) qat=$QAT T0=$(date +%s) ;;
+      4) qexpired run "$LABEL" "$*" "${qn[@]}"; exit 4 ;;
+      *) qat=$QAT T0=$(date +%s) PICK=-1 WHY=all-off ;;   # R86: every worker it waited for went off -> host, as v1.2
+    esac
+  fi
   if [ "$PICK" -ge 0 ]; then
     MACHINE=$(wname "$PICK")
     b=$(basename "$src"); b=${b//[^A-Za-z0-9._-]/_}
     rp=".sidekick/work/$b-$(md5 -q -s "$src" | cut -c1-8)"
     sshe="ssh ${SSHO[*]} $W_OPT"
     if ! { ssh "${SSHO[@]}" $W_OPT "$W_HOST" "mkdir -p ~/$rp" && rsync -a --delete "${EX[@]}" -e "$sshe" "$src/" "$W_HOST:$rp/"; }; then
-      unlock "$MACHINE"
-      MACHINE=host PICK=-1 WHY=sync-failed
+      unlock "$SLOT"
+      MACHINE=host PICK=-1 WHY=sync-failed SLOT=""
       echo "sidekick: sync failed, running on this Mac" >&2
     fi
   fi
@@ -283,8 +425,9 @@ cmd_run() {
   prune
   log="$ST/logs/$JOB_ID.log"
   start="{\"id\":$(js "$JOB_ID"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "$*"),\"dir\":$(js "$src"),\"machine\":$(js "$MACHINE"),\"fallback\":$fallback,\"pick\":$(js "$WHY"),\"label\":$(jsn "$LABEL"),\"kind\":\"run\",\"quiet\":false,\"path\":$(jsn "$([ "$MACHINE" = host ] || echo "${W_PATH:-}")")"
+  [ -n "$qat" ] && start="$start,\"queuedAt\":$(js "$(now "$qat")"),\"waitMs\":$(((T0 - qat) * 1000))"
   rec "$start}"
-  printf '%s,"startedAt":%s,"pid":%s}' "$start" "$(js "$(now)")" $$ > "$ST/running/$JOB_ID"   # BSD §2: the app needs startedAt
+  printf '%s,"startedAt":%s,"pid":%s,"slot":%s}' "$start" "$(js "$(now)")" $$ "$(jsn "$SLOT")" > "$ST/running/$JOB_ID"   # BSD §2: the app needs startedAt; slot: TRD U63
   trap finish EXIT
   trap 'exit 130' INT TERM HUP
 
@@ -313,7 +456,8 @@ cmd_run() {
 }
 
 cmd_claim() {
-  local m=${1:-} label="" c="" quiet=false pid=$PPID i id start
+  local m=${1:-} label="" c="" quiet=false pid=$PPID i id start excl=0 sl="" k wait=0 qat=""
+  QID=""
   [ $# -gt 0 ] && shift
   while [ $# -gt 0 ]; do
     case $1 in
@@ -321,6 +465,8 @@ cmd_claim() {
       --cmd) [ $# -ge 2 ] || usage; c=$2; shift 2 ;;
       --pid) [ $# -ge 2 ] || usage; pid=$2; shift 2 ;;
       --quiet) quiet=true; shift ;;
+      --exclusive) excl=1; shift ;;
+      --wait) wait=1; shift ;;
       *) die 2 "claim: unknown option $1" ;;
     esac
   done
@@ -331,19 +477,41 @@ cmd_claim() {
   kill -0 "$pid" 2>/dev/null || die 2 "claim: pid $pid is not running"
   if [ "$m" != host ]; then
     i=$(widx "$m") || die 2 "unknown worker: $m"
-    lock "$m" "$pid" || die 1 "$m is busy"
-    wstate "$i" || { unlock "$m" "$pid"; die 1 "$m is $W_STATE"; }
+    qsweep
+    if [ $excl = 1 ]; then   # clean, parity: every slot or nothing, never ahead of the queue (TRD U63)
+      [ "$(used "$m")" = 0 ] && ! qahead "$m" || die 1 "$m is busy"
+      for ((k = 1; k <= $(wmax "$i"); k++)); do
+        lock "$m$([ $k = 1 ] || echo ".$k")" "$pid" || { unslot "$sl" "$pid"; die 1 "$m is busy"; }
+        sl="$sl $m$([ $k = 1 ] || echo ".$k")"
+      done
+    else
+      CM=$m CI=$i CPID=$pid
+      if ! ctry; then
+        [ $wait = 1 ] && [ "$(qmin)" != 0 ] || cbusy "$CWHY" "$m" "$label"   # K21: no ticket without --wait
+        QID=$(uuidgen | tr 'A-Z' 'a-z') OWNER=$pid
+        qwait external "$label" "${c:-$label}" ctry "$m"
+        case $? in
+          0) qat=$QAT ;;
+          4) qexpired external "$label" "${c:-$label}" "$m"; exit 1 ;;
+          2) die 1 "pid $pid ended while waiting" ;;
+          *) die 1 "$m went off while waiting" ;;
+        esac
+      fi
+      sl=$CSLOT
+    fi
+    wstate "$i" || { unslot "$sl" "$pid"; die 1 "$m is $W_STATE"; }
   fi
-  id=$(uuidgen | tr 'A-Z' 'a-z')
+  id=${QID:-$(uuidgen | tr 'A-Z' 'a-z')}
   start="{\"id\":$(js "$id"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "${c:-$label}"),\"dir\":$(js "$(pwd -P)"),\"machine\":$(js "$m"),\"fallback\":false,\"pick\":\"claim\",\"label\":$(js "$label"),\"kind\":\"external\",\"quiet\":$quiet,\"path\":$(jsn "$([ "$m" = host ] || echo "${W_PATH:-}")")"
+  [ -n "$qat" ] && start="$start,\"queuedAt\":$(js "$(now "$qat")"),\"waitMs\":$((($(date +%s) - qat) * 1000))"
   rec "$start}"
-  printf '%s,"startedAt":%s,"pid":%s}' "$start" "$(js "$(now)")" "$pid" > "$ST/running/$id"
+  printf '%s,"startedAt":%s,"pid":%s,"slot":%s}' "$start" "$(js "$(now)")" "$pid" "$(jsn "${sl# }")" > "$ST/running/$id"
   [ "$m" = host ] || wpush "$m"
   echo "$id"
 }
 
 cmd_release() {
-  local id=${1:-} rc=0 f m p st i
+  local id=${1:-} rc=0 f m p st i sl
   [ $# -gt 0 ] && shift
   while [ $# -gt 0 ]; do
     case $1 in
@@ -356,11 +524,12 @@ cmd_release() {
   case $id in '' | *[!a-z0-9-]*) f=/nonexistent ;; esac
   [ -f "$f" ] && [ "$(plutil -extract kind raw -o - "$f" 2>/dev/null)" = external ] || die 2 "release: unknown id: $id"
   m=$(plutil -extract machine raw -o - "$f") p=$(plutil -extract pid raw -o - "$f")
+  sl=$(plutil -extract slot raw -o - "$f" 2>/dev/null) || sl=$m   # running file from v1.2: slot 1
   st=ok; [ "$rc" = 0 ] || st=failed
   rec "{\"id\":$(js "$id"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"exit\":$rc,\"durationMs\":$((($(date +%s) - $(stat -f %m "$f")) * 1000)),\"status\":\"$st\"}"
   rm -f "$f"
   [ "$m" = host ] && return 0
-  unlock "$m" "$p"
+  unslot "$sl" "$p"
   i=$(widx "$m") && wstate "$i" && wpush "$m"
   return 0
 }
@@ -370,7 +539,9 @@ cmd_switch() {
   widx "$1" >/dev/null || die 2 "unknown worker: $1"
   case $2 in
     on) echo on > "$ST/switch/$1" ;;
-    off) printf 'off\nmanual\n' > "$ST/switch/$1" ;;
+    off) printf 'off\nmanual\n' > "$ST/switch/$1"
+      # U77: tell the worker once, detached; a worker out of reach releases by itself after 10 min.
+      (i=$(widx "$1") && reach "$i" && ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(sput off)") < /dev/null > /dev/null 2>&1 & ;;
     *) usage ;;
   esac
   echo "$1: $2"
@@ -423,28 +594,30 @@ metrics_json() {
 }
 
 wjson() {
-  local i=$1 n busy=false out h lat
-  n=$(wname "$i")
-  locked "$n" && busy=true
+  local i=$1 n busy=false out h lat u
+  n=$(wname "$i") u=$(used "$n")
+  [ "$u" -gt 0 ] && busy=true
   wstate "$i"
   set -- $W_STATE
   printf '{"name":%s,"kind":%s,"switch":"%s",' "$(js "$n")" "$(jsn "$(cfg "workers.$i.kind")")" "$1"
   if [ "$1" = on ]; then
-    out=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(metrics_cmd)" 2>/dev/null)
+    # U77: the metrics ssh also tells the worker its switch is on and brings back its awake.json (BSD 9.3)
+    out=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(sput on) printf 'awake=%s\n' \"\$(cat ~/.sidekick/awake.json 2>/dev/null)\"; $(metrics_cmd)" 2>/dev/null)
     h=$(ssh -G $W_OPT "$W_HOST" 2>/dev/null | awk '/^hostname /{print $2; exit}')
     lat=$([ -n "$h" ] && ping -c1 -t2 -q "$h" 2>/dev/null | awk -F/ '/round-trip/{print $5}')
-    printf '"reason":null,"since":null,"path":"%s","latencyMs":%s,%s,' "$2" "$(num "$lat")" "$(metrics_json "$out")"
+    printf '"reason":null,"since":null,"path":"%s","latencyMs":%s,%s,"awake":%s,' "$2" "$(num "$lat")" "$(metrics_json "$out")" "$(jq -c 'objects' <<< "$(kv awake "$out")" 2>/dev/null | grep . || echo null)"
   else
     [ "$2" = manual ] && set -- "$1" "$2" "$(now "$(stat -f %m "$ST/switch/$n")")"
-    printf '"reason":"%s","since":%s,"path":null,"latencyMs":null,"ssd":null,"ports":{},"load":null,"memFreePct":null,"diskFree":null,"cpuPct":null,"memFreeBytes":null,"diskFreeBytes":null,"iface":null,' "$2" "$(jsn "${3:-}")"
+    printf '"reason":"%s","since":%s,"path":null,"latencyMs":null,"ssd":null,"ports":{},"load":null,"memFreePct":null,"diskFree":null,"cpuPct":null,"memFreeBytes":null,"diskFreeBytes":null,"iface":null,"awake":null,' "$2" "$(jsn "${3:-}")"
   fi
-  printf '"busy":%s}' $busy
+  printf '"busy":%s,"running":%s,"maxJobs":%s,"waiting":%s}' $busy "$u" "$(wmax "$i")" "$(qwaiting "$n")"
 }
 
 cmd_status() {
   local i tmp
   if [ "$ROLE" != host ]; then
-    printf '{"ts":%s,"role":"%s",%s,"jobs":' "$(js "$(now)")" "$ROLE" "$(metrics_json "$(bash -c "$(metrics_cmd)" 2>/dev/null)")"
+    printf '{"ts":%s,"role":"%s",%s,"awake":%s,"jobs":' "$(js "$(now)")" "$ROLE" "$(metrics_json "$(bash -c "$(metrics_cmd)" 2>/dev/null)")" \
+      "$(jq -c 'objects' "$HOME/.sidekick/awake.json" 2>/dev/null | grep . || echo null)"
     # BSD §6.7: the host's list carries id and label; without it (host older than v1.0) fall back to ps.
     # shortcut: a host that dies mid-job leaves running.json stale until its next job on this worker.
     if jq -ce '.jobs | arrays' "$HOME/.sidekick/running.json" 2>/dev/null; then printf '}\n'; return; fi
@@ -456,6 +629,7 @@ cmd_status() {
     return
   fi
   tmp=$(mktemp -d)
+  qsweep
   # nothing here may read inside dataRoot: from the app that would raise a removable-volume privacy prompt and block
   for ((i = 0; i < NW; i++)); do wjson $i > "$tmp/$i" & done
   bash -c "$(metrics_cmd)" > "$tmp/host" 2>/dev/null &
@@ -464,7 +638,7 @@ cmd_status() {
   printf '{"ts":%s,"role":"host","dataRoot":%s,"dataFreeBytes":%s,"host":{"kind":%s,%s},"workers":[' "$(js "$(now)")" "$(js "$DATA")" \
     "$(num "$(df -k | awk -v m="$DATA/" 'index(m, $NF "/") == 1 && length($NF) > l {l = length($NF); f = $4 * 1024} END {print f}')")" "$(jsn "$(cat "$tmp/kind")")" "$(metrics_json "$(cat "$tmp/host")")"
   for ((i = 0; i < NW; i++)); do [ $i = 0 ] || printf ,; cat "$tmp/$i"; done
-  printf '],"jobs":['; running_json; printf ']}\n'
+  printf '],"queue":%s,"jobs":[' "$(queue_json)"; running_json; printf ']}\n'
   rm -rf "$tmp"
 }
 
@@ -705,7 +879,7 @@ cmd_clean() {
     st=ok out=""
     if [ "$m" != host ]; then i=$(widx "$m"); wstate "$i" || st=off; fi
     if [ $st = ok ]; then
-      if [ "$m" = host ]; then host_busy $([ $auto = 1 ] && echo auto) && st=busy; else locked "$m" && st=busy; fi
+      if [ "$m" = host ]; then host_busy $([ $auto = 1 ] && echo auto) && st=busy; else [ "$(used "$m")" = 0 ] || st=busy; fi
     fi
     if [ "$sub" = check ]; then
       if [ $st = ok ]; then out=$(clean_exec check "$m"); r=$?
@@ -719,7 +893,7 @@ cmd_clean() {
       case $st in no-mole | failed) rc=1 ;; esac
     else
       [ $st = ok ] || { echo "$m: $st, not cleaned" >&2; [ $rc = 1 ] || rc=4; continue; }
-      id=$("$SELF" claim "$m" --label "sidekick: clean" --cmd "mo clean" --quiet --pid $$ 2>/dev/null) \
+      id=$("$SELF" claim "$m" --label "sidekick: clean" --cmd "mo clean" --quiet --exclusive --pid $$ 2>/dev/null) \
         || { echo "$m: busy, not cleaned" >&2; [ $rc = 1 ] || rc=4; continue; }
       out=$(clean_exec run "$m"); r=$?
       grep -q $'^mole\t-' <<< "$out" && { r=1; out="$out"$'\nerr\tMole not installed'; }
@@ -829,7 +1003,8 @@ src_sidekick() {
     [($run[] | {id, agent: (.label // .cmd), title: .cmd, machine, state: "working", t: .startedAt}),
      (jobs[] | select(.e != null and (.e.ts // "")[0:10] == $today and .e.status != "rejected")
        | {id, agent: name, title: (.s.cmd // .e.cmd), machine: (.s.machine // "host"), t: .e.ts}
-         + (if failed then {state: "stuck", reason: "failed", exit: .e.exit} else {state: "done"} end))]
+         + (if .e.status == "expired" then {state: "stuck", reason: "expired", machine: (.e.workers[0] // "host")}
+            elif failed then {state: "stuck", reason: "failed", exit: .e.exit} else {state: "done"} end))]
     | map(card("sidekick"; "Sidekick"))' "$ST/jobs.jsonl"
 }
 
@@ -1027,14 +1202,14 @@ board_json() {
   # title = model name from status (config kind / system_profiler); kind = drawing; up: up | off (manual) | down.
   mh=$(printf '%s' "${1:-}" | jq -c 'def dk: ascii_downcase | if test("studio") then "studio" elif test("book") then "laptop" else "mini" end;
     {host: (.host | if . then {title: (.kind // "Host"), kind: ((.kind // "") | dk)} else null end),
-     workers: [.workers[]? | {name, title: (.kind // .name), kind: ((.kind // .name) | dk), switch, path, busy,
-       up: (if .switch == "on" then "up" elif .reason == "manual" then "off" else "down" end)}]}' 2>/dev/null)
-  [ -n "$mh" ] || mh='{"host":null,"workers":[]}'
+     workers: [.workers[]? | {name, title: (.kind // .name), kind: ((.kind // .name) | dk), switch, reason, path, busy, running, maxJobs, waiting,
+       up: (if .switch == "on" then "up" elif .reason == "manual" then "off" else "down" end)}], queue: (.queue // [])}' 2>/dev/null)
+  [ -n "$mh" ] || mh='{"host":null,"workers":[],"queue":[]}'
   # sources[].since = first failed read, carried over from the last board.json while the source keeps failing.
   prev=$(jq -c '[.sources[]? | select(.ok == false and .since != null) | {(.name): .since}] | add // {}' "$ST/board.json" 2>/dev/null)
   [ -n "$prev" ] || prev='{}'
   # Spec §7: a transcript whose folder belongs to a live Orca agent is that agent; Orca's card wins.
-  jq -sc --arg ts "$(now)" --arg lang "$(lang)" --argjson sd "$(cfg board.staleDays || echo 7)" --argjson now "$NOW" --argjson ex "$ex" --argjson mh "$mh" --argjson prev "$prev" '
+  jq -sc --arg ts "$(now)" --arg lang "$(lang)" --argjson sd "$(cfg board.staleDays || echo 7)" --argjson wm "$(qmin)" --argjson now "$NOW" --argjson ex "$ex" --argjson mh "$mh" --argjson prev "$prev" '
     [.[].cards[]] as $all
     | [$all[] | select(.source == "orca" and .state != "done") | ._dir | strings] as $od
     | [$all[] | . as $c
@@ -1042,12 +1217,12 @@ board_json() {
        | select($ex | any(. == $c.source or . == "\($c.source):\($c.agent)") | not)
        | if .state == "working" and ._last != null and $now - ._last > 7200 then .state = "stuck" | .reason = "silent" else . end
        | del(._last, ._dir)] as $cards
-    | {ts: $ts, lang: $lang, staleDays: $sd, host: $mh.host,
+    | {ts: $ts, lang: $lang, staleDays: $sd, waitMinutes: $wm, host: $mh.host,
        sources: [.[] | .name as $n | {name, ok, error, cards: ([$cards[] | select(.source == $n)] | length),
          since: (if .ok then null else ($prev[$n] // $ts) end)}],
        cards: (($cards | map(select(.state == "decide")) | sort_by(.since))
                + [("working", "done", "stuck") as $s | $cards | map(select(.state == $s)) | sort_by(.since) | reverse | .[]]),
-       workers: $mh.workers}' "$tmp/all"
+       workers: $mh.workers, queue: $mh.queue}' "$tmp/all"
   rc=$?
   rm -rf "$tmp"
   return $rc
@@ -1146,6 +1321,450 @@ cmd_usage() {
   usage_json
 }
 
+# --- v1.3 quota (R64-R73, R83; BSD 9.2, TRD 15.3-15.4). Tokens live in shell variables only: read from a file or
+# security on stdout, sent to curl on stdin (-K -), never in argv, env, files or messages. GET only, no refresh. ---
+QSRCS="codex claude openrouter"
+CC_KC="Claude Code-credentials"
+# SIDEKICK_CLOCK ("YYYY-MM-DD HH:MM", tests only) fakes expiry, interval and retryAt.
+qnow() { if [ -n "${SIDEKICK_CLOCK:-}" ]; then date -j -f '%Y-%m-%d %H:%M:%S' "$SIDEKICK_CLOCK:00" +%s; else date +%s; fi; }
+qapi() {
+  case $1 in
+    codex) echo "${SIDEKICK_QUOTA_API_CODEX:-https://chatgpt.com/backend-api}/wham/usage" ;;
+    claude) echo "${SIDEKICK_QUOTA_API_CLAUDE:-https://api.anthropic.com}/api/oauth/usage" ;;
+    openrouter) echo "${SIDEKICK_QUOTA_API_OPENROUTER:-https://openrouter.ai}/api/v1/key" ;;
+  esac
+}
+QJQ='def ep: capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})([.][0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})$") as $c
+  | ($c.d + "Z" | fromdateiso8601) - (if $c.z == "Z" then 0 else ($c.z | sub(":"; "")) as $z
+      | ($z[0:1] + "1" | tonumber) * (($z[1:3] | tonumber) * 3600 + ($z[3:5] | tonumber) * 60) end);
+def liso: floor | strflocaltime("%Y-%m-%dT%H:%M:%S%z") | sub("(?<h>[+-][0-9]{2})(?<m>[0-9]{2})$"; "\(.h):\(.m)");
+def qsrc: {name, state, plan, checkedAt, okAt, retryAt, error, limited, windows: [.windows[]? | {name, usedPct, resetAt}], credits};
+'
+# U66 allow-list per source: only these fields leave the answer; error("shape") when a used field is missing (TRD 15.5).
+qparse() {
+  case $1 in
+    codex) echo '.rate_limit as $r | if ($r | type) != "object" then error("shape") else . end
+      | {plan: (.plan_type | if type == "string" then . else null end),
+         limited: ($r.limit_reached | if type == "boolean" then . else null end),
+         windows: [$r.primary_window, $r.secondary_window | select(. != null)
+           | if (.used_percent | type) != "number" then error("shape") else . end
+           | {name: (.limit_window_seconds | if . == 18000 then "5h" elif . == 604800 then "7d" elif type == "number" then "\(. / 3600 | floor)h" else error("shape") end),
+              usedPct: .used_percent, resetAt: (.reset_at | if type == "number" then liso else null end)}],
+         credits: ((.credits.balance? // null) | if type == "string" then (try tonumber catch null) elif type == "number" then . else null end
+           | if . == null then null else {balance: .} end)}' ;;
+    # Mapping from 9router's code, never seen live (TRD T-24): only five_hour, seven_day, seven_day_<model>.
+    claude) echo 'if type != "object" or ((has("five_hour") or has("seven_day")) | not) then error("shape") else . end
+      | {plan: null, limited: null, credits: null,
+         windows: ([to_entries[] | select(.key | test("^(five_hour|seven_day|seven_day_.+)$")) | select(.value != null)
+           | if (.value.utilization? | type) != "number" then error("shape") else . end
+           | {name: (if .key == "five_hour" then "5h" elif .key == "seven_day" then "7d" else "7d \(.key[10:])" end),
+              usedPct: .value.utilization, resetAt: (.value.resets_at | if type == "string" then (try (ep | liso) catch null) else null end)}]
+           | sort_by([.name != "5h", .name != "7d", .name]))}' ;;
+    # shortcut: field from OpenRouter's public docs, not yet seen with a real key (TRD T-28); recheck after T-28.
+    openrouter) echo 'if (.data | type) != "object" then error("shape") else . end
+      | {plan: null, limited: null, windows: [], credits: (.data.limit_remaining | if type == "number" then {balance: .} else null end)}' ;;
+  esac
+}
+# qget <url> <header...>: one GET, url and headers on curl's stdin. Sets QRC (curl/cap exit), QCODE, QBODY.
+qget() {
+  local u=$1 h o
+  shift
+  o=$({ printf 'url = %s\n' "$(cq "$u")"; for h in "$@"; do printf 'header = %s\n' "$(cq "$h")"; done
+        printf 'write-out = "\\n%%{http_code}"\n'; } | cap 10 curl -sS -m 10 -K - 2>/dev/null)
+  QRC=$? QCODE=${o##*$'\n'} QBODY=${o%$'\n'*}
+}
+# Claude login JSON on stdin -> "<expiry epoch s>\t<token>"; expiresAt is ms (TRD T-24 test 02-12), null = unknown, tried.
+qcc() { jq -r '.claudeAiOauth? | select(.accessToken | type == "string" and . != "")
+  | [(.expiresAt | if . == null then 9999999999 elif . > 100000000000 then . / 1000 | floor else . end), .accessToken] | @tsv' 2>/dev/null; }
+
+# qsrc <name>: one source as BSD 9.2 JSON; exit 3 = no login for it on this Mac (R69). Uses QPREV, NOW, QMIN, KCF.
+qsrc() {
+  local n=$1 p f kok=0 tok="" acct c="" kc="" best exp s=ok e="" r=null rt=0 hdr=() kcname=$CC_KC cdir=""
+  p=$(jq -c --arg n "$n" '.[]? | select(.name == $n)' <<< "$QPREV" 2>/dev/null)
+  case $n in
+    codex) f=$HOME/.codex/auth.json; [ "$(jq -r .auth_mode "$f" 2>/dev/null)" = chatgpt ] || return 3 ;;
+    # U67: presence only (no -w), which never raises the macOS dialog.
+    claude) f=$HOME/.claude/.credentials.json cdir=""
+      # T-24 follow-up (maintainer option): another Claude Code config folder, item name ends in sha256(dir)[:8].
+      cdir=$(cfg quota.claudeConfigDir) || cdir=""
+      if [ -n "$cdir" ]; then
+        case $cdir in '~/'*) cdir="$HOME/${cdir#\~/}" ;; esac
+        cdir=${cdir%/}
+        kcname="$CC_KC-$(printf %s "$cdir" | shasum -a 256 | cut -c1-8)"
+        f="$cdir/.credentials.json"
+      fi
+      security find-generic-password -s "$kcname" >/dev/null 2>&1 && kok=1
+      [ -f "$f" ] || [ $kok = 1 ] || return 3 ;;
+    openrouter) security find-generic-password -s "$KC" -a openrouter-api-key >/dev/null 2>&1 || return 3 ;;
+  esac
+  # R83 U51: one try per quota.minutes, six intervals after a 429; a permit source is tried again on --keychain.
+  if [ -n "$p" ] && ! { [ $n = claude ] && [ "$KCF" = 1 ] && [ "$(jq -r .state <<< "$p")" = permit ]; }; then
+    jq -e --argjson now "$NOW" --argjson m "$QMIN" "$QJQ"'(.checkedAt | ep) + $m * 60 > $now or (.retryAt != null and (.retryAt | ep) > $now)' \
+      <<< "$p" >/dev/null 2>&1 && { echo "$p"; return 0; }
+  fi
+  case $n in
+    codex) IFS=$'\t' read -r tok acct < <(jq -r '[.tokens.access_token // "", .tokens.account_id // ""] | @tsv' "$f" 2>/dev/null)
+      [ -n "$tok" ] || s=login
+      hdr=("Authorization: Bearer $tok" "ChatGPT-Account-ID: $acct" "OpenAI-Beta: codex-1" "originator: codex_cli_rs") ;;
+    claude) [ -f "$f" ] && c=$(qcc < "$f")
+      # U67: the item's content only after the user allowed it (quota.keychain or --keychain), never over ssh.
+      if [ $kok = 1 ] && { [ "$(cfg quota.keychain)" = true ] || [ "$KCF" = 1 ]; } && [ -z "${SSH_CONNECTION:-}" ]; then
+        if kc=$(security find-generic-password -s "$kcname" -w 2>/dev/null); then
+          kc=$(qcc <<< "$kc")
+          [ "$KCF" = 1 ] && [ "$(cfg quota.keychain)" != true ] && jq '.quota.keychain = true' "$CONF" | "$SELF" config set >/dev/null 2>&1
+        else kc=""; kok=2; fi
+      elif [ $kok = 1 ]; then kok=2; fi   # 2 = item there, content not read
+      best=$(printf '%s\n%s\n' "$c" "$kc" | grep . | sort -rn | head -1)
+      exp=${best%%$'\t'*} tok=${best#*$'\t'}
+      if [ $kok = 2 ] && ! { [ -n "$c" ] && [ "${c%%$'\t'*}" -gt "$NOW" ]; }; then s=permit
+      elif [ -z "$best" ] || [ "$exp" -le "$NOW" ]; then s=login; fi   # U52: expired = no request
+      hdr=("Authorization: Bearer $tok" "anthropic-beta: oauth-2025-04-20" "anthropic-version: 2023-06-01") ;;
+    openrouter) tok=$(security find-generic-password -s "$KC" -a openrouter-api-key -w 2>/dev/null); [ -n "$tok" ] || s=login
+      hdr=("Authorization: Bearer $tok") ;;
+  esac
+  if [ $s = ok ]; then
+    qget "$(qapi $n)" "${hdr[@]}"
+    case $QRC:$QCODE in
+      0:200) r=$(jq -c "$QJQ$(qparse $n)" <<< "$QBODY" 2>/dev/null) || { s=error e=shape r=null; } ;;
+      0:401 | 0:403) s=login ;;
+      0:429) s=error e="http 429" rt=$((NOW + 6 * QMIN * 60)) ;;
+      0:*) s=error e="http $QCODE" ;;
+      28:* | 124:* | 142:*) s=error e=timeout ;;
+      *) s=error e=network ;;
+    esac
+  fi
+  tok="" hdr=() c="" kc="" best="" QBODY=""
+  # error keeps the last good values with okAt (BSD 9.2); login and permit show none.
+  jq -nc --arg n "$n" --arg s "$s" --arg e "$e" --arg t "$(now "$NOW")" --argjson r "${r:-null}" --argjson p "${p:-null}" --argjson rt "$rt" "$QJQ"'
+    ($p // {}) as $p
+    | {name: $n, state: $s, checkedAt: $t, retryAt: (if $rt > 0 then $rt | liso else null end), error: (if $e == "" then null else $e end)}
+      + if $s == "ok" then $r + {okAt: $t}
+        elif $s == "error" then {plan: $p.plan, okAt: $p.okAt, limited: $p.limited, windows: ($p.windows // []), credits: $p.credits}
+        else {plan: null, okAt: $p.okAt, limited: null, windows: [], credits: null} end
+    | qsrc'
+}
+
+# qworker <index>: the machines[] entry for a worker from its ~/.sidekick/quota.json (U54); the host never sees its tokens.
+qworker() {
+  local i=$1 n r
+  n=$(wname "$i")
+  if wstate "$i"; then
+    r=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" 'cat ~/.sidekick/quota.json' 2>/dev/null < /dev/null)
+    jq -ce --arg n "$n" "$QJQ"'select(type == "object" and (.sources | type) == "array") | {name: $n, state: "ok", ts, sources: [.sources[] | qsrc]}' <<< "$r" 2>/dev/null \
+      || printf '{"name":%s,"state":"none","ts":null,"sources":[]}' "$(js "$n")"
+  else
+    jq -c --arg n "$n" '[.machines[]? | select(.name == $n) | .state = "off"] | first // {name: $n, state: "off", ts: null, sources: []}' <<< "${QDOC:-null}" 2>/dev/null
+  fi
+}
+
+# Host: state/quota.json = BSD 9.2 document. Worker: ~/.sidekick/quota.json = {ts, sources}, fetched by the host.
+# shortcut: two callers inside the same second can both miss the cache (one extra GET); add a lock if seen.
+cmd_quota() {
+  local json=0 a f tmp s i ts srcs mach doc
+  if [ "${1:-}" = set ]; then quota_set "$@"; return; fi
+  KCF=0
+  for a in "$@"; do case $a in --json) json=1 ;; --keychain) KCF=1 ;; *) usage ;; esac; done
+  command -v jq >/dev/null || die 1 "quota needs /usr/bin/jq (macOS 15 or later)"
+  NOW=$(qnow) QMIN=$(cfg quota.minutes || echo 5)
+  if [ "$ROLE" = host ]; then f=$ST/quota.json; else f=$HOME/.sidekick/quota.json; fi
+  QDOC=$(jq -c 'objects' "$f" 2>/dev/null) || QDOC=""
+  if [ $KCF = 0 ] && jq -e --argjson now "$NOW" --argjson m "$QMIN" "$QJQ"'(.ts | ep) + $m * 60 > $now' <<< "$QDOC" >/dev/null 2>&1; then
+    mach=$(jq -c 'if .machines then .machines else [{name: "local", state: "ok", ts, sources}] end' <<< "$QDOC")
+  else
+    QPREV=$(jq -c 'if .machines then [.machines[] | select(.name == "host") | .sources[]] else .sources end // []' <<< "${QDOC:-null}" 2>/dev/null)
+    tmp=$(mktemp -d)
+    for s in $QSRCS; do
+      cfglist quota.exclude | grep -qxF $s && continue
+      ( qsrc $s > "$tmp/s-$s"; echo $? > "$tmp/s-$s.rc" ) &
+    done
+    if [ "$ROLE" = host ]; then for ((i = 0; i < NW; i++)); do qworker $i > "$tmp/w$i" & done; fi
+    wait
+    srcs=$(for s in $QSRCS; do [ "$(cat "$tmp/s-$s.rc" 2>/dev/null)" = 0 ] && cat "$tmp/s-$s"; done | jq -sc .)
+    ts=$(now "$NOW")
+    if [ "$ROLE" = host ]; then
+      mach=$( { jq -nc --arg ts "$ts" --argjson s "$srcs" '{name: "host", state: "ok", ts: $ts, sources: $s}'; for ((i = 0; i < NW; i++)); do cat "$tmp/w$i"; done; } | jq -sc .)
+    else
+      mach=$(jq -nc --arg ts "$ts" --argjson s "$srcs" '[{name: "local", state: "ok", ts: $ts, sources: $s}]')
+      mkdir -p "$(dirname "$f")"
+    fi
+  fi
+  doc=$(jq -nc --arg ts "$(jq -r '.[0].ts' <<< "$mach")" --argjson m "$mach" --argjson q "$QMIN" --argjson l "$(cfg quota.lowPct || echo 10)" \
+    '{ts: $ts, minutes: $q, lowPct: $l, machines: $m}')
+  if [ -n "${tmp:-}" ]; then
+    # written whole, mode 600, then renamed; the worker file is the {ts, sources} the host fetches (BSD 9.2)
+    if [ "$ROLE" = host ]; then printf '%s\n' "$doc"; else jq -c '{ts, sources: .machines[0].sources}' <<< "$doc"; fi > "$tmp/out"
+    chmod 600 "$tmp/out" && mv -f "$tmp/out" "$f.tmp" && mv -f "$f.tmp" "$f"
+    rm -rf "$tmp"
+  fi
+  mach=$doc
+  if [ $json = 1 ]; then echo "$mach"; return 0; fi
+  jq -r '.machines[] | .name as $m
+    | if (.sources | length) == 0 then "\($m) \(.state) no CLI logged in"
+      else .sources[] | "\($m) \(.name) \(.state)\(if .error then " (\(.error))" else "" end)" as $h
+        | if (.windows | length) > 0 then .windows[] | "\($h) \(.name) \(.usedPct)% used, resets \(.resetAt // "?")"
+          elif .credits then "\($h) balance \(.credits.balance)" else $h end end' <<< "$mach"
+}
+
+# R67 U49: OpenRouter key from stdin (pattern telegram set), checked with the provider, kept in Sidekick's Keychain.
+quota_set() {
+  local key
+  [ $# = 2 ] && [ "$2" = openrouter ] || die 2 "usage: sidekick quota set openrouter < key"
+  if [ -t 0 ]; then read -rsp "OpenRouter API key: " key; echo >&2; else IFS= read -r key; fi
+  # the charset also keeps the key safe inside the security -i command line
+  [[ $key =~ ^[A-Za-z0-9_-]{16,200}$ ]] || die 2 "that is not an OpenRouter API key"
+  qget "$(qapi openrouter)" "Authorization: Bearer $key"
+  [ "$QRC:$QCODE" = 0:200 ] && jq -e '.data | objects' <<< "$QBODY" >/dev/null 2>&1 || die 2 "OpenRouter rejected the key"
+  printf 'add-generic-password -U -s %s -a openrouter-api-key -w %s\n' "$KC" "$key" | security -i >/dev/null 2>&1
+  [ "$(security find-generic-password -s "$KC" -a openrouter-api-key -w 2>/dev/null)" = "$key" ] || die 1 "cannot save the key in the Keychain"
+  echo "saved. OpenRouter shows up in sidekick quota from the next interval"
+}
+
+# --- v1.3 T49 health (R74-R76, R79, R82; BSD 9.4) and T50 stats (R80; BSD 9.5). Read-only on the worker. ---
+# One reader per worker over ssh (TRD U61, one round trip), key=value lines; nothing here changes a setting.
+HREAD=$(cat <<'EOF2'
+suhu=${SIDEKICK_SUHU:-/usr/local/sbin/sidekick-suhu}
+src=pmset level= cpu=
+# R82: the optional reader first; no script = no sudo at all (AC53).
+if [ -x "$suhu" ] && o=$(sudo -n "$suhu" 2>/dev/null); then
+  level=$(printf '%s\n' "$o" | sed -n 's/.*[Pp]ressure level[^:]*: *//p' | head -1)
+  case $level in
+    (Nominal | Moderate | Heavy | Trapping | Sleeping) src=script ;;
+    (*) level= ;;
+  esac
+  # shortcut: powermetrics prints mW; a number without a unit is taken as W (never seen otherwise).
+  cpu=$(printf '%s\n' "$o" | awk -F: 'tolower($1) ~ /cpu power/ {v = $2; u = tolower($2); gsub(/[^0-9.]/, "", v);
+    if (u ~ /mw/) v = v / 1000; if (v != "") printf "%.1f", v; exit}')
+fi
+if [ "$src" = pmset ]; then
+  level=Nominal cpu=
+  # T-31: normal output = only "No ... has been recorded" lines; anything else is macOS slowing the machine (U76).
+  printf '%s\n' "$(pmset -g therm 2>/dev/null)" | grep -vE '^[[:space:]]*(Note: )?No .*recorded' | grep -q '[^[:space:]]' && level=warning
+fi
+printf 'thermal=%s\nlevel=%s\ncpuw=%s\n' "$src" "$level" "$cpu"
+b=$(pmset -g batt 2>/dev/null)
+pct=$(printf '%s\n' "$b" | sed -n 's/.*[^0-9]\([0-9][0-9]*\)%.*/\1/p' | head -1)
+ac=0; case $(printf '%s\n' "$b" | head -1) in (*"'AC Power'"*) ac=1 ;; esac
+printf 'batt=%s\nac=%s\n' "$pct" "$ac"
+printf 'disk=%s\n' "$(df -k / | awk 'NR==2{printf "%.0f", $4 * 1024}')"
+printf 'load=%s\n' "$(sysctl -n vm.loadavg | awk '{print $2}')"
+printf 'boot=%s\n' "$(sysctl -n kern.boottime | sed -n 's/.* sec = \([0-9]*\).*/\1/p')"
+printf 'macos=%s\n' "$(sw_vers -productVersion 2>/dev/null)"
+printf 'app=%s\n' "$(defaults read /Applications/Sidekick.app/Contents/Info.plist CFBundleShortVersionString 2>/dev/null)"
+# T-31: only AutomaticallyInstallMacOSUpdates counts; a missing AutomaticCheckEnabled is not "on" (T-31).
+printf 'autoupdate=%s\n' "$([ "$(defaults read /Library/Preferences/com.apple.SoftwareUpdate AutomaticallyInstallMacOSUpdates 2>/dev/null)" = 1 ] && echo 1 || echo 0)"
+fv=; case $(fdesetup status 2>/dev/null) in (*"is On"*) fv=1 ;; (*"is Off"*) fv=0 ;; esac
+printf 'filevault=%s\n' "$fv"
+# shortcut: any caffeinate with -s counts, whoever owns it; R77 owns the real keep-awake check. awk, not grep: a
+# grep for the text finds its own process line. Only caffeinate's own options count: they stop at the first word
+# that is not an option (the job in `caffeinate -i <cmd>`); -t and -w take a value.
+printf 'keepawake=%s\n' "$(ps -Ao args= | awk '$1 ~ /(^|\/)caffeinate$/ {for (i = 2; i <= NF && $i ~ /^-/; i++) {if ($i ~ /s/) f = 1; if ($i ~ /[tw]$/) i++}} END {print f + 0}')"
+# pmset -g is read-only here; the T-25 finding (SleepDisabled 1) is only reported, never changed.
+printf 'sleepdisabled=%s\n' "$(pmset -g 2>/dev/null | awk '$1 == "SleepDisabled"{print $2; exit}')"
+# U79: Sidekick holds it = awake.json younger than 10 min with reason on (BSD 9.4 sleepAuto).
+a=~/.sidekick/awake.json; [ -n "$(find "$a" -mmin -10 2>/dev/null)" ] && grep -qE '"reason":"(on|push)"' "$a" && echo sleepauto=1
+printf 'read=1\n'
+EOF2
+)
+
+# hjson <name> <state> <reader lines> <previous document|->: one BSD 9.4 document. Off, locked and failed keep the
+# last reading (its fields, and its checkedAt = the time of that data; failed stamps the attempt).
+hjson() {
+  local th; th=$(cfg clean.thresholdGB || echo 20)
+  jq -nc --arg n "$1" --arg st "$2" --arg ts "$(now)" --arg out "$3" --argjson th "$th" --argjson p "${4:-null}" "$QJQ"'
+    def n: if . == null then null else (tostring | if . == "" then null else (tonumber? // null) end) end;
+    def on: . == "1";
+    ($out | split("\n") | map(select(test("^[a-z]+=")) | capture("^(?<k>[a-z]+)=(?<v>.*)$") | {key: .k, value: .v})
+      | from_entries) as $o
+    | ($o.boot | n) as $boot
+    | (($p.bootAt // "") | if . == "" then null else (try ep catch null) end) as $pboot
+    | (if $o.thermal == "script" then {source: "script", level: ($o.level // null), cpuW: ($o.cpuw | n)}
+       else {source: "pmset", level: ($o.level // null), cpuW: null} end) as $t
+    | if $st != "ok" then
+        ({thermal: null, battery: null, diskFreeBytes: null, load: null, bootAt: null, macos: null, app: null,
+          autoUpdate: null, fileVault: null, keepAwake: null, sleepDisabled: null, sleepAuto: null} + ($p // {})
+         + {name: $n, state: $st, checkedAt: (if $st == "failed" then $ts else (($p.checkedAt) // $ts) end), warn: []})
+      else
+        ($o.batt | n) as $b
+        | [(if ($o.disk | n) != null and ($o.disk | n) < $th * 1073741824 then "disk" else empty end),
+           (if ($t.source == "script" and ($t.level | IN("Heavy", "Trapping", "Sleeping"))) or
+               ($t.source == "pmset" and $t.level == "warning") then "thermal" else empty end),
+           (if $b != null and $b < 20 and ($o.ac | on | not) then "battery" else empty end),
+           (if ($o.autoupdate | on) then "autoUpdate" else empty end),
+           (if ($o.sleepdisabled | on) then "sleepDisabled" else empty end),
+           (if $boot != null and $pboot != null and $boot > $pboot then "rebooted" else empty end)] as $w
+        | {name: $n, state: "ok", checkedAt: $ts, thermal: $t,
+           battery: (if $b == null then null else {pct: $b, ac: ($o.ac | on)} end),
+           diskFreeBytes: ($o.disk | n), load: ($o.load | n),
+           bootAt: (if $boot == null then null else ($boot | liso) end),
+           macos: ($o.macos // null), app: ($o.app // null), autoUpdate: ($o.autoupdate | on),
+           fileVault: (if $o.filevault == null or $o.filevault == "" then null else ($o.filevault | on) end),
+           keepAwake: ($o.keepawake | on), sleepDisabled: ($o.sleepdisabled | on), sleepAuto: ($o.sleepauto | on), warn: $w}
+      end'
+}
+HJQ='def g: if . == null then "-" else "\(. / 1073741824 * 10 | floor / 10) GB" end;
+  "\(.name) \(.state)\(if (.warn | length) > 0 then "  warn \(.warn | join(","))" else "" end)  thermal \(.thermal.level // "-") (\(.thermal.source // "-"))  disk \(.diskFreeBytes | g)  load \(.load // "-")  macOS \(.macos // "-")  app \(.app // "-")  \(.checkedAt)"'
+
+# hworker <index>: one worker's reading into state/health/<name>.json. Ping is not consulted (T-26).
+hworker() {
+  local i=$1 n p out="" st=ok
+  n=$(wname "$i")
+  p=$(cat "$ST/health/$n.json" 2>/dev/null)
+  jq -e 'objects' <<< "$p" > /dev/null 2>&1 || p=""
+  if wstate "$i"; then
+    out=$(cap 30 ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$HREAD" 2>/dev/null)
+    case $out in *read=1*) ;; *) st=failed ;; esac
+  else
+    case $W_STATE in "off locked"*) st=locked ;; *) st=off ;; esac
+  fi
+  hjson "$n" "$st" "$out" "${p:-null}" > "$ST/health/$n.$PPID.tmp" && mv -f "$ST/health/$n.$PPID.tmp" "$ST/health/$n.json"
+}
+
+# R75 U55: the update list only. Nothing is installed and nothing is restarted.
+hupdates() {
+  [ $# = 1 ] || usage
+  local i rc
+  i=$(widx "$1") || die 2 "unknown worker: $1"
+  wstate "$i" || die 4 "$1 is $W_STATE"
+  [ "$(used "$1")" = 0 ] || die 4 "$1 is busy"
+  cap 120 ssh "${SSHO[@]}" $W_OPT "$W_HOST" "softwareupdate -l" < /dev/null
+  rc=$?
+  [ $rc = 0 ] || die 1 "softwareupdate -l on $1 exited $rc"
+}
+
+# R75 Q33: opens the Software Update pane on the worker's screen (T-29: works over ssh). Changes no setting.
+hsettings() {
+  [ $# = 1 ] || usage
+  local i
+  i=$(widx "$1") || die 2 "unknown worker: $1"
+  wstate "$i" || die 4 "$1 is $W_STATE"
+  cap 30 ssh "${SSHO[@]}" $W_OPT "$W_HOST" 'open "x-apple.systempreferences:com.apple.Software-Update-Settings.extension"' < /dev/null \
+    || die 1 "could not open System Settings on $1"
+}
+
+# R81 U57: copies the host's installed app bundle to an idle worker; the old bundle stays next to it as
+# Sidekick.app.old. A running worker app is quit and opened again; ~/.sidekick/push tells its quit hook (`awake off`)
+# to keep disablesleep (no gap for a closed lid), and if the app is not back within 10 s the push releases it.
+# Undo on the worker: rm -rf Sidekick.app && mv Sidekick.app.old Sidekick.app (in /Applications).
+cmd_app() {
+  [ "${1:-}" = push ] && [ $# = 2 ] || usage
+  local m=$2 i id rc v src=${SIDEKICK_APP:-/Applications/Sidekick.app} r=${SIDEKICK_APP_REMOTE:-/Applications} sshe
+  i=$(widx "$m") || die 2 "unknown worker: $m"
+  [ -f "$src/Contents/Info.plist" ] || die 1 "no Sidekick app at $src on this Mac"
+  wstate "$i" || die 4 "$m is $W_STATE"
+  # every slot, so no job starts on the worker while its app is replaced (pattern of clean)
+  id=$("$SELF" claim "$m" --label "sidekick: app push" --cmd "app push" --quiet --exclusive --pid $$ 2>/dev/null) || die 4 "$m is busy"
+  sshe="ssh ${SSHO[*]} $W_OPT"
+  rsync -a --delete -e "$sshe" "$src/" "$W_HOST:$r/Sidekick.app.new/" < /dev/null \
+    && v=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "cd $(printf %q "$r") && rm -rf Sidekick.app.old && { [ ! -e Sidekick.app ] || mv Sidekick.app Sidekick.app.old; } && mv Sidekick.app.new Sidekick.app \
+      && plutil -extract CFBundleShortVersionString raw -o - Sidekick.app/Contents/Info.plist \
+      && if pgrep -xq Sidekick; then mkdir -p ~/.sidekick && touch ~/.sidekick/push && osascript -e 'quit app \"Sidekick\"' >/dev/null 2>&1; sleep 2; open Sidekick.app; \
+        for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -xq Sidekick && break; sleep 1; done; pgrep -xq Sidekick || { rm -f ~/.sidekick/push; Sidekick.app/Contents/Resources/sidekick awake off >/dev/null; }; fi; rm -f ~/.sidekick/push" < /dev/null)
+  rc=$?
+  "$SELF" release "$id" --exit $rc
+  [ $rc = 0 ] || die 1 "app push to $m failed (exit $rc); the old app is still in place or in Sidekick.app.old"
+  "$SELF" health "$m" > /dev/null 2>&1   # A36: the version is read again
+  echo "$m: app $v, old app kept as Sidekick.app.old"
+}
+
+# --- v1.3 T59 worker sleep (R89-R91, TRD U77; BSD 9.6-9.8). Runs on the worker only. ---
+AWAKE_RULE=${SIDEKICK_AWAKE_RULE:-/etc/sudoers.d/sidekick-awake}
+awake_line() { printf '#%s ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1\n' "$1"; }
+# SleepDisabled as pmset -g prints it (TRD temuan 29). shortcut: a missing line counts as 0; the shape at 0 is T-35 (a).
+sleep_now() { [ "$(pmset -g 2>/dev/null | awk '$1 == "SleepDisabled"{print $2; exit}')" = 1 ] && echo 1 || echo 0; }
+cmd_awake() {
+  local json=0 quit=0 u want=0 why cur rule=false f=$HOME/.sidekick/awake.json sw=$HOME/.sidekick/switch.json b pct prev auto push=0
+  case ${1:-} in
+    rule) [ $# = 1 ] || usage; u=$(id -u 2>/dev/null); [[ $u =~ ^[0-9]+$ ]] || die 2 "cannot read the account id"; awake_line "$u"; return 0 ;;
+    off) [ $# = 1 ] || usage; quit=1 ;;
+    --json) [ $# = 1 ] || usage; json=1 ;;
+    '') ;;
+    *) usage ;;
+  esac
+  [ -e "$AWAKE_RULE" ] && rule=true
+  # U57: the quit of an `app push` (mark younger than 2 min, used once) keeps the value; the push checks the reopen
+  [ $quit = 1 ] && [ -n "$(find "$HOME/.sidekick/push" -mmin -2 2>/dev/null)" ] && rm -f "$HOME/.sidekick/push" && push=1
+  auto=$(cfg worker.disableSleep) || auto=true
+  prev=$(jq -r '.reason // empty' "$f" 2>/dev/null)
+  cur=$(sleep_now) why=""
+  if [ "$auto" = false ]; then why=disabled   # never sudo with the setting off (AC61)
+  elif [ $rule = false ]; then why=no-rule
+  elif [ $push = 1 ]; then why=push want=$cur
+  elif [ $quit = 1 ]; then why=quit
+  elif [ -z "$(find "$sw" -mmin -10 2>/dev/null)" ]; then why=stale
+  elif ! grep -q '"switch":"on"' "$sw" 2>/dev/null; then why=off
+  else
+    b=$(pmset -g batt 2>/dev/null) || b=fail
+    pct=$(printf '%s\n' "$b" | sed -n 's/.*[^0-9]\([0-9][0-9]*\)%.*/\1/p' | head -1)
+    if [ "$b" = fail ] || { [ -n "$pct" ] && [ "$pct" -lt 20 ] && ! printf '%s\n' "$b" | head -1 | grep -q "'AC Power'"; }; then
+      why=battery
+      # U77: the first cycle only records it, so the host reads it before a closed lid sleeps; the next releases
+      [ "$prev" = battery ] || want=$cur
+    else want=1 why=on; fi
+  fi
+  if [ "$auto" != false ] && [ $rule = true ] && [ "$cur" != "$want" ]; then
+    sudo -n /usr/bin/pmset -a disablesleep "$want" < /dev/null > /dev/null 2>&1
+    cur=$(sleep_now)
+    [ "$cur" = "$want" ] || why=failed
+  fi
+  mkdir -p "$HOME/.sidekick"
+  printf '{"ts":%s,"want":%s,"sleepDisabled":%s,"rule":%s,"reason":"%s"}\n' "$(js "$(now)")" "$want" "$([ "$cur" = 1 ] && echo true || echo false)" "$rule" "$why" > "$f.tmp" && mv -f "$f.tmp" "$f"
+  if [ $json = 1 ]; then cat "$f"
+  else
+    echo "disablesleep $cur ($why)"
+    [ $why = no-rule ] && echo "the sudo rule is not installed: nothing changed (see: sidekick awake rule)"
+  fi
+  [ $why != failed ]
+}
+
+cmd_health() {
+  local json=0 a n k i idx=() files=()
+  if [ "${1:-}" = updates ]; then shift; hupdates "$@"; return; fi
+  if [ "${1:-}" = settings ]; then shift; hsettings "$@"; return; fi
+  for a in "$@"; do case $a in --json) json=1 ;; -h | --help) usage ;; -*) usage ;; *) idx+=("$a") ;; esac; done
+  command -v jq > /dev/null || die 1 "health needs /usr/bin/jq (macOS 15 or later)"
+  for n in ${idx[@]+"${idx[@]}"}; do k=$(widx "$n") || die 2 "unknown worker: $n"; files+=("$k"); done
+  [ ${#files[@]} -gt 0 ] || for ((i = 0; i < NW; i++)); do files+=("$i"); done
+  for k in "${files[@]}"; do hworker "$k" & done
+  wait
+  date +%s > "$ST/health/at"
+  idx=()
+  for k in "${files[@]}"; do idx+=("$ST/health/$(wname "$k").json"); done
+  if [ $json = 1 ]; then jq -sc --arg ts "$(now)" '{ts: $ts, workers: .}' "${idx[@]}"; else jq -r "$HJQ" "${idx[@]}"; fi
+  ! grep -q '"state":"failed"' "${idx[@]}"
+}
+
+# R80 U58: duration of the jobs each worker ran, counted from jobs.jsonl when asked. The label says that; the words
+# for "time saved" are not used (Q39, K23). Only finished jobs have a duration, so only they are counted; since = the
+# oldest job left in the file after pruning, whatever machine (BSD 9.5).
+cmd_stats() {
+  local json=0 a n keep="[]"
+  for a in "$@"; do case $a in --json) json=1 ;; -h | --help) usage ;; -*) usage ;; *) n=$(widx "$a") || die 2 "unknown worker: $a"; keep=$(printf '%s\n' "$keep" | jq -c --arg n "$a" '. + [$n]') ;; esac; done
+  command -v jq > /dev/null || die 1 "stats needs /usr/bin/jq (macOS 15 or later)"
+  [ -f "$ST/jobs.jsonl" ] || : > "$ST/jobs.jsonl"
+  jq -Rnr --arg now "$(now)" --arg lang "$(lang)" --argjson keep "$keep" --argjson json "$json" "$TXT
+    def L: {en: {since: \"since\", until: \"until\", jobs: \"jobs\", ok: \"ok\", failed: \"failed\",
+                 dur: \"job time in the worker\", longest: \"longest\"},
+            id: {since: \"sejak\", until: \"sampai\", jobs: \"job\", ok: \"berhasil\", failed: \"gagal\",
+                 dur: \"durasi job di worker\", longest: \"terlama\"}} | .[\$lang] // .en;
+    jobs as \$A | [\$A[] | select(.e != null) | . as \$j | ((\$j.s.machine // \$j.e.machine // \"\")) as \$m
+     | select(\$m != \"\" and \$m != \"host\" and (\$keep == [] or (\$keep | index(\$m) != null)))
+     | {m: \$m, day: ((\$j.s.ts // \$j.e.ts // \"\")[0:10]), sec: ((\$j.e.durationMs // 0) / 1000), f: (\$j | failed),
+        label: (\$j | name), ts: (\$j.s.ts // \$j.e.ts)}] as \$J
+    | {since: ([\$A[] | .s.ts // .e.ts | strings] | min), until: \$now,
+       workers: ([\$J[].m] | unique | map(. as \$m | [\$J[] | select(.m == \$m)] as \$w
+         | {name: \$m, jobs: (\$w | length), ok: ([\$w[] | select(.f | not)] | length),
+            failed: ([\$w[] | select(.f)] | length), seconds: (([\$w[].sec] | add // 0) | floor),
+            longest: (\$w | max_by(.sec) | {label, seconds: (.sec | floor), day}),
+            days: (\$w | group_by(.day) | map({day: .[0].day, jobs: length,
+              seconds: (([.[].sec] | add // 0) | floor), failed: ([.[] | select(.f)] | length)}))}))}
+    | if \$json == 1 then . else L as \$l
+        | [\"\(\$l.since) \(.since // \"-\") · \(\$l.until) \(.until)\"]
+          + [.workers[] | \"\(.name)  \(.jobs) \(\$l.jobs)  \(.ok) \(\$l.ok)  \(.failed) \(\$l.failed)  \(.seconds | dur) \(\$l.dur)  \(\$l.longest) \(.longest.label) \(.longest.seconds | dur) (\(.longest.day))\" +
+             (([.days[] | \"\u000a  \(.day)  \(.jobs) \(\$l.jobs)  \(.seconds | dur)\(if .failed > 0 then \"  \(.failed) \(\$l.failed)\" else \"\" end)\"] | add) // \"\")]
+        | join(\"\u000a\") end
+  " "$ST/jobs.jsonl"
+}
+
 # --- notify (R24-R27): `watch` loop on the host, Telegram send-only bot. State lives in $ST/watch. ---
 KC=io.github.sidekick
 TG_API=${SIDEKICK_TELEGRAM_API:-https://api.telegram.org}
@@ -1155,12 +1774,12 @@ TXT='def T: {en: {start: "Job started", done: "Job finished", failed: "Job faile
   exit: "Exit", cmd: "Command", off: "is unreachable since", ssd: "shared SSD disconnected", port: "tunnel down, port",
   sum: "Sidekick daily summary", jobs: "Jobs", none: "none", fail: "Failed", longest: "Longest", ext: "External jobs",
   extfail: "failed", tools: "Tools", same: "same", differ: "differ", offw: "off", decide: "Needs your decision",
-  oldest: "oldest", test: "Sidekick test message from"},
+  oldest: "oldest", test: "Sidekick test message from", expired: "Expired", waited: "Waited"},
  id: {start: "Job mulai", done: "Job selesai", failed: "Job gagal", machine: "Mesin", time: "Lama", exit: "Kode keluar",
   cmd: "Perintah", off: "tidak terjangkau sejak", ssd: "SSD bersama terputus", port: "tunnel mati, port",
   sum: "Ringkasan harian Sidekick", jobs: "Job", none: "tidak ada", fail: "Gagal", longest: "Terlama", ext: "Job luar",
   extfail: "gagal", tools: "Alat", same: "sama", differ: "selisih", offw: "mati", decide: "Perlu keputusanmu",
-  oldest: "tertua", test: "Pesan uji Sidekick dari"}} | .[$lang] // .en;
+  oldest: "tertua", test: "Pesan uji Sidekick dari", expired: "Kedaluwarsa", waited: "Menunggu"}} | .[$lang] // .en;
 def dur: floor | if . >= 3600 then "\(./3600|floor)h \(.%3600/60|floor)m" elif . >= 60 then "\(./60|floor)m \(.%60)s" else "\(.)s" end;
 def jobs: [inputs | fromjson? | objects | select(.id | type == "string")] | group_by(.id)
   | map({id: .[0].id, s: (map(select(.event == "start")) | first), e: (map(select(.event == "end")) | first)});
@@ -1216,11 +1835,12 @@ watch_jobs() {
       ($new[] | . as $ev | ($j.s.quiet // false) as $q
         | select(if $ev == "s" then ($new | index("e") | not) and $L == 0 and ($q | not)
                  else ($j | failed) or (($q | not) and $j.e.status == "ok" and ($L == 0 or ($j.e.durationMs // 0) / 1000 >= $L)) end)
-        | (if $ev == "s" then "start" elif ($j | failed) then "failed" else "done" end) as $k
-        | "N\u001f\(if $k == "failed" then "fail" else "info" end)\u001f" + ([
+        | (if $ev == "s" then "start" elif $j.e.status == "expired" then "expired" elif ($j | failed) then "failed" else "done" end) as $k
+        | "N\u001f\(if $k == "failed" or $k == "expired" then "fail" else "info" end)\u001f" + ([
             "\($t[$k]) · \($j | name)",
-            "\($t.machine): \($j.s.machine // $j.e.machine // "host")\(if $j.s.path then " (\($j.s.path))" else "" end)",
-            (if $ev == "e" and $j.e.durationMs != null then "\($t.time): \($j.e.durationMs / 1000 | dur)" else empty end),
+            "\($t.machine): \($j.s.machine // $j.e.machine // ($j.e.workers // [] | join(", ") | select(. != "")) // "host")\(if $j.s.path then " (\($j.s.path))" else "" end)",
+            (if $k == "expired" then "\($t.waited): \($j.e.waitMs / 1000 | dur)"
+             elif $ev == "e" and $j.e.durationMs != null then "\($t.time): \($j.e.durationMs / 1000 | dur)" else empty end),
             (if $ev == "e" and $j.e.exit != null then "\($t.exit): \($j.e.exit)" else empty end),
             "\($t.cmd): \(($j.s.cmd // $j.e.cmd // "")[0:80])"] | join("\n") | out))' "$ST/jobs.jsonl" 2>/dev/null) \
     || { wlog "jobs.jsonl unreadable, nothing sent"; return 0; }   # an empty seen list would resend every job
@@ -1239,15 +1859,73 @@ locked_web() {
 }
 
 # R25: worker unreachable, SSD off, tunnel down: once per occurrence (as R9). A manual off is not a problem.
+# U64's locked key comes from status (state/switch has the time it was first seen); U56: every health warn[] item gets
+# one key per worker. A locked health file is not read here: it outlives the unlock by up to 5 minutes.
+health_keys() {
+  local th f
+  th=$(cfg clean.thresholdGB || echo 20)
+  for f in "$ST/health"/*.json; do
+    [ -f "$f" ] || continue
+    jq -r --arg lang "$(lang)" --argjson th "$th" "$TXT"'
+      T as $t | def id: $lang == "id";
+      def hm: if . == null then "?" else .[11:16] end;
+      def lvl: if id then ({Heavy: "Panas", Trapping: "Sangat panas", Sleeping: "Kritis", warning: "Diperlambat"}[.] // .)
+               else ({Heavy: "Hot", Trapping: "Very hot", Sleeping: "Critical", warning: "Slowed down"}[.] // .) end;
+      def gb: . / 1073741824 * 10 | floor / 10;
+      def head($k): if id then "Kesehatan · \($k)" else "Health · \($k)" end;
+      . as $w
+      | if $w.state == "ok" then
+          $w.warn[]? as $k
+        # U79: SleepDisabled held by Sidekick stays in warn[] but sends nothing
+        | select($k != "sleepDisabled" or ($w.sleepAuto != true))
+          | "\($w.name):health:\($k)\u001f" + ((
+              if $k == "disk" then [(head("\($w.name): disk")),
+                 (if id then "Sisa \($w.diskFreeBytes | gb) GB, batas \($th) GB" else "\($w.diskFreeBytes | gb) GB free, below the \($th) GB limit" end)]
+              elif $k == "thermal" then [(head("\($w.name): \(if id then "suhu" else "heat" end)"))] +
+                (if $w.thermal.source == "pmset" then
+                   [(if id then "macOS memperlambat CPU" else "macOS is slowing the CPU" end),
+                    (if id then "Sumber: tanda perlambatan macOS" else "Source: macOS slowdown sign" end)]
+                 else
+                   [(if id then "\($w.thermal.level | lvl), macOS memperlambat CPU" else "\($w.thermal.level | lvl), macOS is slowing the CPU" end),
+                    (if id then "Sumber: pembaca suhu" else "Source: temperature reader" end)] end)
+              elif $k == "battery" then [(head("\($w.name): \(if id then "baterai" else "battery" end)")),
+                 (if id then "Baterai \($w.battery.pct)%, tidak dicolok" else "Battery \($w.battery.pct)%, not plugged in" end),
+                 (if id then "Colok charger sebelum baterai habis" else "Plug in the charger before the battery runs out" end)]
+              elif $k == "autoUpdate" then [(head("\($w.name): \(if id then "update otomatis" else "automatic updates" end)")),
+                 (if id then "Update otomatis macOS menyala" else "Automatic macOS updates are on" end),
+                 (if id then "Bisa restart sendiri lalu berhenti di sandi FileVault" else "It can restart by itself and stop at the FileVault password" end),
+                 (if id then "Matikan di Pengaturan Sistem di \($w.name)" else "Turn it off in System Settings on \($w.name)" end)]
+              elif $k == "rebooted" then [(head("\($w.name): \(if id then "restart" else "restart" end)")),
+                 (if id then "Restart \($w.bootAt | hm), sudah tersambung lagi" else "Restarted at \($w.bootAt | hm), connected again" end),
+                 (if id then "Cek Riwayat untuk job yang terputus" else "Check History for cut-off jobs" end)]
+              elif $k == "sleepDisabled" then [(head("\($w.name): \(if id then "tidur" else "sleep" end)")),
+                 (if id then "Setelan macOS menahan tidur (SleepDisabled 1)" else "A macOS setting keeps this Mac awake (SleepDisabled 1)" end),
+                 (if id then "Matikan di \($w.name): sudo pmset -a disablesleep 0" else "Turn it off on \($w.name): sudo pmset -a disablesleep 0" end)]
+              else [(head("\($w.name): \($k)"))] end
+              ) | join("\u001e"))
+        else empty end' "$f" 2>/dev/null
+  done
+}
+
 watch_problems() {
   local w="$ST/watch" k b
   [ -n "$1" ] || return 0   # no status this cycle: keep the old list, or every problem would be sent again
-  jq -r --arg lang "$(lang)" "$TXT"'T as $t | .workers[]? | .name as $n
-    | (select(.switch == "off" and .reason != "manual") | "\($n):off\u001f\($n) \($t.off) \(.since // "?")"),
+  { jq -r --arg lang "$(lang)" "$TXT"'T as $t | .workers[]? | .name as $n
+    | (select(.switch == "off" and .reason != "manual")
+       | if .reason == "locked" then "\($n):locked\u001f" + ([(if $lang == "id" then "Menunggu sandi" else "Waiting for its password" end) + " · " + $n,
+           (if $lang == "id" then "Di layar sandi sejak \(.since // "?" | .[11:16])" else "At the password screen since \(.since // "?" | .[11:16])" end),
+           (if $lang == "id" then "Ketik sandi di Mac itu. Job baru ke worker lain." else "Type the password on that Mac. New jobs go to other workers." end)] | join("\u001e"))
+         else "\($n):off\u001f\($n) \($t.off) \(.since // "?")" end),
       (select(.ssd == false) | "\($n):ssd\u001f\($n): \($t.ssd)"),
-      (.ports // {} | to_entries[] | select(.value == false) | "\($n):port\(.key)\u001f\($n): \($t.port) \(.key)")' <<< "$1" 2>/dev/null \
-  | { : > "$w/problems.new"
+      # U79: sleep released for the battery; same key as the health battery item, so one event = one message
+      (select(.awake.reason? == "battery") | "\($n):health:battery\u001f" + ([(if $lang == "id" then "Kesehatan · \($n): baterai" else "Health · \($n): battery" end),
+         (if $lang == "id" then "Baterai di bawah 20%, tidak dicolok: tidur dikembalikan" else "Battery below 20%, not plugged in: sleep is back on" end),
+         (if $lang == "id" then "Colok charger supaya tetap bangun saat lid ditutup" else "Plug in the charger to stay awake with the lid closed" end)] | join("\u001e"))),
+      (.ports // {} | to_entries[] | select(.value == false) | "\($n):port\(.key)\u001f\($n): \($t.port) \(.key)")' <<< "$1" 2>/dev/null
+    health_keys
+  } | { : > "$w/problems.new"
       while IFS=$'\037' read -r k b; do
+        grep -qxF -- "$k" "$w/problems.new" && continue   # status and health may both carry one key
         echo "$k" >> "$w/problems.new"
         grep -qxF -- "$k" "$w/problems" 2>/dev/null || { queue fail "$b"; wlog "queued: $b"; }
       done
@@ -1257,6 +1935,50 @@ watch_problems() {
         grep -qxF "web:login" "$w/problems" 2>/dev/null || { queue fail "$( [ "$(lang)" = id ] && echo "Login web terkunci: 5 percobaan gagal dalam 15 menit" || echo "Web login locked: 5 failed attempts in 15 minutes")"; wlog "queued: web login locked"; }
       fi
       mv -f "$w/problems.new" "$w/problems"; }
+}
+
+# R88 U74: one Telegram per window below quota.lowPct (left, not used), only from ok machines and ok sources.
+# state/watch/quota-low = "<machine>\t<source>\t<window>\t<resetAt at send>". Until that resetAt passes nothing is sent
+# again; after it, a reading with a newer future resetAt may send. No resetAt (or a stale one): only after the window
+# was read above the limit, which drops its line. Same source, window and resetAt on two machines = one message (U74).
+watch_quota() {
+  local w=$ST/watch low o k b
+  low=$(cfg quota.lowPct || echo 10)
+  [ "$low" -gt 0 ] && [ -f "$ST/quota.json" ] || return 0
+  touch "$w/quota-low"
+  o=$(jq -r --rawfile st "$w/quota-low" --argjson low "$low" --argjson now "$(qnow)" --arg lang "$(lang)" "$TXT$QJQ"'
+    def L: {en: {t: "Quota almost used up", on: "on", and: "and", h: "hour", d: "day", win: "window", reset: "Resets"},
+            id: {t: "Kuota hampir habis", on: "di", and: "dan", h: "jam", d: "hari", win: "Jendela", reset: "Reset"}} | .[$lang] // .en;
+    def src: {codex: "Codex", claude: "Claude", openrouter: "OpenRouter"}[.] // .;
+    def names: if length < 3 then join(" \(L.and) ") else "\(.[0:-1] | join(", ")), \(L.and) \(.[-1])" end;
+    def wl: (capture("^(?<n>[0-9]+)(?<u>[hd])( (?<x>.+))?$") // {n: ., u: "", x: null}) as $c
+      | (if $c.u == "h" then L.h elif $c.u == "d" then L.d else "" end) as $u
+      | (if $lang == "id" then "\(L.win) \($c.n) \($u)" else "\($c.n)-\($u) \(L.win)" end) + (if $c.x then " \($c.x)" else "" end);
+    def pct: if $lang == "id" then "sisa \(.)%" else "\(.)% left" end;
+    def at: (if strflocaltime("%Y-%m-%d") == ($now | strflocaltime("%Y-%m-%d")) then "" else strflocaltime("%m-%d ") end) + strflocaltime("%H:%M");
+    def inm: ((. - $now) / 60 | ceil) as $mn | (if $mn < 60 then "\($mn) \(if $lang == "id" then "mnt" else "min" end)"
+      else "\($mn / 60 | floor)\(if $lang == "id" then " j" else "h" end) \($mn % 60)m" end) | if $lang == "id" then "\(.) lagi" else "in \(.)" end;
+    ($st | split("\n") | map(select(. != "") | split("\t") | {key: (.[0:3] | join("\t")), value: (.[3] // "")}) | from_entries) as $S
+    | [.machines[]? | select(.state == "ok") | .name as $m | .sources[]? | select(.state == "ok") | .name as $s | .windows[]?
+       | select(.usedPct | type == "number")
+       | {m: $m, s: $s, w: .name, left: (100 - .usedPct | if . < 0 then 0 else floor end), r: .resetAt,
+          re: (.resetAt | if type == "string" then (try ep catch null) else null end)} | .k = "\(.m)\t\(.s)\t\(.w)"] as $W
+    | [$W[] | select(.left < $low) | . as $x | select($S[$x.k] as $o
+        | if $o == null then true elif $o != "" and (($o | try ep catch 0) > $now) then false else $x.re != null and $x.re > $now end)] as $N
+    | (($S | to_entries | map(select(.key as $k | .value as $o | (($o != "" and (($o | try ep catch 0) > $now))
+          or (any($W[]; .k == $k and .left >= $low) | not)))) | from_entries)
+        + ($N | map({key: .k, value: (.r // "")}) | from_entries) | to_entries[] | "S\u001f\(.key)\t\(.value)"),
+      ($N | group_by([.s, .w, (.r // .k)])[] | . as $g
+        | "N\u001f" + ([ "\(L.t) · \($g[0].s | src) \(L.on) \([$g[].m] | names)",
+            "\($g[0].w | wl): " + (if ([$g[].left] | unique | length) == 1 then ($g[0].left | pct)
+              else "\($g[0].left | pct) \(L.on) \($g[0].m), " + ([$g[1:][] | "\(.left)% \(L.on) \(.m)"] | join(", ")) end),
+            (if $g[0].re then "\(L.reset) \($g[0].re | at), \($g[0].re | inm)" else empty end)] | join("\n") | out))' "$ST/quota.json" 2>/dev/null) \
+    || { wlog "quota.json unreadable, no quota message"; return 0; }
+  : > "$w/quota-low.new"
+  while IFS=$'\037' read -r k b; do
+    case $k in S) echo "$b" >> "$w/quota-low.new" ;; N) queue fail "$b"; wlog "queued: ${b%%$'\036'*}" ;; esac
+  done <<< "$o"
+  mv -f "$w/quota-low.new" "$w/quota-low"
 }
 
 # R31 U6 U7: hourly. Records per worker how many things differ (R26 reads it); with parity.auto, a free worker is
@@ -1276,7 +1998,7 @@ watch_parity() {
           + ([$f.files[]? | select(.state | IN("missing", "differs"))] | length) end' 2>/dev/null)
     echo "$n ${c:-off}" >> "$w/parity.new"
     [ "$(cfg parity.auto)" = true ] && [ "${c:-off}" != off ] && [ "$c" -gt 0 ] || continue
-    id=$("$SELF" claim "$n" --label "sidekick: parity" --quiet --pid $$ 2>/dev/null) || { wlog "parity: $n busy or off, skipped"; continue; }
+    id=$("$SELF" claim "$n" --label "sidekick: parity" --quiet --exclusive --pid $$ 2>/dev/null) || { wlog "parity: $n busy or off, skipped"; continue; }
     "$SELF" tools sync "$n" >/dev/null 2>&1; rc=$?
     "$SELF" files sync "$n" >/dev/null 2>&1 || rc=1
     "$SELF" release "$id" --exit $rc
@@ -1329,20 +2051,32 @@ watch_clean() {
 }
 
 watch_once() {
-  local st u
+  local st u q
   touch "$ST/watch/parity"
   FIRST=0; [ -f "$ST/watch/seen" ] || { FIRST=1; : > "$ST/watch/seen"; }   # first run: old jobs count as sent
   st=$("$SELF" status --json 2>/dev/null)   # also records jobs whose pid died as interrupted
+  # R83 U54: quota detached once per quota.minutes, like clean (AC19); its own cache stops a second GET anyway.
+  if [ "$(cfg quota.auto)" != false ] && [ $(($(date +%s) - $(cat "$ST/watch/quota-at" 2>/dev/null || echo 0))) -ge $(($(cfg quota.minutes || echo 5) * 60)) ]; then
+    date +%s > "$ST/watch/quota-at"
+    ("$SELF" quota > /dev/null 2>> "$ST/watch/quota.err" &)
+  fi
+  # R79 U56: health reading detached once per 5 min (TRD U61), like quota (AC19); state/health/at keeps the pace.
+  if [ $(($(date +%s) - $(cat "$ST/health/at" 2>/dev/null || echo 0))) -ge 300 ]; then
+    ("$SELF" health > /dev/null 2>> "$ST/watch/health.err" &)
+  fi
   # R32: board.json every 60 s, written whole then renamed so the app and the web page never read half a file.
   if [ $(($(date +%s) - $(stat -f %m "$ST/board.json" 2>/dev/null || echo 0))) -ge 60 ]; then
     # usage: null without 9router; a failed read keeps the board and marks the panel unavailable (AC17).
     u=null; [ -f "$HOME/.9router/db/data.sqlite" ] && { u=$(usage_json 2> "$ST/watch/usage.err") \
       || u=$(jq -nc --arg e "$(tail -1 "$ST/watch/usage.err")" '{since: null, rows: null, error: $e}'); }
-    board_json "$st" | jq -c --argjson u "$u" '.usage = $u' > "$ST/board.json.tmp" && mv -f "$ST/board.json.tmp" "$ST/board.json" || rm -f "$ST/board.json.tmp"
+    # BSD 9.3: quota = state/quota.json, null when quota.auto is off or nothing was read yet.
+    q=null; [ "$(cfg quota.auto)" != false ] && q=$(jq -c 'objects' "$ST/quota.json" 2>/dev/null) && [ -n "$q" ] || q=null
+    board_json "$st" | jq -c --argjson u "$u" --argjson q "$q" '.usage = $u | .quota = $q' > "$ST/board.json.tmp" && mv -f "$ST/board.json.tmp" "$ST/board.json" || rm -f "$ST/board.json.tmp"
   fi
   [ -z "$WEB_PORT" ] || web_serve
   watch_jobs
   watch_problems "$st"
+  watch_quota
   watch_parity
   watch_clean "$st"
   watch_summary
@@ -1392,7 +2126,8 @@ web_serve() {
   cmp -s "$WEB_SRC" "$ST/web/index.html" || cp -f "$WEB_SRC" "$ST/web/index.html"
   # a copy, not a link: the server must never follow a path out of state/web/. AC41: no actions in the public copy.
   if [ -f "$ST/board.json" ]; then
-    jq -c '.cards |= map(del(.ask, .actions, .chat))' "$ST/board.json" > "$ST/web/board.json.tmp" 2>/dev/null \
+    # U53: no quota in the public copy (it is only for a signed-in session, BSD 9.3).
+    jq -c '.cards |= map(del(.ask, .actions, .chat)) | del(.quota)' "$ST/board.json" > "$ST/web/board.json.tmp" 2>/dev/null \
       && { cmp -s "$ST/web/board.json.tmp" "$ST/web/board.json" && rm -f "$ST/web/board.json.tmp" || mv -f "$ST/web/board.json.tmp" "$ST/web/board.json"; }
   fi
   [ -n "${WEB_PID:-}" ] && kill -0 "$WEB_PID" 2>/dev/null && return
@@ -1599,7 +2334,7 @@ MCP_TOOLS=$(cat <<'EOF'
 {"name":"status","description":"Full Sidekick status as JSON: each worker's switch, path (cable/lan/vpn), shared SSD mount, forwarded ports, load, free RAM/disk, busy flag, plus running jobs.","inputSchema":{"type":"object","properties":{}},"annotations":{"readOnlyHint":true,"openWorldHint":true}},
 {"name":"check","description":"One line per worker: '<name> on <path>' or '<name> off manual|unreachable <since>'. Error result when no worker is on.","inputSchema":{"type":"object","properties":{"worker":{"type":"string","description":"Worker name from status, e.g. 'macbook'. Omit for all."}}},"annotations":{"readOnlyHint":true,"openWorldHint":true}},
 {"name":"switch","description":"Take a worker out of rotation (off) or put it back (on). A manual off stays off until switched on.","inputSchema":{"type":"object","properties":{"worker":{"type":"string"},"state":{"type":"string","enum":["on","off"]}},"required":["worker","state"]},"annotations":{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}},
-{"name":"run","description":"Run a heavy, rerunnable command on the least-loaded free worker (falls back to this Mac) and sync results back into dir. dir must be inside dataRoot, otherwise the call is refused. Returns the last 20000 characters of output.","inputSchema":{"type":"object","properties":{"dir":{"type":"string","description":"Absolute project folder inside dataRoot, e.g. /Volumes/Work/my-video"},"command":{"type":"array","items":{"type":"string"},"minItems":1,"description":"argv, e.g. [\"npx\",\"hyperframes\",\"render\",\".\"]"},"on":{"type":"string","description":"Force this worker"},"tag":{"type":"string","description":"Only workers with this tag"},"timeoutSeconds":{"type":"integer","minimum":1,"maximum":86400,"default":600}},"required":["dir","command"]},"annotations":{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":true}},
+{"name":"run","description":"Run a heavy, rerunnable command on the least-loaded free worker and sync results back into dir. When every worker slot is taken it waits in the queue (counted in timeoutSeconds); it runs on this Mac only when every worker is off. dir must be inside dataRoot, otherwise the call is refused. Returns the last 20000 characters of output.","inputSchema":{"type":"object","properties":{"dir":{"type":"string","description":"Absolute project folder inside dataRoot, e.g. /Volumes/Work/my-video"},"command":{"type":"array","items":{"type":"string"},"minItems":1,"description":"argv, e.g. [\"npx\",\"hyperframes\",\"render\",\".\"]"},"on":{"type":"string","description":"Force this worker"},"tag":{"type":"string","description":"Only workers with this tag"},"timeoutSeconds":{"type":"integer","minimum":1,"maximum":86400,"default":600}},"required":["dir","command"]},"annotations":{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":true}},
 {"name":"tools","description":"Per worker: brew/cask/npm/uv tools installed on this Mac but missing, older or newer on the worker. Read-only; installing is 'sidekick tools sync' in a terminal.","inputSchema":{"type":"object","properties":{"worker":{"type":"string"}}},"annotations":{"readOnlyHint":true,"openWorldHint":true}}
 ]}
 EOF
@@ -1669,11 +2404,13 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | clean) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | quota | health | stats | clean | app | awake) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
-[ "$CMD" = status ] || [ "$CMD" = run ] || [ "$CMD" = board ] || [ "$CMD" = usage ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"
+# awake: the first command a host refuses (BSD 9.7); `awake rule` needs no worker setting, so it runs anywhere
+if [ "$CMD" = awake ]; then [ "$ROLE" = worker ] || [ "${1:-}" = rule ] || die 2 "'awake' needs role worker"
+else [ "$CMD" = status ] || [ "$CMD" = run ] || [ "$CMD" = board ] || [ "$CMD" = usage ] || [ "$CMD" = quota ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"; fi
 case $CMD in
   run) cmd_run "$@" ;;
   claim) cmd_claim "$@" ;;
@@ -1689,5 +2426,10 @@ case $CMD in
   remount) cmd_remount "$@" ;;
   board) cmd_board "$@" ;;
   usage) cmd_usage "$@" ;;
+  quota) cmd_quota "$@" ;;
+  health) cmd_health "$@" ;;
+  stats) cmd_stats "$@" ;;
   clean) cmd_clean "$@" ;;
+  app) cmd_app "$@" ;;
+  awake) cmd_awake "$@" ;;
 esac

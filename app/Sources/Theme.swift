@@ -90,10 +90,11 @@ func inAnchor(_ d: Dev, _ r: CGRect) -> CGPoint {
   case .studio: CGPoint(x: r.minX + r.width * 0.18, y: r.minY + r.height * 0.7)
   }
 }
-func drawLink(_ g: inout GraphicsContext, _ a: CGPoint, _ b: CGPoint, _ link: Link, _ up: Up, _ t: T, lw: CGFloat) {
+func drawLink(_ g: inout GraphicsContext, _ a: CGPoint, _ b: CGPoint, _ link: Link, _ up: Up, _ t: T, lw: CGFloat, locked: Bool = false) {
   var p = Path(); p.move(to: a); let dx = max(20, (b.x - a.x) * 0.55)
   p.addCurve(to: b, control1: CGPoint(x: a.x + dx, y: a.y), control2: CGPoint(x: b.x - dx, y: b.y))
-  let col: Color = up == .up ? t.accent : (up == .down ? t.fail : t.text2)
+  // locked = waiting for its password, not lost: warn like the lock and its text; the gap stays (review D B-3)
+  let col: Color = up == .up ? t.accent : locked ? t.warn : (up == .down ? t.fail : t.text2)
   var st = StrokeStyle(lineWidth: lw, lineCap: .butt)
   switch link {
   case .cable: break

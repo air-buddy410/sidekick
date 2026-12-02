@@ -100,6 +100,12 @@ struct WorkerFields: View {
       ForEach(macKinds, id: \.self) { Text(verbatim: $0).tag($0) }
     }
     ListField(title: "Tags", prompt: "render, 3d", value: $w.tags, parse: strings, format: { ($0 ?? []).joined(separator: ", ") })
+    // v1.3 B3: workers[].maxJobs 1-8, nil = 2 (BSD 9.1)
+    let mj = w.maxJobs ?? 2
+    Stepper(value: Binding(get: { mj }, set: { w.maxJobs = $0 }), in: 1...8) {
+      LabeledContent("Jobs at once") { Text(verbatim: "\(mj)").monospacedDigit() }
+    }
+    .accessibilityLabel(Text("Jobs at once")).accessibilityValue(Text(verbatim: "\(mj)"))
     let n = w.name.isEmpty ? example : w.name   // example alias follows the worker's own name
     alias("Thunderbolt alias", String(localized: "Test Thunderbolt alias"), Binding(get: { w.cable ?? "" }, set: { w.cable = $0 }), "\(n)-cable")
     alias("LAN alias (required)", String(localized: "Test LAN alias"), $w.lan, "\(n)-lan")
@@ -384,6 +390,34 @@ struct SettingsPage: View {
     .onChange(of: draft) { if saved != nil { store.settingsDraft = draft == saved ? nil : draft } }
   }
 
+  /// v1.3 B3: Model quota, after Checks and notifications (BSD 9.1 ranges).
+  @ViewBuilder func quotaSection(_ t: T) -> some View {
+    let q = draft.quota ?? .init()
+    let set = { (f: (inout Config.QuotaOpts) -> Void) in var v = draft.quota ?? .init(); f(&v); draft.quota = v }
+    let mins = q.minutes ?? 5, low = q.lowPct ?? 10
+    let bad = (q.exclude ?? []).filter { !["codex", "claude", "openrouter"].contains($0) }
+    Section {
+      LabeledContent("Read quota automatically") {
+        Toggle("Read quota automatically", isOn: Binding(get: { q.auto ?? true }, set: { v in set { $0.auto = v } })).toggleStyle(Switch(t: t, big: true)).labelsHidden()
+      }
+      .accessibilityRepresentation { Toggle("Read quota automatically", isOn: Binding(get: { q.auto ?? true }, set: { v in set { $0.auto = v } })) }
+      Stepper(value: Binding(get: { mins }, set: { v in set { $0.minutes = v } }), in: 5...1440, step: 5) {
+        LabeledContent("Read every") { Text("\(mins) min").monospacedDigit() }
+      }
+      .accessibilityLabel(Text("Read every")).accessibilityValue(Text("\(mins) min"))
+      let lowText = low == 0 ? String(localized: "Off") : "\(low)%"
+      Stepper(value: Binding(get: { low }, set: { v in set { $0.lowPct = v } }), in: 0...99) {
+        LabeledContent("Flag when left is below") { Text(verbatim: lowText).monospacedDigit() }
+      }
+      .accessibilityLabel(Text("Flag when left is below")).accessibilityValue(Text(verbatim: lowText))
+      ListField(title: "Sources not to read", prompt: "openrouter", value: Binding(get: { q.exclude }, set: { v in set { $0.exclude = v } }),
+                parse: strings, format: { ($0 ?? []).joined(separator: ", ") })
+      if !bad.isEmpty { Text("Use codex, claude or openrouter.").font(.system(size: 12)).foregroundStyle(t.fail) }
+    } header: { Text("Model quota").foregroundStyle(t.text) } footer: {
+      Text("Read from the Claude Code and Codex logins on each Mac. One limit flags the screen and sends Telegram; 0 turns both off.").foregroundStyle(t.text2)
+    }
+  }
+
   @ViewBuilder func form(_ t: T) -> some View {
     Form {
       Section {
@@ -402,6 +436,8 @@ struct SettingsPage: View {
             Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() } }
         }
       } header: { Text("General").foregroundStyle(t.text) }
+
+      if draft.role == "worker" { WorkerSelf(draft: $draft, t: t) }
 
       if draft.role == "host" {
         ForEach(Array((draft.workers ?? []).enumerated()), id: \.element.id) { i, _ in
@@ -430,6 +466,16 @@ struct SettingsPage: View {
             if (draft.workers?.count ?? 0) > 1 { Text("Order is the tie-break when two workers are equally loaded.") }
             Text("Aliases are Host names from ~/.ssh/config. Sidekick stores only the names, never keys. Each path is tried Thunderbolt, then LAN, then VPN.")
           }.foregroundStyle(t.text2)
+        }
+        // v1.3 B3: queue.waitMinutes right after the worker list
+        let wm = draft.queue?.waitMinutes ?? 60
+        Section {
+          Stepper(value: Binding(get: { wm }, set: { draft.queue = .init(waitMinutes: $0) }), in: 0...1440, step: 5) {
+            LabeledContent("Wait at most") { Text(verbatim: wm == 0 ? String(localized: "No queue") : String(localized: "\(wm) min")).monospacedDigit() }
+          }
+          .accessibilityLabel(Text("Wait at most")).accessibilityValue(Text(verbatim: wm == 0 ? String(localized: "No queue") : String(localized: "\(wm) min")))
+        } header: { Text("Queue").foregroundStyle(t.text) } footer: {
+          Text("A job that waits longer does not run and is listed as Expired. With no queue, a job runs on this Mac when every worker is full.").foregroundStyle(t.text2)
         }
       }
 
@@ -466,7 +512,7 @@ struct SettingsPage: View {
         Text("Lost workers, a lost shared drive and failed jobs always notify once.").foregroundStyle(t.text2)
       }
 
-      if draft.role == "host" { TelegramSection(draft: $draft, t: t); boardWeb(t) }
+      if draft.role == "host" { quotaSection(t); TelegramSection(draft: $draft, t: t); boardWeb(t) }
     }
     .formStyle(.grouped)
     .scrollContentBackground(.hidden)
@@ -563,6 +609,82 @@ struct SettingsPage: View {
     if store.demo == nil, SMAppService.mainApp.status == .requiresApproval {
       loginNote = String(localized: "macOS is waiting for your approval in System Settings > General > Login Items.")
     } else if loginNote != nil && login { loginNote = nil }
+  }
+}
+
+/// v1.3 AFD §15 S6 on a worker: "This Mac as a worker" (U62 keepAwake, R82 temperature reader, Keychain for the quota).
+struct WorkerSelf: View {
+  @Environment(Store.self) private var store
+  @Binding var draft: Config
+  let t: T
+  @State private var busy = false
+  @State private var note: String?
+  @State private var ruleNote: String?
+  @State private var ruleBusy = false
+  var body: some View {
+    let on = Binding(get: { draft.worker?.keepAwake ?? false }, set: { draft.worker = .init(keepAwake: $0, disableSleep: draft.worker?.disableSleep) })
+    // D-36 open: working names of PRD K25 until the designer gives the final words
+    let auto = Binding(get: { draft.worker?.disableSleep ?? true }, set: { draft.worker = .init(keepAwake: draft.worker?.keepAwake, disableSleep: $0) })
+    Section {
+      LabeledContent {
+        Picker("Stay awake while a worker", selection: auto) {
+          Text("Automatic").tag(true)
+          Text(verbatim: String(localized: "setting.off", defaultValue: "Off")).tag(false)
+        }
+        .labelsHidden().pickerStyle(.segmented).fixedSize()
+      } label: {
+        Text("Stay awake while a worker")
+        Text("Automatic: macOS does not sleep, even with the lid closed or on battery, while the host has this Mac switched on as a worker. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.")
+        if auto.wrappedValue, store.awake?.rule != true {
+          Text("Not working yet: the sudo rule is not installed. Until then this Mac sleeps when the lid closes.").foregroundStyle(t.warn)
+        }
+      }
+      if store.awake?.rule != true {
+        LabeledContent {
+          Button { Task { ruleBusy = true; ruleNote = await store.installAwake(); ruleBusy = false } } label: {
+            Label("Install sleep rule…", systemImage: "moon.zzz")
+          }
+          .disabled(ruleBusy).accessibilityHint(Text("macOS asks for an admin password once."))
+        } label: {
+          Text("Sleep rule")
+          Text("Installs one sudo rule that lets Sidekick run only “pmset -a disablesleep 0” and “… 1” without a password. macOS asks for an admin password once. To remove it: sudo rm /etc/sudoers.d/sidekick-awake")
+        }
+        if let ruleNote { Text(verbatim: ruleNote).font(.system(size: 12)).foregroundStyle(t.fail) }
+      }
+      LabeledContent {
+        Toggle("Stay awake on power", isOn: on).toggleStyle(Switch(t: t, big: true)).labelsHidden()
+      } label: {
+        Text("Stay awake on power")
+        Text("Keeps this Mac from sleeping while Sidekick runs and it is plugged in. On battery it sleeps as usual.")
+      }
+      .accessibilityRepresentation { Toggle("Stay awake on power", isOn: on) }
+      LabeledContent {
+        if store.suhuInstalled {
+          Label("On", systemImage: "checkmark.circle").foregroundStyle(t.text2)
+        } else {
+          Button { Task { busy = true; note = await store.installSuhu(); busy = false } } label: {
+            Label("Turn on temperature reading…", systemImage: "thermometer.medium")
+          }
+          .disabled(busy).accessibilityHint(Text("macOS asks for an admin password once."))
+        }
+      } label: {
+        Text("Temperature reading")
+        Text("Now the host only sees the macOS slowdown signal for this Mac. With the reader it also sees heat level and CPU power. macOS asks for an admin password once.")
+      }
+      if let note { Text(verbatim: note).font(.system(size: 12)).foregroundStyle(t.fail) }
+      LabeledContent {
+        let q = store.quota?.machines.first?.sources.first { $0.name == "claude" }
+        if q?.state == "permit" || q == nil {
+          Button { Task { await store.loadQuota(keychain: true) } } label: { Label("Allow Keychain…", systemImage: "key") }
+            .disabled(store.quotaReading)
+        } else {
+          Label("Allowed", systemImage: "checkmark.circle").foregroundStyle(t.text2)
+        }
+      } label: {
+        Text("Claude Code login in the Keychain")
+        Text("Needed to read the Claude quota on this Mac. Sidekick only reads it.")
+      }
+    } header: { Text("This Mac as a worker").foregroundStyle(t.text) }
   }
 }
 

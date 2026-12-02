@@ -29,10 +29,14 @@ struct Worker: Codable, Identifiable, Hashable {
   var diskFreeBytes: Int64?
   var iface: String?
   var busy: Bool?
+  var running: Int? = nil, maxJobs: Int? = nil, waiting: Int? = nil   // v1.3 BSD 9.3; nil = CLI v1.2
   var id: String { name }
 
   var title: String { kind ?? name }
-  var up: Up { `switch` == "on" ? .up : (reason == "unreachable" ? .down : .off) }
+  /// Locked = at the FileVault password screen after a restart (U64): drawn like unreachable, but its own words.
+  var locked: Bool { `switch` != "on" && reason == "locked" }
+  var up: Up { `switch` == "on" ? .up : (reason == "unreachable" || locked ? .down : .off) }
+  var full: Bool { up == .up && maxJobs.map { (running ?? 0) >= $0 } == true }
   /// Saklar shows intent: an unreachable worker is still switched on.
   var wanted: Bool { !(`switch` == "off" && reason == "manual") }
   var link: Link? {
@@ -78,10 +82,11 @@ struct Status: Decodable {
   var host: Metrics?
   var workers: [Worker]
   var jobs: [RunningJob]
+  var queue: [Queued] = []   // v1.3 S18, oldest first; host only
 
-  private enum K: String, CodingKey { case ts, role, dataRoot, dataFreeBytes, host, workers, jobs }
-  init(ts: Date, role: String? = nil, dataRoot: String?, dataFreeBytes: Int64?, host: Metrics?, workers: [Worker], jobs: [RunningJob]) {
-    self.ts = ts; self.role = role; self.dataRoot = dataRoot; self.dataFreeBytes = dataFreeBytes; self.host = host; self.workers = workers; self.jobs = jobs
+  private enum K: String, CodingKey { case ts, role, dataRoot, dataFreeBytes, host, workers, jobs, queue }
+  init(ts: Date, role: String? = nil, dataRoot: String?, dataFreeBytes: Int64?, host: Metrics?, workers: [Worker], jobs: [RunningJob], queue: [Queued] = []) {
+    self.ts = ts; self.role = role; self.dataRoot = dataRoot; self.dataFreeBytes = dataFreeBytes; self.host = host; self.workers = workers; self.jobs = jobs; self.queue = queue
   }
   /// Host shape (BSD §2) and worker shape (§6.7): a worker has its own metrics at the top and no workers.
   init(from d: Decoder) throws {
@@ -93,6 +98,7 @@ struct Status: Decodable {
     dataFreeBytes = try c.decodeIfPresent(Int64.self, forKey: .dataFreeBytes)
     host = try role == "worker" ? Metrics(from: d) : c.decodeIfPresent(Metrics.self, forKey: .host)
     workers = try c.decodeIfPresent([Worker].self, forKey: .workers) ?? []
+    queue = try c.decodeIfPresent([Queued].self, forKey: .queue) ?? []
     jobs = try c.decode([RunningJob].self, forKey: .jobs).map { j in
       var j = j
       if let e = j.elapsed, j.startedAt == .distantPast { j.startedAt = ts.addingTimeInterval(-Double(RunningJob.seconds(e))) }
@@ -112,19 +118,71 @@ struct Status: Decodable {
   var allOff: Bool { workers.allSatisfy { $0.up != .up } }
 }
 
+// MARK: v1.3 quota (BSD 9.2): `quota --json`, state/quota.json, board.json.quota
+struct Quota: Decodable, Equatable {
+  struct Window: Decodable, Equatable { var name: String, usedPct: Double, resetAt: Date? }
+  struct Source: Decodable, Equatable, Identifiable {
+    var name: String, state: String, plan: String?, checkedAt: Date?, okAt: Date?, retryAt: Date?, error: String?, limited: Bool?
+    var windows: [Window]?, credits: Credits?
+    struct Credits: Decodable, Equatable { var balance: Double? }
+    var id: String { name }
+    var wins: [Window] { windows ?? [] }
+  }
+  struct Machine: Decodable, Equatable, Identifiable {
+    var name: String, state: String, ts: Date?
+    var sources: [Source]
+    var id: String { name }
+  }
+  var ts: Date?, minutes: Int?, lowPct: Int?
+  var machines: [Machine]
+  static func decode(_ d: Data) throws -> Quota { try JSONDecoder.iso.decode(Quota.self, from: d) }
+}
+/// The state a source row shows (brief D-24), from the CLI state plus the numbers.
+enum QState: Equatable { case ok, low, out, login, permit, error, stale, reading }
+extension Quota.Source {
+  /// D-22: left = 100 - used; out = provider says limited or one window at 100.
+  func state(low: Int, stale: Bool, reading: Bool) -> QState {
+    if reading { return .reading }
+    switch state {
+    case "login": return .login
+    case "permit": return .permit
+    case "error": return .error
+    default: break
+    }
+    if stale { return .stale }
+    if limited == true || wins.contains(where: { $0.usedPct >= 100 }) { return .out }
+    if low > 0 && wins.contains(where: { 100 - $0.usedPct < Double(low) }) { return .low }
+    return .ok
+  }
+}
+extension Quota.Machine {
+  /// C-4: fold only when sources, window names, resets AND every percentage match the host exactly.
+  func same(as h: Quota.Machine?) -> Bool {
+    guard let h, name != "host", !sources.isEmpty, sources.allSatisfy({ $0.state == "ok" }), h.sources.allSatisfy({ $0.state == "ok" }) else { return false }
+    // each worker source against the host's source of the same name (the host may read more, e.g. OpenRouter)
+    return sources.allSatisfy { s in !s.wins.isEmpty && h.sources.first { $0.name == s.name }?.wins == s.wins }
+  }
+}
+
+/// One ticket of `status --json` queue[] (BSD 9.3).
+struct Queued: Decodable, Identifiable, Hashable {
+  var id: String, kind: String?, label: String?, cmd: String, workers: [String], since: Date, pos: Int
+}
+
 struct JobRecord: Identifiable, Hashable {
   let id: String
   var cmd = "", dir = "", machine: String? = nil, fallback = false
   var start = Date.distantPast
   var exit: Int?, durationMs: Int?, status: String?
   var label: String? = nil, kind: String? = nil, quiet = false
+  var waitMs: Int? = nil, workers: [String]? = nil   // v1.3: time in the queue; expired = the workers it waited for
 
   /// R20: label, else the first 80 characters of the command (same as `watch`).
   var name: String { label ?? String(cmd.prefix(80)) }
   /// Same rule as `watch` (R25): rejected is the user's own mistake, shown in the terminal at once.
   var failed: Bool { status != nil && status != "ok" && status != "rejected" }
 
-  enum Outcome { case running, ok, onHost, failed, interrupted, pullFailed, rejected }
+  enum Outcome { case running, ok, onHost, failed, interrupted, pullFailed, rejected, expired }
   var outcome: Outcome {
     switch status {
     case nil: .running
@@ -132,16 +190,19 @@ struct JobRecord: Identifiable, Hashable {
     case "interrupted": .interrupted
     case "pull-failed": .pullFailed
     case "rejected": .rejected
+    case "expired": .expired
     default: exit == 3 ? .rejected : .failed
     }
   }
-  var isProblem: Bool { [.failed, .interrupted, .pullFailed, .rejected].contains(outcome) }
+  /// Expired counts with the failures (brief K24 B4): it needs action, though it is drawn warn, not fail.
+  var isProblem: Bool { [.failed, .interrupted, .pullFailed, .rejected, .expired].contains(outcome) }
 
   private struct Line: Decodable {
     let id: String, event: String, ts: Date
     let cmd: String?, dir: String?, machine: String?, fallback: Bool?
     let exit: Int?, durationMs: Int?, status: String?
     let label: String?, kind: String?, quiet: Bool?
+    let waitMs: Int?, workers: [String]?
   }
 
   /// Merges the start/end lines of each id (BSD §3), newest first.
@@ -159,6 +220,8 @@ struct JobRecord: Identifiable, Hashable {
       if let v = l.label { r.label = v }
       if let v = l.kind { r.kind = v }
       if let v = l.quiet { r.quiet = v }
+      if let v = l.waitMs { r.waitMs = v }
+      if let v = l.workers { r.workers = v }
       if l.event == "start" { r.start = l.ts } else {
         r.exit = l.exit; r.durationMs = l.durationMs; r.status = l.status ?? "failed"
         if r.start == .distantPast { r.start = l.ts.addingTimeInterval(-Double(l.durationMs ?? 0) / 1000) }
@@ -277,7 +340,8 @@ struct Config: Codable, Equatable {
   struct Worker: Codable, Equatable, Identifiable {
     var id = UUID()
     var name = "", kind: String?, tags: [String]?, cable: String?, lan = "", vpn: String?, cableHostOverride: String?
-    enum CodingKeys: String, CodingKey { case name, kind, tags, cable, lan, vpn, cableHostOverride }
+    var maxJobs: Int?   // v1.3 1-8, nil = 2; app v1.2 dropped it on save (BSD 9.1)
+    enum CodingKeys: String, CodingKey { case name, kind, tags, cable, lan, vpn, cableHostOverride, maxJobs }
   }
   struct Share: Codable, Equatable { var url: String? }
   struct Notify: Codable, Equatable { var longJobSeconds = 60 }
@@ -285,11 +349,18 @@ struct Config: Codable, Equatable {
   struct Telegram: Codable, Equatable { var summaryTime: String?, lang: String? }   // chatId belongs to `telegram link`
   struct BoardOpts: Codable, Equatable { var exclude: [String]?, bots: [String: String]?, staleDays: Int? }
   struct Web: Codable, Equatable { var port: Int?, login: Bool? }
+  struct Queue: Codable, Equatable { var waitMinutes: Int? }   // v1.3 BSD 9.1, host only; nil = 60
+  /// v1.3 BSD 9.1; nil = default (auto true, 5 min, 10 %). quota.keychain belongs to `quota --keychain`, kept by encoded(keeping:).
+  struct WorkerOpts: Codable, Equatable { var keepAwake: Bool?, disableSleep: Bool? }   // v1.3 U62, U77; read only in a worker config
+  struct QuotaOpts: Codable, Equatable { var auto: Bool?, minutes: Int?, lowPct: Int?, exclude: [String]? }
   var version = 1, role = "host", dataRoot = ""
   var share: Share?, forwardPorts: [Int]?
   var pollSeconds = 30, notify = Notify()
   var syncExclude: [String]?, tools: Tools?, workers: [Worker]?
   var telegram: Telegram?, board: BoardOpts?, web: Web?
+  var queue: Queue?
+  var quota: QuotaOpts?
+  var worker: WorkerOpts?
 
   /// Trimmed, empty optionals dropped, so the file only holds what the user filled in.
   func cleaned() -> Config {
@@ -307,9 +378,16 @@ struct Config: Codable, Equatable {
     c.board = bo == BoardOpts() ? nil : bo
     let wb = Web(port: web?.port, login: web?.login == true ? true : nil)
     c.web = wb == Web() ? nil : wb
+    c.queue = queue?.waitMinutes == nil || queue?.waitMinutes == 60 ? nil : queue
+    let qo = QuotaOpts(auto: quota?.auto == false ? false : nil, minutes: quota?.minutes == 5 ? nil : quota?.minutes,
+                       lowPct: quota?.lowPct == 10 ? nil : quota?.lowPct, exclude: l(quota?.exclude))
+    c.quota = qo == QuotaOpts() ? nil : qo
+    let wo = WorkerOpts(keepAwake: worker?.keepAwake == true ? true : nil, disableSleep: worker?.disableSleep == false ? false : nil)   // defaults not written
+    c.worker = wo == WorkerOpts() ? nil : wo
     c.workers = workers?.map { w in
       var w = w
       w.name = t(w.name) ?? ""; w.lan = t(w.lan) ?? ""; w.kind = t(w.kind); w.tags = l(w.tags); w.cable = t(w.cable); w.vpn = t(w.vpn)
+      if w.maxJobs == 2 { w.maxJobs = nil }   // the default is not written (BSD 9.1)
       return w
     }
     return c
@@ -325,7 +403,8 @@ struct Config: Codable, Equatable {
     var n = try JSONSerialization.jsonObject(with: encoded()) as! [String: Any]
     let own: [String: Set<String>?] = ["version": nil, "role": nil, "dataRoot": nil, "share": nil, "forwardPorts": nil,
       "pollSeconds": nil, "syncExclude": nil, "workers": nil, "notify": ["longJobSeconds"], "tools": ["exclude"],
-      "telegram": ["summaryTime", "lang"], "board": ["exclude", "bots", "staleDays"], "web": ["port", "login"]]
+      "telegram": ["summaryTime", "lang"], "board": ["exclude", "bots", "staleDays"], "web": ["port", "login"], "queue": ["waitMinutes"],
+      "quota": ["auto", "minutes", "lowPct", "exclude"], "worker": ["keepAwake", "disableSleep"]]
     for (k, v) in o {
       guard let sub = own[k] else { n[k] = v; continue }
       guard let sub, let ov = v as? [String: Any] else { continue }
@@ -368,11 +447,36 @@ struct Problem: Equatable {
   var settingsDraft: Config?             // S6 unsaved edits, kept across page switches (review T6 A-3)
   var setupRequested = 0                 // bumped to open the S7 window (the menu bar label view watches it)
   var longJobSeconds = 60
+  var waitMinutes = 60                   // queue.waitMinutes (BSD 9.1); 0 = no queue
   var seenFailuresAt: Date
   var board: Board?
   var boardError: String?
   var reportRunning = true               // `sidekick watch` alive: it writes board.json, Telegram and the web page
   var boardNote: Note?                   // D-15: result of the last card action, shown above the board
+  var quota: Quota?                      // v1.3 S15
+  var quotaReading = false
+  var quotaError: String?
+  var quotaAuto = true   // quota.* of this Mac's config (BSD 9.1)
+  var quotaMinutes = 5
+  var quotaLow = 10
+  @ObservationIgnored private var quotaAt = Date.distantPast
+  @ObservationIgnored private var caffeinate: Process?
+  /// U62: `caffeinate -s -w <app pid>` while worker.keepAwake is on; -w ends it with the app, -s only holds on power.
+  func holdAwake(_ on: Bool) {
+    if on, caffeinate?.isRunning != true {
+      let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/caffeinate")
+      p.arguments = ["-s", "-w", String(ProcessInfo.processInfo.processIdentifier)]
+      try? p.run(); caffeinate = p
+    } else if !on, let p = caffeinate { p.terminate(); caffeinate = nil }
+  }
+  var health: [String: Health] = [:]     // v1.3 S16, per worker name
+  var stats: WorkerStats?
+  var updates: Updates?
+  var updatesPending: String?
+  var cleanGB = 20                       // clean.thresholdGB, for "limit 20 GB" (C-6)
+  var keepAwake = false                  // worker.keepAwake of this Mac (worker app, U62)
+  var awake: Awake?                      // worker app: last `awake --json` (U77, BSD 9.6)
+  var pushNote: Note?                    // S16: result of the last app push (T52)
   @ObservationIgnored private var demoActed: Set<String> = []
   let demo = UserDefaults.standard.string(forKey: "demo")
   @ObservationIgnored private var lastLink: [String: Link] = [:]
@@ -384,6 +488,13 @@ struct Problem: Equatable {
   init() {
     seenFailuresAt = demo == nil ? (UserDefaults.standard.object(forKey: "seenFailuresAt") as? Date ?? .distantPast) : Demo.seenFailuresAt
     if demo == nil { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
+    // R89 (TRD temuan 28): quitting the worker app releases disablesleep at once. A forced quit or crash cannot run
+    // this; the next start (or the host going quiet for 10 min) releases it instead.
+    if demo == nil {
+      NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated { if self?.role == "worker" { _ = try? runCLI(["awake", "off"], ok: [0, 1]) } }
+      }
+    }
     loop = Task { [weak self] in
       while let self, !Task.isCancelled {
         await self.refresh()
@@ -404,12 +515,17 @@ struct Problem: Equatable {
   var hostTitle: String { status?.host?.kind ?? String(localized: "Host") }
 
   func refresh() async {
-    if let demo { if status == nil { status = Demo.status(demo) }; role = status?.role ?? "host"; history = Demo.history; checkedAt = Demo.now; return }
+    if let demo { if status == nil { status = Demo.status(demo) }; role = status?.role ?? "host"; history = Demo.history(demo); checkedAt = Demo.now; if quota == nil { await loadQuota() }; if health.isEmpty { await loadHealth() }; return }
     if let d = try? Data(contentsOf: Paths.config),
        let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
       if let s = o["pollSeconds"] as? Int { pollSeconds = min(max(s, 10), 300) }
       role = o["role"] as? String
       if let n = o["notify"] as? [String: Any], let s = n["longJobSeconds"] as? Int { longJobSeconds = s }
+      waitMinutes = (o["queue"] as? [String: Any])?["waitMinutes"] as? Int ?? 60
+      cleanGB = (o["clean"] as? [String: Any])?["thresholdGB"] as? Int ?? 20
+      keepAwake = (o["worker"] as? [String: Any])?["keepAwake"] as? Bool ?? false
+      let q = o["quota"] as? [String: Any]
+      quotaAuto = q?["auto"] as? Bool ?? true; quotaMinutes = q?["minutes"] as? Int ?? 5; quotaLow = q?["lowPct"] as? Int ?? 10
     }
     do { status = try Status.decode(try await cli(["status", "--json"])); cliError = nil }
     catch { cliError = error.localizedDescription }
@@ -418,6 +534,14 @@ struct Problem: Equatable {
     for w in workers { if let l = w.link { lastLink[w.name] = l } }
     notify()
     await loadBoard(direct: false)
+    // A25: the worker app reads its own quota every quota.minutes, which also writes ~/.sidekick/quota.json for the host
+    if role != "worker" { await loadHealth() }   // state/health/*.json, written by watch; small files
+    holdAwake(role == "worker" && keepAwake)
+    // U77: every poll the worker app lets the CLI decide disablesleep; the first one also clears a crash leftover (R90)
+    if role == "worker" { await loadAwake() }
+    if role == "worker" ? now.timeIntervalSince(quotaAt) >= Double(quotaMinutes * 60) : board?.quota != nil {
+      quotaAt = now; await loadQuota()
+    }
   }
 
   /// board.json from `watch` when it runs; otherwise (R34) the CLI directly, but only when the Board tab asks (`direct`).
@@ -460,14 +584,41 @@ struct Problem: Equatable {
   }
   var decideCount: Int { board?.cards.filter { $0.state == "decide" }.count ?? 0 }
 
+  /// S15 (AFD A24, A25): board.json.quota when `watch` runs on the host; else, while the page is open (or on a worker,
+  /// every quota.minutes), `quota --json`. The CLI keeps its own cache, so a call under quota.minutes sends no request.
+  func loadQuota(keychain: Bool = false) async {
+    if demo != nil {
+      if keychain { quotaReading = true; try? await Task.sleep(for: .milliseconds(900)); quotaReading = false; Demo.keychainAllowed = true }
+      quota = Demo.quota(worker: role == "worker"); quotaAuto = UserDefaults.standard.string(forKey: "demoQuota") != "off"; return
+    }
+    if !keychain, role != "worker", reportRunning, let q = board?.quota { quota = q; quotaError = nil; return }
+    guard quotaAuto || keychain else { return }
+    quotaReading = true; defer { quotaReading = false }
+    do { quota = try Quota.decode(try await cli(keychain ? ["quota", "--json", "--keychain"] : ["quota", "--json"])); quotaError = nil }
+    catch { quotaError = error.localizedDescription }
+  }
+  /// Sources that need a look (D-20 sidebar count): low, out, login, permit, error.
+  var quotaProblems: Int {
+    guard let q = quota else { return 0 }
+    let h = q.machines.first { $0.name == "host" }
+    return q.machines.filter { $0.state != "off" && !$0.same(as: h) }.flatMap(\.sources).filter { [.low, .out, .login, .permit, .error].contains($0.state(low: q.lowPct ?? quotaLow, stale: false, reading: false)) }.count
+  }
+
   var hasConfig: Bool { FileManager.default.fileExists(atPath: Paths.config.path) }
   func loadConfig() -> Config? {
-    if demo != nil { return Demo.config(workers.map(\.name)) }
+    if demo != nil {
+      if role == "worker" { var c = Config(role: "worker"); c.worker = .init(keepAwake: true); return c }   // S6 worker (mockup)
+      return Demo.config(workers.map(\.name))
+    }
     return (try? Data(contentsOf: Paths.config)).flatMap { try? decode(Config.self, $0) }
   }
   /// Saves through the CLI (validate, `.bak`, atomic replace), then reads status again.
   func save(_ c: Config) async throws {
     if demo != nil { try await Task.sleep(for: .milliseconds(600)); return }
+    // A41: moving the setting to off releases first; with the setting off `awake` never touches it again
+    if c.role == "worker", c.worker?.disableSleep == false, loadConfig()?.worker?.disableSleep != false {
+      _ = try? await cli(["awake", "off"], ok: [0, 1])
+    }
     _ = try await cli(["config", "set"], input: try c.encoded(keeping: try? Data(contentsOf: Paths.config)))
     await refresh()
   }
@@ -556,7 +707,7 @@ struct Problem: Equatable {
     }
     guard let s = status else { return out }
     let others = s.workers.filter { $0.up == .up }.count > 0
-    for w in s.workers where w.up == .down {
+    for w in s.workers where w.up == .down && !w.locked {   // locked has its own line in the Overview list (T51)
       out.append(Problem(kind: .unreachable, worker: w.name, title: String(localized: "\(w.title) unreachable"),
                          body: others ? String(localized: "New jobs go to the other workers.") : String(localized: "New jobs run on this Mac."),
                          button: String(localized: "Try again"), args: ["check", w.name]))
@@ -576,6 +727,55 @@ struct Problem: Equatable {
     return out
   }
   var top: Problem? { problems.first }
+  /// "a, b and c" in EN (mockup), "a, b, dan c" in ID (PUEBI comma before dan, review D B-8).
+  static func andList(_ l: [String]) -> String {
+    guard l.count > 1 else { return l.first ?? "" }
+    let sep = l.count > 2 ? String(localized: "list.and3", defaultValue: " and ") : String(localized: " and ")
+    return l.dropLast().joined(separator: ", ") + sep + l.last!
+  }
+
+  /// S3 v1.3 (D-26): warn lines under the headline, each symbol + sentence + hint; the menu bar icon is unchanged (K23).
+  struct LookAt: Identifiable, Equatable { var sym: String, title: String, hint: String; var id: String { title } }
+  var lookAt: [LookAt] {
+    var out: [LookAt] = []
+    if let q = quota {
+      let low = q.lowPct ?? quotaLow
+      let h = q.machines.first { $0.name == "host" }
+      for m in q.machines where m.state != "off" && !m.same(as: h) {
+        let on = m.name == "local" || m.name == "host" ? hostTitle : title(m.name)
+        for s in m.sources {
+          switch s.state(low: low, stale: false, reading: false) {
+          case .low, .out:
+            guard let w = s.wins.min(by: { $0.usedPct > $1.usedPct }) else { continue }
+            let left = max(0, Int((100 - w.usedPct).rounded()))
+            out.append(LookAt(sym: left == 0 ? "xmark.octagon.fill" : "exclamationmark.triangle.fill",
+                              title: String(localized: "\(sourceTitle(s.name)) on \(on): \(left)% left in the \(windowAdj(w.name)) window"),
+                              hint: w.resetAt.map { String(localized: "Resets \(hm($0)).") } ?? ""))
+          case .login:
+            out.append(LookAt(sym: "person.crop.circle.badge.exclamationmark", title: String(localized: "\(sourceTitle(s.name)) on \(on) needs login"),
+                              hint: String(localized: "Open \(sourceTitle(s.name)) CLI once on \(on).")))
+          default: break
+          }
+        }
+      }
+    }
+    for w in workers where !w.locked && w.up == .up {
+      guard let h = health[w.name], !h.warns.isEmpty else { continue }
+      let names: [String: String] = ["thermal": String(localized: "heat"), "disk": String(localized: "disk"), "autoUpdate": String(localized: "automatic macOS updates"),
+                                     "app": String(localized: "an older app"), "battery": String(localized: "battery"), "rebooted": String(localized: "a restart"),
+                                     "sleepDisabled": String(localized: "a sleep setting")]
+      let list = h.warns.map { names[$0] ?? $0 }
+      let joined = Store.andList(list)
+      out.append(LookAt(sym: "exclamationmark.triangle",
+                        title: h.warns.count == 1 ? String(localized: "\(w.title): 1 item to look at") : String(localized: "\(w.title): \(h.warns.count) items to look at"),
+                        hint: String(localized: "\(joined.prefix(1).uppercased() + joined.dropFirst()). See Workers.")))
+    }
+    for w in workers where w.locked {
+      out.append(LookAt(sym: "lock", title: String(localized: "\(w.title) has been at its password screen since \(w.since.map(hm) ?? "?")"),
+                        hint: String(localized: "Type the password on the \(w.title). Sidekick reconnects by itself.")))
+    }
+    return out
+  }
   func ssdSince(_ w: Worker) -> Date { demo != nil ? Demo.ssdLost : since("ssd-\(w.name)") }
   func run(_ p: Problem) {
     if p.kind == .setup { setupRequested += 1 } else if let a = p.args { act(a) } else { Task { await refresh() } }
@@ -600,6 +800,8 @@ struct Problem: Equatable {
         switch n {
         case .start: post(r.id + " s", String(localized: "Job started: \(r.name)"), m)
         case .done: post(r.id + " e", String(localized: "Job finished: \(r.name)"), [m, d].compactMap { $0 }.joined(separator: " · "))
+        case .failed where r.outcome == .expired:
+          post(r.id + " e", String(localized: "Job expired: \(r.name)"), String(localized: "Not run: waited \(fmtWaited(r.waitMs))"))
         case .failed: post(r.id + " e", String(localized: "Job failed: \(r.name)"), [m, r.exit.map { String(localized: "Exit \($0)") }, d].compactMap { $0 }.joined(separator: " · "))
         }
       }
@@ -721,6 +923,84 @@ enum SelfCheck {
     let w4 = m4["web"] as! [String: Any], b4 = m4["board"] as! [String: Any]
     precondition(w4["login"] == nil && w4["sessionMinutes"] as? Int == 60 && b4["staleDays"] as? Int == 9 && (b4["bots"] as? [String: String]) == ["infra": "PerumBot"], "\(m4)")
     precondition(bots(" infra = PerumBot , x, perumnet=@Atlas_bot ") == ["infra": "PerumBot", "perumnet": "Atlas_bot"] && bots("") == nil)
+    // T57: queue[], running/maxJobs/waiting, locked, expired with waitMs (BSD 9.3, 9.6)
+    let qs = try! Status.decode(Data(#"""
+    {"ts":"2026-12-02T14:32:00+08:00","role":"host","workers":[{"name":"a","switch":"on","running":2,"maxJobs":2,"waiting":3},
+     {"name":"b","switch":"off","reason":"locked","since":"2026-12-02T13:58:00+08:00"},{"name":"c","switch":"on","running":1,"maxJobs":2,"waiting":0}],
+     "queue":[{"id":"q1","kind":"run","label":null,"cmd":"make","workers":["a","c"],"since":"2026-12-02T14:05:00+08:00","pos":1}],"jobs":[]}
+    """#.utf8))
+    precondition(qs.queue.map(\.pos) == [1] && qs.queue[0].workers == ["a", "c"] && qs.workers.map(\.full) == [true, false, false])
+    precondition(qs.workers[1].locked && qs.workers[1].up == .down && qs.workers[1].wanted && !s.workers[0].locked)
+    let ex = JobRecord.parse(#"{"id":"x","event":"end","ts":"2026-12-02T12:47:00+08:00","cmd":"ffmpeg","machine":null,"exit":null,"durationMs":0,"status":"expired","waitMs":3600000,"workers":["a"]}"#)[0]
+    precondition(ex.outcome == .expired && ex.isProblem && ex.failed && ex.waitMs == 3_600_000 && ex.workers == ["a"])
+    var c5 = c2; c5.queue = .init(waitMinutes: 0)
+    let m5 = try! JSONSerialization.jsonObject(with: try! c5.encoded(keeping: Data(#"{"queue":{"waitMinutes":30}}"#.utf8))) as! [String: Any]
+    precondition((m5["queue"] as? [String: Int]) == ["waitMinutes": 0], "\(m5)")
+    c5.queue = .init(waitMinutes: 60)
+    precondition((try! JSONSerialization.jsonObject(with: try! c5.encoded(keeping: Data(#"{"queue":{"waitMinutes":30}}"#.utf8))) as! [String: Any])["queue"] == nil)
+    // T46: BSD 9.2 decodes; D-22 states from used %; C-4 fold only on identical numbers
+    let qd = Demo.quota(worker: false)!
+    precondition(qd.machines.map(\.name) == ["host", "macbook", "studio", "air"] && qd.lowPct == 10)
+    let qh = qd.machines[0]
+    precondition(qh.sources.map { $0.state(low: 10, stale: false, reading: false) } == [.low, .ok, .ok], "\(qh.sources.map { $0.state(low: 10, stale: false, reading: false) })")
+    precondition(qd.machines[1].same(as: qh) && !qd.machines[2].same(as: qh) && !qh.same(as: qh))
+    precondition(qd.machines[2].sources[1].state(low: 10, stale: false, reading: false) == .login && qh.sources[0].state(low: 0, stale: false, reading: false) == .ok)
+    var full = qh.sources[0]; full.windows![0].usedPct = 100
+    precondition(full.state(low: 10, stale: false, reading: false) == .out && qh.sources[1].state(low: 10, stale: true, reading: false) == .stale)
+    var mb = qd.machines[1]; mb.sources[0].windows![0].usedPct = 90; precondition(!mb.same(as: qh))
+    precondition(windowTitle("7d opus") == String(localized: "7 days") + " · Opus" && sourceTitle("openrouter") == "OpenRouter")
+    let rl = resetLines(Demo.d13("15:10:00"), now: Demo.d13("14:32:00"))
+    precondition(rl.1 == String(localized: "in \(fmtWait(38 * 60))"), rl.1)
+    // T46: quota.* round trip keeps quota.keychain (CLI-owned), defaults are not written
+    var c6 = Config(); c6.quota = .init(auto: true, minutes: 15, lowPct: 10, exclude: [" openrouter "])
+    let m6 = try! JSONSerialization.jsonObject(with: try! c6.encoded(keeping: Data(#"{"quota":{"keychain":true,"lowPct":20}}"#.utf8))) as! [String: Any]
+    let q6 = m6["quota"] as! [String: Any]
+    precondition(q6["keychain"] as? Bool == true && q6["minutes"] as? Int == 15 && q6["lowPct"] == nil && q6["auto"] == nil
+                 && q6["exclude"] as? [String] == ["openrouter"], "\(q6)")
+    // T51: BSD 9.4/9.5 decode, card order (B1), maxJobs 2 / keepAwake false not written, installer rule
+    let hd = Demo.health
+    precondition(hd["studio"]?.warns == ["thermal", "disk", "autoUpdate", "app"] && hd["macbook"]?.cores == 10 && hd["air"]?.state == "locked")
+    precondition(Demo.stats?.workers.map(\.seconds) == [36000, 81600, 11160])
+    precondition([HCardState.healthy, .locked, .off, .problems].sorted() == [.locked, .problems, .healthy, .off])
+    var c7 = Config(); c7.workers = [.init(name: "a", lan: "a", maxJobs: 2), .init(name: "b", lan: "b", maxJobs: 3)]; c7.worker = .init(keepAwake: false)
+    let m7 = try! JSONSerialization.jsonObject(with: try! c7.encoded()) as! [String: Any]
+    precondition((m7["workers"] as! [[String: Any]]).map { $0["maxJobs"] as? Int } == [nil, 3] && m7["worker"] == nil, "\(m7)")
+    let si = suhuInstaller(user: "me")
+    precondition(si.contains(suhuRule(user: "me")) && si.contains("visudo -cf") && suhuRule(user: "me") == #"me ALL=(root) NOPASSWD: /usr/local/sbin/sidekick-suhu """#)
+    // K25: worker.disableSleep true (default) not written, false written; root's pattern check takes the exact line
+    // and refuses a one-letter change or a name instead of the id (TRD §15.4 butir 12). Runs /bin/sh on strings only.
+    var c8 = Config(role: "worker"); c8.worker = .init(keepAwake: nil, disableSleep: true)
+    precondition((try! JSONSerialization.jsonObject(with: try! c8.encoded()) as! [String: Any])["worker"] == nil)
+    c8.worker = .init(keepAwake: nil, disableSleep: false)
+    precondition(((try! JSONSerialization.jsonObject(with: try! c8.encoded()) as! [String: Any])["worker"] as? [String: Bool]) == ["disableSleep": false])
+    func rootCheck(_ l: String) -> Int32 {
+      let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", "set -eu; l=\"$1\"; " + awakeCheck, "sh", l]
+      try! p.run(); p.waitUntilExit(); return p.terminationStatus
+    }
+    let good = "#501" + awakeTail
+    precondition(rootCheck(good) == 0 && rootCheck(good.replacingOccurrences(of: "disablesleep 1", with: "disablesleep 2")) == 3
+                 && rootCheck("me" + awakeTail) == 3 && rootCheck("#5x1" + awakeTail) == 3 && rootCheck(good + ", /bin/sh") == 3)
+    let ai = awakeInstaller(line: good)
+    precondition(ai.contains("visudo -cf") && ai.contains("/var/root/") && ai.contains("-m 440") && ai.contains("rm -f /etc/sudoers.d/sidekick-awake"))
+    // U65: the root-only check passes system folders, refuses a folder this account owns or a group-writable one,
+    // skips a missing path; both installers run it before they write. Runs /bin/sh on stat only.
+    func ro(_ ps: String...) -> Int32 {
+      let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", rootOnly + "; ro \"$@\"", "sh"] + ps
+      p.standardError = FileHandle.nullDevice; try! p.run(); p.waitUntilExit(); return p.terminationStatus
+    }
+    let mine = NSTemporaryDirectory() + "sk-u65-\(getpid())"
+    try! FileManager.default.createDirectory(atPath: mine, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(atPath: mine) }
+    precondition(ro("/usr/bin", "/etc", mine + "/none") == 0 && ro("/usr/bin", mine) == 5 && ro("/private/tmp") == 5)
+    precondition(si.contains("ro /usr/local /usr/local/sbin /usr/local/sbin/sidekick-suhu /etc/sudoers.d") && ai.contains("ro /var/root /etc/sudoers.d"))
+    precondition(si.range(of: "ro /usr/local")!.lowerBound < si.range(of: "install -o root")!.lowerBound && ai.range(of: "ro /var/root")!.lowerBound < ai.range(of: "mktemp")!.lowerBound)
+    // review D: B-4 adjective window, B-5 one bar scale, B-6 break drops the "·", B-8 list joining
+    precondition(windowAdj("5h") == String(localized: "5-hour") && windowAdj("7d opus") == String(localized: "7-day") + " · Opus")
+    let sw = Demo.stats!.workers, dd = Array(Set(sw.flatMap { $0.days.map(\.day) }))
+    let peak = sw.flatMap(\.days).map { Double($0.seconds) / 3600 }.max()!
+    precondition(Bars.top(dd, sw) == max(1, peak) && Bars.top(dd, []) == 1)
+    precondition(wrapAtLastDot("2 of 2 jobs · full · 3 waiting") == "2 of 2 jobs · full\n3 waiting" && wrapAtLastDot("No jobs") == "No jobs")
+    precondition(Store.andList(["a"]) == "a" && Store.andList(["a", "b"]) == "a" + String(localized: " and ") + "b"
+                 && Store.andList(["a", "b", "c"]) == "a, b" + String(localized: "list.and3", defaultValue: " and ") + "c")
     print("selftest ok")
   }
 }

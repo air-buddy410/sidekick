@@ -26,6 +26,7 @@ struct Board: Decodable {
   var cards: [Card]
   var workers: [W]?
   var usage: Usage?
+  var quota: Quota?   // v1.3 BSD 9.3, written by watch
   var staleDays: Int?, hermes: Bool?
 
   static func decode(_ d: Data) throws -> Board {
@@ -88,6 +89,8 @@ func fmtWait(_ sec: TimeInterval) -> String {
   if h == 0 { return String(localized: "\(m) min") }
   return m % 60 == 0 ? String(localized: "\(h) h") : String(localized: "\(h) h \(m % 60) min")
 }
+/// Time in the queue, whole minutes (brief C-6: "60 min", not "1 h"); the limit is at most 1440.
+func fmtWaited(_ ms: Int?) -> String { String(localized: "\((ms ?? 0) / 60_000) min") }
 /// EN "1.24M" "610K", ID "1,24 jt" "610 rb" (Foundation compact names follow the app language).
 func fmtTokens(_ n: Int?) -> String { (n ?? 0).formatted(.number.notation(.compactName).precision(.significantDigits(1...3))) }
 
@@ -340,6 +343,7 @@ struct BoardPage: View {
     default:
       switch c.reason {
       case "failed": return (String(localized: "Failed · exit \(c.exit ?? 1)"), t.fail)
+      case "expired": return (String(localized: "Expired \(hm(t0))"), t.warn)   // D-35: never ran, warn
       case "blocked": return (String(localized: "Blocked since \(hm(t0))"), t.fail)
       case "triage": return (String(localized: "Bot asked again · \(hm(t0))"), t.fail)
       case "waiting-bot": return (String(localized: "Unblocked, bot hasn't picked it up · \(fmtWait(b.ts.timeIntervalSince(t0)))"), t.fail)
@@ -367,7 +371,8 @@ struct BoardPage: View {
           DevIcon(d: b.dev(c.machine), t: t, dim: b.off(c.machine)).frame(width: 18, height: 12)
           Text(verbatim: b.title(c.machine)).foregroundStyle(t.text2)
         }
-        let wt = Text(verbatim: w).foregroundStyle(wc ?? t.text2).fontWeight(wc == nil ? .regular : .medium)
+        let wt = ((c.reason == "expired" ? Text(Image(systemName: "clock.badge.xmark")) + Text(verbatim: " ") : Text(verbatim: "")) + Text(verbatim: w))
+          .foregroundStyle(wc ?? t.text2).fontWeight(wc == nil ? .regular : .medium)
         Group {
           if machine {
             ViewThatFits(in: .horizontal) {

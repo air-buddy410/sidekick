@@ -1,11 +1,27 @@
 #!/bin/bash
 # Fake Telegram for tests (only curl -K - is used). Reads the curl config from stdin. $FAKE_TG/down = no network,
 # $FAKE_TG/updates = getUpdates answer. Token "123:good" is accepted. Sent texts go to $FAKE_TG/sent, one per file.
+# Fake quota providers (IPD v1.3): a url under $SIDEKICK_QUOTA_API_<SOURCE> is answered from $FAKE_ROOT/quota/<source>.json
+# with the HTTP code in <source>.code (default 200; "timeout" = curl exit 28). Each request is logged to
+# $FAKE_ROOT/quota/requests as "<method> <path> <header names>", never a header value.
 echo "$*" >> "$FAKE_TG/argv"
 [ -f "$FAKE_TG/down" ] && exit 7
+hn="" m=GET wo=""
 while IFS= read -r l; do
   v=${l#*= \"}; v=${v%\"}
-  case $l in url*) url=$v ;; data-urlencode*) txt=${v#text@} ;; data*) chat=${v#chat_id=} ;; esac
+  case $l in
+    url*) url=$v ;; data-urlencode*) txt=${v#text@}; m=POST ;; data*) chat=${v#chat_id=}; m=POST ;;
+    header*) hn="$hn ${v%%:*}" ;; write-out*) wo=1 ;; request*) m=$v ;;
+  esac
+done
+for s in codex claude openrouter; do
+  b=$(eval echo "\${SIDEKICK_QUOTA_API_$(echo $s | tr a-z A-Z):-}")
+  [ -n "$b" ] && [ "${url#"$b"}" != "$url" ] || continue
+  mkdir -p "$FAKE_ROOT/quota"; echo "$m ${url#"$b"}$hn" >> "$FAKE_ROOT/quota/requests"
+  c=$(cat "$FAKE_ROOT/quota/$s.code" 2>/dev/null || echo 200)
+  [ "$c" = timeout ] && exit 28
+  cat "$FAKE_ROOT/quota/$s.json" 2>/dev/null; [ -n "$wo" ] && printf '\n%s' "$c"
+  exit 0
 done
 m=${url##*/} tok=${url%/*}; tok=${tok##*/bot}
 [ "$tok" = 123:good ] || { echo '{"ok":false,"error_code":401}'; exit 0; }

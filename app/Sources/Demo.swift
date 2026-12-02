@@ -3,11 +3,14 @@ import Foundation
 // Fixed data for screenshots and design review: `Sidekick -demo <scene>`. Never reads real logs (design review question #2).
 // Same numbers as mockup v3 (desain/src/v3.swift): check at 14:32, SSD lost 14:30, start + running time = 14:32.
 enum Demo {
-  static let now = d("27T14:32:00")
+  /// v1.3 scenes (`v13…`) use the brief's moment, Wed 2 Dec 2026 14:32 (BRIEF-DESAIN-v1.3 Prinsip 4).
+  static let v13 = UserDefaults.standard.string(forKey: "demo")?.hasPrefix("v13") == true
+  static let now = v13 ? d13("14:32:00") : d("27T14:32:00")
   static let ssdLost = d("27T14:30:00")
   static let seenFailuresAt = d("27T09:00:00")
   static func d(_ s: String) -> Date { try! Date("2026-11-\(s)+08:00", strategy: .iso8601) }
-  static let scenes = ["checking", "1w-normal", "1w-wifi", "1w-vpn", "1w-off", "1w-down", "1w-ssd", "3w-normal", "3w-masalah", "3w-ssd", "worker", "worker-empty"]
+  static func d13(_ hms: String, day: String = "02") -> Date { try! Date("2026-12-\(day)T\(hms)+08:00", strategy: .iso8601) }
+  static let scenes = ["checking", "1w-normal", "1w-wifi", "1w-vpn", "1w-off", "1w-down", "1w-ssd", "3w-normal", "3w-masalah", "3w-ssd", "worker", "worker-empty", "v13", "v13-worker"]
 
   static let root = "/Volumes/Work"
   static let host = Metrics(kind: "Mac mini", ssd: true, ports: ["20128": true], cpuPct: 41, memFreeBytes: 12_400_000_000, diskFreeBytes: 318_000_000_000)
@@ -38,6 +41,8 @@ enum Demo {
     "j3": ["Fra:118 Mem:2.1G | Rendering 64/128 samples", "Fra:118 Mem:2.1G | Denoising", "Saved: frame_0118.png",
            "Fra:119 Mem:2.1G | Syncing objects", "Fra:119 Mem:2.1G | Rendering 12/128 samples"],
   ]
+  /// v1.3 demo jobs r1–r3 show the same log lines as j1–j3 (review D C-3), so the S3 capture has a live log.
+  static func log(_ id: String) -> [String] { liveLog[id] ?? liveLog["j" + id.dropFirst()] ?? [] }
 
   static func status(_ k: String) -> Status? {
     func s(_ ws: [Worker], _ js: [RunningJob]) -> Status {
@@ -58,6 +63,10 @@ enum Demo {
     case "3w-normal": return s([mbp, studio, air], [jHF, jUV, jBL])
     case "3w-masalah": return s([mbp, off(studio, "manual", "27T13:40:00"), off(air, "unreachable", "27T14:21:00")], [jHF, jUV])
     case "3w-ssd": return s([ssdOff, studio, air], [jHF, jUV, jBL])
+    case "v13": return v13Status
+    case "v13-worker":
+      return Status(ts: now, role: "worker", dataRoot: nil, dataFreeBytes: nil,
+                    host: Metrics(kind: "MacBook Pro", ssd: true, ports: [:], cpuPct: 78, memFreeBytes: 6_200_000_000, diskFreeBytes: 398_000_000_000), workers: [], jobs: [])
     case "worker", "worker-empty":   // S10: this Mac is a worker, jobs from running.json (no dir, no machine)
       let js = k == "worker" ? [jHF, jUV].map { RunningJob(id: $0.id, cmd: $0.cmd, dir: "", startedAt: $0.startedAt, machine: nil, label: $0.label) } : []
       return Status(ts: now, role: "worker", dataRoot: nil, dataFreeBytes: nil,
@@ -77,6 +86,77 @@ enum Demo {
     }
     return st
   }
+
+  // MARK: v1.3 moment (mockup v1.3-part-1 run4/queue4): MacBook Pro and Mac Studio full 2/2, MacBook Air locked 13:58
+  static var v13Status: Status {
+    func w13(_ x: Worker, run: Int, wait: Int, cpu: Double, mem: Int64, disk: Int64) -> Worker {
+      var x = x; x.running = run; x.maxJobs = 2; x.waiting = wait; x.busy = run > 0; x.cpuPct = cpu; x.memFreeBytes = mem; x.diskFreeBytes = disk; return x
+    }
+    var a = off(air, "locked", "27T00:00:00"); a.since = d13("13:58:00"); a.maxJobs = 2; a.running = 0; a.waiting = 0
+    func j(_ id: String, _ cmd: String, _ dir: String, _ start: String, _ on: String, _ label: String, kind: String = "run") -> RunningJob {
+      RunningJob(id: id, cmd: cmd, dir: "\(root)/\(dir)", startedAt: d13(start), machine: on, label: label, kind: kind)
+    }
+    func q(_ pos: Int, _ label: String, _ cmd: String, _ ws: [String], _ since: String) -> Queued {
+      Queued(id: "q\(pos)", kind: "run", label: label, cmd: cmd, workers: ws, since: d13(since), pos: pos)
+    }
+    return Status(ts: now, dataRoot: root, dataFreeBytes: 1_200_000_000_000, host: host,
+      workers: [w13(mbp, run: 2, wait: 3, cpu: 78, mem: 6_200_000_000, disk: 398_000_000_000),
+                w13(studio, run: 2, wait: 2, cpu: 92, mem: 21_400_000_000, disk: 18_000_000_000), a],
+      jobs: [j("r1", "npx hyperframes render .", "Video/2026-12-02-promo", "13:51:48", "macbook", "render promo"),
+             j("r2", "uv run build.py", "Brief/2026-12-02-deck", "14:00:55", "macbook", "build deck"),
+             j("r3", "blender -b scene.blend -a", "3D/2026-11-26-villa-uluwatu", "13:39:20", "studio", "render villa"),
+             j("r4", "gh run watch", "Dev/example-repo", "13:57:58", "studio", "CI example-repo #142", kind: "external")],
+      queue: [q(1, "render reel", "npx hyperframes render .", ["macbook"], "14:05:00"),
+              q(2, "build docs", "uv run mkdocs build", ["macbook", "studio"], "14:12:00"),
+              q(3, "thumbnail", "python3 thumbs.py", ["macbook"], "14:19:00"),
+              q(4, "render kamar", "blender -b kamar.blend -a", ["studio"], "14:26:00")])
+  }
+  // MARK: v1.3 S16/S17 (mockup v1.3-part-2 hMBP, hStudio, hAir, stats); BSD 9.4/9.5 shape through the real decoders
+  static var health: [String: Health] {
+    let m = #"{"name":"macbook","state":"ok","checkedAt":"2026-12-02T14:30:00+08:00","thermal":{"source":"script","level":"Nominal","cpuW":6.1},"battery":{"pct":84,"ac":true},"diskFreeBytes":398000000000,"load":3.2,"cores":10,"bootAt":"2026-11-30T08:12:00+08:00","macos":"27.2.1","app":"1.3.0","autoUpdate":false,"fileVault":true,"keepAwake":true,"warn":[]}"#
+    let s = #"{"name":"studio","state":"ok","checkedAt":"2026-12-02T14:30:00+08:00","thermal":{"source":"pmset","level":"warning","cpuW":null},"battery":null,"diskFreeBytes":18000000000,"load":14.8,"cores":20,"bootAt":"2026-11-25T21:40:00+08:00","macos":"27.2.1","app":"1.2.0","autoUpdate":true,"fileVault":true,"keepAwake":false,"warn":["thermal","disk","autoUpdate","app"]}"#
+    let a = #"{"name":"air","state":"locked","checkedAt":"2026-12-02T13:55:00+08:00","thermal":{"source":"pmset","level":"Nominal","cpuW":null},"battery":{"pct":62,"ac":true},"diskFreeBytes":96000000000,"load":0.4,"cores":8,"bootAt":null,"macos":"27.2.1","app":"1.3.0","autoUpdate":false,"fileVault":true,"keepAwake":true,"warn":[]}"#
+    return Dictionary(uniqueKeysWithValues: [m, s, a].compactMap { try? Health.decode(Data($0.utf8)) }.map { ($0.name, $0) })
+  }
+  static var stats: WorkerStats? {
+    func days(_ h: [Double]) -> String {
+      (0..<8).map { i in let d = ["2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"][i]
+        return #"{"day":"\#(d)","jobs":\#(h[i] > 0 ? 5 : 0),"seconds":\#(Int(h[i] * 3600)),"failed":0}"# }.joined(separator: ",")
+    }
+    let j = #"{"since":"2026-11-25T09:00:00+08:00","until":"2026-12-02T14:30:00+08:00","workers":["#
+      + #"{"name":"macbook","jobs":100,"ok":98,"failed":2,"seconds":36000,"longest":{"label":"ci: build","seconds":1800,"day":"2026-11-30"},"days":[\#(days([0.8, 1.2, 1.5, 0.3, 0.9, 4.0, 0.8, 0.5]))]},"#
+      + #"{"name":"studio","jobs":64,"ok":63,"failed":1,"seconds":81600,"longest":{"label":"render villa","seconds":8040,"day":"2026-12-01"},"days":[\#(days([2.0, 3.5, 1.0, 0, 4.2, 3.0, 6.5, 2.5]))]},"#
+      + #"{"name":"air","jobs":18,"ok":18,"failed":0,"seconds":11160,"longest":{"label":"build docs","seconds":1440,"day":"2026-11-27"},"days":[\#(days([0.5, 0.4, 1.1, 0, 0.3, 0.6, 0.2, 0]))]}]}"#
+    return try? JSONDecoder.iso.decode(WorkerStats.self, from: Data(j.utf8))
+  }
+  /// History of the v1.3 moment (mockup S4-S8): a done job that waited 12 min, one expired after 60 min.
+  static let history13: [JobRecord] = {
+    var ok = JobRecord(id: "e1", cmd: "uv run build.py", dir: "\(root)/Brief/2026-12-02-deck", machine: "macbook", start: d13("13:12:00"), exit: 0, durationMs: 41_000, status: "ok", label: "build deck")
+    ok.waitMs = 12 * 60_000
+    let ex = JobRecord(id: "e2", cmd: "ffmpeg -i take3.wav take3.m4a", dir: "\(root)/Video/podcast-12", machine: nil, start: d13("12:47:00"), exit: nil, durationMs: 0,
+                       status: "expired", label: "export audio", waitMs: 60 * 60_000, workers: ["macbook"])
+    return [ok, ex,
+            JobRecord(id: "e3", cmd: "npm test", dir: "\(root)/Dev/checkout", machine: "macbook", start: d13("12:05:00"), exit: 1, durationMs: 48_000, status: "failed", label: "checkout tests"),
+            JobRecord(id: "e4", cmd: "blender -b scene.blend -a", dir: "\(root)/3D/2026-11-26-villa-uluwatu", machine: "studio", start: d13("11:30:00"), exit: 0, durationMs: 8_040_000, status: "ok", label: "render villa")]
+  }()
+  // MARK: v1.3 quota (mockup v1.3-part-1 quotaA); BSD 9.2 shape, so it goes through the same decoder as real data
+  nonisolated(unsafe) static var keychainAllowed = false
+  nonisolated(unsafe) static var suhuOn = false
+  nonisolated(unsafe) static var awake = Awake(want: 0, sleepDisabled: false, rule: false, reason: "no-rule")   // S6 worker: rule not yet installed
+  static func quota(worker: Bool) -> Quota? {
+    let cx = #"{"name":"codex","state":"ok","plan":"Plus","checkedAt":"2026-12-02T14:30:00+08:00","okAt":"2026-12-02T14:30:00+08:00","limited":false,"windows":[{"name":"5h","usedPct":91,"resetAt":"2026-12-02T15:10:00+08:00"},{"name":"7d","usedPct":64,"resetAt":"2026-12-05T09:00:00+08:00"}]}"#
+    let cl = #"{"name":"claude","state":"ok","plan":"Max","checkedAt":"2026-12-02T14:30:00+08:00","okAt":"2026-12-02T14:30:00+08:00","windows":[{"name":"5h","usedPct":22,"resetAt":"2026-12-02T17:00:00+08:00"},{"name":"7d","usedPct":48,"resetAt":"2026-12-03T10:00:00+08:00"},{"name":"7d opus","usedPct":81,"resetAt":"2026-12-03T10:00:00+08:00"}]}"#
+    let or = #"{"name":"openrouter","state":"ok","checkedAt":"2026-12-02T14:30:00+08:00","okAt":"2026-12-02T14:30:00+08:00","windows":[],"credits":{"balance":12.4}}"#
+    let clS = #"{"name":"claude","state":"ok","plan":"Pro","checkedAt":"2026-12-02T14:30:00+08:00","okAt":"2026-12-02T14:30:00+08:00","windows":[{"name":"5h","usedPct":40,"resetAt":"2026-12-02T16:00:00+08:00"},{"name":"7d","usedPct":55,"resetAt":"2026-12-04T08:00:00+08:00"}]}"#
+    let cxS = #"{"name":"codex","state":"login","checkedAt":"2026-12-02T14:30:00+08:00","windows":[]}"#
+    let clA = #"{"name":"claude","state":"ok","plan":"Pro","checkedAt":"2026-12-02T13:55:00+08:00","okAt":"2026-12-02T13:55:00+08:00","windows":[{"name":"5h","usedPct":10,"resetAt":"2026-12-02T16:40:00+08:00"},{"name":"7d","usedPct":30,"resetAt":"2026-12-04T08:00:00+08:00"}]}"#
+    let clW = keychainAllowed ? clS : #"{"name":"claude","state":"permit","checkedAt":"2026-12-02T14:30:00+08:00","windows":[]}"#
+    let m = worker
+      ? #"[{"name":"local","state":"ok","ts":"2026-12-02T14:30:00+08:00","sources":[\#(cx),\#(clW)]}]"#
+      : #"[{"name":"host","state":"ok","ts":"2026-12-02T14:30:00+08:00","sources":[\#(cx),\#(cl),\#(or)]},{"name":"macbook","state":"ok","ts":"2026-12-02T14:30:00+08:00","sources":[\#(cx),\#(cl)]},{"name":"studio","state":"ok","ts":"2026-12-02T14:30:00+08:00","sources":[\#(clS),\#(cxS)]},{"name":"air","state":"off","ts":"2026-12-02T13:55:00+08:00","sources":[\#(clA)]}]"#
+    return try? Quota.decode(Data(#"{"ts":"2026-12-02T14:30:00+08:00","minutes":5,"lowPct":10,"machines":\#(m)}"#.utf8))
+  }
+  static func history(_ scene: String) -> [JobRecord] { scene.hasPrefix("v13") ? history13 : history }
 
   static let history: [JobRecord] = [
     r("h1", "npx hyperframes render .", "Video/2026-11-27-promo", "27T14:27:47", 133, 1, "failed", on: "macbook", label: "render promo"),
@@ -190,6 +270,10 @@ enum Demo {
   ]
   static func board() -> Board? {
     guard var b = try? Board.decode(Data(boardJSON.utf8)) else { return nil }
+    if v13 {   // S4-S8: the expired job on top of the Stuck column (BSD 9.3 reason expired)
+      b.cards.insert(Board.Card(id: "sidekick:e2", source: "sidekick", harness: "Sidekick", agent: "export audio", machine: "macbook-pro",
+                                title: "ffmpeg -i take3.wav take3.m4a", state: "stuck", since: d13("12:47:00"), reason: "expired"), at: 0)
+    }
     if Locale.preferredLanguages.first?.hasPrefix("id") == true {
       for i in b.cards.indices { b.cards[i].title = b.cards[i].title.map { boardID[$0] ?? $0 }; b.cards[i].agent = b.cards[i].agent.map { boardID[$0] ?? $0 } }
     }

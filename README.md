@@ -3,9 +3,10 @@
 [Bahasa Indonesia](README.id.md)
 
 Sidekick lets one Mac (the host) hand heavy, rerunnable jobs to one to three other Macs (workers) on the same desk.
-A render, a build or an export runs on the least busy worker and the results come back into the same folder. If
-every worker is off, busy or unreachable, the job runs on the host instead, so nothing waits on a laptop that left
-the room.
+A render, a build or an export runs on the least busy worker and the results come back into the same folder. Each
+worker takes two jobs at a time by default. When every slot is taken, the job waits in a queue for up to 60 minutes.
+If every worker is off or unreachable, the job runs on the host instead, so nothing waits on a laptop that left the
+room.
 
 It has two parts:
 
@@ -51,10 +52,39 @@ The Thunderbolt link measured 18.9 Gbit/s with iperf3 and 0.4 ms ping. Over Tail
 
 ## Status
 
-Version 1.2. The CLI and the app are in daily use on a two-Mac setup. The app has the menu bar, overview, history,
-tools, board, settings, first-run setup and open at login. Download it from
+Version 1.3. The CLI and the app are in daily use on a two-Mac setup. The app has the menu bar, overview, history,
+tools, board, quota, worker health, settings, first-run setup and open at login. Download it from
 [Releases](https://github.com/air-buddy410/sidekick/releases/latest) (zip or dmg, Apple silicon) or build it from
 source as shown below.
+
+New in 1.3:
+
+- Job slots and a queue. A worker runs up to `workers[].maxJobs` jobs at once (1 to 8, default 2). When every slot
+  is taken, `run` waits in a queue instead of running on the host. After `queue.waitMinutes` (default 60) it gives
+  up with exit 4, runs nowhere and is listed as `expired`. If every worker it waited for goes off, it runs on the
+  host. `queue.waitMinutes` 0 turns the queue off: a full worker sends the job to the host, as in 1.2.
+- `claim` does not queue. It exits 1 at once when the worker is full, or when a queued `run` is next in line for the
+  free slot. Each refusal is written to `state/claim-busy.log`. `claim --wait` waits in the queue like `run`.
+- `sidekick quota`: model quota left on the Codex, Claude Code and OpenRouter logins of each Mac, read only, every
+  `quota.minutes` (default 5). A Telegram message is sent when what is left in a window drops below `quota.lowPct`
+  percent (default 10). `quota set openrouter` stores an OpenRouter key in the Keychain. `quota.claudeConfigDir`
+  points at a Claude Code config folder other than `~/.claude`.
+- `sidekick health`: each worker's heat, disk, load, macOS version and battery, read every 5 minutes.
+  `health updates <worker>` lists macOS updates and installs nothing; `health settings <worker>` opens Software Update
+  on the worker.
+- `sidekick stats`: job time spent in each worker, counted from the history.
+- `sidekick app push <worker>`: copies this Mac's Sidekick.app to an idle worker and keeps the old one as
+  `Sidekick.app.old`. The app's worker card offers it when the versions differ.
+- Worker sleep: while its switch is on, a worker stays awake with the lid closed (`sidekick awake`,
+  `worker.disableSleep`, on by default). Below 20% battery and off power it lets go. `awake off` releases it, and the
+  app does that when it quits. `worker.keepAwake` (off by default) keeps the worker awake on power while the app runs.
+- Two optional sudo rules, each allowing one command only, installed from the worker app's Settings after a click
+  and one macOS admin prompt: a temperature reader (`/usr/local/sbin/sidekick-suhu`, one `powermetrics` sample) and
+  `pmset -a disablesleep 0|1`. Without them nothing uses sudo. To remove them:
+  `sudo rm /usr/local/sbin/sidekick-suhu /etc/sudoers.d/sidekick-suhu` and `sudo rm /etc/sudoers.d/sidekick-awake`
+  (then `sudo pmset -a disablesleep 0` if it is still 1).
+- The Claude Code login in the Keychain is read only after you allow it (`quota --keychain`, or the switch in
+  Settings), and never over ssh.
 
 New in 1.2:
 
@@ -83,8 +113,8 @@ New in 1.0:
 
 ## Requirements
 
-- macOS 14 or later on every Mac, Apple silicon. `sidekick doctor` and `sidekick mcp` need macOS 15 or later
-  (they use `/usr/bin/jq`).
+- macOS 14 or later on every Mac, Apple silicon. `sidekick doctor`, `mcp`, `quota`, `health` and `stats` need
+  macOS 15 or later (they use `/usr/bin/jq`).
 - Remote Login turned on in each worker (System Settings → General → Sharing → Remote Login).
 - An ssh key on the host that logs in to each worker without a password.
 - Your project folder (`dataRoot`) on a drive the workers can reach, usually an SMB share from the host.
@@ -160,6 +190,8 @@ sidekick run npx hyperframes render . -o out.mp4
 sidekick run --on studio make             # a named worker
 sidekick switch macbook off               # taking the laptop away; jobs go to the others or the host
 sidekick check                            # one line per worker: name, on/off, path
+sidekick quota                            # model quota left on this Mac and the workers
+sidekick health                           # heat, disk, load and macOS of each worker
 ```
 
 More commands, and how a worker is picked: [cli/README.md](cli/README.md). The history stores commands as typed,
@@ -168,7 +200,8 @@ so do not put secrets in arguments.
 ## MCP server
 
 `sidekick mcp` is an MCP server on stdio with five tools: `status`, `check`, `switch`, `run`, `tools`. `run` only
-accepts folders inside `dataRoot` and takes a `timeoutSeconds` argument (default 600).
+accepts folders inside `dataRoot` and takes a `timeoutSeconds` argument (default 600); time spent in the queue
+counts toward it.
 
 Claude Code:
 

@@ -4,8 +4,9 @@
 
 Sidekick membuat satu Mac (host) bisa menyerahkan kerja berat yang aman diulang ke satu sampai tiga Mac lain
 (worker) di meja yang sama. Render, build, atau ekspor jalan di worker yang paling longgar, lalu hasilnya kembali ke
-folder yang sama. Kalau semua worker mati, sibuk, atau tak terjangkau, job jalan di host, jadi tidak ada yang
-menunggu laptop yang sedang dibawa pergi.
+folder yang sama. Tiap worker menerima dua job sekaligus secara bawaan. Kalau semua slot terisi, job menunggu di
+antrean sampai 60 menit. Kalau semua worker mati atau tak terjangkau, job jalan di host, jadi tidak ada yang menunggu
+laptop yang sedang dibawa pergi.
 
 Isinya dua bagian:
 
@@ -51,10 +52,42 @@ Kabel Thunderbolt terukur 18,9 Gbit/s dengan iperf3 dan ping 0,4 ms. Lewat Tails
 
 ## Status
 
-Versi 1.2. CLI dan app sudah dipakai setiap hari pada pasangan dua Mac. App punya menu bar, ringkasan, riwayat,
-alat, papan, pengaturan, penyiapan pertama, dan buka saat login. Unduh dari
+Versi 1.3. CLI dan app sudah dipakai setiap hari pada pasangan dua Mac. App punya menu bar, ringkasan, riwayat,
+alat, papan, kuota, kesehatan worker, pengaturan, penyiapan pertama, dan buka saat login. Unduh dari
 [Releases](https://github.com/air-buddy410/sidekick/releases/latest) (zip atau dmg, Apple silicon) atau bangun dari
 sumber seperti di bawah.
+
+Baru di 1.3:
+
+- Slot job dan antrean. Satu worker menjalankan sampai `workers[].maxJobs` job sekaligus (1 sampai 8, bawaan 2).
+  Kalau semua slot terisi, `run` menunggu di antrean, tidak lagi jatuh ke host. Sesudah `queue.waitMinutes` (bawaan
+  60) job menyerah dengan exit 4, tidak dijalankan di mana pun, dan tercatat `expired`. Kalau semua worker yang
+  ditunggu mati, job jalan di host. `queue.waitMinutes` 0 mematikan antrean: worker penuh mengirim job ke host,
+  seperti di 1.2.
+- `claim` tidak antre. Ia keluar dengan exit 1 seketika kalau worker penuh, atau kalau slot yang kosong sedang
+  menjadi giliran `run` yang antre. Setiap penolakan dicatat di `state/claim-busy.log`. `claim --wait` menunggu di
+  antrean seperti `run`.
+- `sidekick quota`: sisa kuota model dari login Codex, Claude Code, dan OpenRouter di tiap Mac, hanya-baca, setiap
+  `quota.minutes` (bawaan 5). Pesan Telegram dikirim kalau sisa satu jendela turun di bawah `quota.lowPct` persen
+  (bawaan 10). `quota set openrouter` menyimpan kunci OpenRouter di Keychain. `quota.claudeConfigDir` menunjuk
+  folder config Claude Code selain `~/.claude`.
+- `sidekick health`: suhu, disk, beban, versi macOS, dan baterai tiap worker, dibaca setiap 5 menit.
+  `health updates <worker>` menampilkan update macOS tanpa memasang apa pun; `health settings <worker>` membuka
+  Software Update di worker.
+- `sidekick stats`: waktu job di tiap worker, dihitung dari riwayat.
+- `sidekick app push <worker>`: menyalin Sidekick.app dari Mac ini ke worker yang menganggur dan menyimpan yang lama
+  sebagai `Sidekick.app.old`. Kartu worker di app menawarkannya kalau versinya berbeda.
+- Tidur worker: selama saklarnya menyala, worker tetap terjaga walau tutup laptop ditutup (`sidekick awake`,
+  `worker.disableSleep`, bawaan menyala). Di bawah 20% baterai tanpa charger, ia dilepas. `awake off` melepasnya, dan
+  app melakukannya saat keluar. `worker.keepAwake` (bawaan mati) menjaga worker terjaga selama app jalan dan charger
+  terpasang.
+- Dua aturan sudo opsional, masing-masing hanya untuk satu perintah, dipasang dari Pengaturan app worker sesudah satu
+  klik dan satu permintaan sandi admin macOS: pembaca suhu (`/usr/local/sbin/sidekick-suhu`, satu sampel
+  `powermetrics`) dan `pmset -a disablesleep 0|1`. Tanpa keduanya tidak ada yang memakai sudo. Untuk mencabutnya:
+  `sudo rm /usr/local/sbin/sidekick-suhu /etc/sudoers.d/sidekick-suhu` dan `sudo rm /etc/sudoers.d/sidekick-awake`
+  (lalu `sudo pmset -a disablesleep 0` kalau masih 1).
+- Login Claude Code di Keychain hanya dibaca sesudah kamu mengizinkan (`quota --keychain`, atau saklarnya di
+  Pengaturan), dan tidak pernah lewat ssh.
 
 Baru di 1.2:
 
@@ -84,8 +117,8 @@ Baru di 1.0:
 
 ## Syarat
 
-- macOS 14 atau lebih baru di setiap Mac, Apple silicon. `sidekick doctor` dan `sidekick mcp` butuh macOS 15 atau
-  lebih baru (memakai `/usr/bin/jq`).
+- macOS 14 atau lebih baru di setiap Mac, Apple silicon. `sidekick doctor`, `mcp`, `quota`, `health`, dan `stats`
+  butuh macOS 15 atau lebih baru (memakai `/usr/bin/jq`).
 - Remote Login menyala di setiap worker (System Settings → General → Sharing → Remote Login).
 - Kunci ssh di host yang bisa masuk ke tiap worker tanpa sandi.
 - Folder proyek (`dataRoot`) ada di drive yang terjangkau worker, biasanya share SMB dari host.
@@ -161,6 +194,8 @@ sidekick run npx hyperframes render . -o out.mp4
 sidekick run --on studio make             # worker tertentu
 sidekick switch macbook off               # laptop dibawa pergi; job pindah ke worker lain atau host
 sidekick check                            # satu baris per worker: nama, on/off, jalur
+sidekick quota                            # sisa kuota model di Mac ini dan para worker
+sidekick health                           # suhu, disk, beban, dan macOS tiap worker
 ```
 
 Perintah lain dan cara worker dipilih: [cli/README.md](cli/README.md). Riwayat menyimpan perintah apa adanya, jadi
@@ -169,7 +204,8 @@ jangan menaruh rahasia di argumen.
 ## Server MCP
 
 `sidekick mcp` adalah server MCP lewat stdio dengan lima tool: `status`, `check`, `switch`, `run`, `tools`. `run`
-hanya menerima folder di dalam `dataRoot` dan punya argumen `timeoutSeconds` (bawaan 600).
+hanya menerima folder di dalam `dataRoot` dan punya argumen `timeoutSeconds` (bawaan 600); waktu menunggu di antrean
+ikut dihitung.
 
 Claude Code:
 
