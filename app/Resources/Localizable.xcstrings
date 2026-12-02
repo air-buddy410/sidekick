@@ -41,12 +41,44 @@
         }
       }
     },
+    "%@ cannot be used until %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ cannot be used until %2$@."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tidak bisa dipakai sampai %@."
+          }
+        }
+      }
+    },
     "%@ cannot open files on the shared drive until it is back.": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ tidak bisa membuka berkas di drive bersama sampai tersambung lagi."
+          }
+        }
+      }
+    },
+    "%@ has been at its password screen since %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ has been at its password screen since %2$@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ menunggu di layar sandi sejak %@"
           }
         }
       }
@@ -99,6 +131,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ tidak terbaca sejak %@"
+          }
+        }
+      }
+    },
+    "%@ on %@ needs login": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ on %2$@ needs login"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ di %@ perlu login"
+          }
+        }
+      }
+    },
+    "%@ on %@: %lld%% left in the %@ window": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ on %2$@: %3$lld%% left in the %4$@ window"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ di %@: sisa %lld%% di jendela %@"
           }
         }
       }
@@ -217,6 +281,22 @@
         }
       }
     },
+    "%@, %lld to look at": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@, %2$lld to look at"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %lld perlu dilihat"
+          }
+        }
+      }
+    },
     "%@, worker active": {
       "localizations": {
         "id": {
@@ -263,6 +343,32 @@
         }
       }
     },
+    "%lld d": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld hari"
+          }
+        }
+      }
+    },
+    "%lld d %lld h": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld d %2$lld h"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld hari %lld j"
+          }
+        }
+      }
+    },
     "%lld days": {
       "localizations": {
         "id": {
@@ -295,6 +401,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld j %lld mnt"
+          }
+        }
+      }
+    },
+    "%lld hours": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld jam"
           }
         }
       }
@@ -401,6 +517,16 @@
         }
       }
     },
+    "%lld percent left": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sisa %lld persen"
+          }
+        }
+      }
+    },
     "%lld running": {
       "localizations": {
         "id": {
@@ -459,6 +585,26 @@
         }
       }
     },
+    "%lld sources to look at": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sumber perlu dilihat"
+          }
+        }
+      }
+    },
+    "%lld things to look at": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld hal perlu dilihat"
+          }
+        }
+      }
+    },
     "%lld tools missing": {
       "localizations": {
         "en": {
@@ -507,6 +653,16 @@
         }
       }
     },
+    "%lld%% left": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sisa %lld%%"
+          }
+        }
+      }
+    },
     "+ %lld more running · queue in Overview": {
       "localizations": {
         "id": {
@@ -533,6 +689,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 hari"
+          }
+        }
+      }
+    },
+    "1 source to look at": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 sumber perlu dilihat"
+          }
+        }
+      }
+    },
+    "1 thing to look at": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 hal perlu dilihat"
+          }
+        }
+      }
+    },
+    "5 hours": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 jam"
+          }
+        }
+      }
+    },
+    "7 days": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 hari"
           }
         }
       }
@@ -637,6 +833,26 @@
         }
       }
     },
+    "Allow Keychain…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Izinkan Keychain…"
+          }
+        }
+      }
+    },
+    "Almost used up": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hampir habis"
+          }
+        }
+      }
+    },
     "Answer": {
       "localizations": {
         "id": {
@@ -683,6 +899,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jawaban terkirim. %@ bisa lanjut."
+          }
+        }
+      }
+    },
+    "Answer shape changed.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bentuk jawaban berubah."
           }
         }
       }
@@ -1027,6 +1253,16 @@
         }
       }
     },
+    "Credit balance %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saldo kredit %@"
+          }
+        }
+      }
+    },
     "Daily summary at": {
       "localizations": {
         "id": {
@@ -1279,6 +1515,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Perbaiki butir yang ditandai di atas, atau simpan sekarang dan perbaiki nanti."
+          }
+        }
+      }
+    },
+    "Flag when left is below": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tandai bila sisa di bawah"
           }
         }
       }
@@ -1635,12 +1881,42 @@
         }
       }
     },
+    "Locked since %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terkunci sejak %@"
+          }
+        }
+      }
+    },
     "Locked · waiting for password": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Terkunci · menunggu sandi"
+          }
+        }
+      }
+    },
+    "Log in to Claude Code or Codex on %@ and its quota shows up here.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Login Claude Code atau Codex di %@, kuotanya muncul di sini."
+          }
+        }
+      }
+    },
+    "Log in to Claude Code or Codex on this Mac and its quota shows up here.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Login Claude Code atau Codex di Mac ini, kuotanya muncul di sini."
           }
         }
       }
@@ -1735,6 +2011,16 @@
         }
       }
     },
+    "Model quota": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kuota model"
+          }
+        }
+      }
+    },
     "More": {
       "localizations": {
         "id": {
@@ -1825,12 +2111,42 @@
         }
       }
     },
+    "Needs Keychain access": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perlu izin Keychain"
+          }
+        }
+      }
+    },
+    "Needs login": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perlu login"
+          }
+        }
+      }
+    },
     "Needs your decision": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Perlu keputusanmu"
+          }
+        }
+      }
+    },
+    "Network.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jaringan."
           }
         }
       }
@@ -1971,6 +2287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tanpa antre"
+          }
+        }
+      }
+    },
+    "No quota data yet. The first read runs within %lld min.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum ada data kuota. Pembacaan pertama dalam %lld mnt."
           }
         }
       }
@@ -2125,6 +2451,16 @@
         }
       }
     },
+    "Numbers from %@.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angka dari %@."
+          }
+        }
+      }
+    },
     "OK": {
       "localizations": {
         "id": {
@@ -2155,6 +2491,16 @@
         }
       }
     },
+    "Old data · %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data lama · %@"
+          }
+        }
+      }
+    },
     "On host": {
       "localizations": {
         "id": {
@@ -2181,6 +2527,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Satu blok per worker. Tiap alias adalah Host di ~/.ssh/config dengan login kunci. Alias LAN wajib dan harus lulus Uji."
+          }
+        }
+      }
+    },
+    "Open %@ CLI once on %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Open %1$@ CLI once on %2$@."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka %@ CLI sekali di %@."
+          }
+        }
+      }
+    },
+    "Open %@ CLI once on %@. Sidekick reads again by itself within %lld min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Open %1$@ CLI once on %2$@. Sidekick reads again by itself within %3$lld min."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka %@ CLI sekali di %@. Sidekick membaca lagi sendiri dalam %lld mnt."
           }
         }
       }
@@ -2345,12 +2723,102 @@
         }
       }
     },
+    "Quota": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kuota"
+          }
+        }
+      }
+    },
+    "Quota reading is off. Turn it on in Settings.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pembacaan kuota dimatikan. Nyalakan di Pengaturan."
+          }
+        }
+      }
+    },
     "RAM free": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "RAM bebas"
+          }
+        }
+      }
+    },
+    "Read every": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baca tiap"
+          }
+        }
+      }
+    },
+    "Read every %lld min": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibaca tiap %lld mnt"
+          }
+        }
+      }
+    },
+    "Read failed %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gagal dibaca %@"
+          }
+        }
+      }
+    },
+    "Read from the Claude Code and Codex logins on each Mac. One limit flags the screen and sends Telegram; 0 turns both off.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibaca dari login Claude Code dan Codex di tiap Mac. Satu batas menandai layar dan mengirim Telegram; 0 mematikan keduanya."
+          }
+        }
+      }
+    },
+    "Read only. Not the same as 9router usage on the Board, which counts today's requests.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hanya-baca. Bukan Pemakaian 9router di Papan; itu hitungan request hari ini."
+          }
+        }
+      }
+    },
+    "Read quota automatically": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baca kuota otomatis"
+          }
+        }
+      }
+    },
+    "Reading…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Membaca…"
           }
         }
       }
@@ -2451,6 +2919,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Request"
+          }
+        }
+      }
+    },
+    "Resets %@.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset %@."
           }
         }
       }
@@ -2581,6 +3059,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sama dengan Mac ini"
+          }
+        }
+      }
+    },
+    "Same numbers as %@, see above.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angka sama dengan %@, lihat di atas."
           }
         }
       }
@@ -2934,6 +3422,16 @@
         }
       }
     },
+    "Sources not to read": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sumber yang tidak dibaca"
+          }
+        }
+      }
+    },
     "Stale after %lld days": {
       "localizations": {
         "id": {
@@ -3140,6 +3638,16 @@
         }
       }
     },
+    "The Claude Code login on this Mac is in the Keychain. macOS asks once; Sidekick only reads the quota.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Login Claude Code di Mac ini ada di Keychain. macOS bertanya sekali; Sidekick hanya membaca kuota."
+          }
+        }
+      }
+    },
     "The board could not be read": {
       "localizations": {
         "id": {
@@ -3190,6 +3698,16 @@
         }
       }
     },
+    "The login is in the Keychain of %@. Allow it from Sidekick on that Mac.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Login ada di Keychain %@. Izinkan dari Sidekick di Mac itu."
+          }
+        }
+      }
+    },
     "The page is served on 127.0.0.1 only while the background report runs. Your phone reaches it through Tailscale. Hidden entries are a source, or source:agent, and never reach board.json.": {
       "localizations": {
         "id": {
@@ -3220,6 +3738,16 @@
         }
       }
     },
+    "This Mac": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ini"
+          }
+        }
+      }
+    },
     "This Mac is": {
       "localizations": {
         "id": {
@@ -3240,6 +3768,16 @@
         }
       }
     },
+    "This Mac is a worker · %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ini adalah worker · %@"
+          }
+        }
+      }
+    },
     "This task changed elsewhere. Board refreshed.": {
       "localizations": {
         "id": {
@@ -3256,6 +3794,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alias Thunderbolt"
+          }
+        }
+      }
+    },
+    "Timed out.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batas waktu."
           }
         }
       }
@@ -3331,6 +3879,26 @@
         }
       }
     },
+    "Trying again %@.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicoba lagi %@."
+          }
+        }
+      }
+    },
+    "Type the password on the %@. Sidekick reconnects by itself.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ketik sandi di %@. Sidekick tersambung lagi sendiri."
+          }
+        }
+      }
+    },
     "Unblocked, bot hasn't picked it up · %@": {
       "localizations": {
         "id": {
@@ -3391,12 +3959,32 @@
         }
       }
     },
+    "Use codex, claude or openrouter.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pakai codex, claude, atau openrouter."
+          }
+        }
+      }
+    },
     "Use lowercase letters, digits and - only.": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Pakai huruf kecil, angka, dan - saja."
+          }
+        }
+      }
+    },
+    "Used up": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Habis"
           }
         }
       }
@@ -3601,6 +4189,26 @@
         }
       }
     },
+    "flagged below %lld%%": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ditandai di bawah %lld%%"
+          }
+        }
+      }
+    },
+    "flags off": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tanda mati"
+          }
+        }
+      }
+    },
     "full": {
       "localizations": {
         "id": {
@@ -3617,6 +4225,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "punya semua alat yang ada di Mac ini"
+          }
+        }
+      }
+    },
+    "in %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ lagi"
+          }
+        }
+      }
+    },
+    "left of each provider window": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sisa jatah tiap jendela provider"
           }
         }
       }
@@ -3661,12 +4289,32 @@
         }
       }
     },
+    "read %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dibaca %@"
+          }
+        }
+      }
+    },
     "released": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "dilepas"
+          }
+        }
+      }
+    },
+    "resets %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reset %@"
           }
         }
       }
@@ -3697,6 +4345,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "sejak %@"
+          }
+        }
+      }
+    },
+    "this Mac": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ini"
           }
         }
       }

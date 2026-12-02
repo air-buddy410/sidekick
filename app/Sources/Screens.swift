@@ -384,6 +384,34 @@ struct SettingsPage: View {
     .onChange(of: draft) { if saved != nil { store.settingsDraft = draft == saved ? nil : draft } }
   }
 
+  /// v1.3 B3: Model quota, after Checks and notifications (BSD 9.1 ranges).
+  @ViewBuilder func quotaSection(_ t: T) -> some View {
+    let q = draft.quota ?? .init()
+    let set = { (f: (inout Config.QuotaOpts) -> Void) in var v = draft.quota ?? .init(); f(&v); draft.quota = v }
+    let mins = q.minutes ?? 5, low = q.lowPct ?? 10
+    let bad = (q.exclude ?? []).filter { !["codex", "claude", "openrouter"].contains($0) }
+    Section {
+      LabeledContent("Read quota automatically") {
+        Toggle("Read quota automatically", isOn: Binding(get: { q.auto ?? true }, set: { v in set { $0.auto = v } })).toggleStyle(Switch(t: t, big: true)).labelsHidden()
+      }
+      .accessibilityRepresentation { Toggle("Read quota automatically", isOn: Binding(get: { q.auto ?? true }, set: { v in set { $0.auto = v } })) }
+      Stepper(value: Binding(get: { mins }, set: { v in set { $0.minutes = v } }), in: 5...1440, step: 5) {
+        LabeledContent("Read every") { Text("\(mins) min").monospacedDigit() }
+      }
+      .accessibilityLabel(Text("Read every")).accessibilityValue(Text("\(mins) min"))
+      let lowText = low == 0 ? String(localized: "Off") : "\(low)%"
+      Stepper(value: Binding(get: { low }, set: { v in set { $0.lowPct = v } }), in: 0...99) {
+        LabeledContent("Flag when left is below") { Text(verbatim: lowText).monospacedDigit() }
+      }
+      .accessibilityLabel(Text("Flag when left is below")).accessibilityValue(Text(verbatim: lowText))
+      ListField(title: "Sources not to read", prompt: "openrouter", value: Binding(get: { q.exclude }, set: { v in set { $0.exclude = v } }),
+                parse: strings, format: { ($0 ?? []).joined(separator: ", ") })
+      if !bad.isEmpty { Text("Use codex, claude or openrouter.").font(.system(size: 12)).foregroundStyle(t.fail) }
+    } header: { Text("Model quota").foregroundStyle(t.text) } footer: {
+      Text("Read from the Claude Code and Codex logins on each Mac. One limit flags the screen and sends Telegram; 0 turns both off.").foregroundStyle(t.text2)
+    }
+  }
+
   @ViewBuilder func form(_ t: T) -> some View {
     Form {
       Section {
@@ -476,7 +504,7 @@ struct SettingsPage: View {
         Text("Lost workers, a lost shared drive and failed jobs always notify once.").foregroundStyle(t.text2)
       }
 
-      if draft.role == "host" { TelegramSection(draft: $draft, t: t); boardWeb(t) }
+      if draft.role == "host" { quotaSection(t); TelegramSection(draft: $draft, t: t); boardWeb(t) }
     }
     .formStyle(.grouped)
     .scrollContentBackground(.hidden)

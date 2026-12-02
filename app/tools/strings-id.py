@@ -122,6 +122,37 @@ ID |= {" · it waits here when every worker is full": " · antre di sini kalau s
        "Waiting for a slot": "Menunggu giliran", "Waiting for password": "Menunggu sandi", "full": "penuh",
        "not run after %lld min": "tidak dijalankan sesudah %lld mnt", "oldest first": "yang paling lama di atas",
        "up to %lld per worker": "maks %lld per worker", "waited %@ for %@": "menunggu %@ untuk %@"}
+# v1.3 T46 quota (BRIEF-DESAIN-v1.3 D-20..D-30, B3)
+ID |= {"Quota": "Kuota", "Model quota": "Kuota model", "left of each provider window": "sisa jatah tiap jendela provider",
+       "flagged below %lld%%": "ditandai di bawah %lld%%", "flags off": "tanda mati", "Read every %lld min": "Dibaca tiap %lld mnt",
+       "5 hours": "5 jam", "7 days": "7 hari", "%lld hours": "%lld jam", "%lld d": "%lld hari", "%lld d %lld h": "%lld hari %lld j",
+       "%lld%% left": "sisa %lld%%", "%lld percent left": "sisa %lld persen", "Used up": "Habis", "Almost used up": "Hampir habis",
+       "Needs login": "Perlu login", "Needs Keychain access": "Perlu izin Keychain", "Read failed %@": "Gagal dibaca %@",
+       "Old data · %@": "Data lama · %@", "Reading…": "Membaca…", "resets %@": "reset %@", "in %@": "%@ lagi", "read %@": "dibaca %@",
+       "Credit balance %@": "Saldo kredit %@", "Allow Keychain…": "Izinkan Keychain…",
+       "%@ cannot be used until %@.": "%@ tidak bisa dipakai sampai %@.",
+       "Open %@ CLI once on %@. Sidekick reads again by itself within %lld min.": "Buka %@ CLI sekali di %@. Sidekick membaca lagi sendiri dalam %lld mnt.",
+       "The Claude Code login on this Mac is in the Keychain. macOS asks once; Sidekick only reads the quota.": "Login Claude Code di Mac ini ada di Keychain. macOS bertanya sekali; Sidekick hanya membaca kuota.",
+       "The login is in the Keychain of %@. Allow it from Sidekick on that Mac.": "Login ada di Keychain %@. Izinkan dari Sidekick di Mac itu.",
+       "Timed out.": "Batas waktu.", "Network.": "Jaringan.", "Answer shape changed.": "Bentuk jawaban berubah.",
+       "Numbers from %@.": "Angka dari %@.", "Trying again %@.": "Dicoba lagi %@.",
+       "Log in to Claude Code or Codex on this Mac and its quota shows up here.": "Login Claude Code atau Codex di Mac ini, kuotanya muncul di sini.",
+       "Log in to Claude Code or Codex on %@ and its quota shows up here.": "Login Claude Code atau Codex di %@, kuotanya muncul di sini.",
+       "No quota data yet. The first read runs within %lld min.": "Belum ada data kuota. Pembacaan pertama dalam %lld mnt.",
+       "Quota reading is off. Turn it on in Settings.": "Pembacaan kuota dimatikan. Nyalakan di Pengaturan.",
+       "Same numbers as %@, see above.": "Angka sama dengan %@, lihat di atas.",
+       "Read only. Not the same as 9router usage on the Board, which counts today's requests.": "Hanya-baca. Bukan Pemakaian 9router di Papan; itu hitungan request hari ini.",
+       "This Mac": "Mac ini", "this Mac": "Mac ini", "This Mac is a worker · %@": "Mac ini adalah worker · %@", "Locked since %@": "Terkunci sejak %@",
+       "1 source to look at": "1 sumber perlu dilihat", "%lld sources to look at": "%lld sumber perlu dilihat", "%@, %lld to look at": "%@, %lld perlu dilihat",
+       "1 thing to look at": "1 hal perlu dilihat", "%lld things to look at": "%lld hal perlu dilihat",
+       "%@ on %@: %lld%% left in the %@ window": "%@ di %@: sisa %lld%% di jendela %@", "Resets %@.": "Reset %@.",
+       "%@ on %@ needs login": "%@ di %@ perlu login", "Open %@ CLI once on %@.": "Buka %@ CLI sekali di %@.",
+       "%@ has been at its password screen since %@": "%@ menunggu di layar sandi sejak %@",
+       "Type the password on the %@. Sidekick reconnects by itself.": "Ketik sandi di %@. Sidekick tersambung lagi sendiri.",
+       "Read quota automatically": "Baca kuota otomatis", "Read every": "Baca tiap", "Flag when left is below": "Tandai bila sisa di bawah",
+       "Sources not to read": "Sumber yang tidak dibaca", "Use codex, claude or openrouter.": "Pakai codex, claude, atau openrouter.",
+       "Read from the Claude Code and Codex logins on each Mac. One limit flags the screen and sends Telegram; 0 turns both off.":
+         "Dibaca dari login Claude Code dan Codex di tiap Mac. Satu batas menandai layar dan mengirim Telegram; 0 mematikan keduanya."}
 # English plurals: "1 job running", not "1 jobs running".
 PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs")}
 d = json.loads(P.read_text())

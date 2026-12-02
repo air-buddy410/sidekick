@@ -2,10 +2,10 @@ import SwiftUI
 import AppKit
 
 enum Page: String, CaseIterable, Identifiable {
-  case ringkasan, papan, riwayat, alat, pengaturan
+  case ringkasan, papan, kuota, riwayat, alat, pengaturan   // D-20: Quota after Board (worker: after Overview)
   var id: Self { self }
   var title: LocalizedStringResource {
-    switch self { case .ringkasan: "Overview"; case .papan: "Board"; case .riwayat: "History"; case .alat: "Tools"; case .pengaturan: "Settings" }
+    switch self { case .ringkasan: "Overview"; case .papan: "Board"; case .kuota: "Quota"; case .riwayat: "History"; case .alat: "Tools"; case .pengaturan: "Settings" }
   }
 }
 
@@ -21,20 +21,22 @@ struct MainWindow: View {
     NavigationSplitView {
       List(pages, selection: $page) { p in
         // native .badge draws 2.99:1 and cannot be tinted, so the count is plain text2 text (review T6 A-5); gone once seen (#19)
-        let n = p == .riwayat && page != .riwayat ? store.unseenFailures : p == .papan ? store.decideCount : 0
+        let n = p == .riwayat && page != .riwayat ? store.unseenFailures : p == .papan ? store.decideCount : p == .kuota ? store.quotaProblems : 0
         HStack {
           Text(p.title).font(.system(size: 14))
           Spacer()
           if n > 0 { Text(n, format: .number).font(.system(size: 12, weight: .medium).monospacedDigit()).foregroundStyle(T(scheme).text2) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(n == 0 ? Text(p.title) : p == .papan ? Text("\(String(localized: p.title)), \(n) need your decision") : Text("\(String(localized: p.title)), \(n) failed"))
+        .accessibilityLabel(n == 0 ? Text(p.title) : p == .papan ? Text("\(String(localized: p.title)), \(n) need your decision")
+                            : p == .kuota ? Text("\(String(localized: p.title)), \(n) to look at") : Text("\(String(localized: p.title)), \(n) failed"))
       }
       .navigationSplitViewColumnWidth(200)
     } detail: {
       switch page ?? .ringkasan {
       case .ringkasan: Overview()
       case .papan: BoardPage()
+      case .kuota: QuotaPage()
       case .riwayat: History().onAppear { store.markFailuresSeen() }
       case .alat: ToolsPage()
       case .pengaturan: SettingsPage()
@@ -77,6 +79,12 @@ struct Overview: View {
         VStack(alignment: .leading, spacing: 16) {
           headline(t)
           if let s = store.status {
+            if !store.lookAt.isEmpty {
+              Panel(t: t) {
+                VStack(alignment: .leading, spacing: 12) { ForEach(store.lookAt) { LookAtRow(l: $0, t: t) } }
+                  .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+              }
+            }
             if !s.isWorker { Panel(t: t) { Topology(s: s, t: t, width: max(geo.size.width - 48, 900), big: true, focus: $focus, toggle: toggle) } }
             if let w = releasing {  // under the topology, like S2 (review v3 S2-c)
               ReleaseConfirm(w: w, t: t, focus: $focus, cancel: { releasing = nil }, release: { store.setWorker(w, on: false); releasing = nil })
@@ -111,12 +119,32 @@ struct Overview: View {
       if let p = store.top {
         Text(verbatim: p.title + ".").font(.system(size: 14, weight: .medium)).foregroundStyle(t.fail)
         FixButton(p: p)
+      } else if !store.lookAt.isEmpty {
+        let n = store.lookAt.count
+        Label { Text(n == 1 ? String(localized: "1 thing to look at") : String(localized: "\(n) things to look at")) } icon: { Image(systemName: "exclamationmark.triangle") }
+          .font(.system(size: 14, weight: .medium)).foregroundStyle(t.warn)
       } else if store.status != nil {
         Text("All normal.").font(.system(size: 14)).foregroundStyle(t.text)
       }
       if let e = store.actionError, store.top == nil { Text(verbatim: e).font(.system(size: 13)).foregroundStyle(t.fail) }
     }
     .frame(minHeight: 32)
+  }
+}
+
+/// FixLine pattern (brief): warn symbol, sentence, hint in text2.
+struct LookAtRow: View {
+  let l: Store.LookAt, t: T
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Image(systemName: l.sym).font(.system(size: 13, weight: .medium)).foregroundStyle(t.warn).frame(width: 18).accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(verbatim: l.title).font(.system(size: 13, weight: .medium)).foregroundStyle(t.warn).fixedSize(horizontal: false, vertical: true)
+        if !l.hint.isEmpty { Text(verbatim: l.hint).font(.system(size: 12)).foregroundStyle(t.text2).fixedSize(horizontal: false, vertical: true) }
+      }
+      Spacer(minLength: 0)
+    }
+    .accessibilityElement(children: .combine)
   }
 }
 

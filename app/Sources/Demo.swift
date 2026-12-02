@@ -119,6 +119,21 @@ enum Demo {
             JobRecord(id: "e3", cmd: "npm test", dir: "\(root)/Dev/checkout", machine: "macbook", start: d13("12:05:00"), exit: 1, durationMs: 48_000, status: "failed", label: "checkout tests"),
             JobRecord(id: "e4", cmd: "blender -b scene.blend -a", dir: "\(root)/3D/2026-11-26-villa-uluwatu", machine: "studio", start: d13("11:30:00"), exit: 0, durationMs: 8_040_000, status: "ok", label: "render villa")]
   }()
+  // MARK: v1.3 quota (mockup v1.3-part-1 quotaA); BSD 9.2 shape, so it goes through the same decoder as real data
+  nonisolated(unsafe) static var keychainAllowed = false
+  static func quota(worker: Bool) -> Quota? {
+    let cx = #"{"name":"codex","state":"ok","plan":"Plus","checkedAt":"2026-12-02T14:30:00+08:00","okAt":"2026-12-02T14:30:00+08:00","limited":false,"windows":[{"name":"5h","usedPct":91,"resetAt":"2026-12-02T15:10:00+08:00"},{"name":"7d","usedPct":64,"resetAt":"2026-12-05T09:00:00+08:00"}]}"#
+    let cl = #"{"name":"claude","state":"ok","plan":"Max","checkedAt":"2026-12-02T14:30:00+08:00","okAt":"2026-12-02T14:30:00+08:00","windows":[{"name":"5h","usedPct":22,"resetAt":"2026-12-02T17:00:00+08:00"},{"name":"7d","usedPct":48,"resetAt":"2026-12-03T10:00:00+08:00"},{"name":"7d opus","usedPct":81,"resetAt":"2026-12-03T10:00:00+08:00"}]}"#
+    let or = #"{"name":"openrouter","state":"ok","checkedAt":"2026-12-02T14:30:00+08:00","okAt":"2026-12-02T14:30:00+08:00","windows":[],"credits":{"balance":12.4}}"#
+    let clS = #"{"name":"claude","state":"ok","plan":"Pro","checkedAt":"2026-12-02T14:30:00+08:00","okAt":"2026-12-02T14:30:00+08:00","windows":[{"name":"5h","usedPct":40,"resetAt":"2026-12-02T16:00:00+08:00"},{"name":"7d","usedPct":55,"resetAt":"2026-12-04T08:00:00+08:00"}]}"#
+    let cxS = #"{"name":"codex","state":"login","checkedAt":"2026-12-02T14:30:00+08:00","windows":[]}"#
+    let clA = #"{"name":"claude","state":"ok","plan":"Pro","checkedAt":"2026-12-02T13:55:00+08:00","okAt":"2026-12-02T13:55:00+08:00","windows":[{"name":"5h","usedPct":10,"resetAt":"2026-12-02T16:40:00+08:00"},{"name":"7d","usedPct":30,"resetAt":"2026-12-04T08:00:00+08:00"}]}"#
+    let clW = keychainAllowed ? clS : #"{"name":"claude","state":"permit","checkedAt":"2026-12-02T14:30:00+08:00","windows":[]}"#
+    let m = worker
+      ? #"[{"name":"local","state":"ok","ts":"2026-12-02T14:30:00+08:00","sources":[\#(cx),\#(clW)]}]"#
+      : #"[{"name":"host","state":"ok","ts":"2026-12-02T14:30:00+08:00","sources":[\#(cx),\#(cl),\#(or)]},{"name":"macbook","state":"ok","ts":"2026-12-02T14:30:00+08:00","sources":[\#(cx),\#(cl)]},{"name":"studio","state":"ok","ts":"2026-12-02T14:30:00+08:00","sources":[\#(clS),\#(cxS)]},{"name":"air","state":"off","ts":"2026-12-02T13:55:00+08:00","sources":[\#(clA)]}]"#
+    return try? Quota.decode(Data(#"{"ts":"2026-12-02T14:30:00+08:00","minutes":5,"lowPct":10,"machines":\#(m)}"#.utf8))
+  }
   static func history(_ scene: String) -> [JobRecord] { scene.hasPrefix("v13") ? history13 : history }
 
   static let history: [JobRecord] = [

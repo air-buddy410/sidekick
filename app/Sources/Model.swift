@@ -118,6 +118,52 @@ struct Status: Decodable {
   var allOff: Bool { workers.allSatisfy { $0.up != .up } }
 }
 
+// MARK: v1.3 quota (BSD 9.2): `quota --json`, state/quota.json, board.json.quota
+struct Quota: Decodable, Equatable {
+  struct Window: Decodable, Equatable { var name: String, usedPct: Double, resetAt: Date? }
+  struct Source: Decodable, Equatable, Identifiable {
+    var name: String, state: String, plan: String?, checkedAt: Date?, okAt: Date?, retryAt: Date?, error: String?, limited: Bool?
+    var windows: [Window]?, credits: Credits?
+    struct Credits: Decodable, Equatable { var balance: Double? }
+    var id: String { name }
+    var wins: [Window] { windows ?? [] }
+  }
+  struct Machine: Decodable, Equatable, Identifiable {
+    var name: String, state: String, ts: Date?
+    var sources: [Source]
+    var id: String { name }
+  }
+  var ts: Date?, minutes: Int?, lowPct: Int?
+  var machines: [Machine]
+  static func decode(_ d: Data) throws -> Quota { try JSONDecoder.iso.decode(Quota.self, from: d) }
+}
+/// The state a source row shows (brief D-24), from the CLI state plus the numbers.
+enum QState: Equatable { case ok, low, out, login, permit, error, stale, reading }
+extension Quota.Source {
+  /// D-22: left = 100 - used; out = provider says limited or one window at 100.
+  func state(low: Int, stale: Bool, reading: Bool) -> QState {
+    if reading { return .reading }
+    switch state {
+    case "login": return .login
+    case "permit": return .permit
+    case "error": return .error
+    default: break
+    }
+    if stale { return .stale }
+    if limited == true || wins.contains(where: { $0.usedPct >= 100 }) { return .out }
+    if low > 0 && wins.contains(where: { 100 - $0.usedPct < Double(low) }) { return .low }
+    return .ok
+  }
+}
+extension Quota.Machine {
+  /// C-4: fold only when sources, window names, resets AND every percentage match the host exactly.
+  func same(as h: Quota.Machine?) -> Bool {
+    guard let h, name != "host", !sources.isEmpty, sources.allSatisfy({ $0.state == "ok" }), h.sources.allSatisfy({ $0.state == "ok" }) else { return false }
+    // each worker source against the host's source of the same name (the host may read more, e.g. OpenRouter)
+    return sources.allSatisfy { s in !s.wins.isEmpty && h.sources.first { $0.name == s.name }?.wins == s.wins }
+  }
+}
+
 /// One ticket of `status --json` queue[] (BSD 9.3).
 struct Queued: Decodable, Identifiable, Hashable {
   var id: String, kind: String?, label: String?, cmd: String, workers: [String], since: Date, pos: Int
@@ -304,12 +350,15 @@ struct Config: Codable, Equatable {
   struct BoardOpts: Codable, Equatable { var exclude: [String]?, bots: [String: String]?, staleDays: Int? }
   struct Web: Codable, Equatable { var port: Int?, login: Bool? }
   struct Queue: Codable, Equatable { var waitMinutes: Int? }   // v1.3 BSD 9.1, host only; nil = 60
+  /// v1.3 BSD 9.1; nil = default (auto true, 5 min, 10 %). quota.keychain belongs to `quota --keychain`, kept by encoded(keeping:).
+  struct QuotaOpts: Codable, Equatable { var auto: Bool?, minutes: Int?, lowPct: Int?, exclude: [String]? }
   var version = 1, role = "host", dataRoot = ""
   var share: Share?, forwardPorts: [Int]?
   var pollSeconds = 30, notify = Notify()
   var syncExclude: [String]?, tools: Tools?, workers: [Worker]?
   var telegram: Telegram?, board: BoardOpts?, web: Web?
   var queue: Queue?
+  var quota: QuotaOpts?
 
   /// Trimmed, empty optionals dropped, so the file only holds what the user filled in.
   func cleaned() -> Config {
@@ -328,6 +377,9 @@ struct Config: Codable, Equatable {
     let wb = Web(port: web?.port, login: web?.login == true ? true : nil)
     c.web = wb == Web() ? nil : wb
     c.queue = queue?.waitMinutes == nil || queue?.waitMinutes == 60 ? nil : queue
+    let qo = QuotaOpts(auto: quota?.auto == false ? false : nil, minutes: quota?.minutes == 5 ? nil : quota?.minutes,
+                       lowPct: quota?.lowPct == 10 ? nil : quota?.lowPct, exclude: l(quota?.exclude))
+    c.quota = qo == QuotaOpts() ? nil : qo
     c.workers = workers?.map { w in
       var w = w
       w.name = t(w.name) ?? ""; w.lan = t(w.lan) ?? ""; w.kind = t(w.kind); w.tags = l(w.tags); w.cable = t(w.cable); w.vpn = t(w.vpn)
@@ -346,7 +398,8 @@ struct Config: Codable, Equatable {
     var n = try JSONSerialization.jsonObject(with: encoded()) as! [String: Any]
     let own: [String: Set<String>?] = ["version": nil, "role": nil, "dataRoot": nil, "share": nil, "forwardPorts": nil,
       "pollSeconds": nil, "syncExclude": nil, "workers": nil, "notify": ["longJobSeconds"], "tools": ["exclude"],
-      "telegram": ["summaryTime", "lang"], "board": ["exclude", "bots", "staleDays"], "web": ["port", "login"], "queue": ["waitMinutes"]]
+      "telegram": ["summaryTime", "lang"], "board": ["exclude", "bots", "staleDays"], "web": ["port", "login"], "queue": ["waitMinutes"],
+      "quota": ["auto", "minutes", "lowPct", "exclude"]]
     for (k, v) in o {
       guard let sub = own[k] else { n[k] = v; continue }
       guard let sub, let ov = v as? [String: Any] else { continue }
@@ -395,6 +448,13 @@ struct Problem: Equatable {
   var boardError: String?
   var reportRunning = true               // `sidekick watch` alive: it writes board.json, Telegram and the web page
   var boardNote: Note?                   // D-15: result of the last card action, shown above the board
+  var quota: Quota?                      // v1.3 S15
+  var quotaReading = false
+  var quotaError: String?
+  var quotaAuto = true   // quota.* of this Mac's config (BSD 9.1)
+  var quotaMinutes = 5
+  var quotaLow = 10
+  @ObservationIgnored private var quotaAt = Date.distantPast
   @ObservationIgnored private var demoActed: Set<String> = []
   let demo = UserDefaults.standard.string(forKey: "demo")
   @ObservationIgnored private var lastLink: [String: Link] = [:]
@@ -426,13 +486,15 @@ struct Problem: Equatable {
   var hostTitle: String { status?.host?.kind ?? String(localized: "Host") }
 
   func refresh() async {
-    if let demo { if status == nil { status = Demo.status(demo) }; role = status?.role ?? "host"; history = Demo.history(demo); checkedAt = Demo.now; return }
+    if let demo { if status == nil { status = Demo.status(demo) }; role = status?.role ?? "host"; history = Demo.history(demo); checkedAt = Demo.now; if quota == nil { await loadQuota() }; return }
     if let d = try? Data(contentsOf: Paths.config),
        let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
       if let s = o["pollSeconds"] as? Int { pollSeconds = min(max(s, 10), 300) }
       role = o["role"] as? String
       if let n = o["notify"] as? [String: Any], let s = n["longJobSeconds"] as? Int { longJobSeconds = s }
       waitMinutes = (o["queue"] as? [String: Any])?["waitMinutes"] as? Int ?? 60
+      let q = o["quota"] as? [String: Any]
+      quotaAuto = q?["auto"] as? Bool ?? true; quotaMinutes = q?["minutes"] as? Int ?? 5; quotaLow = q?["lowPct"] as? Int ?? 10
     }
     do { status = try Status.decode(try await cli(["status", "--json"])); cliError = nil }
     catch { cliError = error.localizedDescription }
@@ -441,6 +503,10 @@ struct Problem: Equatable {
     for w in workers { if let l = w.link { lastLink[w.name] = l } }
     notify()
     await loadBoard(direct: false)
+    // A25: the worker app reads its own quota every quota.minutes, which also writes ~/.sidekick/quota.json for the host
+    if role == "worker" ? now.timeIntervalSince(quotaAt) >= Double(quotaMinutes * 60) : board?.quota != nil {
+      quotaAt = now; await loadQuota()
+    }
   }
 
   /// board.json from `watch` when it runs; otherwise (R34) the CLI directly, but only when the Board tab asks (`direct`).
@@ -483,6 +549,25 @@ struct Problem: Equatable {
   }
   var decideCount: Int { board?.cards.filter { $0.state == "decide" }.count ?? 0 }
 
+  /// S15 (AFD A24, A25): board.json.quota when `watch` runs on the host; else, while the page is open (or on a worker,
+  /// every quota.minutes), `quota --json`. The CLI keeps its own cache, so a call under quota.minutes sends no request.
+  func loadQuota(keychain: Bool = false) async {
+    if demo != nil {
+      if keychain { quotaReading = true; try? await Task.sleep(for: .milliseconds(900)); quotaReading = false; Demo.keychainAllowed = true }
+      quota = Demo.quota(worker: role == "worker"); quotaAuto = UserDefaults.standard.string(forKey: "demoQuota") != "off"; return
+    }
+    if !keychain, role != "worker", reportRunning, let q = board?.quota { quota = q; quotaError = nil; return }
+    guard quotaAuto || keychain else { return }
+    quotaReading = true; defer { quotaReading = false }
+    do { quota = try Quota.decode(try await cli(keychain ? ["quota", "--json", "--keychain"] : ["quota", "--json"])); quotaError = nil }
+    catch { quotaError = error.localizedDescription }
+  }
+  /// Sources that need a look (D-20 sidebar count): low, out, login, permit, error.
+  var quotaProblems: Int {
+    guard let q = quota else { return 0 }
+    let h = q.machines.first { $0.name == "host" }
+    return q.machines.filter { $0.state != "off" && !$0.same(as: h) }.flatMap(\.sources).filter { [.low, .out, .login, .permit, .error].contains($0.state(low: q.lowPct ?? quotaLow, stale: false, reading: false)) }.count
+  }
 
   var hasConfig: Bool { FileManager.default.fileExists(atPath: Paths.config.path) }
   func loadConfig() -> Config? {
@@ -600,6 +685,38 @@ struct Problem: Equatable {
     return out
   }
   var top: Problem? { problems.first }
+
+  /// S3 v1.3 (D-26): warn lines under the headline, each symbol + sentence + hint; the menu bar icon is unchanged (K23).
+  struct LookAt: Identifiable, Equatable { var sym: String, title: String, hint: String; var id: String { title } }
+  var lookAt: [LookAt] {
+    var out: [LookAt] = []
+    if let q = quota {
+      let low = q.lowPct ?? quotaLow
+      let h = q.machines.first { $0.name == "host" }
+      for m in q.machines where m.state != "off" && !m.same(as: h) {
+        let on = m.name == "local" || m.name == "host" ? hostTitle : title(m.name)
+        for s in m.sources {
+          switch s.state(low: low, stale: false, reading: false) {
+          case .low, .out:
+            guard let w = s.wins.min(by: { $0.usedPct > $1.usedPct }) else { continue }
+            let left = max(0, Int((100 - w.usedPct).rounded()))
+            out.append(LookAt(sym: left == 0 ? "xmark.octagon.fill" : "exclamationmark.triangle.fill",
+                              title: String(localized: "\(sourceTitle(s.name)) on \(on): \(left)% left in the \(windowTitle(w.name)) window"),
+                              hint: w.resetAt.map { String(localized: "Resets \(hm($0)).") } ?? ""))
+          case .login:
+            out.append(LookAt(sym: "person.crop.circle.badge.exclamationmark", title: String(localized: "\(sourceTitle(s.name)) on \(on) needs login"),
+                              hint: String(localized: "Open \(sourceTitle(s.name)) CLI once on \(on).")))
+          default: break
+          }
+        }
+      }
+    }
+    for w in workers where w.locked {
+      out.append(LookAt(sym: "lock", title: String(localized: "\(w.title) has been at its password screen since \(w.since.map(hm) ?? "?")"),
+                        hint: String(localized: "Type the password on the \(w.title). Sidekick reconnects by itself.")))
+    }
+    return out
+  }
   func ssdSince(_ w: Worker) -> Date { demo != nil ? Demo.ssdLost : since("ssd-\(w.name)") }
   func run(_ p: Problem) {
     if p.kind == .setup { setupRequested += 1 } else if let a = p.args { act(a) } else { Task { await refresh() } }
@@ -762,6 +879,25 @@ enum SelfCheck {
     precondition((m5["queue"] as? [String: Int]) == ["waitMinutes": 0], "\(m5)")
     c5.queue = .init(waitMinutes: 60)
     precondition((try! JSONSerialization.jsonObject(with: try! c5.encoded(keeping: Data(#"{"queue":{"waitMinutes":30}}"#.utf8))) as! [String: Any])["queue"] == nil)
+    // T46: BSD 9.2 decodes; D-22 states from used %; C-4 fold only on identical numbers
+    let qd = Demo.quota(worker: false)!
+    precondition(qd.machines.map(\.name) == ["host", "macbook", "studio", "air"] && qd.lowPct == 10)
+    let qh = qd.machines[0]
+    precondition(qh.sources.map { $0.state(low: 10, stale: false, reading: false) } == [.low, .ok, .ok], "\(qh.sources.map { $0.state(low: 10, stale: false, reading: false) })")
+    precondition(qd.machines[1].same(as: qh) && !qd.machines[2].same(as: qh) && !qh.same(as: qh))
+    precondition(qd.machines[2].sources[1].state(low: 10, stale: false, reading: false) == .login && qh.sources[0].state(low: 0, stale: false, reading: false) == .ok)
+    var full = qh.sources[0]; full.windows![0].usedPct = 100
+    precondition(full.state(low: 10, stale: false, reading: false) == .out && qh.sources[1].state(low: 10, stale: true, reading: false) == .stale)
+    var mb = qd.machines[1]; mb.sources[0].windows![0].usedPct = 90; precondition(!mb.same(as: qh))
+    precondition(windowTitle("7d opus") == String(localized: "7 days") + " · Opus" && sourceTitle("openrouter") == "OpenRouter")
+    let rl = resetLines(Demo.d13("15:10:00"), now: Demo.d13("14:32:00"))
+    precondition(rl.1 == String(localized: "in \(fmtWait(38 * 60))"), rl.1)
+    // T46: quota.* round trip keeps quota.keychain (CLI-owned), defaults are not written
+    var c6 = Config(); c6.quota = .init(auto: true, minutes: 15, lowPct: 10, exclude: [" openrouter "])
+    let m6 = try! JSONSerialization.jsonObject(with: try! c6.encoded(keeping: Data(#"{"quota":{"keychain":true,"lowPct":20}}"#.utf8))) as! [String: Any]
+    let q6 = m6["quota"] as! [String: Any]
+    precondition(q6["keychain"] as? Bool == true && q6["minutes"] as? Int == 15 && q6["lowPct"] == nil && q6["auto"] == nil
+                 && q6["exclude"] as? [String] == ["openrouter"], "\(q6)")
     print("selftest ok")
   }
 }

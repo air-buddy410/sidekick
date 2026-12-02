@@ -26,6 +26,7 @@ struct Board: Decodable {
   var cards: [Card]
   var workers: [W]?
   var usage: Usage?
+  var quota: Quota?   // v1.3 BSD 9.3, written by watch
   var staleDays: Int?, hermes: Bool?
 
   static func decode(_ d: Data) throws -> Board {
