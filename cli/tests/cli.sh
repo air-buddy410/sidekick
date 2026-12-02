@@ -1078,6 +1078,10 @@ skh awake > /dev/null 2>&1; t "BSD 9.7 awake on a host exits 2" [ $? = 2 ]
 l=$(aw rule); u=$(id -u); printf '%s\n' "$l" > "$T/rule.txt"
 t "AC63 awake rule: one line, the account id and the two R91 commands, no wildcard" eval '[ "$(printf "%s\n" "$l" | wc -l | tr -d " ")" = 1 ] && [ "$l" = "#$u ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1" ] && [[ $l != *"*"* ]]'
 t "AC63 awake rule passes visudo -cf (read only)" /usr/sbin/visudo -cf "$T/rule.txt"
+# K25 off by default (owner 03-12, until T-35 on more Macs): no key = never sudo, even with the rule and the switch on
+touch "$AWR"; swj on; aw > /dev/null; aw off > /dev/null; rm -f "$AWR"
+t "K25 worker.disableSleep unset: off, zero sudo calls" eval '[ "$(areason)" = disabled ] && [ "$(nsudo)" = 0 ]'
+jq '.worker.disableSleep = true' "$T/awk/config.json" > "$T/awk/c2" && mv "$T/awk/c2" "$T/awk/config.json"
 swj on; out=$(aw); rc=$?
 t "AC61 no rule: nothing changed, exit 0, says the rule is not installed" eval '[ $rc = 0 ] && [ "$(areason)" = no-rule ] && grep -q "not installed" <<< "$out" && [ "$(nsudo)" = 0 ]'
 touch "$AWR"; aw > /dev/null; rc=$?

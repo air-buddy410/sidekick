@@ -77,10 +77,11 @@ Baru di 1.3:
 - `sidekick stats`: waktu job di tiap worker, dihitung dari riwayat.
 - `sidekick app push <worker>`: menyalin Sidekick.app dari Mac ini ke worker yang menganggur dan menyimpan yang lama
   sebagai `Sidekick.app.old`. Kartu worker di app menawarkannya kalau versinya berbeda.
-- Tidur worker: selama saklarnya menyala, worker tetap terjaga walau tutup laptop ditutup (`sidekick awake`,
-  `worker.disableSleep`, bawaan menyala). Di bawah 20% baterai tanpa charger, ia dilepas. `awake off` melepasnya, dan
-  app melakukannya saat keluar. `worker.keepAwake` (bawaan mati) menjaga worker terjaga selama app jalan dan charger
-  terpasang.
+- Tidur worker: kalau dinyalakan, worker tetap terjaga walau tutup laptop ditutup selama saklarnya menyala
+  (`sidekick awake`, `worker.disableSleep`, bawaan mati: belum diuji di semua Mac, jadi nyalakan sendiri di Pengaturan
+  app worker atau dengan `worker.disableSleep: true`; tetap butuh aturan tidur di bawah). Di bawah 20% baterai tanpa
+  charger, ia dilepas. `awake off` melepasnya, dan app melakukannya saat keluar. `worker.keepAwake` (bawaan mati)
+  menjaga worker terjaga selama app jalan dan charger terpasang.
 - Dua aturan sudo opsional, masing-masing hanya untuk satu perintah, dipasang dari Pengaturan app worker sesudah satu
   klik dan satu permintaan sandi admin macOS: pembaca suhu (`/usr/local/sbin/sidekick-suhu`, satu sampel
   `powermetrics`) dan `pmset -a disablesleep 0|1`. Tanpa keduanya tidak ada yang memakai sudo. Untuk mencabutnya:

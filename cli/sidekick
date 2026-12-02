@@ -34,7 +34,7 @@ sidekick — run heavy jobs on a worker Mac; when every slot is taken they wait 
   sidekick health updates <worker>                           'softwareupdate -l' on the worker, installs nothing
   sidekick health settings <worker>                          open Software Update in System Settings on the worker
   sidekick app push <worker>                                 copy this Mac's Sidekick.app to an idle worker, keep the old one
-  sidekick awake [--json] | awake off | awake rule           worker: hold disablesleep while the switch is on (sudo rule)
+  sidekick awake [--json] | awake off | awake rule           worker: hold disablesleep while the switch is on (off unless worker.disableSleep true; sudo rule)
   sidekick stats [<worker>] [--json]                         job time spent in each worker, from jobs.jsonl
   sidekick clean check|run [host|<worker>] [--json]          disk cleanup with Mole: rebuildable caches only
   sidekick watch [install|uninstall|--once]                  Telegram + parity loop on the host (LaunchAgent)
@@ -1683,7 +1683,8 @@ cmd_awake() {
   [ -e "$AWAKE_RULE" ] && rule=true
   # U57: the quit of an `app push` (mark younger than 2 min, used once) keeps the value; the push checks the reopen
   [ $quit = 1 ] && [ -n "$(find "$HOME/.sidekick/push" -mmin -2 2>/dev/null)" ] && rm -f "$HOME/.sidekick/push" && push=1
-  auto=$(cfg worker.disableSleep) || auto=true
+  # K25 off by default (owner 03-12) until T-35 has run on more Macs; only an explicit true holds it
+  auto=$(cfg worker.disableSleep) || auto=false
   prev=$(jq -r '.reason // empty' "$f" 2>/dev/null)
   cur=$(sleep_now) why=""
   if [ "$auto" = false ]; then why=disabled   # never sudo with the setting off (AC61)
