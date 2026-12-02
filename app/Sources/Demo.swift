@@ -109,6 +109,24 @@ enum Demo {
               q(3, "thumbnail", "python3 thumbs.py", ["macbook"], "14:19:00"),
               q(4, "render kamar", "blender -b kamar.blend -a", ["studio"], "14:26:00")])
   }
+  // MARK: v1.3 S16/S17 (mockup v1.3-part-2 hMBP, hStudio, hAir, stats); BSD 9.4/9.5 shape through the real decoders
+  static var health: [String: Health] {
+    let m = #"{"name":"macbook","state":"ok","checkedAt":"2026-12-02T14:30:00+08:00","thermal":{"source":"script","level":"Nominal","cpuW":6.1},"battery":{"pct":84,"ac":true},"diskFreeBytes":398000000000,"load":3.2,"cores":10,"bootAt":"2026-11-30T08:12:00+08:00","macos":"27.2.1","app":"1.3.0","autoUpdate":false,"fileVault":true,"keepAwake":true,"warn":[]}"#
+    let s = #"{"name":"studio","state":"ok","checkedAt":"2026-12-02T14:30:00+08:00","thermal":{"source":"pmset","level":"warning","cpuW":null},"battery":null,"diskFreeBytes":18000000000,"load":14.8,"cores":20,"bootAt":"2026-11-25T21:40:00+08:00","macos":"27.2.1","app":"1.2.0","autoUpdate":true,"fileVault":true,"keepAwake":false,"warn":["thermal","disk","autoUpdate","app"]}"#
+    let a = #"{"name":"air","state":"locked","checkedAt":"2026-12-02T13:55:00+08:00","thermal":{"source":"pmset","level":"Nominal","cpuW":null},"battery":{"pct":62,"ac":true},"diskFreeBytes":96000000000,"load":0.4,"cores":8,"bootAt":null,"macos":"27.2.1","app":"1.3.0","autoUpdate":false,"fileVault":true,"keepAwake":true,"warn":[]}"#
+    return Dictionary(uniqueKeysWithValues: [m, s, a].compactMap { try? Health.decode(Data($0.utf8)) }.map { ($0.name, $0) })
+  }
+  static var stats: WorkerStats? {
+    func days(_ h: [Double]) -> String {
+      (0..<8).map { i in let d = ["2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"][i]
+        return #"{"day":"\#(d)","jobs":\#(h[i] > 0 ? 5 : 0),"seconds":\#(Int(h[i] * 3600)),"failed":0}"# }.joined(separator: ",")
+    }
+    let j = #"{"since":"2026-11-25T09:00:00+08:00","until":"2026-12-02T14:30:00+08:00","workers":["#
+      + #"{"name":"macbook","jobs":100,"ok":98,"failed":2,"seconds":36000,"longest":{"label":"ci: build","seconds":1800,"day":"2026-11-30"},"days":[\#(days([0.8, 1.2, 1.5, 0.3, 0.9, 4.0, 0.8, 0.5]))]},"#
+      + #"{"name":"studio","jobs":64,"ok":63,"failed":1,"seconds":81600,"longest":{"label":"render villa","seconds":8040,"day":"2026-12-01"},"days":[\#(days([2.0, 3.5, 1.0, 0, 4.2, 3.0, 6.5, 2.5]))]},"#
+      + #"{"name":"air","jobs":18,"ok":18,"failed":0,"seconds":11160,"longest":{"label":"build docs","seconds":1440,"day":"2026-11-27"},"days":[\#(days([0.5, 0.4, 1.1, 0, 0.3, 0.6, 0.2, 0]))]}]}"#
+    return try? JSONDecoder.iso.decode(WorkerStats.self, from: Data(j.utf8))
+  }
   /// History of the v1.3 moment (mockup S4-S8): a done job that waited 12 min, one expired after 60 min.
   static let history13: [JobRecord] = {
     var ok = JobRecord(id: "e1", cmd: "uv run build.py", dir: "\(root)/Brief/2026-12-02-deck", machine: "macbook", start: d13("13:12:00"), exit: 0, durationMs: 41_000, status: "ok", label: "build deck")
@@ -121,6 +139,7 @@ enum Demo {
   }()
   // MARK: v1.3 quota (mockup v1.3-part-1 quotaA); BSD 9.2 shape, so it goes through the same decoder as real data
   nonisolated(unsafe) static var keychainAllowed = false
+  nonisolated(unsafe) static var suhuOn = false
   static func quota(worker: Bool) -> Quota? {
     let cx = #"{"name":"codex","state":"ok","plan":"Plus","checkedAt":"2026-12-02T14:30:00+08:00","okAt":"2026-12-02T14:30:00+08:00","limited":false,"windows":[{"name":"5h","usedPct":91,"resetAt":"2026-12-02T15:10:00+08:00"},{"name":"7d","usedPct":64,"resetAt":"2026-12-05T09:00:00+08:00"}]}"#
     let cl = #"{"name":"claude","state":"ok","plan":"Max","checkedAt":"2026-12-02T14:30:00+08:00","okAt":"2026-12-02T14:30:00+08:00","windows":[{"name":"5h","usedPct":22,"resetAt":"2026-12-02T17:00:00+08:00"},{"name":"7d","usedPct":48,"resetAt":"2026-12-03T10:00:00+08:00"},{"name":"7d opus","usedPct":81,"resetAt":"2026-12-03T10:00:00+08:00"}]}"#

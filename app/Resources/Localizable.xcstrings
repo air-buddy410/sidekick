@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    " and ": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " dan "
+          }
+        }
+      }
+    },
     " · %@ free": {
       "localizations": {
         "id": {
@@ -223,6 +233,22 @@
         }
       }
     },
+    "%@ · host %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · host %2$@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · host %@"
+          }
+        }
+      }
+    },
     "%@ · in use by another process": {
       "localizations": {
         "id": {
@@ -245,6 +271,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · putus %@"
+          }
+        }
+      }
+    },
+    "%@ · same as host": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · sama dengan host"
           }
         }
       }
@@ -317,6 +353,42 @@
         }
       }
     },
+    "%@. See Workers.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. Lihat Worker."
+          }
+        }
+      }
+    },
+    "%@: %lld items to look at": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@: %2$lld items to look at"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %lld butir perlu dilihat"
+          }
+        }
+      }
+    },
+    "%@: 1 item to look at": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: 1 butir perlu dilihat"
+          }
+        }
+      }
+    },
     "%lld cards waiting over %lld days": {
       "localizations": {
         "en": {
@@ -339,6 +411,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kelebihan %lld karakter."
+          }
+        }
+      }
+    },
+    "%lld cores": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld inti"
           }
         }
       }
@@ -425,6 +507,16 @@
         }
       }
     },
+    "%lld items to look at": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld butir perlu dilihat"
+          }
+        }
+      }
+    },
     "%lld jobs running": {
       "localizations": {
         "en": {
@@ -449,6 +541,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld job berjalan"
+          }
+        }
+      }
+    },
+    "%lld jobs, %lld OK, %lld failed, job time on worker %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld jobs, %2$lld OK, %3$lld failed, job time on worker %4$@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld job, %lld berhasil, %lld gagal, durasi job di worker %@"
           }
         }
       }
@@ -653,6 +761,16 @@
         }
       }
     },
+    "%lld workers to look at": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld worker perlu dilihat"
+          }
+        }
+      }
+    },
     "%lld%% left": {
       "localizations": {
         "id": {
@@ -693,6 +811,16 @@
         }
       }
     },
+    "1 item to look at": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 butir perlu dilihat"
+          }
+        }
+      }
+    },
     "1 source to look at": {
       "localizations": {
         "id": {
@@ -709,6 +837,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 hal perlu dilihat"
+          }
+        }
+      }
+    },
+    "1 worker to look at": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 worker perlu dilihat"
           }
         }
       }
@@ -749,6 +887,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Job yang menunggu lebih lama tidak dijalankan dan tercatat Kedaluwarsa. Tanpa antre, job jalan di Mac ini saat semua worker penuh."
+          }
+        }
+      }
+    },
+    "A macOS setting keeps this Mac awake (SleepDisabled 1)": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setelan macOS menahan tidur (SleepDisabled 1)"
           }
         }
       }
@@ -843,6 +991,16 @@
         }
       }
     },
+    "Allowed": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diizinkan"
+          }
+        }
+      }
+    },
     "Almost used up": {
       "localizations": {
         "id": {
@@ -923,6 +1081,36 @@
         }
       }
     },
+    "Automatic macOS updates are on": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update otomatis macOS menyala"
+          }
+        }
+      }
+    },
+    "Automatic updates": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update otomatis"
+          }
+        }
+      }
+    },
+    "Awake": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terjaga"
+          }
+        }
+      }
+    },
     "Back": {
       "localizations": {
         "id": {
@@ -939,6 +1127,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Laporan latar mati."
+          }
+        }
+      }
+    },
+    "Battery": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baterai"
+          }
+        }
+      }
+    },
+    "Battery: %lld%%, not plugged in": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baterai: %lld%%, tidak dicolok"
           }
         }
       }
@@ -1053,6 +1261,16 @@
         }
       }
     },
+    "Check History for cut-off jobs.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cek Riwayat untuk job yang terputus."
+          }
+        }
+      }
+    },
     "Check again": {
       "localizations": {
         "id": {
@@ -1079,6 +1297,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Periksa tiap"
+          }
+        }
+      }
+    },
+    "Check for updates": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periksa update"
+          }
+        }
+      }
+    },
+    "Check for updates on %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periksa update di %@"
           }
         }
       }
@@ -1123,6 +1361,26 @@
         }
       }
     },
+    "Claude Code login in the Keychain": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Login Claude Code di Keychain"
+          }
+        }
+      }
+    },
+    "Clean runs by itself once the worker has no job.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clean jalan sendiri begitu worker tanpa job."
+          }
+        }
+      }
+    },
     "Close": {
       "localizations": {
         "id": {
@@ -1139,6 +1397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tutup kartu"
+          }
+        }
+      }
+    },
+    "Close the update list": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutup daftar update"
           }
         }
       }
@@ -1359,6 +1627,22 @@
         }
       }
     },
+    "Disk: %@ free, limit %lld GB": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Disk: %1$@ free, limit %2$lld GB"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disk: sisa %@, batas %lld GB"
+          }
+        }
+      }
+    },
     "Done today": {
       "localizations": {
         "id": {
@@ -1569,6 +1853,46 @@
         }
       }
     },
+    "Health check failed": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pemeriksaan kesehatan gagal"
+          }
+        }
+      }
+    },
+    "Healthy": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sehat"
+          }
+        }
+      }
+    },
+    "Heat": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suhu"
+          }
+        }
+      }
+    },
+    "Heat: macOS is slowing the CPU": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suhu: macOS memperlambat CPU"
+          }
+        }
+      }
+    },
     "Hermes chat": {
       "localizations": {
         "id": {
@@ -1615,6 +1939,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Host: mengirim job ke worker"
+          }
+        }
+      }
+    },
+    "Hours per day": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jam per hari"
           }
         }
       }
@@ -1761,12 +2095,52 @@
         }
       }
     },
+    "Job time on worker": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durasi job di worker"
+          }
+        }
+      }
+    },
+    "Job time on worker = total run time of jobs that ran on that worker. Waiting in the queue is not counted.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durasi job di worker = jumlah lama job yang jalan di worker itu. Waktu antre tidak dihitung."
+          }
+        }
+      }
+    },
+    "Jobs": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job"
+          }
+        }
+      }
+    },
     "Jobs already running on %@ keep running until they finish. New jobs go to the host or another worker.": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Job yang sedang jalan di %@ diteruskan sampai selesai. Job baru dikirim ke host atau worker lain."
+          }
+        }
+      }
+    },
+    "Jobs at once": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job sekaligus"
           }
         }
       }
@@ -1811,6 +2185,16 @@
         }
       }
     },
+    "Keeps this Mac from sleeping while Sidekick runs and it is plugged in. On battery it sleeps as usual.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ini tidak tidur selama Sidekick jalan dan dicolok. Saat memakai baterai, tidur seperti biasa."
+          }
+        }
+      }
+    },
     "LAN alias (required)": {
       "localizations": {
         "id": {
@@ -1841,6 +2225,16 @@
         }
       }
     },
+    "Last restart": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart terakhir"
+          }
+        }
+      }
+    },
     "Link chat": {
       "localizations": {
         "id": {
@@ -1851,12 +2245,32 @@
         }
       }
     },
+    "Lists macOS updates. Sidekick installs nothing.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menampilkan update macOS. Sidekick tidak memasang apa pun."
+          }
+        }
+      }
+    },
     "Live log · last 5 lines": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Log langsung · 5 baris terakhir"
+          }
+        }
+      }
+    },
+    "Load": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beban"
           }
         }
       }
@@ -1921,6 +2335,16 @@
         }
       }
     },
+    "Longest job": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job terlama"
+          }
+        }
+      }
+    },
     "Lost %@": {
       "localizations": {
         "id": {
@@ -1967,6 +2391,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Buat bot lewat @BotFather, simpan tokennya, kirim pesan apa saja ke bot, lalu tekan Sambungkan chat. Token disimpan di Keychain, tidak di config.json."
+          }
+        }
+      }
+    },
+    "May sleep": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boleh tidur"
           }
         }
       }
@@ -2111,6 +2545,16 @@
         }
       }
     },
+    "Needed to read the Claude quota on this Mac. Sidekick only reads it.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perlu untuk membaca kuota Claude di Mac ini. Sidekick hanya membacanya."
+          }
+        }
+      }
+    },
     "Needs Keychain access": {
       "localizations": {
         "id": {
@@ -2191,12 +2635,32 @@
         }
       }
     },
+    "No battery": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tanpa baterai"
+          }
+        }
+      }
+    },
     "No connection": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Tidak tersambung"
+          }
+        }
+      }
+    },
+    "No health data yet. The first check runs within 5 min.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum ada data kesehatan. Pemeriksaan pertama dalam 5 mnt."
           }
         }
       }
@@ -2217,6 +2681,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tidak ada job yang cocok dengan saringan ini."
+          }
+        }
+      }
+    },
+    "No jobs on this worker in that range yet.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum ada job di worker ini dalam rentang itu."
           }
         }
       }
@@ -2321,12 +2795,42 @@
         }
       }
     },
+    "No updates.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada update."
+          }
+        }
+      }
+    },
     "No workers": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Belum ada worker"
+          }
+        }
+      }
+    },
+    "No workers yet. Add one in Settings.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum ada worker. Tambahkan di Pengaturan."
+          }
+        }
+      }
+    },
+    "Normal": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
           }
         }
       }
@@ -2341,12 +2845,32 @@
         }
       }
     },
+    "Not installed": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak terpasang"
+          }
+        }
+      }
+    },
     "Not linked": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Belum tersambung"
+          }
+        }
+      }
+    },
+    "Not reachable since %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tak terjangkau sejak %@"
           }
         }
       }
@@ -2451,6 +2975,16 @@
         }
       }
     },
+    "Now the host only sees the macOS slowdown signal for this Mac. With the reader it also sees heat level and CPU power. macOS asks for an admin password once.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sekarang host hanya melihat tanda perlambatan macOS untuk Mac ini. Dengan pembaca suhu, host juga melihat tingkat suhu dan daya CPU. macOS meminta sandi admin sekali."
+          }
+        }
+      }
+    },
     "Numbers from %@.": {
       "localizations": {
         "id": {
@@ -2497,6 +3031,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Data lama · %@"
+          }
+        }
+      }
+    },
+    "On": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nyala"
           }
         }
       }
@@ -2593,6 +3137,16 @@
         }
       }
     },
+    "Open System Settings on %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka Pengaturan Sistem di %@"
+          }
+        }
+      }
+    },
     "Open full log": {
       "localizations": {
         "id": {
@@ -2619,6 +3173,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Buka di Telegram"
+          }
+        }
+      }
+    },
+    "Opens Screen Sharing to that Mac.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Membuka Berbagi Layar ke Mac itu."
           }
         }
       }
@@ -2659,6 +3223,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ringkasan"
+          }
+        }
+      }
+    },
+    "Plug in %@ or new jobs may stop when it sleeps.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colokkan %@, kalau tidak job baru bisa berhenti saat ia tidur."
           }
         }
       }
@@ -2789,6 +3363,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dibaca dari login Claude Code dan Codex di tiap Mac. Satu batas menandai layar dan mengirim Telegram; 0 mematikan keduanya."
+          }
+        }
+      }
+    },
+    "Read from the macOS slowdown signal, not a temperature reader. Turn the reader on in Sidekick on %@.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibaca dari tanda perlambatan macOS, bukan pembaca suhu. Aktifkan pembaca di Sidekick pada %@."
+          }
+        }
+      }
+    },
+    "Read from the temperature reader. Give it room to cool or move heavy jobs elsewhere.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibaca dari pembaca suhu. Beri ruang agar dingin atau pindahkan job berat."
           }
         }
       }
@@ -2929,6 +3523,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reset %@."
+          }
+        }
+      }
+    },
+    "Restarted at %@, connected again": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart %@, sudah tersambung lagi"
           }
         }
       }
@@ -3314,12 +3918,48 @@
         }
       }
     },
+    "Sidekick app": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Sidekick"
+          }
+        }
+      }
+    },
+    "Sidekick app %@, host has %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Sidekick app %1$@, host has %2$@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Sidekick %@, host sudah %@"
+          }
+        }
+      }
+    },
     "Sidekick could not read `sidekick status --json`. Check that the CLI is installed and the config exists, then refresh.": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Sidekick tidak bisa membaca `sidekick status --json`. Pastikan CLI terpasang dan config ada, lalu segarkan."
+          }
+        }
+      }
+    },
+    "Sidekick does not install updates. Install them on %@; a restart stops at the FileVault password there.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick tidak memasang update. Pasang di %@; restart akan berhenti di sandi FileVault di sana."
           }
         }
       }
@@ -3422,6 +4062,26 @@
         }
       }
     },
+    "Sleeps when the lid closes": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidur bila lid ditutup"
+          }
+        }
+      }
+    },
+    "Slowed down": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diperlambat"
+          }
+        }
+      }
+    },
     "Sources not to read": {
       "localizations": {
         "id": {
@@ -3468,6 +4128,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mulai"
+          }
+        }
+      }
+    },
+    "Stay awake on power": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tetap bangun saat dicolok"
+          }
+        }
+      }
+    },
+    "Stays awake": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tetap bangun"
+          }
+        }
+      }
+    },
+    "Stays awake on power": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tetap bangun saat dicolok"
           }
         }
       }
@@ -3534,6 +4224,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bot Telegram: profil Hermes = username bot, supaya kartu punya Buka di Telegram. Masuk memakai akun dan sandi Mac; tanpa itu halaman hanya bisa dibaca."
+          }
+        }
+      }
+    },
+    "Temperature reading": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pembacaan suhu"
           }
         }
       }
@@ -3748,6 +4448,16 @@
         }
       }
     },
+    "This Mac as a worker": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ini sebagai worker"
+          }
+        }
+      }
+    },
     "This Mac is": {
       "localizations": {
         "id": {
@@ -3774,6 +4484,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mac ini adalah worker · %@"
+          }
+        }
+      }
+    },
+    "This account name cannot go in a sudo rule.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nama akun ini tidak bisa masuk aturan sudo."
           }
         }
       }
@@ -3869,12 +4589,32 @@
         }
       }
     },
+    "Tried again within 5 min.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicoba lagi dalam 5 mnt."
+          }
+        }
+      }
+    },
     "Try again": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Coba sambung lagi"
+          }
+        }
+      }
+    },
+    "Try again to reach %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coba lagi menjangkau %@"
           }
         }
       }
@@ -3889,12 +4629,82 @@
         }
       }
     },
+    "Turn it off on %@: sudo pmset -a disablesleep 0": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matikan di %@: sudo pmset -a disablesleep 0"
+          }
+        }
+      }
+    },
+    "Turn on temperature reading…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktifkan pembacaan suhu…"
+          }
+        }
+      }
+    },
     "Type the password on the %@. Sidekick reconnects by itself.": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Ketik sandi di %@. Sidekick tersambung lagi sendiri."
+          }
+        }
+      }
+    },
+    "Type the password on the %@. Until then new jobs go to other workers.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ketik sandi di %@. Sampai itu, job baru ke worker lain."
+          }
+        }
+      }
+    },
+    "Unavailable: no health data yet.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak tersedia: belum ada data kesehatan."
+          }
+        }
+      }
+    },
+    "Unavailable: the worker is locked.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak tersedia: worker terkunci."
+          }
+        }
+      }
+    },
+    "Unavailable: the worker is lost.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak tersedia: worker putus."
+          }
+        }
+      }
+    },
+    "Unavailable: the worker is off.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak tersedia: worker dimatikan."
           }
         }
       }
@@ -3919,12 +4729,32 @@
         }
       }
     },
+    "Update the app once the worker has no job.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perbarui app begitu worker tanpa job."
+          }
+        }
+      }
+    },
     "Updated %@": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Diperbarui %@"
+          }
+        }
+      }
+    },
+    "Updates for %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update untuk %@"
           }
         }
       }
@@ -4029,6 +4859,16 @@
         }
       }
     },
+    "Waiting at the password screen since %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menunggu di layar sandi sejak %@"
+          }
+        }
+      }
+    },
     "Waiting for": {
       "localizations": {
         "id": {
@@ -4045,6 +4885,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Menunggu giliran"
+          }
+        }
+      }
+    },
+    "Waiting for its password": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menunggu sandi"
           }
         }
       }
@@ -4099,6 +4949,16 @@
         }
       }
     },
+    "Worker statistics": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistik worker"
+          }
+        }
+      }
+    },
     "Worker: runs jobs from a host": {
       "localizations": {
         "id": {
@@ -4125,6 +4985,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sedang kerja"
+          }
+        }
+      }
+    },
+    "Works while the worker has no job. Now %lld jobs running.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bisa saat worker tanpa job. Sekarang %lld job berjalan."
+          }
+        }
+      }
+    },
+    "Works while the worker has no job. Now 1 job running.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bisa saat worker tanpa job. Sekarang 1 job berjalan."
           }
         }
       }
@@ -4159,6 +5039,26 @@
         }
       }
     },
+    "a restart": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "restart"
+          }
+        }
+      }
+    },
+    "a sleep setting": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "setelan tidur"
+          }
+        }
+      }
+    },
     "all normal": {
       "localizations": {
         "id": {
@@ -4169,12 +5069,82 @@
         }
       }
     },
+    "an older app": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "app lama"
+          }
+        }
+      }
+    },
+    "as far back as the history goes": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sejauh isi riwayat"
+          }
+        }
+      }
+    },
+    "automatic macOS updates": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "update otomatis macOS"
+          }
+        }
+      }
+    },
+    "battery": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "baterai"
+          }
+        }
+      }
+    },
+    "checked %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dicek %@"
+          }
+        }
+      }
+    },
     "checking": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "memeriksa"
+          }
+        }
+      }
+    },
+    "data from %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "data dari %@"
+          }
+        }
+      }
+    },
+    "disk": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "disk"
           }
         }
       }
@@ -4229,6 +5199,16 @@
         }
       }
     },
+    "heat": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "suhu"
+          }
+        }
+      }
+    },
     "in %@": {
       "localizations": {
         "id": {
@@ -4249,12 +5229,52 @@
         }
       }
     },
+    "limit %lld GB": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "batas %lld GB"
+          }
+        }
+      }
+    },
+    "macOS asks for an admin password once.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS meminta sandi admin sekali."
+          }
+        }
+      }
+    },
+    "macOS can restart by itself and stop at the FileVault password. Turn it off in System Settings on %@.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS bisa restart sendiri lalu berhenti di sandi FileVault. Matikan di Pengaturan Sistem pada %@."
+          }
+        }
+      }
+    },
     "macOS is waiting for your approval in System Settings > General > Login Items.": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "macOS menunggu persetujuan Anda di Pengaturan Sistem > Umum > Item Login."
+          }
+        }
+      }
+    },
+    "needs restart": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "perlu restart"
           }
         }
       }
@@ -4289,12 +5309,52 @@
         }
       }
     },
+    "on battery": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pakai baterai"
+          }
+        }
+      }
+    },
+    "over the limit": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lewat batas"
+          }
+        }
+      }
+    },
+    "plugged in": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dicolok"
+          }
+        }
+      }
+    },
     "read %@": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "dibaca %@"
+          }
+        }
+      }
+    },
+    "read after the password": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "terbaca sesudah sandi"
           }
         }
       }
@@ -4315,6 +5375,33 @@
           "stringUnit": {
             "state": "translated",
             "value": "reset %@"
+          }
+        }
+      }
+    },
+    "setting off or app closed": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "setelan mati atau app tutup"
+          }
+        }
+      }
+    },
+    "setting.off": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Off"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mati"
           }
         }
       }
@@ -4349,12 +5436,69 @@
         }
       }
     },
+    "sleeps when idle": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tidur saat diam"
+          }
+        }
+      }
+    },
+    "source: macOS signal": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sumber: tanda macOS"
+          }
+        }
+      }
+    },
+    "source: temperature reader": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sumber: pembaca suhu"
+          }
+        }
+      }
+    },
+    "stats.ok": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "OK"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berhasil"
+          }
+        }
+      }
+    },
     "this Mac": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Mac ini"
+          }
+        }
+      }
+    },
+    "today %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hari ini %@"
           }
         }
       }

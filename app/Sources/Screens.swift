@@ -100,6 +100,12 @@ struct WorkerFields: View {
       ForEach(macKinds, id: \.self) { Text(verbatim: $0).tag($0) }
     }
     ListField(title: "Tags", prompt: "render, 3d", value: $w.tags, parse: strings, format: { ($0 ?? []).joined(separator: ", ") })
+    // v1.3 B3: workers[].maxJobs 1-8, nil = 2 (BSD 9.1)
+    let mj = w.maxJobs ?? 2
+    Stepper(value: Binding(get: { mj }, set: { w.maxJobs = $0 }), in: 1...8) {
+      LabeledContent("Jobs at once") { Text(verbatim: "\(mj)").monospacedDigit() }
+    }
+    .accessibilityLabel(Text("Jobs at once")).accessibilityValue(Text(verbatim: "\(mj)"))
     let n = w.name.isEmpty ? example : w.name   // example alias follows the worker's own name
     alias("Thunderbolt alias", String(localized: "Test Thunderbolt alias"), Binding(get: { w.cable ?? "" }, set: { w.cable = $0 }), "\(n)-cable")
     alias("LAN alias (required)", String(localized: "Test LAN alias"), $w.lan, "\(n)-lan")
@@ -431,6 +437,8 @@ struct SettingsPage: View {
         }
       } header: { Text("General").foregroundStyle(t.text) }
 
+      if draft.role == "worker" { WorkerSelf(draft: $draft, t: t) }
+
       if draft.role == "host" {
         ForEach(Array((draft.workers ?? []).enumerated()), id: \.element.id) { i, _ in
           Section {
@@ -601,6 +609,53 @@ struct SettingsPage: View {
     if store.demo == nil, SMAppService.mainApp.status == .requiresApproval {
       loginNote = String(localized: "macOS is waiting for your approval in System Settings > General > Login Items.")
     } else if loginNote != nil && login { loginNote = nil }
+  }
+}
+
+/// v1.3 AFD §15 S6 on a worker: "This Mac as a worker" (U62 keepAwake, R82 temperature reader, Keychain for the quota).
+struct WorkerSelf: View {
+  @Environment(Store.self) private var store
+  @Binding var draft: Config
+  let t: T
+  @State private var busy = false
+  @State private var note: String?
+  var body: some View {
+    let on = Binding(get: { draft.worker?.keepAwake ?? false }, set: { draft.worker = .init(keepAwake: $0) })
+    Section {
+      LabeledContent {
+        Toggle("Stay awake on power", isOn: on).toggleStyle(Switch(t: t, big: true)).labelsHidden()
+      } label: {
+        Text("Stay awake on power")
+        Text("Keeps this Mac from sleeping while Sidekick runs and it is plugged in. On battery it sleeps as usual.")
+      }
+      .accessibilityRepresentation { Toggle("Stay awake on power", isOn: on) }
+      LabeledContent {
+        if store.suhuInstalled {
+          Label("On", systemImage: "checkmark.circle").foregroundStyle(t.text2)
+        } else {
+          Button { Task { busy = true; note = await store.installSuhu(); busy = false } } label: {
+            Label("Turn on temperature reading…", systemImage: "thermometer.medium")
+          }
+          .disabled(busy).accessibilityHint(Text("macOS asks for an admin password once."))
+        }
+      } label: {
+        Text("Temperature reading")
+        Text("Now the host only sees the macOS slowdown signal for this Mac. With the reader it also sees heat level and CPU power. macOS asks for an admin password once.")
+      }
+      if let note { Text(verbatim: note).font(.system(size: 12)).foregroundStyle(t.fail) }
+      LabeledContent {
+        let q = store.quota?.machines.first?.sources.first { $0.name == "claude" }
+        if q?.state == "permit" || q == nil {
+          Button { Task { await store.loadQuota(keychain: true) } } label: { Label("Allow Keychain…", systemImage: "key") }
+            .disabled(store.quotaReading)
+        } else {
+          Label("Allowed", systemImage: "checkmark.circle").foregroundStyle(t.text2)
+        }
+      } label: {
+        Text("Claude Code login in the Keychain")
+        Text("Needed to read the Claude quota on this Mac. Sidekick only reads it.")
+      }
+    } header: { Text("This Mac as a worker").foregroundStyle(t.text) }
   }
 }
 

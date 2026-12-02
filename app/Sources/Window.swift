@@ -2,10 +2,10 @@ import SwiftUI
 import AppKit
 
 enum Page: String, CaseIterable, Identifiable {
-  case ringkasan, papan, kuota, riwayat, alat, pengaturan   // D-20: Quota after Board (worker: after Overview)
+  case ringkasan, papan, kuota, worker, riwayat, alat, pengaturan   // D-20: Quota, Workers after Board (worker app: Quota after Overview)
   var id: Self { self }
   var title: LocalizedStringResource {
-    switch self { case .ringkasan: "Overview"; case .papan: "Board"; case .kuota: "Quota"; case .riwayat: "History"; case .alat: "Tools"; case .pengaturan: "Settings" }
+    switch self { case .ringkasan: "Overview"; case .papan: "Board"; case .kuota: "Quota"; case .worker: "Workers"; case .riwayat: "History"; case .alat: "Tools"; case .pengaturan: "Settings" }
   }
 }
 
@@ -15,13 +15,13 @@ struct MainWindow: View {
   @State private var page: Page?
   init(initial: String) { _page = State(initialValue: Page(rawValue: initial) ?? .ringkasan) }
   /// Worker mode (R15): no Tools page, a worker has nothing to compare against.
-  private var pages: [Page] { store.role == "worker" ? Page.allCases.filter { $0 != .alat && $0 != .papan } : Page.allCases }   // the board and watch live on the host
+  private var pages: [Page] { store.role == "worker" ? Page.allCases.filter { $0 != .alat && $0 != .papan && $0 != .worker } : Page.allCases }   // the board and watch live on the host
 
   var body: some View {
     NavigationSplitView {
       List(pages, selection: $page) { p in
         // native .badge draws 2.99:1 and cannot be tinted, so the count is plain text2 text (review T6 A-5); gone once seen (#19)
-        let n = p == .riwayat && page != .riwayat ? store.unseenFailures : p == .papan ? store.decideCount : p == .kuota ? store.quotaProblems : 0
+        let n = p == .riwayat && page != .riwayat ? store.unseenFailures : p == .papan ? store.decideCount : p == .kuota ? store.quotaProblems : p == .worker ? store.workerProblems : 0
         HStack {
           Text(p.title).font(.system(size: 14))
           Spacer()
@@ -29,7 +29,7 @@ struct MainWindow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(n == 0 ? Text(p.title) : p == .papan ? Text("\(String(localized: p.title)), \(n) need your decision")
-                            : p == .kuota ? Text("\(String(localized: p.title)), \(n) to look at") : Text("\(String(localized: p.title)), \(n) failed"))
+                            : p == .kuota || p == .worker ? Text("\(String(localized: p.title)), \(n) to look at") : Text("\(String(localized: p.title)), \(n) failed"))
       }
       .navigationSplitViewColumnWidth(200)
     } detail: {
@@ -37,6 +37,7 @@ struct MainWindow: View {
       case .ringkasan: Overview()
       case .papan: BoardPage()
       case .kuota: QuotaPage()
+      case .worker: WorkersPage()
       case .riwayat: History().onAppear { store.markFailuresSeen() }
       case .alat: ToolsPage()
       case .pengaturan: SettingsPage()
@@ -135,11 +136,12 @@ struct Overview: View {
 /// FixLine pattern (brief): warn symbol, sentence, hint in text2.
 struct LookAtRow: View {
   let l: Store.LookAt, t: T
+  var tint: Color? = nil
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 8) {
-      Image(systemName: l.sym).font(.system(size: 13, weight: .medium)).foregroundStyle(t.warn).frame(width: 18).accessibilityHidden(true)
+      Image(systemName: l.sym).font(.system(size: 13, weight: .medium)).foregroundStyle(tint ?? t.warn).frame(width: 18).accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
-        Text(verbatim: l.title).font(.system(size: 13, weight: .medium)).foregroundStyle(t.warn).fixedSize(horizontal: false, vertical: true)
+        Text(verbatim: l.title).font(.system(size: 13, weight: .medium)).foregroundStyle(tint ?? t.warn).fixedSize(horizontal: false, vertical: true)
         if !l.hint.isEmpty { Text(verbatim: l.hint).font(.system(size: 12)).foregroundStyle(t.text2).fixedSize(horizontal: false, vertical: true) }
       }
       Spacer(minLength: 0)

@@ -351,6 +351,7 @@ struct Config: Codable, Equatable {
   struct Web: Codable, Equatable { var port: Int?, login: Bool? }
   struct Queue: Codable, Equatable { var waitMinutes: Int? }   // v1.3 BSD 9.1, host only; nil = 60
   /// v1.3 BSD 9.1; nil = default (auto true, 5 min, 10 %). quota.keychain belongs to `quota --keychain`, kept by encoded(keeping:).
+  struct WorkerOpts: Codable, Equatable { var keepAwake: Bool? }   // v1.3 U62, read only in a worker config
   struct QuotaOpts: Codable, Equatable { var auto: Bool?, minutes: Int?, lowPct: Int?, exclude: [String]? }
   var version = 1, role = "host", dataRoot = ""
   var share: Share?, forwardPorts: [Int]?
@@ -359,6 +360,7 @@ struct Config: Codable, Equatable {
   var telegram: Telegram?, board: BoardOpts?, web: Web?
   var queue: Queue?
   var quota: QuotaOpts?
+  var worker: WorkerOpts?
 
   /// Trimmed, empty optionals dropped, so the file only holds what the user filled in.
   func cleaned() -> Config {
@@ -380,9 +382,11 @@ struct Config: Codable, Equatable {
     let qo = QuotaOpts(auto: quota?.auto == false ? false : nil, minutes: quota?.minutes == 5 ? nil : quota?.minutes,
                        lowPct: quota?.lowPct == 10 ? nil : quota?.lowPct, exclude: l(quota?.exclude))
     c.quota = qo == QuotaOpts() ? nil : qo
+    c.worker = worker?.keepAwake == true ? worker : nil
     c.workers = workers?.map { w in
       var w = w
       w.name = t(w.name) ?? ""; w.lan = t(w.lan) ?? ""; w.kind = t(w.kind); w.tags = l(w.tags); w.cable = t(w.cable); w.vpn = t(w.vpn)
+      if w.maxJobs == 2 { w.maxJobs = nil }   // the default is not written (BSD 9.1)
       return w
     }
     return c
@@ -399,7 +403,7 @@ struct Config: Codable, Equatable {
     let own: [String: Set<String>?] = ["version": nil, "role": nil, "dataRoot": nil, "share": nil, "forwardPorts": nil,
       "pollSeconds": nil, "syncExclude": nil, "workers": nil, "notify": ["longJobSeconds"], "tools": ["exclude"],
       "telegram": ["summaryTime", "lang"], "board": ["exclude", "bots", "staleDays"], "web": ["port", "login"], "queue": ["waitMinutes"],
-      "quota": ["auto", "minutes", "lowPct", "exclude"]]
+      "quota": ["auto", "minutes", "lowPct", "exclude"], "worker": ["keepAwake"]]
     for (k, v) in o {
       guard let sub = own[k] else { n[k] = v; continue }
       guard let sub, let ov = v as? [String: Any] else { continue }
@@ -455,6 +459,21 @@ struct Problem: Equatable {
   var quotaMinutes = 5
   var quotaLow = 10
   @ObservationIgnored private var quotaAt = Date.distantPast
+  @ObservationIgnored private var caffeinate: Process?
+  /// U62: `caffeinate -s -w <app pid>` while worker.keepAwake is on; -w ends it with the app, -s only holds on power.
+  func holdAwake(_ on: Bool) {
+    if on, caffeinate?.isRunning != true {
+      let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/caffeinate")
+      p.arguments = ["-s", "-w", String(ProcessInfo.processInfo.processIdentifier)]
+      try? p.run(); caffeinate = p
+    } else if !on, let p = caffeinate { p.terminate(); caffeinate = nil }
+  }
+  var health: [String: Health] = [:]     // v1.3 S16, per worker name
+  var stats: WorkerStats?
+  var updates: Updates?
+  var updatesPending: String?
+  var cleanGB = 20                       // clean.thresholdGB, for "limit 20 GB" (C-6)
+  var keepAwake = false                  // worker.keepAwake of this Mac (worker app, U62)
   @ObservationIgnored private var demoActed: Set<String> = []
   let demo = UserDefaults.standard.string(forKey: "demo")
   @ObservationIgnored private var lastLink: [String: Link] = [:]
@@ -486,13 +505,15 @@ struct Problem: Equatable {
   var hostTitle: String { status?.host?.kind ?? String(localized: "Host") }
 
   func refresh() async {
-    if let demo { if status == nil { status = Demo.status(demo) }; role = status?.role ?? "host"; history = Demo.history(demo); checkedAt = Demo.now; if quota == nil { await loadQuota() }; return }
+    if let demo { if status == nil { status = Demo.status(demo) }; role = status?.role ?? "host"; history = Demo.history(demo); checkedAt = Demo.now; if quota == nil { await loadQuota() }; if health.isEmpty { await loadHealth() }; return }
     if let d = try? Data(contentsOf: Paths.config),
        let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
       if let s = o["pollSeconds"] as? Int { pollSeconds = min(max(s, 10), 300) }
       role = o["role"] as? String
       if let n = o["notify"] as? [String: Any], let s = n["longJobSeconds"] as? Int { longJobSeconds = s }
       waitMinutes = (o["queue"] as? [String: Any])?["waitMinutes"] as? Int ?? 60
+      cleanGB = (o["clean"] as? [String: Any])?["thresholdGB"] as? Int ?? 20
+      keepAwake = (o["worker"] as? [String: Any])?["keepAwake"] as? Bool ?? false
       let q = o["quota"] as? [String: Any]
       quotaAuto = q?["auto"] as? Bool ?? true; quotaMinutes = q?["minutes"] as? Int ?? 5; quotaLow = q?["lowPct"] as? Int ?? 10
     }
@@ -504,6 +525,8 @@ struct Problem: Equatable {
     notify()
     await loadBoard(direct: false)
     // A25: the worker app reads its own quota every quota.minutes, which also writes ~/.sidekick/quota.json for the host
+    if role != "worker" { await loadHealth() }   // state/health/*.json, written by watch; small files
+    holdAwake(role == "worker" && keepAwake)
     if role == "worker" ? now.timeIntervalSince(quotaAt) >= Double(quotaMinutes * 60) : board?.quota != nil {
       quotaAt = now; await loadQuota()
     }
@@ -571,7 +594,10 @@ struct Problem: Equatable {
 
   var hasConfig: Bool { FileManager.default.fileExists(atPath: Paths.config.path) }
   func loadConfig() -> Config? {
-    if demo != nil { return Demo.config(workers.map(\.name)) }
+    if demo != nil {
+      if role == "worker" { var c = Config(role: "worker"); c.worker = .init(keepAwake: true); return c }   // S6 worker (mockup)
+      return Demo.config(workers.map(\.name))
+    }
     return (try? Data(contentsOf: Paths.config)).flatMap { try? decode(Config.self, $0) }
   }
   /// Saves through the CLI (validate, `.bak`, atomic replace), then reads status again.
@@ -710,6 +736,17 @@ struct Problem: Equatable {
           }
         }
       }
+    }
+    for w in workers where !w.locked && w.up == .up {
+      guard let h = health[w.name], !h.warns.isEmpty else { continue }
+      let names: [String: String] = ["thermal": String(localized: "heat"), "disk": String(localized: "disk"), "autoUpdate": String(localized: "automatic macOS updates"),
+                                     "app": String(localized: "an older app"), "battery": String(localized: "battery"), "rebooted": String(localized: "a restart"),
+                                     "sleepDisabled": String(localized: "a sleep setting")]
+      let list = h.warns.map { names[$0] ?? $0 }
+      let joined = list.count > 1 ? list.dropLast().joined(separator: ", ") + String(localized: " and ") + list.last! : list[0]
+      out.append(LookAt(sym: "exclamationmark.triangle",
+                        title: h.warns.count == 1 ? String(localized: "\(w.title): 1 item to look at") : String(localized: "\(w.title): \(h.warns.count) items to look at"),
+                        hint: String(localized: "\(joined.prefix(1).uppercased() + joined.dropFirst()). See Workers.")))
     }
     for w in workers where w.locked {
       out.append(LookAt(sym: "lock", title: String(localized: "\(w.title) has been at its password screen since \(w.since.map(hm) ?? "?")"),
@@ -898,6 +935,16 @@ enum SelfCheck {
     let q6 = m6["quota"] as! [String: Any]
     precondition(q6["keychain"] as? Bool == true && q6["minutes"] as? Int == 15 && q6["lowPct"] == nil && q6["auto"] == nil
                  && q6["exclude"] as? [String] == ["openrouter"], "\(q6)")
+    // T51: BSD 9.4/9.5 decode, card order (B1), maxJobs 2 / keepAwake false not written, installer rule
+    let hd = Demo.health
+    precondition(hd["studio"]?.warns == ["thermal", "disk", "autoUpdate", "app"] && hd["macbook"]?.cores == 10 && hd["air"]?.state == "locked")
+    precondition(Demo.stats?.workers.map(\.seconds) == [36000, 81600, 11160])
+    precondition([HCardState.healthy, .locked, .off, .problems].sorted() == [.locked, .problems, .healthy, .off])
+    var c7 = Config(); c7.workers = [.init(name: "a", lan: "a", maxJobs: 2), .init(name: "b", lan: "b", maxJobs: 3)]; c7.worker = .init(keepAwake: false)
+    let m7 = try! JSONSerialization.jsonObject(with: try! c7.encoded()) as! [String: Any]
+    precondition((m7["workers"] as! [[String: Any]]).map { $0["maxJobs"] as? Int } == [nil, 3] && m7["worker"] == nil, "\(m7)")
+    let si = suhuInstaller(user: "me")
+    precondition(si.contains(suhuRule(user: "me")) && si.contains("visudo -cf") && suhuRule(user: "me") == #"me ALL=(root) NOPASSWD: /usr/local/sbin/sidekick-suhu """#)
     print("selftest ok")
   }
 }
