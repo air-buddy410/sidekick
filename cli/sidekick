@@ -1595,6 +1595,50 @@ watch_problems() {
       mv -f "$w/problems.new" "$w/problems"; }
 }
 
+# R88 U74: one Telegram per window below quota.lowPct (left, not used), only from ok machines and ok sources.
+# state/watch/quota-low = "<machine>\t<source>\t<window>\t<resetAt at send>". Until that resetAt passes nothing is sent
+# again; after it, a reading with a newer future resetAt may send. No resetAt (or a stale one): only after the window
+# was read above the limit, which drops its line. Same source, window and resetAt on two machines = one message (U74).
+watch_quota() {
+  local w=$ST/watch low o k b
+  low=$(cfg quota.lowPct || echo 10)
+  [ "$low" -gt 0 ] && [ -f "$ST/quota.json" ] || return 0
+  touch "$w/quota-low"
+  o=$(jq -r --rawfile st "$w/quota-low" --argjson low "$low" --argjson now "$(qnow)" --arg lang "$(lang)" "$TXT$QJQ"'
+    def L: {en: {t: "Quota almost used up", on: "on", and: "and", h: "hour", d: "day", win: "window", reset: "Resets"},
+            id: {t: "Kuota hampir habis", on: "di", and: "dan", h: "jam", d: "hari", win: "Jendela", reset: "Reset"}} | .[$lang] // .en;
+    def src: {codex: "Codex", claude: "Claude", openrouter: "OpenRouter"}[.] // .;
+    def names: if length < 3 then join(" \(L.and) ") else "\(.[0:-1] | join(", ")), \(L.and) \(.[-1])" end;
+    def wl: (capture("^(?<n>[0-9]+)(?<u>[hd])( (?<x>.+))?$") // {n: ., u: "", x: null}) as $c
+      | (if $c.u == "h" then L.h elif $c.u == "d" then L.d else "" end) as $u
+      | (if $lang == "id" then "\(L.win) \($c.n) \($u)" else "\($c.n)-\($u) \(L.win)" end) + (if $c.x then " \($c.x)" else "" end);
+    def pct: if $lang == "id" then "sisa \(.)%" else "\(.)% left" end;
+    def at: (if strflocaltime("%Y-%m-%d") == ($now | strflocaltime("%Y-%m-%d")) then "" else strflocaltime("%m-%d ") end) + strflocaltime("%H:%M");
+    def inm: ((. - $now) / 60 | ceil) as $mn | (if $mn < 60 then "\($mn) \(if $lang == "id" then "mnt" else "min" end)"
+      else "\($mn / 60 | floor)\(if $lang == "id" then " j" else "h" end) \($mn % 60)m" end) | if $lang == "id" then "\(.) lagi" else "in \(.)" end;
+    ($st | split("\n") | map(select(. != "") | split("\t") | {key: (.[0:3] | join("\t")), value: (.[3] // "")}) | from_entries) as $S
+    | [.machines[]? | select(.state == "ok") | .name as $m | .sources[]? | select(.state == "ok") | .name as $s | .windows[]?
+       | select(.usedPct | type == "number")
+       | {m: $m, s: $s, w: .name, left: (100 - .usedPct | if . < 0 then 0 else floor end), r: .resetAt,
+          re: (.resetAt | if type == "string" then (try ep catch null) else null end)} | .k = "\(.m)\t\(.s)\t\(.w)"] as $W
+    | [$W[] | select(.left < $low) | . as $x | select($S[$x.k] as $o
+        | if $o == null then true elif $o != "" and (($o | try ep catch 0) > $now) then false else $x.re != null and $x.re > $now end)] as $N
+    | (($S | to_entries | map(select(.key as $k | .value as $o | (($o != "" and (($o | try ep catch 0) > $now))
+          or (any($W[]; .k == $k and .left >= $low) | not)))) | from_entries)
+        + ($N | map({key: .k, value: (.r // "")}) | from_entries) | to_entries[] | "S\u001f\(.key)\t\(.value)"),
+      ($N | group_by([.s, .w, (.r // .k)])[] | . as $g
+        | "N\u001f" + ([ "\(L.t) · \($g[0].s | src) \(L.on) \([$g[].m] | names)",
+            "\($g[0].w | wl): " + (if ([$g[].left] | unique | length) == 1 then ($g[0].left | pct)
+              else "\($g[0].left | pct) \(L.on) \($g[0].m), " + ([$g[1:][] | "\(.left)% \(L.on) \(.m)"] | join(", ")) end),
+            (if $g[0].re then "\(L.reset) \($g[0].re | at), \($g[0].re | inm)" else empty end)] | join("\n") | out))' "$ST/quota.json" 2>/dev/null) \
+    || { wlog "quota.json unreadable, no quota message"; return 0; }
+  : > "$w/quota-low.new"
+  while IFS=$'\037' read -r k b; do
+    case $k in S) echo "$b" >> "$w/quota-low.new" ;; N) queue fail "$b"; wlog "queued: ${b%%$'\036'*}" ;; esac
+  done <<< "$o"
+  mv -f "$w/quota-low.new" "$w/quota-low"
+}
+
 # R31 U6 U7: hourly. Records per worker how many things differ (R26 reads it); with parity.auto, a free worker is
 # claimed as a quiet external job and synced. claim refuses a locked or off worker, so a busy worker is never touched.
 watch_parity() {
@@ -1686,6 +1730,7 @@ watch_once() {
   [ -z "$WEB_PORT" ] || web_serve
   watch_jobs
   watch_problems "$st"
+  watch_quota
   watch_parity
   watch_clean "$st"
   watch_summary

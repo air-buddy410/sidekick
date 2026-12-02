@@ -898,6 +898,38 @@ t "AC46 made-up tokens nowhere: argv, state, worker files, board, logs" [ -z "$(
 s1=$(shasum -a 256 "$QH/.codex/auth.json" "$QH/.claude/.credentials.json"); skq quota --keychain >/dev/null
 t "AC47 auth.json and .credentials.json unchanged (sha256)" [ "$(shasum -a 256 "$QH/.codex/auth.json" "$QH/.claude/.credentials.json")" = "$s1" ]
 
+# T55 quota almost used up (AC60, U74): fixtures written straight into state/quota.json, watch --once each cycle.
+qdoc() { printf '{"ts":"%s","minutes":5,"lowPct":10,"machines":[%s]}' "$(iso8 $E0)" "$1" > "$QS/quota.json"; }
+qm() { printf '{"name":"%s","state":"%s","ts":null,"sources":[{"name":"codex","state":"%s","windows":[{"name":"5h","usedPct":%s,"resetAt":%s}]}]}' "$@"; }
+wq() { HOME="$QH" SIDEKICK_CONFIG="$CQ" "$SK" watch --once >> "$T/watch.log" 2>&1; }
+R1="\"$(iso8 $((E0 + 2400)))\""
+wq; n=$(sent)
+qdoc "$(qm host ok ok 90 "$R1")"; wq
+t "AC60 sisa 10%: no message" [ "$(sent)" = "$n" ]
+echo "$(sed "s/\"usedPct\":90/\"usedPct\":91/" "$QS/quota.json")" > "$QS/quota.json"; wq
+t "AC60 sisa 9%: one message with machine, source, window, left and reset" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Quota almost used up · Codex on host" && lastsent | grep -qx "5-hour window: 9% left" && lastsent | grep -qx "Resets 12:40, in 40 min"'
+t "AC60 state/watch/quota-low holds machine, source, window and resetAt" grep -qxF "host	codex	5h	${R1//\"/}" "$QS/watch/quota-low"
+wq; wq
+t "AC60 next cycles with the same value: no message" [ "$(sent)" = $((n + 1)) ]
+qdoc "$(qm host ok ok 85 "$R1")"; wq; qdoc "$(qm host ok ok 92 "$R1")"; wq
+t "U74 up and down around the limit before resetAt: no new message" [ "$(sent)" = $((n + 1)) ]
+clk 45; R2="\"$(iso8 $((E0 + 45 * 60 + 18000)))\""; qdoc "$(qm host ok ok 95 "$R2")"; wq
+t "AC60 after resetAt passed and below again: one more message" [ "$(sent)" = $((n + 2)) ]
+clk 0; n=$(sent); : > "$QS/watch/quota-low"
+qdoc "$(qm host ok error 95 "$R1"),$(qm w1 off ok 95 "$R1")"; wq
+t "AC60 source error or machine off: no message" [ "$(sent)" = "$n" ]
+jq '.quota.lowPct = 0' "$CQ" > "$T/cq0.json"; qdoc "$(qm host ok ok 99 "$R1")"; HOME="$QH" SIDEKICK_CONFIG="$T/cq0.json" "$SK" watch --once >/dev/null 2>&1
+t "AC60 quota.lowPct 0: no message" [ "$(sent)" = "$n" ]
+jq '.telegram.lang = "id"' "$CQ" > "$T/cqi.json"
+qdoc "$(qm host ok ok 91 "$R1"),$(qm w1 ok ok 91 "$R1")"; HOME="$QH" SIDEKICK_CONFIG="$T/cqi.json" "$SK" watch --once >/dev/null 2>&1
+t "U74 two machines, same source, window and resetAt: one message naming both" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Kuota hampir habis · Codex di host dan w1" && lastsent | grep -qx "Jendela 5 jam: sisa 9%" && lastsent | grep -qx "Reset 12:40, 40 mnt lagi"'
+: > "$QS/watch/quota-low"; qdoc "$(qm host ok ok 91 "$R1"),$(qm w1 ok ok 92 "$R1")"; HOME="$QH" SIDEKICK_CONFIG="$T/cqi.json" "$SK" watch --once >/dev/null 2>&1
+t "brief D-31: different left on two machines = one message, one figure per machine" eval '[ "$(sent)" = $((n + 2)) ] && lastsent | grep -qx "Jendela 5 jam: sisa 9% di host, 8% di w1"'
+: > "$QS/watch/quota-low"; qdoc "$(qm host ok ok 95 null)"; wq; wq
+t "U74 no resetAt: one message, then none while it stays low" [ "$(sent)" = $((n + 3)) ]
+qdoc "$(qm host ok ok 50 null)"; wq; qdoc "$(qm host ok ok 95 null)"; wq
+t "U74 no resetAt: read above the limit, then below again = one more" [ "$(sent)" = $((n + 4)) ]
+t "AC60 quota messages carry no token, email or account id" [ -z "$(grep -lF -e "$TOKX" -e "$TOKC" -e example.com -e acct-made-up "$FAKE_TG"/sent-* 2>/dev/null)" ]
 unset SIDEKICK_CLOCK
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
