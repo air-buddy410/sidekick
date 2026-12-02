@@ -3,7 +3,7 @@ import AppKit
 
 // MARK: v1.3 S16 health cards + S17 statistics (R74-R80, BRIEF-DESAIN-v1.3 D-28, B1, B2, C-1..C-7).
 // Data: state/health/<worker>.json (BSD 9.4, written by `watch` every 5 min) and `stats --json` (BSD 9.5). Read only;
-// the buttons are Check for updates (list only, Q33) and Try again (`check`). App push (T52) is not part of this page.
+// the buttons are Check for updates (list only, Q33), Update app (T52, on click after a confirmation) and Try again.
 
 struct Health: Decodable, Equatable {
   struct Thermal: Decodable, Equatable { var source: String?, level: String?, cpuW: Double? }
@@ -60,15 +60,18 @@ extension Store {
       updates = Updates(worker: w.name, items: items, error: nil)
     } catch { updates = Updates(worker: w.name, items: [], error: error.localizedDescription) }
   }
-  func screenShare(_ worker: String) {
-    let alias = (loadConfig()?.workers ?? []).first { $0.name == worker }?.lan ?? worker
-    let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/ssh"); p.arguments = ["-G", "--", alias]
-    let o = Pipe(); p.standardOutput = o; p.standardError = FileHandle.nullDevice
-    guard (try? p.run()) != nil else { return }
-    p.waitUntilExit()
-    let host = String(decoding: o.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n")
-      .first { $0.hasPrefix("hostname ") }.map { String($0.dropFirst(9)) } ?? alias
-    if let u = URL(string: "vnc://\(host)") { NSWorkspace.shared.open(u) }
+  /// R75 Q33: `health settings <w>` opens the Software Update pane on the worker's screen over ssh (TRD T-29).
+  func openUpdateSettings(_ worker: String) async {
+    if demo != nil { return }
+    do { _ = try await cli(["health", "settings", worker]) } catch { updates?.error = error.localizedDescription }
+  }
+  /// R81 A36: `app push <w>` only on click, after the confirmation; exit 4 = busy, locked or off (the CLI's text).
+  func pushApp(_ w: Worker) async {
+    updatesPending = w.name; defer { updatesPending = nil }
+    if demo != nil { try? await Task.sleep(for: .milliseconds(900)); pushNote = Note(text: String(localized: "Sidekick app on \(w.title) updated to \(appVersion)."), tone: .ok); return }
+    do { _ = try await cli(["app", "push", w.name]); pushNote = Note(text: String(localized: "Sidekick app on \(w.title) updated to \(appVersion)."), tone: .ok) }
+    catch { pushNote = Note(text: error.localizedDescription, tone: .fail) }
+    await loadHealth()
   }
 
   func loadHealth(stats withStats: Bool = false) async {
@@ -202,6 +205,7 @@ struct WorkersPage: View {
 struct HealthCard: View {
   @Environment(Store.self) private var store
   let w: Worker, t: T
+  @State private var confirmPush = false
   var body: some View {
     let st = store.cardState(w), h = store.health[w.name]
     let dim = st == .locked || st == .off || st == .lost || (st == .failed)
@@ -351,6 +355,7 @@ struct HealthCard: View {
   @ViewBuilder private func actions(_ st: HCardState) -> some View {
     let busy = w.running ?? (w.busy == true ? 1 : 0)
     let args = ["health", "updates", w.name]
+    let older = store.health[w.name]?.app.map { $0 != appVersion } ?? false   // A36: only when the versions differ
     let why: String? = switch st {
       case .locked: String(localized: "Unavailable: the worker is locked.")
       case .off: String(localized: "Unavailable: the worker is off.")
@@ -369,10 +374,23 @@ struct HealthCard: View {
       .disabled(why != nil || store.updatesPending != nil)
       .accessibilityLabel(Text("Check for updates on \(w.title)"))
       .accessibilityHint(why.map { Text(verbatim: $0) } ?? Text("Lists macOS updates. Sidekick installs nothing."))
+      if older {
+        Button("Update app to \(appVersion)…") { confirmPush = true }
+          .disabled(why != nil || store.updatesPending != nil)
+          .accessibilityHint(why.map { Text(verbatim: $0) } ?? Text("Copies the Sidekick app from this Mac to \(w.title). The old app is kept next to it."))
+      }
       if let why { Text(verbatim: why).font(.system(size: 12)).foregroundStyle(t.text2) }
+      else if let n = store.pushNote { NoteLine(n: n, t: t) }
       Spacer()
     }
     .id(args.joined())
+    // brief D-30: Cancel is the default button
+    .alert(Text("Update the Sidekick app on \(w.title)?"), isPresented: $confirmPush) {
+      Button("Cancel", role: .cancel) {}
+      Button("Update app") { Task { await store.pushApp(w) } }
+    } message: {
+      Text("Version \(store.health[w.name]?.app ?? "?") is replaced by \(appVersion) from this Mac. The old app is kept next to it, so you can go back.")
+    }
   }
   private func gb(_ b: Int64?) -> String { b.flatMap { fmtBytes($0) } ?? "–" }
   private func dayTime(_ d: Date) -> String { let f = DateFormatter(); f.dateFormat = "EEE d MMM"; return f.string(from: d) + " " + hm(d) }
@@ -518,12 +536,10 @@ struct UpdatesPanel: View {
         VStack(alignment: .leading, spacing: 8) {
           Text("Sidekick does not install updates. Install them on \(store.title(u.worker)); a restart stops at the FileVault password there.")
             .font(.system(size: 12)).foregroundStyle(t.text2).fixedSize(horizontal: false, vertical: true)
-          // shortcut: opens Screen Sharing to the worker (host name from `ssh -G`, which only reads ~/.ssh/config); System
-          // Settings itself is opened there by hand. Upgrade = a CLI verb that runs `open x-apple.systempreferences:` on the worker.
-          Button { store.screenShare(u.worker) } label: {
+          Button { Task { await store.openUpdateSettings(u.worker) } } label: {
             Label("Open System Settings on \(store.title(u.worker))", systemImage: "arrow.up.forward.app")
           }
-          .accessibilityHint(Text("Opens Screen Sharing to that Mac."))
+          .accessibilityHint(Text("Opens Software Update in System Settings on that Mac's screen."))
         }
         .padding(.horizontal, 20).padding(.vertical, 12)
       }

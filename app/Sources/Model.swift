@@ -476,6 +476,7 @@ struct Problem: Equatable {
   var cleanGB = 20                       // clean.thresholdGB, for "limit 20 GB" (C-6)
   var keepAwake = false                  // worker.keepAwake of this Mac (worker app, U62)
   var awake: Awake?                      // worker app: last `awake --json` (U77, BSD 9.6)
+  var pushNote: Note?                    // S16: result of the last app push (T52)
   @ObservationIgnored private var demoActed: Set<String> = []
   let demo = UserDefaults.standard.string(forKey: "demo")
   @ObservationIgnored private var lastLink: [String: Link] = [:]

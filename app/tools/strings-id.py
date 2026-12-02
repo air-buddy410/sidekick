@@ -213,8 +213,12 @@ ID |= {"Stay awake while a worker": "Tahan tetap bangun saat jadi worker", "Auto
        "Sidekick could not read the sudo rule for this account.": "Sidekick tidak bisa membaca aturan sudo untuk akun ini.",
        "Sleep turned off by Sidekick while it is a worker": "Tidur dimatikan Sidekick selama jadi worker",
        "Back on when you switch %@ off, when Sidekick quits there, or below 20%% battery.": "Kembali menyala saat %@ dimatikan, saat Sidekick di sana ditutup, atau baterai di bawah 20%%.",
-       "Stays awake, lid closed too": "Tetap bangun, juga lid tertutup", "by Sidekick": "oleh Sidekick", "outside Sidekick": "di luar Sidekick"}
-ID |= {"Opens Software Update in System Settings on that Mac's screen.": "Membuka Pembaruan Perangkat Lunak di Pengaturan Sistem pada layar Mac itu."}
+       "Stays awake, lid closed too": "Tetap bangun, juga lid tertutup", "by Sidekick": "oleh Sidekick", "outside Sidekick": "di luar Sidekick",
+       "Update app to %@…": "Perbarui app ke %@…", "Update app": "Perbarui app", "Update the Sidekick app on %@?": "Perbarui app Sidekick di %@?",
+       "Version %@ is replaced by %@ from this Mac. The old app is kept next to it, so you can go back.": "Versi %@ diganti %@ dari Mac ini. App lama disimpan di sampingnya, jadi bisa kembali.",
+       "Copies the Sidekick app from this Mac to %@. The old app is kept next to it.": "Menyalin app Sidekick dari Mac ini ke %@. App lama disimpan di sampingnya.",
+       "Sidekick app on %@ updated to %@.": "App Sidekick di %@ diperbarui ke %@.",
+       "Opens Software Update in System Settings on that Mac's screen.": "Membuka Pembaruan Perangkat Lunak di Pengaturan Sistem pada layar Mac itu."}
 # English plurals: "1 job running", not "1 jobs running".
 PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs")}
 d = json.loads(P.read_text())

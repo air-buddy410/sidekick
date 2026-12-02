@@ -32,6 +32,8 @@ sidekick — run heavy jobs on a worker Mac; when every slot is taken they wait 
   sidekick quota [--json] [--keychain] | quota set openrouter   model quota from the CLI logins on this Mac (read only)
   sidekick health [<worker>] [--json]                        worker health reading (host only)
   sidekick health updates <worker>                           'softwareupdate -l' on the worker, installs nothing
+  sidekick health settings <worker>                          open Software Update in System Settings on the worker
+  sidekick app push <worker>                                 copy this Mac's Sidekick.app to an idle worker, keep the old one
   sidekick awake [--json] | awake off | awake rule           worker: hold disablesleep while the switch is on (sudo rule)
   sidekick stats [<worker>] [--json]                         job time spent in each worker, from jobs.jsonl
   sidekick clean check|run [host|<worker>] [--json]          disk cleanup with Mole: rebuildable caches only
@@ -1628,6 +1630,38 @@ hupdates() {
   [ $rc = 0 ] || die 1 "softwareupdate -l on $1 exited $rc"
 }
 
+# R75 Q33: opens the Software Update pane on the worker's screen (T-29: works over ssh). Changes no setting.
+hsettings() {
+  [ $# = 1 ] || usage
+  local i
+  i=$(widx "$1") || die 2 "unknown worker: $1"
+  wstate "$i" || die 4 "$1 is $W_STATE"
+  cap 30 ssh "${SSHO[@]}" $W_OPT "$W_HOST" 'open "x-apple.systempreferences:com.apple.Software-Update-Settings.extension"' < /dev/null \
+    || die 1 "could not open System Settings on $1"
+}
+
+# R81 U57: copies the host's installed app bundle to an idle worker; the old bundle stays next to it as
+# Sidekick.app.old. Undo on the worker: rm -rf Sidekick.app && mv Sidekick.app.old Sidekick.app (in /Applications).
+cmd_app() {
+  [ "${1:-}" = push ] && [ $# = 2 ] || usage
+  local m=$2 i id rc v src=${SIDEKICK_APP:-/Applications/Sidekick.app} r=${SIDEKICK_APP_REMOTE:-/Applications} sshe
+  i=$(widx "$m") || die 2 "unknown worker: $m"
+  [ -f "$src/Contents/Info.plist" ] || die 1 "no Sidekick app at $src on this Mac"
+  wstate "$i" || die 4 "$m is $W_STATE"
+  # every slot, so no job starts on the worker while its app is replaced (pattern of clean)
+  id=$("$SELF" claim "$m" --label "sidekick: app push" --cmd "app push" --quiet --exclusive --pid $$ 2>/dev/null) || die 4 "$m is busy"
+  sshe="ssh ${SSHO[*]} $W_OPT"
+  rsync -a --delete -e "$sshe" "$src/" "$W_HOST:$r/Sidekick.app.new/" < /dev/null \
+    && v=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "cd $(printf %q "$r") && rm -rf Sidekick.app.old && { [ ! -e Sidekick.app ] || mv Sidekick.app Sidekick.app.old; } && mv Sidekick.app.new Sidekick.app \
+      && plutil -extract CFBundleShortVersionString raw -o - Sidekick.app/Contents/Info.plist \
+      && if pgrep -xq Sidekick; then osascript -e 'quit app \"Sidekick\"' >/dev/null 2>&1; sleep 2; open Sidekick.app; fi" < /dev/null)
+  rc=$?
+  "$SELF" release "$id" --exit $rc
+  [ $rc = 0 ] || die 1 "app push to $m failed (exit $rc); the old app is still in place or in Sidekick.app.old"
+  "$SELF" health "$m" > /dev/null 2>&1   # A36: the version is read again
+  echo "$m: app $v, old app kept as Sidekick.app.old"
+}
+
 # --- v1.3 T59 worker sleep (R89-R91, TRD U77; BSD 9.6-9.8). Runs on the worker only. ---
 AWAKE_RULE=${SIDEKICK_AWAKE_RULE:-/etc/sudoers.d/sidekick-awake}
 awake_line() { printf '#%s ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1\n' "$1"; }
@@ -1678,6 +1712,7 @@ cmd_awake() {
 cmd_health() {
   local json=0 a n k i idx=() files=()
   if [ "${1:-}" = updates ]; then shift; hupdates "$@"; return; fi
+  if [ "${1:-}" = settings ]; then shift; hsettings "$@"; return; fi
   for a in "$@"; do case $a in --json) json=1 ;; -h | --help) usage ;; -*) usage ;; *) idx+=("$a") ;; esac; done
   command -v jq > /dev/null || die 1 "health needs /usr/bin/jq (macOS 15 or later)"
   for n in ${idx[@]+"${idx[@]}"}; do k=$(widx "$n") || die 2 "unknown worker: $n"; files+=("$k"); done
@@ -2362,7 +2397,7 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | quota | health | stats | clean | awake) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | quota | health | stats | clean | app | awake) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
@@ -2388,5 +2423,6 @@ case $CMD in
   health) cmd_health "$@" ;;
   stats) cmd_stats "$@" ;;
   clean) cmd_clean "$@" ;;
+  app) cmd_app "$@" ;;
   awake) cmd_awake "$@" ;;
 esac

@@ -1521,6 +1521,16 @@
         }
       }
     },
+    "Copies the Sidekick app from this Mac to %@. The old app is kept next to it.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menyalin app Sidekick dari Mac ini ke %@. App lama disimpan di sampingnya."
+          }
+        }
+      }
+    },
     "Copy command": {
       "localizations": {
         "id": {
@@ -3238,11 +3248,22 @@
       }
     },
     "Opens Screen Sharing to that Mac.": {
+      "extractionState": "stale",
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Membuka Berbagi Layar ke Mac itu."
+          }
+        }
+      }
+    },
+    "Opens Software Update in System Settings on that Mac's screen.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Membuka Pembaruan Perangkat Lunak di Pengaturan Sistem pada layar Mac itu."
           }
         }
       }
@@ -4000,6 +4021,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "App Sidekick %@, host sudah %@"
+          }
+        }
+      }
+    },
+    "Sidekick app on %@ updated to %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Sidekick app on %1$@ updated to %2$@."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Sidekick di %@ diperbarui ke %@."
           }
         }
       }
@@ -4839,6 +4876,36 @@
         }
       }
     },
+    "Update app": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perbarui app"
+          }
+        }
+      }
+    },
+    "Update app to %@…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perbarui app ke %@…"
+          }
+        }
+      }
+    },
+    "Update the Sidekick app on %@?": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perbarui app Sidekick di %@?"
+          }
+        }
+      }
+    },
     "Update the app once the worker has no job.": {
       "localizations": {
         "id": {
@@ -4935,6 +5002,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alias VPN"
+          }
+        }
+      }
+    },
+    "Version %@ is replaced by %@ from this Mac. The old app is kept next to it, so you can go back.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Version %1$@ is replaced by %2$@ from this Mac. The old app is kept next to it, so you can go back."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versi %@ diganti %@ dari Mac ini. App lama disimpan di sampingnya, jadi bisa kembali."
           }
         }
       }

@@ -1119,6 +1119,35 @@ n=$(sent); skh watch --once > /dev/null 2>&1; aw > /dev/null; skh health --json 
 t "R90 battery release: one message, health battery the next cycle adds none" eval '[ "$(sent)" = $((n + 1)) ] && grep -rlq "sleep is back on" "$FAKE_TG"/sent-*'
 rm -f "$WH/.batt" "$WH/.sleep" "$AWR" "$WH/.sidekick/awake.json" "$WH/.sidekick/switch.json"; skh health --json w1 > /dev/null; skh watch --once > /dev/null 2>&1
 
+# v1.3 T52 app push (R81, U57) and `health settings` (R75, T-29). The worker's /Applications is the relative
+# "Applications" under its fake home (SIDEKICK_APP_REMOTE), and open, pgrep and osascript are exported fakes that log
+# to ~/.gui, so nothing reaches the real /Applications, the owner's running app or System Settings.
+open() { echo "open $*" >> "$HOME/.gui"; }
+pgrep() { [ -f "$HOME/.apprunning" ]; }
+osascript() { echo "osascript $*" >> "$HOME/.gui"; }
+export -f open pgrep osascript
+HA="$T/hostapp/Sidekick.app"; mkdir -p "$HA/Contents/MacOS" "$WH/Applications/Sidekick.app/Contents"
+plutil -create xml1 "$HA/Contents/Info.plist"; plutil -insert CFBundleShortVersionString -string 1.3.0 "$HA/Contents/Info.plist"
+echo new > "$HA/Contents/MacOS/Sidekick"; echo old > "$WH/Applications/Sidekick.app/Contents/marker"; rm -f "$WH/.gui" "$WH/.apprunning"
+ap() { SIDEKICK_APP="$HA" SIDEKICK_APP_REMOTE=Applications skh app push "$@"; }
+out=$(ap w1); rc=$?
+t "AC T52 app push: bundle replaced on the worker, old one kept as Sidekick.app.old" eval '[ $rc = 0 ] && [ "$(cat "$WH/Applications/Sidekick.app/Contents/MacOS/Sidekick")" = new ] && [ "$(cat "$WH/Applications/Sidekick.app.old/Contents/marker")" = old ] && grep -q "app 1.3.0" <<< "$out"'
+t "T52 app push: app not running on the worker = not started, nothing opened" [ ! -s "$WH/.gui" ]
+t "T52 app push frees every slot and records the job" eval '[ "$(skh status --json | jq ".workers[0].running")" = 0 ] && grep -q "\"label\":\"sidekick: app push\"" "$J"'
+touch "$WH/.apprunning"; ap w1 > /dev/null
+t "T52 app push with the app running: quit, then open the new bundle" eval 'grep -q "^osascript -e quit app" "$WH/.gui" && grep -qx "open Sidekick.app" "$WH/.gui"'
+rm -f "$WH/.apprunning"
+c=$(skh claim w1 --label busy --pid $PHPID); ap w1 > /dev/null 2>&1; rc=$?; skh release "$c"
+t "AC T52 busy worker: app push exits 4" [ $rc = 4 ]
+touch "$FAKE_ROOT/w1.locked"; ap w1 > /dev/null 2>&1; rc=$?; rm -f "$FAKE_ROOT/w1.locked"; skh check w1 > /dev/null
+t "AC T52 locked worker: app push exits 4" [ $rc = 4 ]
+SIDEKICK_APP="$T/none.app" skh app push w1 > /dev/null 2>&1; t "T52 no app on the host: exit 1" [ $? = 1 ]
+skh app push nope > /dev/null 2>&1; t "T52 unknown worker: exit 2" [ $? = 2 ]
+rm -f "$WH/.gui"; skh health settings w1; rc=$?
+t "R75 health settings opens the Software Update pane on the worker, nothing else" eval '[ $rc = 0 ] && [ "$(cat "$WH/.gui")" = "open x-apple.systempreferences:com.apple.Software-Update-Settings.extension" ]'
+"$SK" switch w2 off > /dev/null; skh health settings w2 > /dev/null 2>&1; rc=$?; "$SK" switch w2 on > /dev/null
+t "health settings: off worker exits 4" eval '[ $rc = 4 ] && [ ! -s "$FAKE_ROOT/w2/.gui" ]'
+unset -f open pgrep osascript; rm -rf "$WH/Applications" "$WH/.gui"
 # T-24 follow-up (maintainer option, not yet in the docs): quota.claudeConfigDir points Claude Code at another config
 # folder; the Keychain item is "Claude Code-credentials-" + sha256(absolute path, no trailing slash)[:8].
 CLD="$T/claude-dir"; mkdir -p "$CLD"; HEX=$(printf %s "$CLD" | shasum -a 256 | cut -c1-8)
