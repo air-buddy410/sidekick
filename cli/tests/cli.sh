@@ -1029,6 +1029,21 @@ t "BSD 9.4 health: state locked, last reading kept, no warn" [ "$(jq -c '.worker
 n=$(sent); skh watch --once > /dev/null 2>&1; skh watch --once > /dev/null 2>&1
 t "AC51/U64 locked: one message with the password screen time, next cycle none" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Waiting for its password · w2" && lastsent | grep -q "At the password screen since"'
 rm -f "$FAKE_ROOT/w2.locked"; skh check w2 > /dev/null
+# Audit: the health file still says locked, status says on: the locked key goes (status owns it, with its own time).
+skh watch --once > /dev/null 2>&1
+t "U64 unlocked worker: no locked key left from an older health reading" eval '! grep -qx w2:locked "$SIDEKICK_HOME/state/watch/problems"'
+# Audit: at the FileVault screen the VPN is down too; the LAN refusal must not be hidden by the last path's error.
+jq '.workers[1].vpn = "w2vpn"' "$T/ch2.json" > "$T/ch3.json"; touch "$FAKE_ROOT/w2.locked" "$FAKE_ROOT/w2vpn.down"
+t "U64 locked with a VPN path that is down: still locked" [ "$(HOME="$H" SIDEKICK_CONFIG="$T/ch3.json" "$SK" check w2 | cut -d' ' -f3)" = locked ]
+rm -f "$FAKE_ROOT/w2.locked" "$FAKE_ROOT/w2vpn.down"; skh check w2 > /dev/null
+# Audit: keepAwake reads real caffeinate processes only (the reader's own grep once matched itself). Real caffeinate
+# lines on the test Mac are hidden; ~/.ps adds made-up ones.
+ps() { command ps "$@" | grep -vE '^(/usr/bin/)?caffeinate( |$)'; cat "$HOME/.ps" 2> /dev/null; }; export -f ps
+echo '/usr/bin/caffeinate -i -w 1' > "$FAKE_ROOT/w1/.ps"
+t "BSD 9.4 keepAwake false without caffeinate -s" [ "$(skh health --json w1 | jq -r '.workers[0].keepAwake')" = false ]
+echo '/usr/bin/caffeinate -i -s -w 1' > "$FAKE_ROOT/w1/.ps"
+t "BSD 9.4 keepAwake true with caffeinate -i -s" [ "$(skh health --json w1 | jq -r '.workers[0].keepAwake')" = true ]
+rm -f "$FAKE_ROOT/w1/.ps"; unset -f ps
 touch "$FAKE_ROOT/w1.healthfail"
 skh health --json w1 > "$T/h11.json"; rc=$?
 t "BSD 9.4 reader failed: state failed, exit 1, last values kept" eval '[ $rc = 1 ] && [ "$(jq -c ".workers[0] | [.state, .macos]" "$T/h11.json")" = "[\"failed\",\"27.2.1\"]" ]'
@@ -1063,6 +1078,8 @@ t "config: quota.claudeConfigDir must be an absolute path" [ ! -s "$T/badq2" ]
 SHOME="$T/stathome"; mkdir -p "$SHOME/state"
 jq '.telegram.lang = "id"' "$SIDEKICK_HOME/config.json" > "$SHOME/config.json"
 cat > "$SHOME/state/jobs.jsonl" <<'EOF2'
+{"id":"o","event":"start","ts":"2026-11-29T08:00:00+08:00","cmd":"o","machine":"host","label":"oldest, on the host"}
+{"id":"o","event":"end","ts":"2026-11-29T08:01:00+08:00","exit":0,"durationMs":60000,"status":"ok"}
 {"id":"a","event":"start","ts":"2026-11-30T10:00:00+08:00","cmd":"x","machine":"w1","label":"build"}
 {"id":"a","event":"end","ts":"2026-11-30T10:30:00+08:00","exit":0,"durationMs":1800000,"status":"ok"}
 {"id":"b","event":"start","ts":"2026-11-30T11:00:00+08:00","cmd":"y","machine":"w1","label":"test"}
@@ -1075,7 +1092,7 @@ EOF2
 sst() { HOME="$H" SIDEKICK_HOME="$SHOME" "$SK" "$@"; }
 sst stats --json > "$T/s1.json"
 t "AC54 stats: jobs, ok, failed, seconds, longest and days per worker" [ "$(jq -c '.workers[] | [.name, .jobs, .ok, .failed, .seconds, .longest.label, .longest.seconds, .longest.day, [.days[] | [.day, .jobs, .seconds, .failed]]]' "$T/s1.json" | tr -d '\n')" = '["w1",2,1,1,2100,"build",1800,"2026-11-30",[["2026-11-30",2,2100,1]]]["w2",1,1,0,60,"render",60,"2026-12-01",[["2026-12-01",1,60,0]]]' ]
-t "BSD 9.5 since = oldest job in the file; jobs on the host are left out" eval '[ "$(jq -r .since "$T/s1.json")" = "2026-11-30T10:00:00+08:00" ] && [ "$(jq -c "[.workers[].name]" "$T/s1.json")" = "[\"w1\",\"w2\"]" ]'
+t "BSD 9.5 since = oldest job in the file; jobs on the host are left out" eval '[ "$(jq -r .since "$T/s1.json")" = "2026-11-29T08:00:00+08:00" ] && [ "$(jq -c "[.workers[].name]" "$T/s1.json")" = "[\"w1\",\"w2\"]" ]'
 sst stats > "$T/s1.txt"
 t "R80 text says job time in the worker, never 'saved'" eval 'grep -q "durasi job di worker" "$T/s1.txt" && ! grep -qi "dihemat\|saved" "$T/s1.txt" && grep -q build "$T/s1.txt"'
 t "stats <worker> keeps that worker only" [ "$(sst stats w2 --json | jq -c '[.workers[].name]')" = '["w2"]' ]

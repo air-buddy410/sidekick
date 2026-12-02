@@ -122,7 +122,8 @@ has_tag() { cfglist "workers.$1.tags" | grep -qxF -- "$2"; }
 excludes() { local x; x=$(cfglist syncExclude); printf '%s\n' "${x:-$(printf 'node_modules\n.DS_Store')}"; }
 
 # Find a live path to worker $1: cable, then LAN, then VPN. Sets W_PATH, W_HOST, W_OPT.
-# On failure REACH_ERR holds the last ssh error: U64 reads "Permission denied" from it (no extra ssh call).
+# On failure REACH_ERR holds every path's ssh error: U64 reads "Permission denied" from it (no extra ssh call). All of
+# them, because at the FileVault screen the VPN path is down and would hide the LAN path's refusal.
 reach() {
   local i=$1 p a ov e
   REACH_ERR=""
@@ -136,7 +137,7 @@ reach() {
       [ $p = lan ] && recable "$i"
       return 0
     fi
-    REACH_ERR=$e
+    REACH_ERR="$REACH_ERR$e"$'\n'
   done
   return 1
 }
@@ -1543,8 +1544,9 @@ printf 'app=%s\n' "$(defaults read /Applications/Sidekick.app/Contents/Info.plis
 printf 'autoupdate=%s\n' "$([ "$(defaults read /Library/Preferences/com.apple.SoftwareUpdate AutomaticallyInstallMacOSUpdates 2>/dev/null)" = 1 ] && echo 1 || echo 0)"
 fv=; case $(fdesetup status 2>/dev/null) in (*"is On"*) fv=1 ;; (*"is Off"*) fv=0 ;; esac
 printf 'filevault=%s\n' "$fv"
-# shortcut: any "caffeinate -s" counts; R77 owns the real keep-awake check.
-printf 'keepawake=%s\n' "$(ps -Ao args= | grep -q 'caffeinate -s' && echo 1 || echo 0)"
+# shortcut: any caffeinate with -s counts, whoever owns it; R77 owns the real keep-awake check. awk, not grep: a
+# grep for the text finds its own process line.
+printf 'keepawake=%s\n' "$(ps -Ao args= | awk '$1 ~ /(^|\/)caffeinate$/ && / -[a-z]*s/ {f = 1} END {print f + 0}')"
 # pmset -g is read-only here; the T-25 finding (SleepDisabled 1) is only reported, never changed.
 printf 'sleepdisabled=%s\n' "$(pmset -g 2>/dev/null | awk '$1 == "SleepDisabled"{print $2; exit}')"
 printf 'read=1\n'
@@ -1633,7 +1635,8 @@ cmd_health() {
 }
 
 # R80 U58: duration of the jobs each worker ran, counted from jobs.jsonl when asked. The label says that; the words
-# for "time saved" are not used (Q39, K23). Only finished jobs have a duration, so only they are counted.
+# for "time saved" are not used (Q39, K23). Only finished jobs have a duration, so only they are counted; since = the
+# oldest job left in the file after pruning, whatever machine (BSD 9.5).
 cmd_stats() {
   local json=0 a n keep="[]"
   for a in "$@"; do case $a in --json) json=1 ;; -h | --help) usage ;; -*) usage ;; *) n=$(widx "$a") || die 2 "unknown worker: $a"; keep=$(printf '%s\n' "$keep" | jq -c --arg n "$a" '. + [$n]') ;; esac; done
@@ -1644,11 +1647,11 @@ cmd_stats() {
                  dur: \"job time in the worker\", longest: \"longest\"},
             id: {since: \"sejak\", until: \"sampai\", jobs: \"job\", ok: \"berhasil\", failed: \"gagal\",
                  dur: \"durasi job di worker\", longest: \"terlama\"}} | .[\$lang] // .en;
-    [jobs[] | select(.e != null) | . as \$j | ((\$j.s.machine // \$j.e.machine // \"\")) as \$m
+    jobs as \$A | [\$A[] | select(.e != null) | . as \$j | ((\$j.s.machine // \$j.e.machine // \"\")) as \$m
      | select(\$m != \"\" and \$m != \"host\" and (\$keep == [] or (\$keep | index(\$m) != null)))
      | {m: \$m, day: ((\$j.s.ts // \$j.e.ts // \"\")[0:10]), sec: ((\$j.e.durationMs // 0) / 1000), f: (\$j | failed),
         label: (\$j | name), ts: (\$j.s.ts // \$j.e.ts)}] as \$J
-    | {since: (([\$J[].ts] | min) // null), until: \$now,
+    | {since: ([\$A[] | .s.ts // .e.ts | strings] | min), until: \$now,
        workers: ([\$J[].m] | unique | map(. as \$m | [\$J[] | select(.m == \$m)] as \$w
          | {name: \$m, jobs: (\$w | length), ok: ([\$w[] | select(.f | not)] | length),
             failed: ([\$w[] | select(.f)] | length), seconds: (([\$w[].sec] | add // 0) | floor),
@@ -1757,7 +1760,8 @@ locked_web() {
 }
 
 # R25: worker unreachable, SSD off, tunnel down: once per occurrence (as R9). A manual off is not a problem.
-# U64: a locked worker gets its own key and word; U56: every health warn[] item gets one key per worker.
+# U64's locked key comes from status (state/switch has the time it was first seen); U56: every health warn[] item gets
+# one key per worker. A locked health file is not read here: it outlives the unlock by up to 5 minutes.
 health_keys() {
   local th f
   th=$(cfg clean.thresholdGB || echo 20)
@@ -1771,11 +1775,7 @@ health_keys() {
       def gb: . / 1073741824 * 10 | floor / 10;
       def head($k): if id then "Kesehatan · \($k)" else "Health · \($k)" end;
       . as $w
-      | if $w.state == "locked" then
-          "\($w.name):locked\u001f" + ([(if id then "Menunggu sandi" else "Waiting for its password" end) + " · " + $w.name,
-             (if id then "Di layar sandi sejak \($w.checkedAt | hm)" else "At the password screen since \($w.checkedAt | hm)" end),
-             (if id then "Ketik sandi di Mac itu. Job baru ke worker lain." else "Type the password on that Mac. New jobs go to other workers." end)] | join("\u001e"))
-        elif $w.state == "ok" then
+      | if $w.state == "ok" then
           $w.warn[]? as $k
           | "\($w.name):health:\($k)\u001f" + ((
               if $k == "disk" then [(head("\($w.name): disk")),
@@ -1820,7 +1820,6 @@ watch_problems() {
     health_keys
   } | { : > "$w/problems.new"
       while IFS=$'\037' read -r k b; do
-        grep -qxF -- "$k" "$w/problems.new" 2>/dev/null && continue   # status and health can name the same problem
         echo "$k" >> "$w/problems.new"
         grep -qxF -- "$k" "$w/problems" 2>/dev/null || { queue fail "$b"; wlog "queued: $b"; }
       done
