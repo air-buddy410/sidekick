@@ -1,7 +1,7 @@
 # PRD — Sidekick
 
 - Pemilik: pemilik proyek · Penyusun: maintainer
-- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 TERBUKA (pemilik); Q36 dijawab desainer 02-12 kecuali sisa yang didaftar di DBD §14, usulan yang tidak ditanyakan belum ditinjau pemilik
+- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2); keputusan tetap dari pemilik.
 
 ## 1. Masalah
@@ -418,7 +418,7 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
 |---|---|---|
 | R64 | `sidekick quota [--json]`: laporan baca-saja kuota di Mac tempat ia dijalankan, semua peran (K18) | wajib |
 | R65 | Sumber `codex`: login Codex CLI yang ada di mesin itu | wajib |
-| R66 | Sumber `claude`: login Claude Code yang ada di mesin itu | wajib |
+| R66 | Sumber `claude`: login Claude Code yang ada di mesin itu. Yang dibaca login OAuth; mesin yang Claude Code-nya masuk dengan cara lain tidak punya sumber ini (K26) | wajib |
 | R67 | Sumber `openrouter` (U49, disetujui pemilik lewat K23): saldo kredit dari kunci API yang disimpan pengguna di Keychain Sidekick; mati sampai kunci itu disimpan | sebaiknya |
 | R68 | Sumber `9router`: di luar lingkup v1.3 (K20), tidak dibangun. Sidekick jalan penuh tanpa 9router (K18) | di luar v1.3 |
 | R69 | Deteksi otomatis: sumber yang loginnya tidak ada di mesin itu tidak tampil; tidak ada isian config yang wajib | wajib |
@@ -433,7 +433,7 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
 | R78 | Batas beban: paling banyak `workers[].maxJobs` job bersamaan per worker, bawaan 2 (K19 butir 2, K20) | wajib |
 | R79 | Kartu kesehatan worker: tekanan suhu, baterai, disk, beban, restart terakhir, versi macOS; lewat ambang (U56, K23; tanpa pembaca suhu U76, K24) → Telegram (K19 butir 3) | wajib |
 | R80 | Statistik worker: jam terpakai per hari, job terberat, gagal dan berhasil, waktu host yang dihemat (K19 butir 4), ditampilkan sebagai jumlah durasi job di worker; kata dihemat tidak dipakai (U58, K23) | sebaiknya |
-| R81 | App worker ikut diperbarui saat host dirilis (K19 butir 5). Caranya (U57, K23): host memberi tahu versi berbeda; tombol di host menyalin bundel ke worker saat diam, atas klik pemilik; tidak ada yang otomatis | sebaiknya |
+| R81 | App worker ikut diperbarui saat host dirilis (K19 butir 5). Caranya (U57, K23): host memberi tahu versi berbeda; tombol di host menyalin bundel ke worker saat diam, atas klik pemilik; tidak ada yang otomatis. Catatan build (`[USUL]`, TRD U57): app worker yang sedang jalan ikut ditutup lalu dibuka lagi | sebaiknya |
 | R82 | Pembaca suhu opsional (K19): tanpa skrip, tanda perlambatan macOS tanpa sudo; dengan skrip, tekanan suhu dan daya. Tombol aktifkan memakai jendela sandi admin macOS | sebaiknya |
 | R83 | Interval: tiap sumber ditanya paling sering sekali per `quota.minutes` (`[USUL]` U51: 5), berapa pun pemanggilnya | wajib |
 | R84 | Kuota tampil di app host, app worker, dan halaman web (K18); di web hanya untuk sesi yang masuk (U53, K23) | wajib |
@@ -467,9 +467,11 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
   bertahan sesudah host restart, dan batas job di host; mengubah setelan update atau FileVault worker, dan setelan
   daya worker selain `disablesleep` (R89);
   membuka FileVault dari jauh; alat MCP untuk kuota dan kesehatan; pembaca suhu di host (RENCANA: belum perlu).
-- TERBUKA: Q45 (pemilik): sumber `claude` di mesin pemilik (§36). Sisa Q36 (desainer), yaitu butir yang tidak
-  dijawab brief, didaftar di DBD §14, ditambah D-36 untuk R89–R91. Arah, letak, dan rupa
-  dijawab desainer 02-12. Q31, Q33–Q35, dan Q37–Q41 dijawab lewat K23; bagian Q37 diganti K25.
+- TERBUKA: D-36 (desainer) untuk R89–R91, dan bagian build yang belum dinilai desainer (pesan Telegram, empat
+  keadaan kuota, aksi update di kartu worker; DBD §14). Review desainer atas tangkapan build jalan 03-12: sepuluh
+  temuan, semuanya diperbaiki di cabang `v1.3`. Arah, letak, dan rupa
+  dijawab desainer 02-12, sisanya lewat tambahan brief pada hari yang sama. Q31, Q33–Q35, dan Q37–Q41 dijawab
+  lewat K23; bagian Q37 diganti K25; Q45 dijawab lewat K26: kuota Claude tidak ditampilkan di mesin pemilik.
 
 ## 33. Kriteria penerimaan v1.3
 Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
@@ -478,6 +480,8 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
 - AC44 (R66, R72): dari Keychain tiruan dan `.credentials.json`, dipakai yang `expiresAt`-nya terbaru; keduanya
   kedaluwarsa → `state` `login` dan nol permintaan HTTP (`[USUL]` U52); jawaban 401 → `login`. Butir Keychain ada,
   `quota.keychain` mati, dan berkas tidak ada → `state` `permit` dan isi butir tidak diminta (U67, K23).
+  Catatan build (`[USUL]`, TRD §15.7 butir 3): berkas yang ada tetapi kedaluwarsa juga memberi `permit` selama isi
+  butir belum boleh dibaca; keduanya kedaluwarsa → `login` baru berlaku sesudah izin diberi.
 - AC45 (R69, R71): tanpa berkas dan tanpa entri Keychain, sumber itu tidak ada di `sources[]`. Satu sumber menjawab
   500 atau melewati batas waktu → sumber itu `error`, yang lain `ok`, exit 0.
 - AC46 (R73): token uji tidak muncul di argv proses mana pun, di log, di bawah folder state, di `board.json`, atau
@@ -493,7 +497,8 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
   tidak ada perintah tulis setelan yang terkirim. `health updates` hanya mengirim `softwareupdate -l`: tidak ada
   perintah pasang atau restart yang terkirim (U55, K23). Lewat ambang (U56) → satu pesan Telegram, siklus berikut nol.
   Worker tiruan yang menjawab ping tetapi menolak ssh berkunci → `reason` `locked`, bukan `unreachable`, dan satu
-  pesan (U64, K24).
+  pesan (U64, K24). Catatan build (`[USUL]`, TRD §15.7 butir 7): ping tidak dipakai; syaratnya worker itu pernah
+  menjawab ssh dengan kunci yang sama.
 - AC52 (R78): tanpa `maxJobs` di config → dua `claim` pada satu worker berhasil dan `status` menulis `running` 2,
   `maxJobs` 2, `busy` true; dengan `maxJobs` 1 yang kedua tidak mendapat slot. Dua worker dan dua `run` bersamaan →
   tetap jatuh ke worker berbeda (bagian pertama AC7).
@@ -676,6 +681,34 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
     jauh (TRD §15.6).
   - `disablesleep` tidak ada di halaman man `pmset`. Dasar bahwa ia menahan tidur saat lid tertutup, juga saat
     memakai baterai: pengamatan 10 menit di worker pemilik (TRD T-25).
+- K26 (02-12) Atas Q45 (sumber `claude` di mesin pemilik; tiga pilihan di §36) pemilik menjawab: "a".
+  Isi usulan yang disetujui, bukan kata pemilik:
+  - Pilihan (a): kuota Claude tidak ditampilkan di mesin pemilik. Sumber `claude` di config pemilik dimatikan, jadi
+    tidak ada keadaan perlu login yang tampil terus.
+  - Adaptor `claude` (R66) dan kunci `quota.claudeConfigDir` tetap ada, untuk pengguna yang Claude Code-nya masuk
+    lewat OAuth.
+
+  Dasar (uji 02-12, rincian TRD §15.3 butir T-24; ringkasan penyusun):
+  - Claude Code sehari-hari di kedua Mac masuk lewat `apiKeyHelper` ke proksi lokal, bukan OAuth.
+  - Login OAuth terpisah di folder config sendiri terbaca (T-24), tetapi token aksesnya kedaluwarsa ±8 jam sesudah
+    login, dan perintah status login CLI itu, yang tidak memanggil model, tidak memperbaruinya. Login jangka
+    panjangnya sendiri berlaku ±4 minggu.
+  - Jadi pilihan (b) berarti sumber itu kembali perlu login ±8 jam sesudah tiap pembaruan token. Memperbaruinya
+    butuh satu panggilan model lewat CLI itu, yang memakai kuota yang hendak ditampilkan, atau Sidekick me-refresh
+    sendiri, yang dilarang R73. Yang teruji hanya bahwa perintah status tidak memperbarui; panggilan model tidak
+    diuji.
+
+  Catatan penyusun, bukan kata pemilik:
+  - Dimatikan = `claude` di `quota.exclude[]` (BSD §9.1), di config host dan di config worker, karena tiap mesin
+    membaca config-nya sendiri. Di worker kunci itu diubah lewat CLI: app worker tidak punya isian kuota. Belum
+    dipasang (dicek penyusun 03-12: config host belum punya kunci `quota`; worker tidak dibaca); langkahnya di IPD,
+    urutan U68 langkah 2.
+  - Tanpa itu sumbernya tetap muncul di kedua Mac sebagai perlu izin atau perlu login: sisa login lama masih ada di
+    tempat bawaannya (dicek penyusun di host sesudah K26: berkas dan butir Keychain ada; isinya tidak dibaca).
+  - Yang disetujui hanya untuk mesin pemilik. Bawaan produk tidak berubah: `quota.exclude[]` kosong, dan pengguna
+    dengan login OAuth melihat kuota Claude tanpa mengisi apa pun (R69).
+  - Cara kerja `quota.claudeConfigDir` adalah keputusan maintainer saat membangun, dicatat di TRD U80. Kunci itu
+    tidak dipakai di mesin pemilik.
 
 ## 35. Temuan penyusun yang mengubah rancangan (rincian TRD §15.2)
 - Endpoint kuota Codex dan Claude tidak terdokumentasi resmi. Codex menjawab 200 dengan token yang terakhir
@@ -720,8 +753,9 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
 - Sesudah uji 02-12 (rincian TRD §15.3, butir uji): di kedua Mac pemilik Claude Code sehari-hari masuk lewat
   `apiKeyHelper` ke proksi lokal, bukan OAuth. Butir Keychain dan `.credentials.json` yang ada adalah sisa login
   lama dan dijawab 401. Jadi adaptor `claude` (R66) tidak punya token yang hidup di mesin pemilik. Satu GET sukses
-  baru didapat sesudah pemilik login OAuth di folder config terpisah (T-24 selesai). Kelanjutannya TERBUKA untuk
-  pemilik: Q45.
+  baru didapat sesudah pemilik login OAuth di folder config terpisah (T-24 selesai). Token login itu kedaluwarsa
+  ±8 jam kemudian dan tidak diperbarui tanpa memakai CLI-nya; pemilik memilih kuota Claude tidak ditampilkan di
+  mesinnya (Q45, K26).
 - T-25 dijalankan 02-12 dan terganggu: worker sudah `disablesleep` 1, dipasang sebelumnya di luar Sidekick, jadi
   efek `caffeinate -s` sendiri belum terbukti. Yang terlihat: dengan `disablesleep` 1 worker tetap menjawab 10 menit
   dengan lid tertutup dan memakai baterai. Setelan itu bertahan sesudah restart (T-26) dan tidak tampil di mana pun
@@ -732,8 +766,8 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
 
 ## 36. Pertanyaan terbuka v1.3
 Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20, §34), Q43 dan Q44 lewat K21, Q31, Q33–Q35, dan Q37–Q41
-lewat K23 (bagian Q37 diganti K25); Q42 gugur. Barisnya dibiarkan supaya nomornya tidak dipakai ulang. Yang masih
-TERBUKA: Q45 (pemilik) dan sisa Q36 (daftar di DBD §14, desainer).
+lewat K23 (bagian Q37 diganti K25), Q45 lewat K26; Q42 gugur. Barisnya dibiarkan supaya nomornya tidak dipakai
+ulang. Yang masih TERBUKA: bagian Q36 yang ditambahkan K25 (DBD D-36, desainer).
 | ID | Hal | Bawaan aman sampai dijawab | Pemutus |
 |---|---|---|---|
 | Q27 | Endpoint kuota Claude dan Codex tidak resmi dan bisa berubah atau ditutup. Terima risiko itu? | DIJAWAB (K20): diterima. Fitur menyala; sumber yang gagal tampil gagal tanpa mengganggu lainnya (R71) | pemilik |
@@ -745,7 +779,7 @@ TERBUKA: Q45 (pemilik) dan sisa Q36 (daftar di DBD §14, desainer).
 | Q33 | Tombol pasang update: sampai mana? Memasang bisa meminta sandi owner, dan restart berhenti di FileVault | DIJAWAB (K23): U55 diterima. Tombol hanya menampilkan daftar update dan membuka Pengaturan Sistem di worker; Sidekick tidak memasang dan tidak me-restart | pemilik |
 | Q34 | Ambang kesehatan worker | DIJAWAB (K23): U56 diterima. Disk < `clean.thresholdGB`; tekanan suhu Heavy ke atas; baterai < 20% dan tidak dicolok; update otomatis menyala; restart sejak siklus lalu. Tanpa pembaca suhu, tingkat Heavy tidak terbaca; padanannya U76 (BSD §9.4), disetujui lewat K24 | pemilik |
 | Q35 | Cara app worker ikut diperbarui | DIJAWAB (K23): U57 diterima. Host hanya memberi tahu versi berbeda; tombol di host menyalin bundel yang terpasang ke worker saat diam, atas klik pemilik. Tidak ada yang otomatis | pemilik |
-| Q36 | Arah visual kuota dan kesehatan worker (DBD §14) | DIJAWAB sebagian (02-12): desainer menjawab D-20 sampai D-35 (DBD §14); dua pilihan selera disetujui pemilik (K24). TERBUKA: sebagian D-30 dan D-31 (kata dan isi pesan untuk beberapa keadaan), ditambah empat butir yang tidak ditanyakan penyusun; daftarnya di DBD §14 | desainer |
+| Q36 | Arah visual kuota dan kesehatan worker (DBD §14) | DIJAWAB (02-12): desainer menjawab D-20 sampai D-35 (DBD §14); dua pilihan selera disetujui pemilik (K24); sisa D-30, D-31, dan empat butir yang tidak ditanyakan penyusun dijawab lewat tambahan brief pada hari yang sama. Review desainer atas build jalan 03-12 (DBD §14). TERBUKA: D-36 (tidur worker, K25) dan bagian build yang belum dinilai desainer | desainer |
 | Q37 | Lid tertutup: kalau T-25 menunjukkan tanpa sudo tidak bisa, pakai aturan sudo kedua atau cukup peringatan? | DIJAWAB (K23): cukup peringatan. Kartu menulis worker akan tidur bila lid ditutup; tidak ada aturan sudo kedua. DIGANTI sebagian (K25, 02-12): aturan sudo kedua ada (R91) dan dipasang atas klik pemilik; tanpa aturan itu jawaban K23 tetap berlaku | pemilik |
 | Q38 | Kuota tampil di ikon menu bar (persen terkecil)? | DIJAWAB (K23): tidak; R16 tidak berubah | pemilik, desainer |
 | Q39 | Waktu host yang dihemat (K19 butir 4) dihitung bagaimana? PRD §13 dulu menaruh angka itu di luar lingkup karena tidak bisa diukur langsung | DIJAWAB (K23): U58 diterima. Yang tampil = jumlah durasi job yang jalan di worker, dengan nama yang mengatakan itu; kata dihemat tidak dipakai | pemilik |
@@ -754,7 +788,8 @@ TERBUKA: Q45 (pemilik) dan sisa Q36 (daftar di DBD §14, desainer).
 | Q42 | Rilis publik v1.3 dengan kuota boleh jalan sebelum Q27 dijawab? | GUGUR (K20): Q27 sudah dijawab, U69 gugur; rilis mengikuti Wewenang §34 | pemilik |
 | Q43 | Batas tunggu antrean: berapa lama, dan sesudah itu job tidak dijalankan atau jalan di host? Juga: kalau worker yang ditunggu mati selagi antre, job jatuh ke host atau tetap menunggu? Jawaban K20 tidak menyebutnya. Data 01-12 16:57: dari 262 job worker, median 118 dtk, 8 lebih dari 10 menit, terlama 41 menit | DIJAWAB (K21): U72 diterima. `queue.waitMinutes` 60, di atas job terlama yang pernah tercatat; sesudah itu job tidak dijalankan, tercatat `expired`, satu pesan Telegram, tidak jatuh ke host. Worker mati selagi antre: `run` jalan di host. Akibatnya beberapa `run` yang antre bisa jatuh ke host bersamaan (TRD §15.6) | pemilik |
 | Q44 | `claim` (job CI) ikut antre secara bawaan? Sekarang `claim` keluar 1 seketika saat worker penuh, dan itu kontrak yang sudah dirilis (BSD §6.6). Skrip pemanggilnya ada di luar repo | DIJAWAB (K21): tidak. `claim` keluar 1 seketika saat penuh, seperti v1.0; `claim --wait` pilihan; antre berlaku untuk `run`. Usulan semula (U73: ya) diganti sesudah skrip itu dibaca (TRD T-33): pemanggilnya memotong `claim` sesudah 60 dtk dan menjalankan job CI di host sendiri | pemilik |
-| Q45 | Sumber `claude` di mesin pemilik. Uji 02-12: di kedua Mac Claude Code sehari-hari masuk lewat `apiKeyHelper` ke proksi lokal, bukan OAuth; butir Keychain dan `.credentials.json` yang ada sisa login lama (401). Adaptor `claude` (R66) hanya membaca login OAuth, jadi di mesin pemilik ia tidak punya sumber. Pilihan, belum diputuskan: (a) diterima: kuota Claude tidak tampil di mesin pemilik; (b) pemilik memelihara satu login OAuth di folder config terpisah khusus untuk dibaca, dan Sidekick diberi tahu tempatnya (kunci config baru) atau mencari butir Keychain yang namanya berakhiran hash folder itu (TRD T-24); (c) cara lain dari pemilik. Yang perlu diketahui untuk (b): itu login tambahan (K18 menyebut tanpa login baru); Sidekick tidak me-refresh (R73), jadi sesudah token itu kedaluwarsa sumbernya kembali perlu login sampai CLI dijalankan lagi di folder itu; masa berlakunya belum diukur | TERBUKA. Sampai dijawab: adaptor `claude` dibangun menurut R66 dan hanya membaca `.credentials.json` serta butir bernama persis `Claude Code-credentials`. Di kedua Mac pemilik sumber itu akan tampil perlu login, dan teks buka CLI itu sekali tidak menolong di sana; bisa disembunyikan lewat `quota.exclude[]` | pemilik |
+| Q45 | Sumber `claude` di mesin pemilik. Uji 02-12: di kedua Mac Claude Code sehari-hari masuk lewat `apiKeyHelper` ke proksi lokal, bukan OAuth; butir Keychain dan `.credentials.json` yang ada sisa login lama (401). Adaptor `claude` (R66) hanya membaca login OAuth, jadi di mesin pemilik ia tidak punya sumber. Pilihan, belum diputuskan: (a) diterima: kuota Claude tidak tampil di mesin pemilik; (b) pemilik memelihara satu login OAuth di folder config terpisah khusus untuk dibaca, dan Sidekick diberi tahu tempatnya (kunci config baru) atau mencari butir Keychain yang namanya berakhiran hash folder itu (TRD T-24); (c) cara lain dari pemilik. Yang perlu diketahui untuk (b): itu login tambahan (K18 menyebut tanpa login baru); Sidekick tidak me-refresh (R73), jadi sesudah token itu kedaluwarsa sumbernya kembali perlu login sampai CLI dijalankan lagi di folder itu; masa berlakunya belum diukur | DIJAWAB (K26): (a). Kuota Claude tidak ditampilkan di mesin pemilik; sumber `claude` dimatikan di config kedua Mac lewat `quota.exclude[]`. Adaptor `claude` dan kunci `quota.claudeConfigDir` tetap ada untuk pengguna yang masuk lewat OAuth. Diukur sesudah pertanyaan ini ditulis: token akses login terpisah itu kedaluwarsa ±8 jam sesudah login (TRD T-24) | pemilik |
 
-Butir uji teknis (pemutus maintainer): T-25 sampai T-32, T-34, dan T-35 di TRD §15.3; T-33 selesai 01-12, T-24
-selesai 02-12; T-26, T-27, T-29, T-30, dan T-31 sebagian (02-12).
+Butir uji teknis (pemutus maintainer), TRD §15.3: T-33 selesai 01-12; T-24 dan T-26 selesai 02-12; T-27, T-29,
+T-30, dan T-31 sebagian (02-12); T-25 terganggu dan diulang; T-28, T-32, T-34, dan T-35 belum. Bagian tidur worker
+(K25) tidak dirilis sebelum T-35 butir (a) dan (b) lulus.

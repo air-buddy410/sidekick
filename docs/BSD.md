@@ -1,6 +1,6 @@
 # BSD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12); usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12); selisih dengan build cabang `v1.3` dicatat di butirnya (§9); usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2).
 
 ## 0. Tanpa backend
@@ -378,7 +378,9 @@ dengan `Host` dan `Content-Type: application/json`. Badan paling besar 8 kB.
 Keychain (§6.9) tidak berubah: sandi Mac tidak pernah disimpan, jadi tidak ada entri baru.
 
 ## 9. Perubahan v1.3 (kuota model dan worker)
-Semua butir di bagian ini rancangan; belum ada di kode (baseline `8967875`). Tanda: PRD §30. §0 tetap berlaku: tidak
+Semua butir di bagian ini rancangan terhadap baseline `8967875`. Sejak 02-12 dibangun di cabang `v1.3` (belum
+digabung, belum dirilis); tempat build berbeda dari teks di sini diberi catatan build, daftar lengkapnya TRD §15.7.
+Tanda: PRD §30. §0 tetap berlaku: tidak
 ada database dan tidak ada akun buatan Sidekick. Contoh JSON di bagian ini contoh bentuk, bukan hasil ukur.
 
 ### 9.1 `config.json`, kunci baru (semua opsional, `version` tetap 1)
@@ -387,14 +389,16 @@ ada database dan tidak ada akun buatan Sidekick. Contoh JSON di bagian ini conto
 | `quota.auto` | bool | `true` | R69, R83 | fitur menyala: risiko endpoint tidak resmi diterima pemilik (PRD K20). Mati = `watch` dan app tidak membaca berkala; `sidekick quota` dengan tangan tetap jalan |
 | `quota.minutes` | int 5–1440 | 5 | R83 | `[USUL]` U51 |
 | `quota.lowPct` | int 0–99 | 10 | R88 | angka pemilik (PRD K20). `[USUL]` U59, U74: satu ambang untuk tanda di tampilan dan pesan Telegram; 0 = keduanya mati. Pesan memakai nilai di config host; tanda di app worker memakai config worker |
-| `quota.exclude[]` | nama sumber | kosong | R71 | `[USUL]` U70: sumber yang tidak dibaca di mesin itu, supaya pengguna bisa menahan token satu CLI atau mematikan satu sumber yang rusak tanpa mematikan semuanya |
+| `quota.exclude[]` | nama sumber | kosong | R71 | `[USUL]` U70: sumber yang tidak dibaca di mesin itu, supaya pengguna bisa menahan token satu CLI atau mematikan satu sumber yang rusak tanpa mematikan semuanya. PRD K26 memakainya untuk `claude` di kedua Mac pemilik; kuncinya sendiri tidak ditanyakan |
 | `quota.keychain` | bool | `false` | R66 | U67, disetujui pemilik (PRD K23); dinyalakan `quota --keychain` sesudah butir terbaca |
+| `quota.claudeConfigDir` | teks: jalur mutlak atau berawalan `~/` | tidak ada | R66 | U80 (TRD §15.3): keputusan maintainer saat membangun, dicatat lewat PRD K26, bukan keputusan pemilik. Folder config Claude Code yang bukan bawaan. Diisi: butir Keychain yang dicari bernama `Claude Code-credentials-` ditambah 8 hex pertama sha256 jalur mutlak folder itu tanpa `/` di akhir, dan `.credentials.json` dicari di folder itu; tempat bawaan tidak dibaca. Kosong = tempat bawaan. Tidak punya isian di app; app v1.3 mempertahankannya saat menyimpan. Tidak dipakai di mesin pemilik |
 | `workers[].maxJobs` | int 1–8 | 2 | R78 | bawaan 2 = keputusan pemilik (PRD K20); bentuk kuncinya `[USUL]` U63. Hanya di config host |
 | `queue.waitMinutes` | int 0–1440 | 60 | R86 | U72, disetujui pemilik (PRD K21). 0 = tanpa antre, perilaku v1.2. Hanya di config host |
 | `worker.keepAwake` | bool | `false` | R77 | U62, disetujui pemilik (PRD K24); hanya dibaca di config berperan worker; hanya menahan tidur saat charger terpasang; tidak digabung dengan `worker.disableSleep` (`[USUL]` U78) |
 | `worker.disableSleep` | bool | `true` | R89 | U77, disetujui pemilik (PRD K25): `true` = otomatis, `false` = mati. Hanya dibaca di config berperan worker; tidak berbuat apa-apa selama aturan sudo R91 belum dipasang (§9.8) |
 Validasi di `load_conf` seperti `web.port` (`cli/sidekick:84`–`96`): nilai di luar tipe atau rentang → `config set`
-exit 2, berkas lama tidak disentuh. `quota.*` dibaca di tiap mesin dari config mesin itu sendiri. App v1.2
+exit 2, berkas lama tidak disentuh. `quota.claudeConfigDir` hanya diperiksa bentuknya: bukan jalur mutlak dan bukan
+berawalan `~/` → exit 2. `quota.*` dibaca di tiap mesin dari config mesin itu sendiri. App v1.2
 mempertahankan kunci tingkat atas yang tidak ia kenal (`app/Sources/Model.swift:330`), jadi `quota`, `queue`, dan
 `worker` tidak hilang; `workers[].maxJobs` HILANG kalau Pengaturan disimpan dari app v1.2 (TRD §15.2 butir 16) dan
 worker itu kembali ke bawaan 2, jadi app dan CLI v1.3 dirilis bersama.
@@ -441,8 +445,9 @@ Pemetaan dari jawaban provider (`[USUL]` U66: hanya field ini yang diteruskan):
 | `credits.balance` | `credits.balance` (teks angka) | null |
 Tidak diteruskan: email, id akun dan id pengguna, `model_usage`, `rate_limit_upsell`, `spend_control`, `limits[]`,
 `extra_usage`, dan semua field lain. Pada salinan spike `model_usage.<model>.available_at` sama dengan `reset_at`
-jendela 7 hari, jadi tidak membawa kabar tambahan. `openrouter`: hanya `credits.balance`; bentuk jawabannya belum
-dilihat (TRD T-28).
+jendela 7 hari, jadi tidak membawa kabar tambahan. `openrouter`: hanya `credits.balance`, di build diambil dari
+`data.limit_remaining` menurut dokumen publik provider itu; bentuk jawabannya belum dilihat (TRD T-28).
+Catatan build: `expiresAt` login Claude dalam milidetik (TRD T-24); nilai di atas 1e11 dibaca begitu.
 
 ### 9.3 `state/board.json` dan `status --json`, field baru (semua opsional; app dan halaman lama mengabaikannya)
 - `board.json.quota`: dokumen §9.2, atau null (`quota.auto` mati atau belum pernah dibaca). Hanya `watch` yang
@@ -469,7 +474,9 @@ dilihat (TRD T-28).
   tanpa kabar (`cli/web/index.html:421`–`422`); halaman ikut dirilis bersama CLI, jadi teksnya diubah di rilis yang
   sama.
 - `board.json.workers[]` menambah `running`, `maxJobs`, `waiting` (sekarang hanya `busy`, `cli/sidekick:1030`).
-- `workers[].reason` menambah nilai `locked` (U64, PRD K24; teruji sebagian 02-12, TRD T-26), dan baris kedua `state/switch/<nama>` (§2)
+  Catatan build: juga `reason`, supaya halaman web bisa menulis worker terkunci; dan `board.json` menambah
+  `waitMinutes` (nilai `queue.waitMinutes`), dipakai teks batas tunggu di tampilan.
+- `workers[].reason` menambah nilai `locked` (U64, PRD K24; teruji 02-12, TRD T-26), dan baris kedua `state/switch/<nama>` (§2)
   menambah `locked <iso8601>`. App v1.2 menampilkan alasan selain `unreachable` sebagai dimatikan
   (`app/Sources/Model.swift:35`), jadi nilai ini baru ditulis CLI yang dirilis bersama app v1.3.
 - `status --json` → `workers[]` menambah `awake` (U77, PRD K25): isi `~/.sidekick/awake.json` worker itu (§9.6),
@@ -488,16 +495,21 @@ dilihat (TRD T-28).
  "warn":["autoUpdate"]}
 ```
 - `state`: `ok`; `off` (isi = pembacaan terakhir); `locked`; `failed` (pembaca gagal atau kena batas waktu).
+  Catatan build: `off`, `locked`, dan `failed` sama-sama membawa nilai pembacaan terakhir, dengan `warn[]` kosong.
+  `checkedAt` untuk `off` dan `locked` = jam data itu; untuk `failed` = jam percobaan, jadi jam data terakhirnya
+  tidak dibawa (diminta desainer, DBD §14; TERBUKA di maintainer).
 - `thermal.source`: `script` (pembaca suhu terpasang; `level` salah satu Nominal, Moderate, Heavy, Trapping,
   Sleeping; `cpuW` daya CPU dalam watt) atau `pmset` (`level` `Nominal` kalau `pmset -g therm` tidak mencatat
   peringatan, selain itu `warning`; `cpuW` null). Keluaran `pmset -g therm` saat ada perlambatan belum pernah
   terlihat (TRD T-31).
 - `battery`: null di Mac tanpa baterai. `bootAt` dari `kern.boottime`. `app`: versi app Sidekick di worker, null
   kalau tidak terpasang. `autoUpdate`: `AutomaticallyInstallMacOSUpdates` menyala. `fileVault`: dari `fdesetup
-  status`. `keepAwake`: ada proses `caffeinate -s` milik app Sidekick di worker.
+  status`. `keepAwake`: ada proses `caffeinate -s` milik app Sidekick di worker. Catatan build (`[USUL]`, TRD §15.7
+  butir 10): yang dicek adanya proses `caffeinate` berbendera `-s`, milik siapa pun. Jumlah inti (`cores`, diminta
+  desainer) belum dibawa.
 - `sleepDisabled` (R90, PRD K25): baris `SleepDisabled` di `pmset -g` worker bernilai 1, siapa pun yang
   memasangnya; dibaca pembaca kesehatan sendiri, tanpa app worker dan tanpa sudo. Bentuk keluaran saat nilainya 0
-  belum terlihat (TRD T-35). `sleepAuto` (`[USUL]` U79): Sidekick yang sedang memegangnya, yaitu `awake.json` (§9.6)
+  belum terlihat (TRD T-35); sampai itu baris yang tidak ada dibaca false. `sleepAuto` (`[USUL]` U79): Sidekick yang sedang memegangnya, yaitu `awake.json` (§9.6)
   lebih muda dari 10 menit dengan `reason` `on`.
 - `warn[]`: butir yang lewat ambang (U56, disetujui pemilik lewat PRD K23): `disk` (sisa di bawah
   `clean.thresholdGB`), `thermal` (`level` Heavy, Trapping, atau Sleeping), `battery` (`pct` di bawah 20 dan `ac`
@@ -526,11 +538,14 @@ durasi job di worker (U58, PRD K23).
 | `state/quota.json` | §9.2 |
 | `~/.sidekick/quota.json` (di worker) | §9.2, satu mesin; di samping `running.json` (§6.2) |
 | `state/health/<worker>.json`, `state/health/at` | §9.4; epoch pembacaan terakhir, pola `parity-at` (§6.10) |
+| `state/health/<worker>.seen` (catatan build) | epoch terakhir worker itu menjawab ssh dengan kunci host; adanya berkas ini = syarat pernah menyala untuk `locked` (U64, TRD §15.7 butir 5). Bentuk `state/switch/<nama>` (§2) tidak diubah |
+| `state/watch/quota-at` (catatan build) | epoch terakhir `watch` melepas `quota` ke latar, pola `parity-at` (§6.10) |
+| `state/running/<id>` (§2; catatan build) | menambah `slot`: nama kunci yang dipegang job itu (TRD U63), supaya `release` melepas tepat slot itu. Berkas dari v1.2 tanpa field ini dibaca sebagai slot pertama |
 | `state/lock/<nama>.<k>` | slot job ke-2 sampai `maxJobs`; symlink ke pid seperti kunci yang ada. Slot pertama tetap `state/lock/<nama>` |
-| `state/queue/<urut>-<id>` | satu tiket per job antre (`[USUL]` U71): objek `queue[]` §9.3 ditambah `pid` penunggu. `<urut>` = jam masuk dan pid, pola nama kotak keluar (`cli/sidekick:1186`). Dihapus saat job mendapat slot, kedaluwarsa, atau penunggunya mati |
+| `state/queue/<urut>-<id>` | satu tiket per job antre (`[USUL]` U71): objek `queue[]` §9.3 ditambah `pid` penunggu. `<urut>` = jam masuk dan pid, pola nama kotak keluar (`cli/sidekick:1186`). Dihapus saat job mendapat slot, kedaluwarsa, atau penunggunya mati. Catatan build: namanya jam masuk 10 digit, pid 5 digit, lalu id, dipisah `-`; umur tiket dibaca dari mtime berkasnya |
 | `state/watch/quota-low` | satu baris per jendela yang sudah diberitahukan (`[USUL]` U74): mesin, sumber, jendela, dan `resetAt` saat pesan dikirim |
 | `state/watch/problems` (§6.10) | kunci baru `<worker>:locked` dan `<worker>:health:<butir>`; pesan hanya untuk kunci baru. `<worker>:health:battery` juga dipasang saat `awake.reason` worker itu `battery` (U79), dan `<worker>:health:sleepDisabled` hanya saat `sleepAuto` false |
-| `state/claim-busy.log` | U75 (PRD K24): satu baris per `claim` tanpa `--exclusive` yang keluar 1 karena penuh atau karena giliran `run`: jam, worker, alasan (`full` atau `turn`), label. Hanya untuk pengukuran TRD T-34 |
+| `state/claim-busy.log` | U75 (PRD K24): satu baris per `claim` tanpa `--exclusive` yang keluar 1 karena penuh atau karena giliran `run`: jam, worker, alasan (`full` atau `turn`), label. Hanya untuk pengukuran TRD T-34. Catatan build: empat kolom itu dipisah TAB; `claim --exclusive` yang ditolak tidak dicatat |
 | `~/.sidekick/switch.json` (di worker, ditulis host) | U77 (PRD K25): `{"switch":"on"}` atau `{"switch":"off"}`, ditulis utuh lalu `mv` (pola `running.json`, §6.2) tiap siklus status selama saklar menyala, dan sekali saat `switch off`. Umurnya dibaca dari mtime di worker; tidak ada atau lebih tua dari 10 menit = mati |
 | `~/.sidekick/awake.json` (di worker, ditulis `sidekick awake`) | U77: `{"ts","want":0\|1,"sleepDisabled":true\|false,"rule":true\|false,"reason"}`. `reason`: `on` (dipegang Sidekick), `off` (saklar mati), `stale` (keadaan saklar tua atau tidak ada), `battery` (di bawah 20% tanpa charger), `disabled` (setelan mati), `no-rule` (aturan belum dipasang), `quit` (app worker ditutup), `failed` (sudo ditolak atau nilai tidak berubah). `sleepDisabled` = nilai yang terbaca sesudah diterapkan |
 Tidak ada berkas yang memuat token, kunci API, email, atau id akun.
@@ -540,7 +555,8 @@ Tidak ada berkas yang memuat token, kunci API, email, atau id akun.
   mulai = jam job benar-benar mulai, jadi `durationMs` di baris selesai tidak memuat waktu tunggu.
 - `status` menambah nilai `expired`: batas tunggu lewat, perintah tidak dijalankan. Satu baris saja, bentuknya
   seperti baris `rejected` (`cli/sidekick:262`): `event` `end`, `machine` null, `exit` null, `durationMs` 0, ditambah
-  `waitMs`, `label`, dan `kind`. `watch` dan app menghitung status ini sebagai gagal (`cli/sidekick:1167`,
+  `waitMs`, `label`, dan `kind`. Catatan build: juga `workers` (kandidat yang ditunggu; kartu Macet memakai yang
+  pertama sebagai `machine`), dan `claim --wait` yang kedaluwarsa menulis baris yang sama dengan `kind` `external`. `watch` dan app menghitung status ini sebagai gagal (`cli/sidekick:1167`,
   `app/Sources/Model.swift:125`); app v1.2 menampilkannya sebagai Job gagal. App dan halaman v1.3 menampilkannya
   sebagai kedaluwarsa dengan warna `warn`, bukan `fail` (DBD D-35, PRD K24).
 - `pick` (§3): `all-busy` hanya masih ditulis kalau `queue.waitMinutes` 0. Nilai lain tidak berubah.
@@ -551,14 +567,16 @@ Tidak ada berkas yang memuat token, kunci API, email, atau id akun.
 | `sidekick quota [--json] [--keychain]` | satu baris per mesin, sumber, dan jendela, atau §9.2. Di bawah `quota.minutes` sejak `checkedAt`: isi berkas, tanpa permintaan HTTP. `--keychain`: membaca butir Keychain sekali dan menyalakan `quota.keychain` | 0, termasuk saat ada sumber `login`, `permit`, atau `error`; 2 salah pakai |
 | `sidekick quota set openrouter` | kunci API dari stdin, tanpa gema (pola `telegram set`, §6.6) | 0; 2 kunci ditolak |
 | `sidekick health [<worker>] [--json]` | satu baris per worker, atau §9.4 | 0; 1 ada worker `failed`; 2 nama tak dikenal |
-| `sidekick health updates <worker>` | keluaran `softwareupdate -l` di worker; tidak memasang apa pun | 0; 1 gagal; 4 worker sibuk atau off |
+| `sidekick health updates <worker>` | keluaran `softwareupdate -l` di worker; tidak memasang apa pun | 0; 1 gagal; 2 nama tak dikenal; 4 worker sibuk atau off |
+| `sidekick health settings <worker>` (catatan build; R75, PRD K23) | membuka panel Software Update di Pengaturan Sistem pada layar worker, lewat ssh (cara yang teruji di TRD T-29). Tidak mencetak apa pun dan tidak mengubah setelan. Worker yang sedang memegang job tidak ditolak | 0; 1 gagal membuka; 2 nama tak dikenal; 4 worker off atau terkunci |
 | `sidekick stats [<worker>] [--json]` | §9.5 | 0; 2 nama tak dikenal |
-| `sidekick app push <worker>` (U57, PRD K23) | menyalin bundel app yang terpasang di host ke worker; bundel lama disimpan di sampingnya | 0; 1 gagal; 4 worker sibuk atau off |
+| `sidekick app push <worker>` (U57, PRD K23) | menyalin bundel app yang terpasang di host ke worker; bundel lama disimpan di sampingnya sebagai `Sidekick.app.old`, satu generasi saja (ditimpa pada `app push` berikutnya). Catatan build (`[USUL]`, TRD U57): kalau app sedang jalan di worker, ia ditutup lalu dibuka lagi dengan bundel baru; semua slot worker dipegang selama menyalin | 0; 1 gagal, atau tidak ada app terpasang di host; 2 nama tak dikenal; 4 worker sibuk, terkunci, atau off |
 | `sidekick awake [--json]` (U77, PRD K25) | di worker: menentukan nilai `disablesleep` yang dimaui, menerapkannya sekali, dan mencetak isi `awake.json` (§9.6) | 0, termasuk `no-rule`, `disabled`, `stale`, dan `battery`; 1 `failed`; 2 salah pakai atau peran host |
 | `sidekick awake off` | melepas: `disablesleep 0` kalau setelan otomatis dan aturan ada; `reason` `quit`. Dengan setelan mati tidak mengubah apa pun | 0; 1 `failed` |
 | `sidekick awake rule` | mencetak satu baris aturan sudo untuk akun itu (§9.8); tidak memasang apa pun | 0; 2 id akun tidak terbaca |
 - Peran: `quota` untuk semua peran (seperti `usage`, `cli/sidekick:1676`). `health`, `stats`, `app push` hanya host.
-  `awake` hanya worker; itu perintah pertama yang ditolak di host.
+  `awake` hanya worker; itu perintah pertama yang ditolak di host. Catatan build: `awake rule` jalan di peran apa
+  pun, karena hanya mencetak.
 - `sidekick switch <worker> off` (§4) menambah satu ssh sekali coba untuk menulis `switch.json` di worker (U77),
   dilepas ke latar supaya perintahnya tidak menunggu worker yang tak terjangkau.
   Gagal tidak mengubah kode keluar atau teksnya: worker yang tak terjangkau melepas sendiri sesudah 10 menit.
@@ -582,7 +600,8 @@ Tidak ada berkas yang memuat token, kunci API, email, atau id akun.
 - Env hanya untuk tes: `SIDEKICK_QUOTA_API_CODEX`, `SIDEKICK_QUOTA_API_CLAUDE`, `SIDEKICK_QUOTA_API_OPENROUTER`
   (alamat dasar pengganti), `SIDEKICK_SUHU` (jalur pembaca suhu), `SIDEKICK_AWAKE_RULE` (jalur berkas aturan tidur
   worker), `SIDEKICK_QUEUE_POLL` (jeda cek antrean dalam
-  detik, supaya tes tidak menunggu 2 dan 30 detik), `SIDEKICK_CLOCK` yang sudah ada.
+  detik, supaya tes tidak menunggu 2 dan 30 detik), `SIDEKICK_APP` dan `SIDEKICK_APP_REMOTE` (bundel sumber dan
+  folder tujuan `app push`; catatan build), `SIDEKICK_CLOCK` yang sudah ada.
 
 Pesan Telegram baru (isi; kata finalnya DBD D-31), lewat kotak keluar yang ada (§6.10), kelas `fail`:
 - Kuota hampir habis (R88): mesin, sumber, jendela, persen sisa, waktu reset. Satu pesan per jendela per reset.
@@ -598,8 +617,8 @@ Pesan Telegram baru (isi; kata finalnya DBD D-31), lewat kotak keluar yang ada (
 | Sumber | Akses | Dipakai untuk |
 |---|---|---|
 | `~/.codex/auth.json`: `auth_mode`, `tokens.access_token`, `tokens.account_id` | baca | sumber `codex` |
-| `~/.claude/.credentials.json`: `claudeAiOauth.accessToken`, `.expiresAt` | baca | sumber `claude` |
-| Keychain, layanan `Claude Code-credentials` (JSON yang sama) | cek ada: `security find-generic-password -s` tanpa `-w`; baca isi dengan `-w`, hanya sesudah `quota.keychain` | sumber `claude` |
+| `~/.claude/.credentials.json`: `claudeAiOauth.accessToken`, `.expiresAt` | baca | sumber `claude`. Dengan `quota.claudeConfigDir`: berkas bernama sama di folder itu |
+| Keychain, layanan `Claude Code-credentials` (JSON yang sama) | cek ada: `security find-generic-password -s` tanpa `-w`; baca isi dengan `-w`, hanya sesudah `quota.keychain` | sumber `claude`. Dengan `quota.claudeConfigDir`: layanan `Claude Code-credentials-<8 hex>` (§9.1) |
 | `GET https://chatgpt.com/backend-api/wham/usage` | header TRD §15.2 butir 1 | sumber `codex` |
 | `GET https://api.anthropic.com/api/oauth/usage` | header TRD §15.2 butir 2 | sumber `claude` |
 | `/usr/local/sbin/sidekick-suhu` di worker | `sudo -n`, tanpa argumen | `thermal` |
@@ -608,8 +627,9 @@ Pesan Telegram baru (isi; kata finalnya DBD D-31), lewat kotak keluar yang ada (
 Sidekick tidak pernah menulis ke sumber kuota di atas, tidak membaca `refresh_token`, `id_token`, atau `OPENAI_API_KEY`, dan
 tidak membaca DB 9router untuk kuota. Keychain milik Sidekick (§6.9) menambah satu akun kalau pengguna mengisinya:
 layanan `io.github.sidekick`, akun `openrouter-api-key` (U49, PRD K23). Butir Keychain Claude Code untuk folder
-config bukan bawaan bernama `Claude Code-credentials-<8 hex>` (TRD T-24); butir seperti itu tidak dicari sampai PRD
-Q45 dijawab.
+config bukan bawaan bernama `Claude Code-credentials-<8 hex>` (TRD T-24). Butir seperti itu hanya dicari kalau
+`quota.claudeConfigDir` diisi (U80), dan hanya untuk folder yang ditunjuk; Sidekick tidak menyisir Keychain. PRD
+Q45 dijawab lewat K26: di mesin pemilik sumber `claude` dimatikan dan kunci itu tidak dipakai.
 
 Yang dipasang tombol Aktifkan pembacaan suhu di worker (sama dengan skrip RENCANA): `/usr/local/sbin/sidekick-suhu`
 (milik root, mode 755) dan `/etc/sudoers.d/sidekick-suhu` (mode 440). Mundur: `sudo rm` kedua berkas itu.

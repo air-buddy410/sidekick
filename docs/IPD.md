@@ -1,6 +1,6 @@
 # IPD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12 dan 02-12 (PRD K20–K25); T45 selesai 02-12 dengan sisa (DBD §14); uji T41 sebagian jalan 02-12; tugas v1.3 lainnya belum
+- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12 dan 02-12 (PRD K20–K26); T45 selesai 02-12 (sisa: DBD D-36); uji T41 sebagian jalan 02-12; tugas CLI, app, dan web v1.3 dibangun 02-12 di cabang `v1.3` dan direview desainer 03-12, belum digabung dan belum dirilis
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - Gerbang: T2–T9 selesai dan terkirim di v0.1.x. v1.0: T10 (revisi dokumen dan brief desain) jalan lebih dulu; T14
   mendapat cek pola privat yang sudah disetujui K9b; T16 dan T18 menunggu arah desainer untuk Papan dan halaman web.
@@ -224,17 +224,38 @@ diterima sementara lalu diukur dua minggu (T58). Lewat K23 pemilik menyetujui us
 terbuka di sana tinggal Q36 (desainer). Rilis publik tidak lagi menunggu jawaban Q27 (U69 gugur).
 Lewat K24 (02-12) pemilik menyetujui U62, U64, U75, dan U76 serta dua pilihan desain. D-20 sampai D-35 dijawab
 desainer 02-12 (DBD §14), jadi T46, T47, T51, dan T57 tidak lagi menunggu arah. Sisa yang tidak dijawab brief
-(daftar di DBD §14) menahan kata dan data untuk butir itu saja, di T46, T49, T51, T55, dan T57.
+pertama dijawab desainer lewat tambahan brief pada hari yang sama (DBD §14); yang masih menahan kata tinggal D-36
+(T49, T51) dan dua field yang diminta desainer dari CLI (jumlah inti, jam sukses terakhir pembaca gagal; T49).
 Lewat K25 (02-12) pemilik menyetujui usulan tidur worker (R89–R91): tugas baru T59, dan T49 serta T51 diperluas; K25
 mengganti bagian K23 tentang tanpa aturan sudo kedua. Kata dan rupanya belum ditanyakan ke desainer (DBD D-36). Uji
-T41 sebagian jalan 02-12 (TRD §15.3): T-24 selesai dan membuka Q45 (pemilik), yang menahan sumber `claude` di T42;
-T-26, T-27, T-29, T-30, dan T-31 sebagian; T-25 terganggu dan diulang. T-25, T-32, dan T-35
+T41 sebagian jalan 02-12 (TRD §15.3): T-24 dan T-26 selesai; T-27, T-29, T-30, dan T-31 sebagian; T-25 terganggu
+dan diulang. T-25, T-32, dan T-35
 butuh pemilik di depan worker (lid, dua job bersamaan, aturan sudo); T-28 butuh kunci dari pemilik; uji tombol suhu
 dan tombol pasang aturan butuh pemilik (jendela sandi admin).
+Lewat K26 (02-12) pemilik menjawab Q45, yang dibuka T-24: kuota Claude tidak ditampilkan di mesin pemilik. Tidak
+ada tugas baru. Ketergantungan T42 pada Q45 gugur; yang tersisa satu langkah pasang: `claude` masuk
+`quota.exclude[]` di config kedua Mac (U68 langkah 2). Kunci `quota.claudeConfigDir` sudah dibangun bersama T49
+sebagai pilihan maintainer (TRD U80) dan tidak dipakai di mesin pemilik.
+Build 02-12 dan 03-12 di cabang `v1.3` (19 commit kerja yang belum ada di `main`, ujung `f8619a0` saat dicek 03-12; belum digabung, belum dirilis, versi masih 1.2.0):
+T42–T44, T46–T52, T54, T55, T57, dan T59 dibangun dan lulus dengan tiruan menurut laporan build; T41, T53, T56, dan
+T58 belum selesai. Dari T53 bagian dokumentasi pengguna sudah ada di cabang (`8bfe413`); integrasi, tag, dan dmg
+belum. Review desainer atas build jalan 03-12: sepuluh temuan, semuanya diperbaiki di cabang (DBD §14).
+Pilihan maintainer dan selisihnya dengan dokumen: TRD §15.7. Kolom Status T41–T59 di tabel bawah
+sengaja belum diubah di `main`: cabang `v1.3` membawa status per tugasnya di baris yang sama, dan baris yang diubah
+di dua cabang bentrok saat digabung (penggabungan K25 ke cabang itu sudah sekali menyelesaikan bentrok di berkas
+ini). Sampai digabung, status per tugas dibaca dari IPD di cabang `v1.3`; teks T41 dan T42 yang masih menyebut T-26
+sebagian dan Q45 diperbarui saat itu. Dicoba penyusun 03-12 di luar repo, tanpa menyentuh cabang: IPD ini digabung
+tiga arah dengan IPD di ujung cabang tanpa bentrok, justru karena baris T41–T59 tidak disentuh di sini.
+Keadaan host pemilik (dibaca penyusun 03-12, tanpa mengubah): config sudah memuat `workers[].maxJobs` 1 dan
+`queue.waitMinutes` 0 (bagian config U68 langkah 1); CLI dan app masih 1.2.0; kunci `quota` belum ada, jadi
+`claude` belum masuk `quota.exclude[]`. Worker tidak dibaca.
+Syarat rilis dari build: bagian tidur worker (K25) tidak dirilis sebelum T-35 butir (a) dan (b) lulus di worker.
+Temuan penyusun: kodenya ada di cabang yang sama dengan sisa v1.3, jadi syarat itu menahan rilis v1.3 seluruhnya
+(T53) kecuali bagian itu dipisah dulu; memisahkannya belum diputuskan.
 
 | ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
 |---|---|---|---|---|---|---|
-| T40 | Revisi enam dokumen ke v1.3 | semua v1.3 | K18–K25 | maintainer | draft 01-12 (dokumen ini), direvisi sesudah K20, K21, K22, K23, K24, dan K25; usulan yang tidak ditanyakan belum ditinjau pemilik | enam dokumen memuat R64–R91 dan AC43–AC63 |
+| T40 | Revisi enam dokumen ke v1.3 | semua v1.3 | K18–K26 | maintainer | draft 01-12 (dokumen ini), direvisi sesudah K20, K21, K22, K23, K24, K25, dan K26; usulan yang tidak ditanyakan belum ditinjau pemilik | enam dokumen memuat R64–R91 dan AC43–AC63 |
 | T41 | Uji kontrak dengan tangan: Claude sukses (T-24), Keychain (T-27), OpenRouter (T-28), Codex kedaluwarsa (T-30); di worker: lid (T-25), FileVault sesudah restart (T-26), salin bundel (T-29), aturan tidur worker (T-35); `pmset -g therm` (T-31) | R65–R67, R76, R77, R81, R89–R91 | T40; pemilik untuk T-25, T-28, T-35, dan sisa T-27 | maintainer | sebagian (02-12): T-24 selesai; T-26, T-27, T-29, T-30, dan T-31 sebagian; T-25 terganggu dan diulang; T-28 dan T-35 belum. T-33 (baca skrip CI pemanggil `claim`) selesai 01-12. Hasil di TRD §15.3 | catatan per butir di luar repo: nama dan tipe field saja, tanpa nilai id |
 | T42 | Tiruan provider dan Keychain di tes; `quota [--json]` dengan adaptor `codex` dan `claude`; keadaan `login`, `permit`, `error`; cache dan interval; daftar izin field; kunci `quota.*` dan validasinya | R64–R66, R69, R71–R73, R83 | T40; Q45 (pemilik) untuk tempat login `claude` di luar bawaan | maintainer | belum | AC43–AC48 |
 | T43 | Adaptor `openrouter` dan `quota set openrouter` (masuk v1.3, K23) | R67 | T42; T-28 | maintainer | belum | AC45 dengan tiga sumber; kunci uji tidak ada di argv (pola AC10) |
@@ -316,19 +337,29 @@ T54–T57 ditambahkan sesudah K20, T58 sesudah K22, dan T59 sesudah K25; T53 tet
   penunggu `run`. Giliran (K22): satu `run` antre dengan jeda cek dipanjangkan, satu slot dilepas, lalu `claim`
   keluar 1 selagi slot itu kosong dan tiketnya masih ada; barisnya beralasan `turn`.
 - Tertahan (AC51, U64): tiruan ssh mendapat berkas `<nama>.locked`, yang menolak dengan `Permission denied` (pola
-  `<nama>.down`, `cli/tests/fake-bin/ssh:8`), dan `ping` ditiru sebagai fungsi yang diekspor. Peringatan suhu tanpa
+  `<nama>.down`, `cli/tests/fake-bin/ssh:8`), dan `ping` ditiru sebagai fungsi yang diekspor. Di build `ping` tidak
+  dipakai untuk `locked` (TRD §15.7 butir 7): yang diuji worker yang ditolak tanpa pernah menjawab (tak
+  terjangkau), worker yang ditolak sesudah pernah menjawab (`locked`), dan worker terkunci yang jalur VPN-nya mati. Peringatan suhu tanpa
   pembaca (AC53, U76): `pmset` tiruan mencetak peringatan karangan; bentuk aslinya belum terlihat (T-31).
 - Pesan kuota (AC60): fixture provider dengan satu jendela terpakai 91, lalu `watch --once` berturut-turut; jumlah
   pesan dibaca dari Telegram tiruan (`cli/tests/cli.sh:262`). Lewat reset: `SIDEKICK_CLOCK` digeser melewati
   `resetAt`. Isi pesan dicek tidak memuat token uji.
 - Tes yang ada: 206 baris berawalan `t "` di `cli/tests/cli.sh` pada `8967875`. Tidak dijalankan untuk T40, karena
-  tidak ada kode yang berubah.
+  tidak ada kode yang berubah. Di cabang `v1.3` pada `3e327f2`: 369 baris seperti itu (dihitung penyusun), dan
+  laporan build menyebut 386 cek lulus; tidak dijalankan penyusun. `quota.claudeConfigDir` (TRD U80) punya tiga
+  cek: berkas di folder yang ditunjuk terbaca, butir Keychain berakhiran hash terbaca sesudah izin, dan jalur yang
+  bukan mutlak ditolak `config set`. `health settings` dan `app push` diuji dengan tiruan `open`, `osascript`,
+  `pgrep`, dan `rsync`; tempat app di worker tiruan = folder di bawah HOME worker itu (`SIDEKICK_APP`,
+  `SIDEKICK_APP_REMOTE`, hanya untuk tes).
 - `tools/check-private.sh` wajib exit 0 sebelum setiap push. Email, id akun, dan nama paket milik pemilik adalah
   data rumah: contoh di dokumen dan tes memakai nilai karangan.
 
 ### Rilis dan jalan mundur v1.3
 - Kuota hanya membaca, jadi tidak ada yang perlu dipulihkan di CLI lain (AC47). Mematikan: `quota.auto` `false`, atau
   satu sumber lewat `quota.exclude[]`. `state/quota.json` dan `~/.sidekick/quota.json` boleh dihapus kapan saja.
+  `quota.claudeConfigDir` (TRD U80): menghapus kunci itu = kembali membaca tempat bawaan; Sidekick tidak menulis
+  apa pun ke folder yang ditunjuk. Login OAuth terpisah yang dibuat pemilik untuk uji T-24 tidak dipakai Sidekick
+  (K26); menghapusnya urusan pemilik lewat CLI-nya sendiri.
 - Izin Keychain: `quota.keychain` `false` menghentikan pembacaan. Izin yang sudah diberikan macOS menetap di butir
   itu sampai pengguna mencabutnya sendiri; caranya tidak dicek di sesi ini (T-27).
 - Batas job dan antre: `workers[].maxJobs` 1 dan `queue.waitMinutes` 0 di config host = perilaku v1.2 seutuhnya,
@@ -348,7 +379,10 @@ T54–T57 ditambahkan sesudah K20, T58 sesudah K22, dan T59 sesudah K25; T53 tet
   lalu `sudo pmset -a disablesleep 1` dengan tangan.
 - Pembaca suhu: `sudo rm /usr/local/sbin/sidekick-suhu /etc/sudoers.d/sidekick-suhu` (RENCANA). Sesudah itu Sidekick
   kembali memakai tanda perlambatan macOS.
-- `app push`: bundel lama disimpan di samping yang baru; mundur = kembalikan bundel itu di worker.
+- `app push`: bundel lama disimpan di samping yang baru sebagai `Sidekick.app.old`; mundur di worker = hapus
+  `Sidekick.app` lalu kembalikan `Sidekick.app.old` ke nama itu, dan buka app-nya. Hanya satu generasi yang
+  tersimpan: `app push` kedua menimpa `Sidekick.app.old`, jadi mundur dua langkah = pasang ulang dari dmg rilis.
+  `app push` juga menutup dan membuka lagi app worker yang sedang jalan (TRD U57); itu belum diuji di worker (T-29).
 - App dan CLI v1.3 dipasang bersama di host dan worker: alasan `locked` dan kunci `workers[].maxJobs` tidak dikenal
   app v1.2 (BSD §9.1, §9.3), dan app v1.2 tidak menampilkan antrean serta menulis job kedaluwarsa sebagai gagal
   (BSD §9.6). Mundur = pasang ulang rilis v1.2.0 di kedua Mac; CLI v1.2 mengabaikan kunci config yang tidak ia kenal
@@ -359,8 +393,11 @@ T54–T57 ditambahkan sesudah K20, T58 sesudah K22, dan T59 sesudah K25; T53 tet
   bersamaan belum pernah terjadi di worker ini (T-32).
   1. Sebelum memasang, config host diberi `workers[].maxJobs` 1 dan `queue.waitMinutes` 0; lalu CLI dan app v1.3
      dipasang saat CI kosong. Perilaku job sama dengan v1.2.
-  2. `quota --json` dari terminal di host, dibandingkan dengan angka yang ditampilkan CLI masing-masing; lalu hal
-     yang sama di worker.
+  2. Sumber `claude` dimatikan di kedua Mac (PRD K26): `claude` masuk `quota.exclude[]` di config host, lalu di
+     config worker lewat `config set` di worker itu (app worker tidak punya isian kuota). Mengubah config worker =
+     izin pemilik untuk langkah itu. Lalu `quota --json` dari terminal di host, dibandingkan dengan angka yang
+     ditampilkan CLI masing-masing; lalu hal yang sama di worker. Yang diharapkan: `claude` tidak ada di
+     `sources[]` kedua mesin. Mundur: hapus nama itu dari `quota.exclude[]`.
   3. `watch`, app, web, dan pesan kuota.
   4. `health` dan `stats`, keduanya baca-saja. Pembacaan pertama di worker pemilik akan melapor tidur dimatikan di
      luar Sidekick dan mengirim satu pesan: nilainya memang sudah 1 (TRD T-25).
@@ -382,9 +419,9 @@ T54–T57 ditambahkan sesudah K20, T58 sesudah K22, dan T59 sesudah K25; T53 tet
   seperti T21; versi app dan CLI harus sama (`tools/release.sh:7`).
 
 ### Perkiraan v1.3 (penyusun, belum dikunci)
-T40 12 · T41 5 · T42 8 · T43 2 · T44 4 · T46 8 · T47 4 · T48 6 · T49 9 · T50 3 · T51 13 · T52 3 · T53 5 · T54 11 ·
-T55 3 · T56 2 · T57 8 · T58 1 · T59 6 = **±113 jam** kerja maintainer, di luar waktu desainer (T45, D-36). Sebelum jawaban pemilik:
-±67 jam. Sampai K24: ±101 jam. Tambahan ±34 jam dari K20 sampai K24: antre di CLI (T54) 11, antrean di app dan web (T57) 8, pesan kuota
+T40 13 · T41 5 · T42 8 · T43 2 · T44 4 · T46 8 · T47 4 · T48 6 · T49 9 · T50 3 · T51 13 · T52 3 · T53 5 · T54 11 ·
+T55 3 · T56 2 · T57 8 · T58 1 · T59 6 = **±114 jam** kerja maintainer, di luar waktu desainer (T45, D-36). Sebelum jawaban pemilik:
+±67 jam. Sampai K24: ±101 jam. Sampai K25: ±113 jam. Tambahan ±34 jam dari K20 sampai K24: antre di CLI (T54) 11, antrean di app dan web (T57) 8, pesan kuota
 (T55) 3, ukur dua job (T56) 2, ukur job CI dua minggu (T58) 1, revisi dokumen (T40) 7, dan masing-masing 1 di T48
 dan T53. Terhadap angka sesudah K20 (±98), K21 mengurangi bersih 1 jam: T-33 sudah selesai (T41 berkurang 1),
 `claim` bawaan tidak antre sehingga uji pemanggil lama tidak disentuh (T54 berkurang 1), revisi dokumen bertambah 1
@@ -395,7 +432,13 @@ dihitung sebagai bawaan (T49, T51, T54). Angka T46, T47, T51, dan T57 dibuat seb
 ditinjau ulang terhadapnya (dua halaman baru di sidebar, kolom baru di Riwayat).
 K25 menambah 12: tidur worker di CLI (T59) 6; setelan, tombol pasang aturan, kait keluar, dan butir kartu di app
 (T51) 3; butir kesehatan dan dua pesan (T49) 1; uji aturan di worker dan ulangan T-25 (T41) 1; revisi dokumen (T40)
-1. Belum dihitung: akibat Q45 (kalau pemilik memilih login di folder config terpisah, T42 bertambah), dan kata serta
-gambar D-36 dari desainer.
+1. Belum dihitung: kata serta gambar D-36 dari desainer.
+K26 menambah 1 untuk revisi dokumen (T40 menjadi 13). Jawaban (a) tidak menambah kerja kode: tidak ada
+login terpisah yang dipelihara, dan langkah pasangnya sudah termasuk T53. `quota.claudeConfigDir` (TRD U80) sudah
+dibangun di cabang `v1.3` bersama T49 dan tidak dihitung terpisah.
+Angka di bagian ini perkiraan sebelum build. Jam yang benar-benar terpakai untuk build 02-12 tidak dicatat di
+laporan build, jadi perkiraan ini belum dibandingkan dengan kenyataan. Yang belum dikerjakan dari daftar di atas:
+sisa T41, sisa T53 (integrasi dan rilis), T56, T58, dan bagian T49 serta T51 yang menunggu D-36. Perbaikan dari
+review desainer 03-12 tidak punya baris sendiri di perkiraan ini.
 Keputusan tidak membangun sumber `9router` tidak mengurangi angka: sumber itu memang belum dihitung. Kuota sampai
 tampil di `board.json` dan Telegram (T42, T44, T55): ±15 jam. Bagian worker (T48–T52, T54, T56, T58, T59): ±54 jam.

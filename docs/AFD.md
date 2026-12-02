@@ -1,6 +1,6 @@
 # AFD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12); letak dan rupa: arah desainer 02-12 (DBD §14); usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12), sumber `claude` di mesin pemilik lewat K26 (02-12); letak dan rupa: arah desainer 02-12 (DBD §14); usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Desain visual: DBD.md.
 
 ## 1. Peran
@@ -260,15 +260,19 @@ diambil lewat ssh → `board.json.quota` → S15. Tanpa `watch`, app memanggil `
 
 **A29 Sesudah login ulang.** Pengguna membuka CLI-nya sendiri → CLI itu memperbarui tokennya → pembacaan berikut,
 paling lama `quota.minutes` kemudian, kembali ok. Tidak ada yang perlu ditekan di Sidekick. Tidak berlaku di mesin
-yang Claude Code-nya masuk tanpa OAuth: di sana membuka CLI tidak menghasilkan token yang bisa dibaca (PRD Q45,
-TERBUKA).
+yang Claude Code-nya masuk tanpa OAuth: di sana membuka CLI tidak menghasilkan token yang bisa dibaca (PRD Q45).
+Di mesin seperti itu sumber `claude` dimatikan lewat `quota.exclude[]`, supaya tidak tampil perlu login terus;
+begitu di kedua Mac pemilik (PRD K26). Temuan penyusun dari uji 02-12 (TRD T-24): untuk Claude Code, perintah
+status login saja tidak memperbarui token yang kedaluwarsa. Apakah membuka CLI tanpa mengirim apa pun cukup belum
+diuji, jadi teks buka CLI itu sekali (R72) belum terbukti benar untuk sumber `claude`.
 
 **A30 Kesehatan worker.** `watch` tiap 5 menit → worker on → satu ssh menjalankan pembaca → `state/health/<worker>.json`
 → S16. Butir lewat ambang → satu pesan Telegram; tidak diulang selama keadaannya sama.
 
 **A31 Worker tertahan sesudah restart (R76, K24).** Worker tadinya on → ping menjawab, ssh berkunci ditolak → S16
 dan satu pesan: worker menunggu sandi di layarnya → pemilik mengetik sandi di worker → siklus berikut on lagi.
-Teruji sebagian 02-12 (TRD T-26): worker yang kunci ssh-nya salah sejak awal tidak masuk alur ini.
+Teruji 02-12 (TRD T-26): worker yang kunci ssh-nya salah sejak awal tidak masuk alur ini. Di build tandanya hanya
+ssh yang ditolak sesudah pernah diterima; ping tidak dipakai (TRD §15.7 butir 7).
 
 **A32 Batas job (R78, K20).** `run` atau `claim` → kandidat diurutkan: slot terisi paling sedikit, lalu beban
 terendah → slot kosong pertama → jalan. Tiap worker memuat sampai `maxJobs` job (bawaan 2). Semua slot kandidat
@@ -284,10 +288,14 @@ pembaca dan aturan sudo-nya → uji `sudo -n` → S16 menampilkan tekanan suhu d
 tanda perlambatan macOS.
 
 **A35 Periksa update (R75, K23).** S16 → Periksa update → worker diam → `softwareupdate -l` di worker → daftar tampil → Buka
-Pengaturan di worker. Worker sibuk: ditolak dengan teks. Sidekick tidak memasang dan tidak me-restart.
+Pengaturan di worker. Worker sibuk: ditolak dengan teks. Sidekick tidak memasang dan tidak me-restart. Buka
+Pengaturan = `sidekick health settings <worker>` (BSD §9.7): panel Software Update terbuka di layar worker, jadi
+yang melanjutkan adalah orang di depan worker itu.
 
 **A36 Perbarui app worker (R81, K23).** Versi app worker berbeda dari host → tanda di S16 → Perbarui app →
-konfirmasi → worker diam → bundel disalin, bundel lama disimpan → versi dibaca ulang.
+konfirmasi → worker diam → bundel disalin, bundel lama disimpan → app worker yang sedang jalan ditutup lalu dibuka
+lagi (catatan build, TRD U57) → versi dibaca ulang. Bundel lama hanya satu generasi: yang tersimpan selalu bundel
+sebelum pembaruan terakhir.
 
 **A37 Antre (R85, K20, K21).** `run` → semua slot kandidat terisi → tiket di `state/queue/` → S18 dan teks
 di terminal pemanggil: menunggu worker mana, urutan ke berapa → slot kosong dan tidak ada tiket lebih tua untuk
@@ -343,7 +351,7 @@ Mencabut: satu perintah di Terminal worker (IPD, jalan mundur); tombol cabut tid
 | Tidak ada sumber di mesin itu | Mesin tampil dengan teks tidak ada CLI yang login | login di CLI |
 | Hampir habis | Tanda dan teks sisa; satu Telegram per jendela per reset | menunggu reset |
 | Habis | Teks habis dan waktu reset | menunggu reset |
-| Perlu login | Teks buka CLI itu sekali | A29 |
+| Perlu login | Teks buka CLI itu sekali. Sumber yang dimatikan lewat `quota.exclude[]` tidak tampil sama sekali, jadi tidak pernah berkeadaan ini (PRD K26) | A29 |
 | Perlu izin Keychain | Teks dan tombol izin | A28 |
 | Gagal, batas waktu, atau bentuk jawaban berubah (galat) | Teks gagal, sebab, jam; angka terakhir dengan jamnya | otomatis pada interval berikut; rilis baru kalau bentuknya berubah |
 | Data lebih tua dari 2 × `quota.minutes` | Jam data ditampilkan di sumber itu | `watch` atau app worker memperbarui |

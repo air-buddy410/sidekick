@@ -1,6 +1,6 @@
 # DBD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya TERBUKA (daftar di §14), ditambah D-36 sesudah PRD K25
+- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya dijawab lewat tambahan brief pada hari yang sama (§14); review desainer atas build 03-12: sepuluh temuan, semuanya diperbaiki di cabang `v1.3`; TERBUKA: D-36 (sesudah PRD K25) dan bagian build yang belum dinilai desainer (§14)
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - 2026-11-27: arah v1 "panel instrumen yang diam" (monokrom sistem, ikon grafit + kotak hijau) DITOLAK pemilik ("masih AI-SLOP",
   "icon aku kurang suka", "color palete terlalu basic"). §3–6 di bawah = v2 dan sesudahnya. Arsip v1 dan bahan desain
@@ -307,13 +307,14 @@ berlaku: §3–§5, batas keterbacaan §7, keputusan
   terbedakan dari gagal dengan teks; app v1.2 menampilkannya sebagai gagal (`app/Sources/Model.swift:135`).
 - Kuota tidak tampil di ikon menu bar dan R16 tidak berubah (PRD K23). Angka ikon saat ada job antre: D-34.
 
-## 14. [DESAINER] Tampilan v1.3 (arah desainer 02-12; sisa TERBUKA)
+## 14. [DESAINER] Tampilan v1.3 (arah desainer 02-12, review build 03-12; TERBUKA: D-36 dan yang belum dinilai)
 Desainer menjawab D-20 sampai D-35 pada 02-12 lewat brief dan mockup v1.3 di luar repo. Dua pilihan selera di dalamnya
 disetujui pemilik (PRD K24): Kuota dan Worker menjadi butir sidebar sendiri, dan kedaluwarsa berwarna `warn`. Tabel
 pertama = pertanyaan dan fakta dari penyusun, tidak diubah. Tabel kedua = jawaban desainer, diringkas penyusun;
 angka, jarak, dan seluruh string EN dan ID ada di brief itu dan tidak disalin ke repo (pola §8). Token tidak
-bertambah; kontras teks terendah menurut brief 4,82:1 (belum dicek ulang penyusun). Yang tidak dijawab brief tetap TERBUKA dan didaftar di bawah
-tabel kedua. Nama di AFD §15–§17 adalah isi, bukan kata final. Jawaban pemilik
+bertambah; kontras teks terendah menurut brief 4,82:1 (belum dicek ulang penyusun). Yang tidak dijawab brief pertama didaftar di bawah
+tabel kedua; semuanya dijawab desainer lewat tambahan brief pada hari yang sama, sesudah K24 (jawabannya ditulis di
+tiap butir). Nama di AFD §15–§17 adalah isi, bukan kata final. Jawaban pemilik
 01-12 (PRD K20) menambah antrean dan pesan kuota: D-33 sampai D-35, dan mengubah D-31 serta D-32. PRD K23 menjawab
 separuh D-26 (ikon menu bar) dan mengikat kata di D-29. PRD K25 (02-12, sesudah brief) menambah D-36, yang belum
 ditanyakan ke desainer.
@@ -356,34 +357,116 @@ ditanyakan ke desainer.
 | D-34 | Baris worker di S3, S2, dan web: n dari n job · penuh · n menunggu; teks `text` medium bila penuh, `text2` bila tidak; yang belum penuh ditulis tanpa kata penuh. Worker terkunci: tidak menerima job. Angka ikon menu bar = job berjalan saja: job antre tidak dihitung dan S1 tidak berubah. S2 menulis jumlah berjalan dan jumlah di antrean. Angka tab Kerja di web tetap menghitung kartu agen dan job |
 | D-35 | Expired / Kedaluwarsa, simbol `clock.badge.xmark`, warna `warn`, bukan `fail` (PRD K24): perintahnya tidak gagal, ia tidak pernah jalan. Riwayat: kolom Lama berisi tanda pisah, kolom baru Antre berisi lama menunggu. Kartu di kolom Macet: baris alasan Kedaluwarsa, jam, dan lama menunggu, berwarna `warn` |
 
-Sisa TERBUKA (pemutus desainer). Ditanyakan di tabel pertama dan belum terjawab di brief:
+Sisa sesudah brief pertama (pemutus desainer). Ditanyakan di tabel pertama dan belum terjawab di brief pertama.
+Semuanya DIJAWAB lewat tambahan brief 02-12; jawabannya diringkas penyusun, kata EN dan ID tetap di brief:
 - D-30: kalimat masalah untuk baterai lewat ambang dan untuk restart yang tidak tertahan (`rebooted`); brief memuat
   suhu, disk, update otomatis, versi app, dan tertahan di layar sandi.
+  DIJAWAB: keduanya punya simbol, nilai sel, kalimat, dan petunjuk. Angka ambang baterai tidak ditulis di teks,
+  karena ambang itu ada di pembaca, bukan di config. `rebooted` hanya satu siklus di `warn[]`: kartu menandainya
+  selama itu saja, dan catatan yang tinggal adalah pesan Telegram.
 - D-30: kata untuk tingkat suhu dari pembaca (Moderate, Heavy, Trapping, Sleeping, BSD §9.4); brief hanya
   mencontohkan Normal dari pembaca dan perlambatan dari tanda macOS.
+  DIJAWAB: tiap tingkat punya kata; nilai sel = kata dan daya, sumbernya tetap di bawah nilai. Moderate berwarna
+  `text` dan tanpa kalimat masalah (di bawah ambang); Heavy ke atas dan tanda perlambatan macOS berwarna `warn`
+  dengan kalimat sendiri.
 - D-31: isi pesan untuk baterai, update otomatis, dan restart (baris 1-nya sudah berpola), dan pesan kuota yang
   menggabungkan dua mesin (TRD §15.3).
+  DIJAWAB: isi ketiga pesan itu ada. Pesan kuota gabungan: sisa sama → satu angka; berbeda → angka per mesin; tanpa
+  kata akun. Pesan restart benar juga untuk worker yang sempat tertahan di layar sandi, jadi tidak bercabang.
 
-Tidak ditanyakan penyusun di tabel pertama, ternyata perlu untuk membangun, dan tidak ada di brief:
+Tidak ditanyakan penyusun di tabel pertama, ternyata perlu untuk membangun, dan tidak ada di brief pertama. DIJAWAB
+lewat tambahan brief 02-12:
 - Kartu kesehatan untuk worker `off` dan untuk pembaca yang gagal (`state` `off` dan `failed`, BSD §9.4); brief
   menggambar sehat, lewat ambang, dan terkunci.
+  DIJAWAB: kartu yang sama untuk empat keadaan (dimatikan, putus, pembaca gagal, belum dibaca), masing-masing
+  dengan kepala, kalimat, dan aksi yang mati beralasan; nilai lama berwarna `text2` dengan jam datanya. Urutan
+  kartu: terkunci, putus, gagal, ada butir lewat ambang, sehat, belum dibaca, dimatikan. Dimatikan dan belum dibaca
+  tidak dihitung di sidebar. Pembaca gagal tidak mengirim Telegram.
 - Kalimat peringatan bahwa worker akan tidur bila lid ditutup (PRD K23, AFD A33); brief memuat nilai butir Terjaga
   saja.
+  DIJAWAB: ada di sel Terjaga, bukan kalimat masalah: tidak masuk `warn[]`, tidak dihitung, tanpa Telegram. Teksnya
+  dipilih app dari `keepAwake` dan `battery`; Mac tanpa baterai punya kata sendiri. Ada kata cadangan kalau T-25
+  gagal.
 - Label isian Pengaturan host untuk `quota.*`, `workers[].maxJobs`, dan `queue.waitMinutes`; brief memuat setelan
   worker saja.
+  DIJAWAB: bagian baru Kuota model sesudah Pemeriksaan dan notifikasi (`quota.auto`, `quota.minutes`,
+  `quota.lowPct`, `quota.exclude[]`, kunci OpenRouter), isian Job sekaligus per worker, dan bagian baru Antrean.
+  App worker tidak mendapat bagian kuota: di sana `quota.*` diubah lewat CLI.
 - Kedaluwarsa ikut dihitung di angka dan saringan gagal Riwayat atau tidak (`app/Sources/Model.swift:138`).
+  DIJAWAB: ya, sama dengan terputus dan ditolak; barisnya tetap berkata kedaluwarsa dan berwarna `warn`. Statistik
+  worker tidak menghitungnya.
 
-Selisih brief dengan kontrak (temuan penyusun; pemutus maintainer bersama desainer, TERBUKA):
+Selisih brief dengan kontrak (temuan penyusun). Diputus desainer lewat tambahan brief 02-12, kecuali dua butir yang
+menunggu maintainer:
 - Kalimat suhu menyebut sejak kapan; `health` tidak membawa jam mulai per butir (BSD §9.4).
+  DIPUTUS: jam mulai dibuang dari kalimat; jam yang tampil = jam cek di kepala kartu dan jam pesan.
 - Kalimat tertahan menyebut jam restart; selama worker terkunci jam itu tidak terbaca. Yang ada jam host pertama
   mencatat `locked` (TRD §15.3).
+  DIPUTUS: yang ditulis jam terkunci itu, tanpa kata restart; sel Restart terakhir kosong selama terkunci.
 - Kartu Macet menulis lama menunggu; `cards[]` tidak membawa `waitMs` (BSD §9.3). Riwayat membawanya.
+  DIPUTUS: lama menunggu dibuang dari kartu Macet; tetap di kolom Antre Riwayat.
 - Lipatan login sama (D-25): id akun tidak dibawa, jadi tandanya hanya sumber, jendela, dan `resetAt` yang sama.
   Teruji sebagian 02-12 (TRD T-30): sama persis untuk jendela yang sudah berjalan, berbeda beberapa detik untuk
   jendela yang belum mulai.
+  DIPUTUS: dilipat hanya kalau sumber, nama jendela, `resetAt`, dan persen tiap jendela sama persis; beda satu
+  angka → tampil penuh. Kalimat lipatannya tidak menyebut akun. Akibat (temuan penyusun dari T-30): selama satu
+  jendela belum mulai, dua mesin berakun sama tidak dilipat, karena `resetAt` jendela itu berbeda beberapa detik.
 - Mockup menulis jumlah inti di bawah beban; `health` tidak membawanya.
+  DIMINTA desainer: field jumlah inti di `health`; cadangannya, keterangan di bawah Beban hilang. Belum dibawa CLI
+  (BSD §9.4), jadi build memakai cadangan itu. TERBUKA di maintainer.
 - Angka ambang di dalam teks (sisa 10%, tunggu 60 mnt) mengikuti `quota.lowPct` dan `queue.waitMinutes`, bukan
   angka tetap.
+  DIPUTUS: semua angka ambang di teks diambil dari data; kalimat kedaluwarsa memakai lama tunggu job itu, bukan
+  config saat ini. Di build satu angka masih tetap: jeda pembacaan kesehatan 5 menit, yang tidak punya kunci config.
+- Tambahan desainer saat menjawab: untuk pembaca gagal diminta pola yang sama dengan worker off, yaitu nilai
+  terakhir dan jam sukses terakhirnya. Build membawa nilai terakhir; jam sukses terakhir belum (BSD §9.4). TERBUKA
+  di maintainer.
+
+Selisih build dengan mockup (catatan maintainer dari laporan build 02-12, bukan putusan desainer). Pemutus: desainer,
+lewat review tangkapan build. Review itu jalan 03-12; putusannya di daftar berikutnya:
+- Tangkapan: 44 gambar dari mode demo, terang dan gelap, EN dan ID. Kontras token teks dan status terendah menurut
+  laporan build 4,70:1 (belum dicek ulang penyusun).
+- Halaman web ditangkap pada lebar 500 px, bukan 390: peramban tanpa layar yang dipakai tidak mau lebih sempit, dan
+  menurut laporan halaman yang lama pun terpotong di 390. Desainer lalu menangkapnya sendiri pada 390 dengan alat
+  lain dan tidak menemukan elemen yang keluar batas (§7); alat tangkap build tetap 500.
+- Kepala antrean di web memakai simbol jam pasir milik halaman, bukan simbol sistem. Tidak disebut di review.
+- Kuota: hitungan sumber yang perlu dilihat di kepala tidak menghitung baris yang dilipat. Dicatat desainer sebagai
+  selisih yang disengaja, tanpa keberatan.
+- Menu bar terbuka: baris worker menjadi lebih tinggi saat teks job dua baris (diterima desainer); kalimat n dari n
+  job, penuh, dan n menunggu tidak muat satu baris pada lebar menu (cara patahnya: temuan B-6 di bawah).
+- Riwayat: kolom Folder dibuat lentur supaya kolom Antre tidak terpotong.
+- Tombol Perbarui app dibangun sesudah tangkapan itu dibuat, dan tombol Buka Pengaturan Sistem berganti cara kerja
+  sesudahnya; keduanya belum dinilai desainer.
+- Isian kunci OpenRouter di Pengaturan app tidak dibangun; kunci disimpan lewat `sidekick quota set openrouter`
+  (BSD §9.7). Brief mengizinkan baris itu hilang kalau tidak dibangun di app.
+- Semua kata tidur worker di build memakai nama kerja PRD K25 sampai D-36 dijawab.
+
+Review desainer atas build (03-12; diringkas penyusun dari berkas review di luar repo, ukuran dan kata tetap di
+sana). Yang dinilai: 44 tangkapan itu (commit `e167259`, `be4b999`, `62a6451`, `2f00941`), lalu tiga cek ulang:
+- Lulus tanpa catatan: Kuota host dan worker (S15), kartu kedaluwarsa di Papan, Pengaturan host dan worker, dan web
+  tanpa login. Empat hal yang ditanyakan maintainer dari tangkapan (sidebar kosong, blok gelap di butir terpilih,
+  kartu antrean terpotong, abu di worker terkunci) diputus artefak alat tangkap atau lulus, kecuali Folder yang
+  terpotong (B-1) dan angka di butir terpilih (B-2).
+- Sepuluh temuan, semuanya diperbaiki di cabang `v1.3` (`e794185`, `7acbc92`, `f8619a0`) dan lulus cek ulang:
+  B-1 tabel antrean dan tabel Berjalan di Ringkasan memakai grid kolom yang sama (D-33) dan Folder tampil utuh;
+  B-2 angka di butir sidebar yang terpilih disembunyikan, label VoiceOver tetap menyebutnya;
+  B-3 kabel dan port worker terkunci berwarna `warn`, bukan `fail` (merah tetap untuk tak terjangkau);
+  B-4 kalimat kuota EN memakai bentuk kata sifat untuk nama jendela;
+  B-5 batang jam per hari di statistik memakai satu skala untuk semua worker;
+  B-6 baris job di menu bar patah di pemisah, tanpa tanda pemisah yang menggantung;
+  B-7 isi Riwayat menempel di atas dan kanvas mengisi kolom (sudah begitu sebelum v1.3);
+  B-8 koma sebelum kata dan di daftar ID, dan kalimat lipatan web menyebut sumber yang sama sekali saja;
+  B-9 jam berformat 12 jam tampil utuh di kolom Mulai dan Sejak (menurut desainer lebar di brief hanya muat format
+  24 jam: salah ukur di brief);
+  B-10 regresi dari bagian B-9 di Riwayat (kolom Antre terpotong), dikembalikan ke lebar semula.
+- Putusan akhir desainer: tidak ada temuan terbuka di review itu.
+- Diterima desainer sebagai selisih dari mockup: sorotan butir sidebar terpilih dan rupa tombol mati mengikuti
+  sistem; disk worker terkunci tampil sebagai tanda kosong, bukan nilai terakhir; kolom lama Riwayat dipertahankan;
+  jam di app mengikuti locale macOS dan di web tetap 24 jam; keterangan pesan Telegram terkirim di baris kuota
+  tidak ada, karena field datanya tidak ada di kontrak.
+- BELUM dinilai desainer, jadi TERBUKA: pesan Telegram v1.3 (tidak ada tangkapannya; TRD §15.7 butir 13); keadaan
+  Kuota habis, gagal, sedang membaca, dan kosong; tombol Perbarui app dan aksi update di kartu worker; semua
+  tampilan tidur worker (K25, D-36).
 
 D-36 (TERBUKA, pemutus desainer; ditambahkan 02-12 sesudah PRD K25, brief belum memuatnya). Yang dibutuhkan dari
 desainer, dengan fakta dari penyusun dan tanpa usulan rupa:
