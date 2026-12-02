@@ -570,7 +570,7 @@ for _ in $(seq 40); do /usr/bin/curl -s -o /dev/null "http://127.0.0.1:$WP/" && 
 code() { /usr/bin/curl -s -o /dev/null -m 3 -w '%{http_code}' --path-as-is "http://$1:$WP/$2"; }
 t "U8 web: index.html and board.json answer 200 on 127.0.0.1" eval '[ "$(code 127.0.0.1 "")" = 200 -a "$(code 127.0.0.1 board.json)" = 200 ]'
 t "R35 symlinked CLI serves the real web/index.html" cmp -s "$HERE/../web/index.html" "$SIDEKICK_HOME/state/web/index.html"
-t "U8 web: board.json is the board watch wrote, minus ask/actions/chat (AC41)" eval '[ "$(jq -c ".cards |= map(del(.ask, .actions, .chat))" "$bj")" = "$(jq -c . "$SIDEKICK_HOME/state/web/board.json")" ]'
+t "U8 web: board.json is the board watch wrote, minus ask/actions/chat (AC41) and quota (U53)" eval '[ "$(jq -c ".cards |= map(del(.ask, .actions, .chat)) | del(.quota)" "$bj")" = "$(jq -c . "$SIDEKICK_HOME/state/web/board.json")" ]'
 t "U8 web: ../ outside state/web is refused" eval '[ "$(code 127.0.0.1 ../board.json)" != 200 -a "$(code 127.0.0.1 ../../config.json)" != 200 ]'
 lan=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null)
 t "U8 web: not reachable on the LAN address" eval '[ -z "$lan" ] || [ "$(code "$lan" "")" = 000 ]'
@@ -799,14 +799,14 @@ printf '{"plan_type":"example","email":"someone@example.com","user_id":"user-mad
 rm -f "$QS/quota.json"; skq quota --json > "$T/q1.json"
 t "AC43 codex ok: 5h and 7d, usedPct, ISO resetAt, limited, plan, credits" [ "$(jq -c '.machines[0].sources[0] | [.name, .state, .plan, .limited, .credits.balance, [.windows[] | [.name, .usedPct, .resetAt]]]' "$T/q1.json")" = \
   "[\"codex\",\"ok\",\"example\",false,0,[[\"5h\",12,\"$(iso8 $((E0 + 18000)))\"],[\"7d\",64,\"$(iso8 $((E0 + 3 * 86400)))\"]]]" ]
-t "BSD 9.2 document: ts, minutes, lowPct, machines" [ "$(jq -c '[.minutes, .lowPct, [.machines[] | [.name, .state]]]' "$T/q1.json")" = '[5,10,[["host","ok"]]]' ]
+t "BSD 9.2 document: ts, minutes, lowPct, machines with host first, workers none" [ "$(jq -c '[.minutes, .lowPct, [.machines[] | [.name, .state]]]' "$T/q1.json")" = '[5,10,[["host","ok"],["w1","none"],["w2","none"]]]' ]
 t "U66 allow-list: no email, user id, account id or model_usage in the result" eval '! grep -qE "example.com|user-made-up|acct-made-up|model_usage|available_at" "$T/q1.json" "$QS/quota.json"'
 t "state/quota.json mode 600" [ "$(stat -f %Lp "$QS/quota.json")" = 600 ]
 t "AC47 codex: one GET to the quota path with the four headers" [ "$(cat "$QR/requests")" = "GET /wham/usage Authorization ChatGPT-Account-ID OpenAI-Beta originator" ]
 skq quota --json >/dev/null; clk 4; skq quota >/dev/null; clk 0
 t "AC48 two quota calls inside quota.minutes = one request" [ "$(reqs)" = 1 ]
 skq quota > "$T/q1.txt"
-t "R64 text: one line per machine, source and window" eval 'grep -qx "host codex ok 5h 12% used, resets $(iso8 $((E0 + 18000)))" "$T/q1.txt"'
+t "R64 text: one line per machine, source and window" eval 'grep -qx "host codex ok 5h 12% used, resets $(iso8 $((E0 + 18000)))" "$T/q1.txt" && grep -qx "w1 none no CLI logged in" "$T/q1.txt"'
 # Claude: file and Keychain, the later expiresAt (ms) wins; Keychain content only with quota.keychain (U67).
 printf '{"five_hour":{"utilization":20,"resets_at":"%s"},"seven_day":{"utilization":50.5,"resets_at":null},"seven_day_opus":{"utilization":5,"resets_at":"%s"},"limits":[{"x":1}],"extra_usage":{"y":2}}' \
   "$(date -u -r $((E0 + 3600)) +%Y-%m-%dT%H:%M:%S.000000Z)" "$(iso8 $((E0 + 86400)))" > "$QR/claude.json"
@@ -871,6 +871,32 @@ skq quota set 2>/dev/null; t "quota set without a source exits 2" [ $? = 2 ]
 rm -f "$QS/quota.json"; skq quota --json > "$T/q14.json"
 t "AC45 three sources: codex, claude, openrouter with only credits.balance" [ "$(jq -c '[.machines[0].sources[] | [.name, .state]], (.machines[0].sources[2] | [.credits, .windows, .plan])' "$T/q14.json" | tr -d '\n')" = '[["codex","ok"],["claude","ok"],["openrouter","ok"]][{"balance":8.5},[],null]' ]
 t "openrouter: GET /api/v1/key with a bearer header" grep -qx "GET /api/v1/key Authorization" "$QR/requests"
+
+# T44 collection (AC49, AC50): the worker writes ~/.sidekick/quota.json itself; the host fetches it over ssh.
+WQ="$FAKE_ROOT/w1"; mkdir -p "$WQ/.codex" "$T/tgw"; cp "$QH/.codex/auth.json" "$WQ/.codex/"
+printf '{"version":1,"role":"worker","dataRoot":"%s"}' "$D" > "$T/cw1.json"
+# the worker has its own (empty) Keychain: the host's Claude item and OpenRouter key are not on it
+HOME="$WQ" SIDEKICK_HOME="$WQ/sk" SIDEKICK_CONFIG="$T/cw1.json" FAKE_TG="$T/tgw" "$SK" quota --json > "$T/wq.json"; rc=$?
+t "R64 quota on a worker: one machine named local, codex ok" [ $rc = 0 -a "$(jq -c '[.machines[] | [.name, .state, [.sources[].name]]]' "$T/wq.json")" = '[["local","ok",["codex"]]]' ]
+t "BSD 9.2 worker file: {ts, sources}, mode 600" eval '[ "$(jq -c "keys" "$WQ/.sidekick/quota.json")" = "[\"sources\",\"ts\"]" ] && [ "$(stat -f %Lp "$WQ/.sidekick/quota.json")" = 600 ]'
+rm -f "$QS/quota.json"; skq quota --json > "$T/q15.json"
+t "AC49 host machines[] has w1 from its own file, w2 none" [ "$(jq -c '[.machines[] | [.name, .state, [.sources[].name]]]' "$T/q15.json")" = '[["host","ok",["codex","claude","openrouter"]],["w1","ok",["codex"]],["w2","none",[]]]' ]
+touch "$FAKE_ROOT/w1.down"; clk 6; skq quota --json > "$T/q16.json"; rm -f "$FAKE_ROOT/w1.down"; clk 0
+t "AC49 w1 off: last entry kept, state off" [ "$(jq -c '.machines[1] | [.name, .state, [.sources[].name]]' "$T/q16.json")" = '["w1","off",["codex"]]' ]
+"$SK" check w1 >/dev/null
+bj="$QS/board.json"; WP=$((20000 + RANDOM % 20000)); jq --argjson p $WP '.web.port = $p' "$CQ" > "$T/cqw.json"
+rm -f "$bj"; HOME="$QH" SIDEKICK_CONFIG="$T/cqw.json" "$SK" watch --once >/dev/null 2>&1
+t "AC50 watch puts state/quota.json into board.json.quota" [ "$(jq -c '.quota.machines | map(.name)' "$bj")" = '["host","w1","w2"]' ]
+t "AC50 web.login off: the public copy has no quota" eval 'jq -e "has(\"quota\") | not" "$QS/web/board.json" >/dev/null && jq -e ".cards | arrays" "$QS/web/board.json" >/dev/null'
+jq '.quota.auto = false' "$CQ" > "$T/cqa.json"; rm -f "$bj"; HOME="$QH" SIDEKICK_CONFIG="$T/cqa.json" "$SK" watch --once >/dev/null 2>&1
+t "BSD 9.3 quota.auto off: board.json.quota null" jq -e '.quota == null' "$bj"
+rm -f "$QS/watch/quota-at"; mv "$QS/quota.json" "$T/q.keep"; HOME="$QH" SIDEKICK_CONFIG="$CQ" "$SK" watch --once >/dev/null 2>&1
+for _ in $(seq 50); do [ -f "$QS/quota.json" ] && break; sleep 0.1; done
+t "U54 watch starts quota in the background once per quota.minutes" eval '[ -f "$QS/quota.json" ] && [ -s "$QS/watch/quota-at" ]'
+sleep 0.5; date -v+10y +%s > "$QS/watch/quota-at"
+t "AC46 made-up tokens nowhere: argv, state, worker files, board, logs" [ -z "$(grep -rlF -e "$TOKX" -e "$TOKC" -e "$TOKK" -e "$KOR" "$FAKE_TG/argv" "$T/tgw/argv" "$QS" "$WQ/.sidekick" "$T/watch.log" "$T"/q*.json 2>/dev/null)" ]
+s1=$(shasum -a 256 "$QH/.codex/auth.json" "$QH/.claude/.credentials.json"); skq quota --keychain >/dev/null
+t "AC47 auth.json and .credentials.json unchanged (sha256)" [ "$(shasum -a 256 "$QH/.codex/auth.json" "$QH/.claude/.credentials.json")" = "$s1" ]
 
 unset SIDEKICK_CLOCK
 

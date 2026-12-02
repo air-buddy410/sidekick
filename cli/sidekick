@@ -1406,6 +1406,19 @@ qsrc() {
     | qsrc'
 }
 
+# qworker <index>: the machines[] entry for a worker from its ~/.sidekick/quota.json (U54); the host never sees its tokens.
+qworker() {
+  local i=$1 n r
+  n=$(wname "$i")
+  if wstate "$i"; then
+    r=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" 'cat ~/.sidekick/quota.json' 2>/dev/null < /dev/null)
+    jq -ce --arg n "$n" "$QJQ"'select(type == "object" and (.sources | type) == "array") | {name: $n, state: "ok", ts, sources: [.sources[] | qsrc]}' <<< "$r" 2>/dev/null \
+      || printf '{"name":%s,"state":"none","ts":null,"sources":[]}' "$(js "$n")"
+  else
+    jq -c --arg n "$n" '[.machines[]? | select(.name == $n) | .state = "off"] | first // {name: $n, state: "off", ts: null, sources: []}' <<< "${QDOC:-null}" 2>/dev/null
+  fi
+}
+
 # Host: state/quota.json = BSD 9.2 document. Worker: ~/.sidekick/quota.json = {ts, sources}, fetched by the host.
 # shortcut: two callers inside the same second can both miss the cache (one extra GET); add a lock if seen.
 cmd_quota() {
@@ -1426,11 +1439,12 @@ cmd_quota() {
       cfglist quota.exclude | grep -qxF $s && continue
       ( qsrc $s > "$tmp/s-$s"; echo $? > "$tmp/s-$s.rc" ) &
     done
+    if [ "$ROLE" = host ]; then for ((i = 0; i < NW; i++)); do qworker $i > "$tmp/w$i" & done; fi
     wait
     srcs=$(for s in $QSRCS; do [ "$(cat "$tmp/s-$s.rc" 2>/dev/null)" = 0 ] && cat "$tmp/s-$s"; done | jq -sc .)
     ts=$(now "$NOW")
     if [ "$ROLE" = host ]; then
-      mach=$( { jq -nc --arg ts "$ts" --argjson s "$srcs" '{name: "host", state: "ok", ts: $ts, sources: $s}'; } | jq -sc .)
+      mach=$( { jq -nc --arg ts "$ts" --argjson s "$srcs" '{name: "host", state: "ok", ts: $ts, sources: $s}'; for ((i = 0; i < NW; i++)); do cat "$tmp/w$i"; done; } | jq -sc .)
     else
       mach=$(jq -nc --arg ts "$ts" --argjson s "$srcs" '[{name: "local", state: "ok", ts: $ts, sources: $s}]')
       mkdir -p "$(dirname "$f")"
@@ -1651,16 +1665,23 @@ watch_clean() {
 }
 
 watch_once() {
-  local st u
+  local st u q
   touch "$ST/watch/parity"
   FIRST=0; [ -f "$ST/watch/seen" ] || { FIRST=1; : > "$ST/watch/seen"; }   # first run: old jobs count as sent
   st=$("$SELF" status --json 2>/dev/null)   # also records jobs whose pid died as interrupted
+  # R83 U54: quota detached once per quota.minutes, like clean (AC19); its own cache stops a second GET anyway.
+  if [ "$(cfg quota.auto)" != false ] && [ $(($(date +%s) - $(cat "$ST/watch/quota-at" 2>/dev/null || echo 0))) -ge $(($(cfg quota.minutes || echo 5) * 60)) ]; then
+    date +%s > "$ST/watch/quota-at"
+    ("$SELF" quota > /dev/null 2>> "$ST/watch/quota.err" &)
+  fi
   # R32: board.json every 60 s, written whole then renamed so the app and the web page never read half a file.
   if [ $(($(date +%s) - $(stat -f %m "$ST/board.json" 2>/dev/null || echo 0))) -ge 60 ]; then
     # usage: null without 9router; a failed read keeps the board and marks the panel unavailable (AC17).
     u=null; [ -f "$HOME/.9router/db/data.sqlite" ] && { u=$(usage_json 2> "$ST/watch/usage.err") \
       || u=$(jq -nc --arg e "$(tail -1 "$ST/watch/usage.err")" '{since: null, rows: null, error: $e}'); }
-    board_json "$st" | jq -c --argjson u "$u" '.usage = $u' > "$ST/board.json.tmp" && mv -f "$ST/board.json.tmp" "$ST/board.json" || rm -f "$ST/board.json.tmp"
+    # BSD 9.3: quota = state/quota.json, null when quota.auto is off or nothing was read yet.
+    q=null; [ "$(cfg quota.auto)" != false ] && q=$(jq -c 'objects' "$ST/quota.json" 2>/dev/null) && [ -n "$q" ] || q=null
+    board_json "$st" | jq -c --argjson u "$u" --argjson q "$q" '.usage = $u | .quota = $q' > "$ST/board.json.tmp" && mv -f "$ST/board.json.tmp" "$ST/board.json" || rm -f "$ST/board.json.tmp"
   fi
   [ -z "$WEB_PORT" ] || web_serve
   watch_jobs
@@ -1714,7 +1735,8 @@ web_serve() {
   cmp -s "$WEB_SRC" "$ST/web/index.html" || cp -f "$WEB_SRC" "$ST/web/index.html"
   # a copy, not a link: the server must never follow a path out of state/web/. AC41: no actions in the public copy.
   if [ -f "$ST/board.json" ]; then
-    jq -c '.cards |= map(del(.ask, .actions, .chat))' "$ST/board.json" > "$ST/web/board.json.tmp" 2>/dev/null \
+    # U53: no quota in the public copy (it is only for a signed-in session, BSD 9.3).
+    jq -c '.cards |= map(del(.ask, .actions, .chat)) | del(.quota)' "$ST/board.json" > "$ST/web/board.json.tmp" 2>/dev/null \
       && { cmp -s "$ST/web/board.json.tmp" "$ST/web/board.json" && rm -f "$ST/web/board.json.tmp" || mv -f "$ST/web/board.json.tmp" "$ST/web/board.json"; }
   fi
   [ -n "${WEB_PID:-}" ] && kill -0 "$WEB_PID" 2>/dev/null && return
