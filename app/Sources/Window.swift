@@ -335,7 +335,7 @@ struct History: View {
           TableColumn("Command") { r in Text(verbatim: r.cmd).font(mono(13)).lineLimit(1).truncationMode(.tail) }.width(min: 160, ideal: 220)
           TableColumn("Folder") { r in Text(verbatim: shortDir(r.dir, root: store.status?.dataRoot)).rowTint(t.text2, selected: r.id == sel, t).lineLimit(1).truncationMode(.middle) }
             .width(min: 80)   // flexible, so Waited (v1.3) never falls off the right edge
-          TableColumn("Started") { r in Text(r.start, format: .dateTime.day().month(.abbreviated).hour().minute()).monospacedDigit().rowTint(t.text2, selected: r.id == sel, t) }.width(min: 90, ideal: 124)   // "Dec 12 at 12:47 PM" is 122 pt
+          TableColumn("Started") { r in Text(r.start, format: .dateTime.day().month(.abbreviated).hour().minute()).monospacedDigit().rowTint(t.text2, selected: r.id == sel, t) }.width(min: 90, ideal: 110)   // 124 pushed Waited off the right edge at 1220 (review D B-10)
           TableColumn("Duration") { r in Text(verbatim: r.outcome == .expired ? "–" : r.durationMs.map { fmtDur($0 / 1000) } ?? "…").monospacedDigit() }
             .width(min: 80, ideal: 96).alignment(.trailing)
           // D-35: time in the queue, kept apart from the run time (BSD 9.6 waitMs)
