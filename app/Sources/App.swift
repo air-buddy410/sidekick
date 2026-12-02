@@ -312,7 +312,7 @@ struct Topology: View {
         drawDev(&g, .mini, hostR, t, lit: true, dim: false, lw: big ? 2 : 1.5)
         for (i, w) in s.workers.enumerated() {
           let r = wR(i), d = Dev(w.kind)
-          drawLink(&g, outAnchor(hostR, i, n), inAnchor(d, r), store.link(w), w.up, t, lw: big ? 3.5 : 2.5)
+          drawLink(&g, outAnchor(hostR, i, n), inAnchor(d, r), store.link(w), w.up, t, lw: big ? 3.5 : 2.5, locked: w.locked)
           drawDev(&g, d, r, t, lit: w.up == .up, dim: w.up != .up, lw: big ? 2 : 1.5)
         }
         if big { for i in 1..<n { g.fill(Path(CGRect(x: 426, y: wR(i).midY - rowH / 2, width: width - 450, height: 1)), with: .color(t.line)) } }
@@ -365,10 +365,16 @@ struct WorkerRow: View {
         let sub = !big && compactJobs ? jobsLine : w.locked && !big ? String(localized: "Waiting for password") : workerSub(w, store, s)
         HStack(spacing: 4) {
           if w.locked { Image(systemName: "lock").font(.system(size: big ? 11 : 10, weight: .medium)).accessibilityHidden(true) }
-          Text(verbatim: sub).font(w.locked ? .system(size: 12, weight: .medium) : .system(size: 12).monospacedDigit())
+          // B-6 (review D): too long for one line → break at the last separator and drop its "·", like the web at 390 pt
+          let two = !big && compactJobs
+          ViewThatFits(in: .horizontal) {
+            Text(verbatim: sub).lineLimit(1)
+            if two { Text(verbatim: wrapAtLastDot(sub)).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+          }
+          .font(w.locked ? .system(size: 12, weight: .medium) : .system(size: 12).monospacedDigit())
         }
         .foregroundStyle(w.locked ? t.warn : w.up == .down ? t.fail : !big && compactJobs && w.full ? t.text : t.text2)
-        .lineLimit(!big && compactJobs ? 2 : 1).truncationMode(.tail).fixedSize(horizontal: false, vertical: !big && compactJobs)
+        .truncationMode(.tail)
         if big { Text(verbatim: jobsLine).font(.system(size: 12, weight: w.full ? .medium : .regular)).foregroundStyle(w.full ? t.text : t.text2) }
       }
       .frame(minWidth: big ? 150 : nil, maxWidth: big ? 230 : nil, alignment: .leading).layoutPriority(1)
@@ -406,6 +412,12 @@ struct WorkerRow: View {
     let k = s.jobs(on: w.name).count
     return k == 0 ? String(localized: "No jobs") : String(localized: "\(k) jobs running")
   }
+}
+
+/// "2 of 2 jobs · full · 3 waiting" → "2 of 2 jobs · full\n3 waiting": the break replaces the last " · " (review D B-6).
+func wrapAtLastDot(_ s: String) -> String {
+  guard let r = s.range(of: " · ", options: .backwards) else { return s }
+  return s.replacingCharacters(in: r, with: "\n")
 }
 
 /// CPU / RAM free / disk free as raw numbers from the CLI, formatted per locale; "–" when the node is not reachable.

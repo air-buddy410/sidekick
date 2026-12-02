@@ -25,7 +25,8 @@ struct MainWindow: View {
         HStack {
           Text(p.title).font(.system(size: 14))
           Spacer()
-          if n > 0 { Text(n, format: .number).font(.system(size: 12, weight: .medium).monospacedDigit()).foregroundStyle(T(scheme).text2) }
+          // hidden on the selected row: text2 on the accent pill is 1.01:1 (review D B-2); VoiceOver keeps the count
+          if n > 0 && page != p { Text(n, format: .number).font(.system(size: 12, weight: .medium).monospacedDigit()).foregroundStyle(T(scheme).text2) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(n == 0 ? Text(p.title) : p == .papan ? Text("\(String(localized: p.title)), \(n) need your decision")
@@ -171,15 +172,17 @@ struct JobTable: View {
       if s.jobs.isEmpty {
         HStack { Text("No jobs running.").font(.system(size: 13)).foregroundStyle(t.text); Spacer() }.padding(.horizontal, 20).frame(height: 40)
       } else {
+        // same fixed grid as QueueTable (D-33, review D B-1): # 18 · Label 116 · Command 210 · Folder flexible · Worker 110 · 56 · 110
         Table(s.jobs) {
-          TableColumn("Label") { j in Text(verbatim: j.label ?? "").lineLimit(1) }.width(min: 100, ideal: 120)
-          TableColumn("Command") { j in Text(verbatim: j.cmd).font(mono(13)).lineLimit(1) }.width(min: 180, ideal: 220)
+          TableColumn(Text(verbatim: "")) { _ in EmptyView() }.width(18)
+          TableColumn("Label") { j in Text(verbatim: j.label ?? "").lineLimit(1) }.width(116)
+          TableColumn("Command") { j in Text(verbatim: j.cmd).font(mono(13)).lineLimit(1) }.width(210)
           TableColumn("Folder") { j in Text(verbatim: shortDir(j.dir, root: s.dataRoot)).foregroundStyle(t.text2).lineLimit(1).truncationMode(.middle).help(j.dir) }
             .width(min: 120)   // flexible: takes what is left, so the last column is never cut (review T19)
-          TableColumn("Worker") { j in Text(verbatim: store.title(j.machine)).foregroundStyle(j.machine == "host" ? t.warn : t.text2) }.width(min: 90, ideal: 120)
+          TableColumn("Worker") { j in Text(verbatim: store.title(j.machine)).foregroundStyle(j.machine == "host" ? t.warn : t.text2).lineLimit(1) }.width(110)
           TableColumn("Started") { j in Text(verbatim: hm(j.startedAt)).font(mono(13)).foregroundStyle(t.text2) }.width(56)
           TableColumn("Running for") { j in Text(verbatim: fmtDur(Int(store.now.timeIntervalSince(j.startedAt)))).monospacedDigit() }
-            .width(min: 96, ideal: 104).alignment(.trailing)
+            .width(110).alignment(.trailing)
         }
         .contextMenu(forSelectionType: RunningJob.ID.self) { ids in
           Button("Show in Finder") {
@@ -224,12 +227,13 @@ struct QueueTable: View {
       HStack { Text("No jobs waiting.").font(.system(size: 13)).foregroundStyle(t.text2); Spacer() }.padding(.horizontal, 20).frame(height: 36)
     } else {
       Table(s.queue) {
-        TableColumn("#") { q in Text(q.pos, format: .number).monospacedDigit().foregroundStyle(t.text2) }.width(22).alignment(.trailing)
-        TableColumn("Label") { q in Text(verbatim: q.label ?? "").lineLimit(1) }.width(min: 100, ideal: 120)
-        TableColumn("Command") { q in Text(verbatim: q.cmd).font(mono(13)).lineLimit(1) }.width(min: 180, ideal: 220)
-        TableColumn("Waiting for") { q in Text(verbatim: q.workers.map(store.title).joined(separator: ", ")).foregroundStyle(t.text2).lineLimit(1) }.width(min: 120)
+        TableColumn("#") { q in Text(q.pos, format: .number).monospacedDigit().foregroundStyle(t.text2) }.width(18).alignment(.trailing)
+        TableColumn("Label") { q in Text(verbatim: q.label ?? "").lineLimit(1) }.width(116)
+        TableColumn("Command") { q in Text(verbatim: q.cmd).font(mono(13)).lineLimit(1) }.width(210)
+        TableColumn("Waiting for") { q in Text(verbatim: q.workers.map(store.title).joined(separator: ", ")).foregroundStyle(t.text2).lineLimit(1).truncationMode(.middle) }.width(min: 120)
+        TableColumn(Text(verbatim: "")) { _ in EmptyView() }.width(110)   // under Worker, so Since lines up with Started (B-1)
         TableColumn("Since") { q in Text(verbatim: hm(q.since)).font(mono(13)).foregroundStyle(t.text2) }.width(56)
-        TableColumn("Waiting") { q in Text(verbatim: fmtWait(store.now.timeIntervalSince(q.since))).monospacedDigit() }.width(min: 96, ideal: 104).alignment(.trailing)
+        TableColumn("Waiting") { q in Text(verbatim: fmtWait(store.now.timeIntervalSince(q.since))).monospacedDigit() }.width(110).alignment(.trailing)
       }
       .tableStyle(.inset(alternatesRowBackgrounds: false))
       .scrollContentBackground(.hidden)
@@ -260,7 +264,7 @@ struct LiveLog: View {
     // .task ends when the Overview leaves the screen (page switch, window closed), so nothing polls in the background
     .task(id: jobs.map(\.id)) {
       while !Task.isCancelled {
-        lines = Dictionary(uniqueKeysWithValues: jobs.map { ($0.id, store.demo != nil ? Demo.liveLog[$0.id] ?? [] : tail(Paths.log($0.id), 5)) })
+        lines = Dictionary(uniqueKeysWithValues: jobs.map { ($0.id, store.demo != nil ? Demo.log($0.id) : tail(Paths.log($0.id), 5)) })
         try? await Task.sleep(for: .seconds(2))
       }
     }
@@ -348,6 +352,7 @@ struct History: View {
       }
     }
     .padding(24)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)   // top-pinned, canvas fills the column (review D B-7)
     .background(t.canvas)
     .searchable(text: $query, placement: .toolbar, prompt: Text("Search label, command or folder"))
     .toolbar { if #available(macOS 26, *) { ToolbarSpacer(.flexible) } }  // search field to the trailing edge (HIG, review v3 S4-b)

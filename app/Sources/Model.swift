@@ -727,6 +727,12 @@ struct Problem: Equatable {
     return out
   }
   var top: Problem? { problems.first }
+  /// "a, b and c" in EN (mockup), "a, b, dan c" in ID (PUEBI comma before dan, review D B-8).
+  static func andList(_ l: [String]) -> String {
+    guard l.count > 1 else { return l.first ?? "" }
+    let sep = l.count > 2 ? String(localized: "list.and3", defaultValue: " and ") : String(localized: " and ")
+    return l.dropLast().joined(separator: ", ") + sep + l.last!
+  }
 
   /// S3 v1.3 (D-26): warn lines under the headline, each symbol + sentence + hint; the menu bar icon is unchanged (K23).
   struct LookAt: Identifiable, Equatable { var sym: String, title: String, hint: String; var id: String { title } }
@@ -743,7 +749,7 @@ struct Problem: Equatable {
             guard let w = s.wins.min(by: { $0.usedPct > $1.usedPct }) else { continue }
             let left = max(0, Int((100 - w.usedPct).rounded()))
             out.append(LookAt(sym: left == 0 ? "xmark.octagon.fill" : "exclamationmark.triangle.fill",
-                              title: String(localized: "\(sourceTitle(s.name)) on \(on): \(left)% left in the \(windowTitle(w.name)) window"),
+                              title: String(localized: "\(sourceTitle(s.name)) on \(on): \(left)% left in the \(windowAdj(w.name)) window"),
                               hint: w.resetAt.map { String(localized: "Resets \(hm($0)).") } ?? ""))
           case .login:
             out.append(LookAt(sym: "person.crop.circle.badge.exclamationmark", title: String(localized: "\(sourceTitle(s.name)) on \(on) needs login"),
@@ -759,7 +765,7 @@ struct Problem: Equatable {
                                      "app": String(localized: "an older app"), "battery": String(localized: "battery"), "rebooted": String(localized: "a restart"),
                                      "sleepDisabled": String(localized: "a sleep setting")]
       let list = h.warns.map { names[$0] ?? $0 }
-      let joined = list.count > 1 ? list.dropLast().joined(separator: ", ") + String(localized: " and ") + list.last! : list[0]
+      let joined = Store.andList(list)
       out.append(LookAt(sym: "exclamationmark.triangle",
                         title: h.warns.count == 1 ? String(localized: "\(w.title): 1 item to look at") : String(localized: "\(w.title): \(h.warns.count) items to look at"),
                         hint: String(localized: "\(joined.prefix(1).uppercased() + joined.dropFirst()). See Workers.")))
@@ -976,6 +982,14 @@ enum SelfCheck {
                  && rootCheck("me" + awakeTail) == 3 && rootCheck("#5x1" + awakeTail) == 3 && rootCheck(good + ", /bin/sh") == 3)
     let ai = awakeInstaller(line: good)
     precondition(ai.contains("visudo -cf") && ai.contains("/var/root/") && ai.contains("-m 440") && ai.contains("rm -f /etc/sudoers.d/sidekick-awake"))
+    // review D: B-4 adjective window, B-5 one bar scale, B-6 break drops the "·", B-8 list joining
+    precondition(windowAdj("5h") == String(localized: "5-hour") && windowAdj("7d opus") == String(localized: "7-day") + " · Opus")
+    let sw = Demo.stats!.workers, dd = Array(Set(sw.flatMap { $0.days.map(\.day) }))
+    let peak = sw.flatMap(\.days).map { Double($0.seconds) / 3600 }.max()!
+    precondition(Bars.top(dd, sw) == max(1, peak) && Bars.top(dd, []) == 1)
+    precondition(wrapAtLastDot("2 of 2 jobs · full · 3 waiting") == "2 of 2 jobs · full\n3 waiting" && wrapAtLastDot("No jobs") == "No jobs")
+    precondition(Store.andList(["a"]) == "a" && Store.andList(["a", "b"]) == "a" + String(localized: " and ") + "b"
+                 && Store.andList(["a", "b", "c"]) == "a, b" + String(localized: "list.and3", defaultValue: " and ") + "c")
     print("selftest ok")
   }
 }

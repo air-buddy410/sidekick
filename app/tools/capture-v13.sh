@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=${1:?out-dir}; shift; mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
 APP=build/Sidekick.app
-PAGES=${*:-v13:ringkasan:S3-ringkasan-antrean v13:menu:S2-menu-antrean v13:kuota:S15-kuota-host v13:worker:S16-S17-worker:1700 v13:riwayat:S4-riwayat-kedaluwarsa v13:papan:S8-papan-kedaluwarsa v13:pengaturan:S6-pengaturan-host:2700 v13-worker:kuota:S15-worker-kuota v13-worker:pengaturan:S6-worker-pengaturan:1400}
+PAGES=${*:-v13:ringkasan:S3-ringkasan-antrean:1500 v13:menu:S2-menu-antrean v13:kuota:S15-kuota-host v13:worker:S16-S17-worker:1700 v13:riwayat:S4-riwayat-kedaluwarsa v13:papan:S8-papan-kedaluwarsa v13:pengaturan:S6-pengaturan-host:2800 v13-worker:kuota:S15-worker-kuota v13-worker:pengaturan:S6-worker-pengaturan:1400}
 for MODE in ${MODES:-light dark}; do for LANG_ in ${LANGS:-en id}; do for pg in $PAGES; do
   IFS=: read -r scene page file hh <<< "$pg"
   pkill -f "$APP/Contents/MacOS" || true; sleep 0.3

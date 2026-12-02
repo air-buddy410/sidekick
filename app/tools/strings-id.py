@@ -219,6 +219,8 @@ ID |= {"Stay awake while a worker": "Tahan tetap bangun saat jadi worker", "Auto
        "Copies the Sidekick app from this Mac to %@. The old app is kept next to it.": "Menyalin app Sidekick dari Mac ini ke %@. App lama disimpan di sampingnya.",
        "Sidekick app on %@ updated to %@.": "App Sidekick di %@ diperbarui ke %@.",
        "Opens Software Update in System Settings on that Mac's screen.": "Membuka Pembaruan Perangkat Lunak di Pengaturan Sistem pada layar Mac itu."}
+# v1.3 review D (B-4 adjective window in a sentence, B-8 PUEBI comma before "dan" in a list of 3+)
+ID |= {"5-hour": "5 jam", "7-day": "7 hari", "%lld-hour": "%lld jam", "list.and3": ", dan "}
 # English plurals: "1 job running", not "1 jobs running".
 PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs")}
 d = json.loads(P.read_text())

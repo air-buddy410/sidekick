@@ -445,6 +445,7 @@ struct StatsPanel: View {
       .font(.system(size: 12, weight: .semibold)).foregroundStyle(t.text).padding(.horizontal, 20).frame(height: 32)
       .accessibilityElement(children: .combine)
       let rows = store.workers.compactMap { w in s?.workers.first { $0.name == w.name }.map { (w, $0) } }
+      let top = Bars.top(days, rows.map(\.1))
       if rows.isEmpty {
         Hair(t: t)
         Text("No jobs on this worker in that range yet.").font(.system(size: 13)).foregroundStyle(t.text2).padding(.horizontal, 20).padding(.vertical, 12)
@@ -462,7 +463,7 @@ struct StatsPanel: View {
           .frame(width: 44, alignment: .trailing)
           Text(verbatim: fmtWait(Double(r.seconds))).font(.system(size: 13, weight: .semibold).monospacedDigit()).frame(width: 140, alignment: .trailing)
           Text(verbatim: longest(r.longest)).foregroundStyle(t.text2).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-          Bars(days: days, r: r, t: t).frame(width: 140, alignment: .leading)
+          Bars(days: days, r: r, t: t, top: top).frame(width: 140, alignment: .leading)
         }
         .font(.system(size: 13).monospacedDigit()).foregroundStyle(t.text).padding(.horizontal, 20).padding(.vertical, 8)
         .accessibilityElement(children: .combine)
@@ -493,10 +494,14 @@ struct StatsPanel: View {
 }
 
 struct Bars: View {
-  let days: [String], r: WorkerStats.W, t: T
+  let days: [String], r: WorkerStats.W, t: T, top: Double
+  /// One scale for every row (review D B-5): the most hours of any worker on any shown day, at least 1 h.
+  static func top(_ days: [String], _ rs: [WorkerStats.W]) -> Double {
+    max(1, rs.flatMap { r in days.map { d in hours(r, d) } }.max() ?? 0)
+  }
+  static func hours(_ r: WorkerStats.W, _ d: String) -> Double { Double(r.days.first { $0.day == d }?.seconds ?? 0) / 3600 }
   var body: some View {
-    let h = days.map { d in Double(r.days.first { $0.day == d }?.seconds ?? 0) / 3600 }
-    let top = max(h.max() ?? 0, 1)
+    let h = days.map { Bars.hours(r, $0) }
     HStack(alignment: .bottom, spacing: 4) {
       ForEach(Array(days.enumerated()), id: \.offset) { i, d in
         VStack(spacing: 2) {

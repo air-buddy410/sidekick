@@ -781,6 +781,16 @@
         }
       }
     },
+    "%lld-hour": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld jam"
+          }
+        }
+      }
+    },
     "+ %lld more running · queue in Overview": {
       "localizations": {
         "id": {
@@ -861,7 +871,27 @@
         }
       }
     },
+    "5-hour": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 jam"
+          }
+        }
+      }
+    },
     "7 days": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 hari"
+          }
+        }
+      }
+    },
+    "7-day": {
       "localizations": {
         "id": {
           "stringUnit": {
@@ -5438,6 +5468,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "batas %lld GB"
+          }
+        }
+      }
+    },
+    "list.and3": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": " and "
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", dan "
           }
         }
       }

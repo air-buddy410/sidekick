@@ -41,6 +41,8 @@ enum Demo {
     "j3": ["Fra:118 Mem:2.1G | Rendering 64/128 samples", "Fra:118 Mem:2.1G | Denoising", "Saved: frame_0118.png",
            "Fra:119 Mem:2.1G | Syncing objects", "Fra:119 Mem:2.1G | Rendering 12/128 samples"],
   ]
+  /// v1.3 demo jobs r1–r3 show the same log lines as j1–j3 (review D C-3), so the S3 capture has a live log.
+  static func log(_ id: String) -> [String] { liveLog[id] ?? liveLog["j" + id.dropFirst()] ?? [] }
 
   static func status(_ k: String) -> Status? {
     func s(_ ws: [Worker], _ js: [RunningJob]) -> Status {

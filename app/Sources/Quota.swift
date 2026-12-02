@@ -12,6 +12,14 @@ func windowTitle(_ n: String) -> String {
   if n.hasSuffix("h"), let h = Int(n.dropLast()) { return String(localized: "\(h) hours") }
   return n
 }
+/// The adjective form inside a sentence: "in the 5-hour window" (review D B-4); the row label keeps "5 hours".
+func windowAdj(_ n: String) -> String {
+  if n == "5h" { return String(localized: "5-hour") }
+  if n == "7d" { return String(localized: "7-day") }
+  if n.hasPrefix("7d ") { return String(localized: "7-day") + " · " + n.dropFirst(3).capitalized }
+  if n.hasSuffix("h"), let h = Int(n.dropLast()) { return String(localized: "\(h)-hour") }
+  return n
+}
 /// D-23: reset as two lines, the time (with the day when it is not today) and a countdown; today = h min, later = days h.
 func resetLines(_ r: Date, now: Date) -> (String, String) {
   let today = Calendar.current.isDate(r, inSameDayAs: now)

@@ -335,7 +335,7 @@ const T = {
     win: {'5h': '5 hours', '7d': '7 days'}, reset: (t, l) => l ? `resets ${t} · in ${l}` : `resets ${t}`,
     loginNote: (s, m) => `Open ${s} CLI once on ${m}.`, keyNote: m => `The login is in the Keychain of ${m}. Allow it from Sidekick on that Mac.`,
     blocked: (s, t) => `${s} cannot be used until ${t}.`, credit: b => `Credit balance ${b}`,
-    fold: (list, n) => n > 0 ? `${list}: all above ${n}%.` : `${list}: no problems.`, srcOn: (s, m) => `${s} on ${m}`, and: 'and',
+    fold: (list, n) => n > 0 ? `${list}: all above ${n}%.` : `${list}: no problems.`, srcOn: (s, m) => `${s} on ${m}`, and: 'and', and3: ' and ',
     noLogin: 'Quota and worker health show only after you sign in on a page with login turned on.',
   },
   id: {
@@ -390,7 +390,7 @@ const T = {
     win: {'5h': '5 jam', '7d': '7 hari'}, reset: (t, l) => l ? `reset ${t} · ${l} lagi` : `reset ${t}`,
     loginNote: (s, m) => `Buka ${s} CLI sekali di ${m}.`, keyNote: m => `Login ada di Keychain ${m}. Izinkan dari Sidekick di Mac itu.`,
     blocked: (s, t) => `${s} tidak bisa dipakai sampai ${t}.`, credit: b => `Saldo kredit ${b}`,
-    fold: (list, n) => n > 0 ? `${list}: semua di atas ${n}%.` : `${list}: tidak ada masalah.`, srcOn: (s, m) => `${s} di ${m}`, and: 'dan',
+    fold: (list, n) => n > 0 ? `${list}: semua di atas ${n}%.` : `${list}: tidak ada masalah.`, srcOn: (s, m) => `${s} di ${m}`, and: 'dan', and3: ', dan ',
     noLogin: 'Kuota dan kesehatan worker hanya tampil sesudah masuk, di halaman yang login-nya menyala.',
   },
 };
@@ -588,6 +588,8 @@ function qState(s, low, stale) {
   if (low > 0 && w.some(x => 100 - Number(x.usedPct) < low)) return 'low';
   return 'ok';
 }
+// "a, b and c" in EN (mockup), "a, b, dan c" in ID (PUEBI); Intl.ListFormat en-US would add the Oxford comma
+const andList = l => l.length < 2 ? (l[0] || '') : l.slice(0, -1).join(', ') + (l.length > 2 ? S.and3 : ` ${S.and} `) + l[l.length - 1];
 function quotaSection(q) {
   const low = Number(q.lowPct ?? 10), mins = Number(q.minutes ?? 5), ref = toDate(data.ts) || now();
   const name = m => m.name === 'host' ? mTitle('host') : mTitle(m.name);
@@ -598,8 +600,8 @@ function quotaSection(q) {
       const stale = m.state === 'off' || (toDate(s.okAt || m.ts) && ref - toDate(s.okAt || m.ts) > 2 * mins * 60000);
       const st = qState(s, low, stale);
       // fold ok sources, except the host's own windows that the mockup shows in full
-      if (st === 'ok' && !(m.name === 'host' && s.name !== 'openrouter')) { folded.push(S.srcOn(SRC[s.name] || str(s.name), name(m))); return false; }
-      if (st === 'stale') { folded.push(S.srcOn(SRC[s.name] || str(s.name), name(m))); return false; }
+      if (st === 'ok' && !(m.name === 'host' && s.name !== 'openrouter')) { folded.push([SRC[s.name] || str(s.name), name(m)]); return false; }
+      if (st === 'stale') { folded.push([SRC[s.name] || str(s.name), name(m)]); return false; }
       s._st = st; return true;
     });
     if (!shown.length) continue;
@@ -625,8 +627,9 @@ function quotaSection(q) {
     }
   }
   if (folded.length) {
-    const list = folded.length > 1 ? folded.slice(0, -1).join(', ') + ` ${S.and} ` + folded[folded.length - 1] : folded[0];
-    body.push(h('p', {class: 'qfold'}, S.fold(list, low)));
+    // B-8: one source on several Macs is named once ("Claude on A, B and C"); groups keep config order
+    const groups = [...new Set(folded.map(f => f[0]))].map(src => S.srcOn(src, andList(folded.filter(f => f[0] === src).map(f => f[1]))));
+    body.push(h('p', {class: 'qfold'}, S.fold(andList(groups), low)));
   }
   return h('section', {'aria-labelledby': 'h-q'},
     h('h2', {class: 'sh', id: 'h-q'}, h('span', {}, S.quota), h('span', {class: 'meta'}, S.quotaRead(hm(q.ts)))),
