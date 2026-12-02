@@ -29,6 +29,7 @@ sidekick — run heavy jobs on a worker Mac; when every slot is taken they wait 
   sidekick files [sync] [--json] [<worker>]                  config files[] host vs worker; sync copies, keeps a backup
   sidekick board [--json]                                    harness board: agents waiting, working, done, stuck
   sidekick usage [--json]                                    9router requests and tokens today, per provider and model
+  sidekick quota [--json] [--keychain]                       model quota from the CLI logins on this Mac (read only)
   sidekick clean check|run [host|<worker>] [--json]          disk cleanup with Mole: rebuildable caches only
   sidekick watch [install|uninstall|--once]                  Telegram + parity loop on the host (LaunchAgent)
   sidekick telegram set|link|test                            bot token (stdin, Keychain), chat id, one test message
@@ -69,7 +70,7 @@ load_conf() {
   case $ROLE in host | worker) ;; *) die 2 "config: role must be host or worker" ;; esac
   DATA=$(cfg dataRoot) || die 2 "config: dataRoot is required"
   NW=0
-  local x
+  local x a
   if [ "$ROLE" = host ]; then
     NW=$(cfg workers) || NW=0
     [ "$NW" -gt 0 ] 2>/dev/null || die 2 "config: a host needs at least one worker"
@@ -94,6 +95,10 @@ load_conf() {
   x=$(cfg clean.notifyGB) && ! [[ $x =~ ^[0-9]+(\.[0-9]+)?$ ]] && die 2 "config: clean.notifyGB must be a number >= 0"
   x=$(cfg clean.auto) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: clean.auto must be true or false"
   x=$(cfg board.staleDays) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 1 ] && [ "$x" -le 365 ]; } && die 2 "config: board.staleDays must be 1-365"
+  for x in auto keychain; do a=$(cfg quota.$x) && [ "$a" != true ] && [ "$a" != false ] && die 2 "config: quota.$x must be true or false"; done
+  x=$(cfg quota.minutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 5 ] && [ "$x" -le 1440 ]; } && die 2 "config: quota.minutes must be 5-1440"
+  x=$(cfg quota.lowPct) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -le 99 ]; } && die 2 "config: quota.lowPct must be 0-99"
+  while IFS= read -r x; do case $x in codex | claude | openrouter) ;; *) die 2 "config: quota.exclude entries must be codex, claude or openrouter" ;; esac; done < <(cfglist quota.exclude)
   x=$(cfg web.login) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: web.login must be true or false"
   x=$(cfg web.sessionMinutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 5 ] && [ "$x" -le 720 ]; } && die 2 "config: web.sessionMinutes must be 5-720"
   if plutil -extract board.bots raw -o - "$CONF" > /dev/null 2>&1; then   # BSD 8.1: {"<profile>": "<username>"}
@@ -1286,6 +1291,160 @@ cmd_usage() {
   usage_json
 }
 
+# --- v1.3 quota (R64-R73, R83; BSD 9.2, TRD 15.3-15.4). Tokens live in shell variables only: read from a file or
+# security on stdout, sent to curl on stdin (-K -), never in argv, env, files or messages. GET only, no refresh. ---
+QSRCS="codex claude"
+CC_KC="Claude Code-credentials"
+# SIDEKICK_CLOCK ("YYYY-MM-DD HH:MM", tests only) fakes expiry, interval and retryAt.
+qnow() { if [ -n "${SIDEKICK_CLOCK:-}" ]; then date -j -f '%Y-%m-%d %H:%M:%S' "$SIDEKICK_CLOCK:00" +%s; else date +%s; fi; }
+qapi() {
+  case $1 in
+    codex) echo "${SIDEKICK_QUOTA_API_CODEX:-https://chatgpt.com/backend-api}/wham/usage" ;;
+    claude) echo "${SIDEKICK_QUOTA_API_CLAUDE:-https://api.anthropic.com}/api/oauth/usage" ;;
+  esac
+}
+QJQ='def ep: capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})([.][0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})$") as $c
+  | ($c.d + "Z" | fromdateiso8601) - (if $c.z == "Z" then 0 else ($c.z | sub(":"; "")) as $z
+      | ($z[0:1] + "1" | tonumber) * (($z[1:3] | tonumber) * 3600 + ($z[3:5] | tonumber) * 60) end);
+def liso: floor | strflocaltime("%Y-%m-%dT%H:%M:%S%z") | sub("(?<h>[+-][0-9]{2})(?<m>[0-9]{2})$"; "\(.h):\(.m)");
+def qsrc: {name, state, plan, checkedAt, okAt, retryAt, error, limited, windows: [.windows[]? | {name, usedPct, resetAt}], credits};
+'
+# U66 allow-list per source: only these fields leave the answer; error("shape") when a used field is missing (TRD 15.5).
+qparse() {
+  case $1 in
+    codex) echo '.rate_limit as $r | if ($r | type) != "object" then error("shape") else . end
+      | {plan: (.plan_type | if type == "string" then . else null end),
+         limited: ($r.limit_reached | if type == "boolean" then . else null end),
+         windows: [$r.primary_window, $r.secondary_window | select(. != null)
+           | if (.used_percent | type) != "number" then error("shape") else . end
+           | {name: (.limit_window_seconds | if . == 18000 then "5h" elif . == 604800 then "7d" elif type == "number" then "\(. / 3600 | floor)h" else error("shape") end),
+              usedPct: .used_percent, resetAt: (.reset_at | if type == "number" then liso else null end)}],
+         credits: ((.credits.balance? // null) | if type == "string" then (try tonumber catch null) elif type == "number" then . else null end
+           | if . == null then null else {balance: .} end)}' ;;
+    # Mapping from 9router's code, never seen live (TRD T-24): only five_hour, seven_day, seven_day_<model>.
+    claude) echo 'if type != "object" or ((has("five_hour") or has("seven_day")) | not) then error("shape") else . end
+      | {plan: null, limited: null, credits: null,
+         windows: ([to_entries[] | select(.key | test("^(five_hour|seven_day|seven_day_.+)$")) | select(.value != null)
+           | if (.value.utilization? | type) != "number" then error("shape") else . end
+           | {name: (if .key == "five_hour" then "5h" elif .key == "seven_day" then "7d" else "7d \(.key[10:])" end),
+              usedPct: .value.utilization, resetAt: (.value.resets_at | if type == "string" then (try (ep | liso) catch null) else null end)}]
+           | sort_by([.name != "5h", .name != "7d", .name]))}' ;;
+  esac
+}
+# qget <url> <header...>: one GET, url and headers on curl's stdin. Sets QRC (curl/cap exit), QCODE, QBODY.
+qget() {
+  local u=$1 h o
+  shift
+  o=$({ printf 'url = %s\n' "$(cq "$u")"; for h in "$@"; do printf 'header = %s\n' "$(cq "$h")"; done
+        printf 'write-out = "\\n%%{http_code}"\n'; } | cap 10 curl -sS -m 10 -K - 2>/dev/null)
+  QRC=$? QCODE=${o##*$'\n'} QBODY=${o%$'\n'*}
+}
+# Claude login JSON on stdin -> "<expiry epoch s>\t<token>"; expiresAt is ms (TRD T-24 test 02-12), null = unknown, tried.
+qcc() { jq -r '.claudeAiOauth? | select(.accessToken | type == "string" and . != "")
+  | [(.expiresAt | if . == null then 9999999999 elif . > 100000000000 then . / 1000 | floor else . end), .accessToken] | @tsv' 2>/dev/null; }
+
+# qsrc <name>: one source as BSD 9.2 JSON; exit 3 = no login for it on this Mac (R69). Uses QPREV, NOW, QMIN, KCF.
+qsrc() {
+  local n=$1 p f kok=0 tok="" acct c="" kc="" best exp s=ok e="" r=null rt=0 hdr=()
+  p=$(jq -c --arg n "$n" '.[]? | select(.name == $n)' <<< "$QPREV" 2>/dev/null)
+  case $n in
+    codex) f=$HOME/.codex/auth.json; [ "$(jq -r .auth_mode "$f" 2>/dev/null)" = chatgpt ] || return 3 ;;
+    # U67: presence only (no -w), which never raises the macOS dialog.
+    claude) f=$HOME/.claude/.credentials.json
+      security find-generic-password -s "$CC_KC" >/dev/null 2>&1 && kok=1
+      [ -f "$f" ] || [ $kok = 1 ] || return 3 ;;
+  esac
+  # R83 U51: one try per quota.minutes, six intervals after a 429; a permit source is tried again on --keychain.
+  if [ -n "$p" ] && ! { [ $n = claude ] && [ "$KCF" = 1 ] && [ "$(jq -r .state <<< "$p")" = permit ]; }; then
+    jq -e --argjson now "$NOW" --argjson m "$QMIN" "$QJQ"'(.checkedAt | ep) + $m * 60 > $now or (.retryAt != null and (.retryAt | ep) > $now)' \
+      <<< "$p" >/dev/null 2>&1 && { echo "$p"; return 0; }
+  fi
+  case $n in
+    codex) IFS=$'\t' read -r tok acct < <(jq -r '[.tokens.access_token // "", .tokens.account_id // ""] | @tsv' "$f" 2>/dev/null)
+      [ -n "$tok" ] || s=login
+      hdr=("Authorization: Bearer $tok" "ChatGPT-Account-ID: $acct" "OpenAI-Beta: codex-1" "originator: codex_cli_rs") ;;
+    claude) [ -f "$f" ] && c=$(qcc < "$f")
+      # U67: the item's content only after the user allowed it (quota.keychain or --keychain), never over ssh.
+      if [ $kok = 1 ] && { [ "$(cfg quota.keychain)" = true ] || [ "$KCF" = 1 ]; } && [ -z "${SSH_CONNECTION:-}" ]; then
+        if kc=$(security find-generic-password -s "$CC_KC" -w 2>/dev/null); then
+          kc=$(qcc <<< "$kc")
+          [ "$KCF" = 1 ] && [ "$(cfg quota.keychain)" != true ] && jq '.quota.keychain = true' "$CONF" | "$SELF" config set >/dev/null 2>&1
+        else kc=""; kok=2; fi
+      elif [ $kok = 1 ]; then kok=2; fi   # 2 = item there, content not read
+      best=$(printf '%s\n%s\n' "$c" "$kc" | grep . | sort -rn | head -1)
+      exp=${best%%$'\t'*} tok=${best#*$'\t'}
+      if [ $kok = 2 ] && ! { [ -n "$c" ] && [ "${c%%$'\t'*}" -gt "$NOW" ]; }; then s=permit
+      elif [ -z "$best" ] || [ "$exp" -le "$NOW" ]; then s=login; fi   # U52: expired = no request
+      hdr=("Authorization: Bearer $tok" "anthropic-beta: oauth-2025-04-20" "anthropic-version: 2023-06-01") ;;
+  esac
+  if [ $s = ok ]; then
+    qget "$(qapi $n)" "${hdr[@]}"
+    case $QRC:$QCODE in
+      0:200) r=$(jq -c "$QJQ$(qparse $n)" <<< "$QBODY" 2>/dev/null) || { s=error e=shape r=null; } ;;
+      0:401 | 0:403) s=login ;;
+      0:429) s=error e="http 429" rt=$((NOW + 6 * QMIN * 60)) ;;
+      0:*) s=error e="http $QCODE" ;;
+      28:* | 124:* | 142:*) s=error e=timeout ;;
+      *) s=error e=network ;;
+    esac
+  fi
+  tok="" hdr=() c="" kc="" best="" QBODY=""
+  # error keeps the last good values with okAt (BSD 9.2); login and permit show none.
+  jq -nc --arg n "$n" --arg s "$s" --arg e "$e" --arg t "$(now "$NOW")" --argjson r "${r:-null}" --argjson p "${p:-null}" --argjson rt "$rt" "$QJQ"'
+    ($p // {}) as $p
+    | {name: $n, state: $s, checkedAt: $t, retryAt: (if $rt > 0 then $rt | liso else null end), error: (if $e == "" then null else $e end)}
+      + if $s == "ok" then $r + {okAt: $t}
+        elif $s == "error" then {plan: $p.plan, okAt: $p.okAt, limited: $p.limited, windows: ($p.windows // []), credits: $p.credits}
+        else {plan: null, okAt: $p.okAt, limited: null, windows: [], credits: null} end
+    | qsrc'
+}
+
+# Host: state/quota.json = BSD 9.2 document. Worker: ~/.sidekick/quota.json = {ts, sources}, fetched by the host.
+# shortcut: two callers inside the same second can both miss the cache (one extra GET); add a lock if seen.
+cmd_quota() {
+  local json=0 a f tmp s i ts srcs mach doc
+  KCF=0
+  for a in "$@"; do case $a in --json) json=1 ;; --keychain) KCF=1 ;; *) usage ;; esac; done
+  command -v jq >/dev/null || die 1 "quota needs /usr/bin/jq (macOS 15 or later)"
+  NOW=$(qnow) QMIN=$(cfg quota.minutes || echo 5)
+  if [ "$ROLE" = host ]; then f=$ST/quota.json; else f=$HOME/.sidekick/quota.json; fi
+  QDOC=$(jq -c 'objects' "$f" 2>/dev/null) || QDOC=""
+  if [ $KCF = 0 ] && jq -e --argjson now "$NOW" --argjson m "$QMIN" "$QJQ"'(.ts | ep) + $m * 60 > $now' <<< "$QDOC" >/dev/null 2>&1; then
+    mach=$(jq -c 'if .machines then .machines else [{name: "local", state: "ok", ts, sources}] end' <<< "$QDOC")
+  else
+    QPREV=$(jq -c 'if .machines then [.machines[] | select(.name == "host") | .sources[]] else .sources end // []' <<< "${QDOC:-null}" 2>/dev/null)
+    tmp=$(mktemp -d)
+    for s in $QSRCS; do
+      cfglist quota.exclude | grep -qxF $s && continue
+      ( qsrc $s > "$tmp/s-$s"; echo $? > "$tmp/s-$s.rc" ) &
+    done
+    wait
+    srcs=$(for s in $QSRCS; do [ "$(cat "$tmp/s-$s.rc" 2>/dev/null)" = 0 ] && cat "$tmp/s-$s"; done | jq -sc .)
+    ts=$(now "$NOW")
+    if [ "$ROLE" = host ]; then
+      mach=$( { jq -nc --arg ts "$ts" --argjson s "$srcs" '{name: "host", state: "ok", ts: $ts, sources: $s}'; } | jq -sc .)
+    else
+      mach=$(jq -nc --arg ts "$ts" --argjson s "$srcs" '[{name: "local", state: "ok", ts: $ts, sources: $s}]')
+      mkdir -p "$(dirname "$f")"
+    fi
+  fi
+  doc=$(jq -nc --arg ts "$(jq -r '.[0].ts' <<< "$mach")" --argjson m "$mach" --argjson q "$QMIN" --argjson l "$(cfg quota.lowPct || echo 10)" \
+    '{ts: $ts, minutes: $q, lowPct: $l, machines: $m}')
+  if [ -n "${tmp:-}" ]; then
+    # written whole, mode 600, then renamed; the worker file is the {ts, sources} the host fetches (BSD 9.2)
+    if [ "$ROLE" = host ]; then printf '%s\n' "$doc"; else jq -c '{ts, sources: .machines[0].sources}' <<< "$doc"; fi > "$tmp/out"
+    chmod 600 "$tmp/out" && mv -f "$tmp/out" "$f.tmp" && mv -f "$f.tmp" "$f"
+    rm -rf "$tmp"
+  fi
+  mach=$doc
+  if [ $json = 1 ]; then echo "$mach"; return 0; fi
+  jq -r '.machines[] | .name as $m
+    | if (.sources | length) == 0 then "\($m) \(.state) no CLI logged in"
+      else .sources[] | "\($m) \(.name) \(.state)\(if .error then " (\(.error))" else "" end)" as $h
+        | if (.windows | length) > 0 then .windows[] | "\($h) \(.name) \(.usedPct)% used, resets \(.resetAt // "?")"
+          elif .credits then "\($h) balance \(.credits.balance)" else $h end end' <<< "$mach"
+}
+
 # --- notify (R24-R27): `watch` loop on the host, Telegram send-only bot. State lives in $ST/watch. ---
 KC=io.github.sidekick
 TG_API=${SIDEKICK_TELEGRAM_API:-https://api.telegram.org}
@@ -1810,11 +1969,11 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | clean) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | quota | clean) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
-[ "$CMD" = status ] || [ "$CMD" = run ] || [ "$CMD" = board ] || [ "$CMD" = usage ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"
+[ "$CMD" = status ] || [ "$CMD" = run ] || [ "$CMD" = board ] || [ "$CMD" = usage ] || [ "$CMD" = quota ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"
 case $CMD in
   run) cmd_run "$@" ;;
   claim) cmd_claim "$@" ;;
@@ -1830,5 +1989,6 @@ case $CMD in
   remount) cmd_remount "$@" ;;
   board) cmd_board "$@" ;;
   usage) cmd_usage "$@" ;;
+  quota) cmd_quota "$@" ;;
   clean) cmd_clean "$@" ;;
 esac

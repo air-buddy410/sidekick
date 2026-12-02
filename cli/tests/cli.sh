@@ -5,11 +5,13 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SK="$HERE/../sidekick"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export SIDEKICK_HOME="$T/home" FAKE_ROOT="$T/remote" FAKE_TG="$T/tg" PATH="$HERE/fake-bin:$PATH"
+# IPD v1.3: provider addresses are always made up, so even a real curl reached by mistake never calls a provider.
+export SIDEKICK_QUOTA_API_CODEX=https://codex.invalid SIDEKICK_QUOTA_API_CLAUDE=https://claude.invalid SIDEKICK_QUOTA_API_OPENROUTER=https://openrouter.invalid
 mkdir -p "$SIDEKICK_HOME" "$FAKE_ROOT" "$FAKE_TG" "$T/data/proj"
 D=$(cd "$T/data" && pwd -P)
 J="$SIDEKICK_HOME/state/jobs.jsonl"
 cat > "$SIDEKICK_HOME/config.json" <<EOF
-{"version":1,"role":"host","dataRoot":"$D","pollSeconds":30,"forwardPorts":[1],"queue":{"waitMinutes":0},
+{"version":1,"role":"host","dataRoot":"$D","pollSeconds":30,"forwardPorts":[1],"queue":{"waitMinutes":0},"quota":{"auto":false},
  "workers":[{"name":"w1","kind":"MacBook Air","lan":"w1","tags":["render"],"maxJobs":1},
             {"name":"w2","kind":"Mac mini","lan":"w2","maxJobs":1}]}
 EOF
@@ -776,6 +778,87 @@ jq '.queue.waitMinutes = 2000' "$C8" > "$T/c10.json"
 SIDEKICK_CONFIG="$T/c10.json" "$SK" check 2>/dev/null; t "config: queue.waitMinutes 2000 rejected, exit 2" [ $? = 2 ]
 unset SIDEKICK_QUEUE_POLL
 t "every jobs.jsonl line is still valid JSON" sh -c "while IFS= read -r l; do printf '%s' \"\$l\" | plutil -extract id raw -o - - >/dev/null || exit 1; done < '$J'"
+
+# T42 quota (AC43-AC48): fake providers = fake-bin/curl, fake Keychain = fake-bin/security, fake HOME, made-up tokens.
+QH="$T/qh"; QS="$SIDEKICK_HOME/state"; QR="$FAKE_ROOT/quota"; mkdir -p "$QH/.codex" "$QH/.claude" "$QR"
+CQ="$T/cq.json"; jq '.quota = {minutes: 5}' "$C9" > "$CQ"
+skq() { HOME="$QH" SIDEKICK_CONFIG="$CQ" "$SK" "$@"; }
+export SIDEKICK_CLOCK="$(date +%Y-%m-%d) 12:00"
+E0=$(date -j -f '%Y-%m-%d %H:%M:%S' "$SIDEKICK_CLOCK:00" +%s)
+clk() { SIDEKICK_CLOCK=$(date -r $((E0 + $1 * 60)) '+%Y-%m-%d %H:%M'); }   # clk <minutes after E0>
+iso8() { date -r "$1" +%Y-%m-%dT%H:%M:%S%z | sed 's/..$/:&/'; }
+reqs() { grep -c . "$QR/requests" 2>/dev/null || echo 0; }
+date -v+10y +%s > "$QS/watch/quota-at"   # watch must not start its own quota run in the middle of these checks
+skq quota --json > "$T/q0.json"; rc=$?
+t "AC45 no login anywhere: exit 0, host has no sources, no request" eval '[ $rc = 0 ] && [ "$(jq -c ".machines[0] | [.name, .sources]" "$T/q0.json")" = "[\"host\",[]]" ] && [ "$(reqs)" = 0 ]'
+TOKX=tok-codex-made-up-1 TOKC=tok-claude-made-up-2 TOKK=tok-claude-keychain-3
+printf '{"auth_mode":"chatgpt","last_refresh":"2026-11-20T00:00:00Z","tokens":{"access_token":"%s","account_id":"acct-made-up","refresh_token":"rt-made-up"}}' "$TOKX" > "$QH/.codex/auth.json"
+chmod 600 "$QH/.codex/auth.json"
+printf '{"plan_type":"example","email":"someone@example.com","user_id":"user-made-up","rate_limit":{"allowed":true,"limit_reached":false,"primary_window":{"used_percent":12,"limit_window_seconds":18000,"reset_after_seconds":18000,"reset_at":%s},"secondary_window":{"used_percent":64,"limit_window_seconds":604800,"reset_at":%s}},"credits":{"has_credits":false,"balance":"0"},"model_usage":{"m":{"available_at":1}}}' \
+  $((E0 + 18000)) $((E0 + 3 * 86400)) > "$QR/codex.json"
+rm -f "$QS/quota.json"; skq quota --json > "$T/q1.json"
+t "AC43 codex ok: 5h and 7d, usedPct, ISO resetAt, limited, plan, credits" [ "$(jq -c '.machines[0].sources[0] | [.name, .state, .plan, .limited, .credits.balance, [.windows[] | [.name, .usedPct, .resetAt]]]' "$T/q1.json")" = \
+  "[\"codex\",\"ok\",\"example\",false,0,[[\"5h\",12,\"$(iso8 $((E0 + 18000)))\"],[\"7d\",64,\"$(iso8 $((E0 + 3 * 86400)))\"]]]" ]
+t "BSD 9.2 document: ts, minutes, lowPct, machines" [ "$(jq -c '[.minutes, .lowPct, [.machines[] | [.name, .state]]]' "$T/q1.json")" = '[5,10,[["host","ok"]]]' ]
+t "U66 allow-list: no email, user id, account id or model_usage in the result" eval '! grep -qE "example.com|user-made-up|acct-made-up|model_usage|available_at" "$T/q1.json" "$QS/quota.json"'
+t "state/quota.json mode 600" [ "$(stat -f %Lp "$QS/quota.json")" = 600 ]
+t "AC47 codex: one GET to the quota path with the four headers" [ "$(cat "$QR/requests")" = "GET /wham/usage Authorization ChatGPT-Account-ID OpenAI-Beta originator" ]
+skq quota --json >/dev/null; clk 4; skq quota >/dev/null; clk 0
+t "AC48 two quota calls inside quota.minutes = one request" [ "$(reqs)" = 1 ]
+skq quota > "$T/q1.txt"
+t "R64 text: one line per machine, source and window" eval 'grep -qx "host codex ok 5h 12% used, resets $(iso8 $((E0 + 18000)))" "$T/q1.txt"'
+# Claude: file and Keychain, the later expiresAt (ms) wins; Keychain content only with quota.keychain (U67).
+printf '{"five_hour":{"utilization":20,"resets_at":"%s"},"seven_day":{"utilization":50.5,"resets_at":null},"seven_day_opus":{"utilization":5,"resets_at":"%s"},"limits":[{"x":1}],"extra_usage":{"y":2}}' \
+  "$(date -u -r $((E0 + 3600)) +%Y-%m-%dT%H:%M:%S.000000Z)" "$(iso8 $((E0 + 86400)))" > "$QR/claude.json"
+KCC="$FAKE_TG/kc/Claude Code-credentials."
+printf '{"claudeAiOauth":{"accessToken":"%s","expiresAt":%s000,"refreshToken":"rt-k"}}' "$TOKK" $((E0 + 7200)) > "$KCC"
+rm -f "$QS/quota.json"; : > "$FAKE_TG/kc.log"; skq quota --json > "$T/q2.json"
+t "AC44 Keychain item, quota.keychain off, no file: permit, item content never asked (U67)" eval '[ "$(jq -r ".machines[0].sources[] | select(.name == \"claude\") | .state" "$T/q2.json")" = permit ] && ! grep -q "find s w" "$FAKE_TG/kc.log" && ! grep -q "claude.invalid\|/api/oauth" "$QR/requests"'
+printf '{"claudeAiOauth":{"accessToken":"%s","expiresAt":%s000,"refreshToken":"rt-f"}}' "$TOKC" $((E0 - 60)) > "$QH/.claude/.credentials.json"
+rm -f "$QS/quota.json"; skq quota --json > "$T/q3.json"
+t "AC44 file expired and Keychain not allowed: permit" [ "$(jq -r '.machines[0].sources[] | select(.name == "claude") | .state' "$T/q3.json")" = permit ]
+n=$(reqs); skq quota --keychain --json > "$T/q4.json"
+t "A28 --keychain reads the item once, Keychain token is newer: claude ok" eval '[ "$(jq -c ".machines[0].sources[] | select(.name == \"claude\") | [.state, [.windows[].name]]" "$T/q4.json")" = "[\"ok\",[\"5h\",\"7d\",\"7d opus\"]]" ] && grep -q "find s w" "$FAKE_TG/kc.log"'
+t "A28 --keychain turns quota.keychain on" [ "$(plutil -extract quota.keychain raw -o - "$CQ")" = true ]
+t "BSD 9.2 claude map: utilization, resets_at to local ISO, null kept; limits and extra_usage dropped" eval '[ "$(jq -c ".machines[0].sources[] | select(.name == \"claude\") | [.windows[] | [.usedPct, .resetAt]]" "$T/q4.json")" = "[[20,\"$(iso8 $((E0 + 3600)))\"],[50.5,null],[5,\"$(iso8 $((E0 + 86400)))\"]]" ] && ! grep -q "extra_usage\|limits" "$QS/quota.json"'
+t "AC47 claude: GET with bearer, beta and version headers" grep -qx "GET /api/oauth/usage Authorization anthropic-beta anthropic-version" "$QR/requests"
+printf '{"claudeAiOauth":{"accessToken":"%s","expiresAt":%s000}}' "$TOKK" $((E0 - 120)) > "$KCC"
+rm -f "$QS/quota.json"; n=$(grep -c oauth "$QR/requests"); skq quota --json > "$T/q5.json"
+t "AC44 both expired: login and no request (U52)" eval '[ "$(jq -r ".machines[0].sources[] | select(.name == \"claude\") | .state" "$T/q5.json")" = login ] && [ "$(grep -c oauth "$QR/requests")" = "$n" ]'
+printf '{"claudeAiOauth":{"accessToken":"%s","expiresAt":%s000}}' "$TOKC" $((E0 + 7200)) > "$QH/.claude/.credentials.json"
+echo 401 > "$QR/claude.code"; rm -f "$QS/quota.json"; skq quota --json > "$T/q6.json"
+t "AC44 401 from the provider: login" [ "$(jq -r '.machines[0].sources[] | select(.name == "claude") | .state' "$T/q6.json")" = login ]
+rm -f "$QR/claude.code"; touch "$KCC.deny"; : > "$FAKE_TG/kc.log"; rm -f "$QS/quota.json"
+SSH_CONNECTION="1 2 3 4" skq quota --json > "$T/q7.json"
+t "U67 over ssh the item is never read, even with quota.keychain on" eval '! grep -q "find s w" "$FAKE_TG/kc.log"'
+rm -f "$QH/.claude/.credentials.json" "$QS/quota.json"; skq quota --json > "$T/q8.json"
+t "A28 Keychain read refused by the user: claude stays permit" [ "$(jq -r '.machines[0].sources[] | select(.name == "claude") | .state' "$T/q8.json")" = permit ]
+rm -f "$KCC.deny"; printf '{"claudeAiOauth":{"accessToken":"%s","expiresAt":%s000}}' "$TOKC" $((E0 + 7200)) > "$QH/.claude/.credentials.json"
+# AC45: one source 500 or timeout = error, the other ok, exit 0; error keeps the last good values with okAt.
+rm -f "$QS/quota.json"; skq quota --json >/dev/null
+echo 500 > "$QR/codex.code"; clk 6; skq quota --json > "$T/q9.json"; rc=$?
+t "AC45 codex 500: error 'http 500', claude still ok, exit 0" [ $rc = 0 -a "$(jq -c '[.machines[0].sources[] | [.name, .state, .error]]' "$T/q9.json")" = '[["codex","error","http 500"],["claude","ok",null]]' ]
+t "BSD 9.2 error keeps the last windows and okAt of the last success" [ "$(jq -c '.machines[0].sources[0] | [(.windows | length), .okAt, .checkedAt != .okAt]' "$T/q9.json")" = "[2,\"$(iso8 $E0)\",true]" ]
+echo timeout > "$QR/codex.code"; clk 12; skq quota --json > "$T/q10.json"
+t "AC45 timeout: error 'timeout'" [ "$(jq -r '.machines[0].sources[0].error' "$T/q10.json")" = timeout ]
+echo 200 > "$QR/codex.code"; echo '{"rate_limit":{"primary_window":{"used_percent":"x"}}}' > "$T/badshape"; cp "$QR/codex.json" "$T/codex.good"; cp "$T/badshape" "$QR/codex.json"
+clk 18; skq quota --json > "$T/q11.json"; cp "$T/codex.good" "$QR/codex.json"
+t "TRD 15.5 changed shape: error 'shape', last values kept" [ "$(jq -c '.machines[0].sources[0] | [.state, .error, (.windows | length)]' "$T/q11.json")" = '["error","shape",2]' ]
+echo 429 > "$QR/codex.code"; clk 24; skq quota --json > "$T/q12.json"; n=$(grep -c wham "$QR/requests")
+clk 30; skq quota --json >/dev/null
+t "U51 429: retryAt six intervals on, no request before it" eval '[ "$(jq -r ".machines[0].sources[0].retryAt" "$T/q12.json")" = "$(iso8 $((E0 + 24 * 60 + 1800)))" ] && [ "$(grep -c wham "$QR/requests")" = "$n" ]'
+rm -f "$QR/codex.code"; clk 0
+jq '.quota.exclude = ["codex"]' "$CQ" > "$CQ.t" && mv "$CQ.t" "$CQ"; rm -f "$QS/quota.json"; skq quota --json > "$T/q13.json"
+t "U70 quota.exclude: that source is not read and not listed" [ "$(jq -c '[.machines[0].sources[].name]' "$T/q13.json")" = '["claude"]' ]
+jq 'del(.quota.exclude)' "$CQ" > "$CQ.t" && mv "$CQ.t" "$CQ"
+for x in '.quota.minutes = 4' '.quota.minutes = 1441' '.quota.lowPct = 100' '.quota.lowPct = -1' '.quota.auto = "yes"' '.quota.keychain = 1' '.quota.exclude = ["9router"]'; do
+  jq "$x" "$CQ" | skq config set >/dev/null 2>&1; [ $? = 2 ] || echo "accepted: $x"; done > "$T/badq"
+t "BSD 9.1 bad quota.* config rejected, exit 2" [ ! -s "$T/badq" ]
+t "AC47 every provider request was a GET to a quota path" eval '[ -z "$(grep -vE "^GET (/wham/usage|/api/oauth/usage|/api/v1/key) " "$QR/requests")" ]'
+t "AC47 Keychain: only reads of the Claude item, never a write" eval '! grep -q "write Claude\|other" "$FAKE_TG/kc.log"'
+t "AC46 made-up login tokens not in curl argv or under state/" [ -z "$(grep -rlF -e "$TOKX" -e "$TOKC" -e "$TOKK" "$FAKE_TG/argv" "$QS" 2>/dev/null)" ]
+
+unset SIDEKICK_CLOCK
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail
