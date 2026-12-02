@@ -172,7 +172,7 @@ struct JobTable: View {
       if s.jobs.isEmpty {
         HStack { Text("No jobs running.").font(.system(size: 13)).foregroundStyle(t.text); Spacer() }.padding(.horizontal, 20).frame(height: 40)
       } else {
-        // same fixed grid as QueueTable (D-33, review D B-1): # 18 · Label 116 · Command 210 · Folder flexible · Worker 110 · 56 · 110
+        // same fixed grid as QueueTable (D-33, review D B-1): # 18 · Label 116 · Command 210 · Folder flexible · Worker 110 · 72 · 94
         Table(s.jobs) {
           TableColumn(Text(verbatim: "")) { _ in EmptyView() }.width(18)
           TableColumn("Label") { j in Text(verbatim: j.label ?? "").lineLimit(1) }.width(116)
@@ -180,9 +180,9 @@ struct JobTable: View {
           TableColumn("Folder") { j in Text(verbatim: shortDir(j.dir, root: s.dataRoot)).foregroundStyle(t.text2).lineLimit(1).truncationMode(.middle).help(j.dir) }
             .width(min: 120)   // flexible: takes what is left, so the last column is never cut (review T19)
           TableColumn("Worker") { j in Text(verbatim: store.title(j.machine)).foregroundStyle(j.machine == "host" ? t.warn : t.text2).lineLimit(1) }.width(110)
-          TableColumn("Started") { j in Text(verbatim: hm(j.startedAt)).font(mono(13)).foregroundStyle(t.text2) }.width(56)
+          TableColumn("Started") { j in Text(verbatim: hm(j.startedAt)).font(mono(13)).foregroundStyle(t.text2) }.width(72)   // "12:47 PM" is 64 pt (B-9)
           TableColumn("Running for") { j in Text(verbatim: fmtDur(Int(store.now.timeIntervalSince(j.startedAt)))).monospacedDigit() }
-            .width(110).alignment(.trailing)
+            .width(94).alignment(.trailing)   // longest is ID "52 mnt 40 dtk", 86 pt; 72 + 94 keeps the old 56 + 110
         }
         .contextMenu(forSelectionType: RunningJob.ID.self) { ids in
           Button("Show in Finder") {
@@ -232,8 +232,8 @@ struct QueueTable: View {
         TableColumn("Command") { q in Text(verbatim: q.cmd).font(mono(13)).lineLimit(1) }.width(210)
         TableColumn("Waiting for") { q in Text(verbatim: q.workers.map(store.title).joined(separator: ", ")).foregroundStyle(t.text2).lineLimit(1).truncationMode(.middle) }.width(min: 120)
         TableColumn(Text(verbatim: "")) { _ in EmptyView() }.width(110)   // under Worker, so Since lines up with Started (B-1)
-        TableColumn("Since") { q in Text(verbatim: hm(q.since)).font(mono(13)).foregroundStyle(t.text2) }.width(56)
-        TableColumn("Waiting") { q in Text(verbatim: fmtWait(store.now.timeIntervalSince(q.since))).monospacedDigit() }.width(110).alignment(.trailing)
+        TableColumn("Since") { q in Text(verbatim: hm(q.since)).font(mono(13)).foregroundStyle(t.text2) }.width(72)
+        TableColumn("Waiting") { q in Text(verbatim: fmtWait(store.now.timeIntervalSince(q.since))).monospacedDigit() }.width(94).alignment(.trailing)
       }
       .tableStyle(.inset(alternatesRowBackgrounds: false))
       .scrollContentBackground(.hidden)
@@ -335,7 +335,7 @@ struct History: View {
           TableColumn("Command") { r in Text(verbatim: r.cmd).font(mono(13)).lineLimit(1).truncationMode(.tail) }.width(min: 160, ideal: 220)
           TableColumn("Folder") { r in Text(verbatim: shortDir(r.dir, root: store.status?.dataRoot)).rowTint(t.text2, selected: r.id == sel, t).lineLimit(1).truncationMode(.middle) }
             .width(min: 80)   // flexible, so Waited (v1.3) never falls off the right edge
-          TableColumn("Started") { r in Text(r.start, format: .dateTime.day().month(.abbreviated).hour().minute()).monospacedDigit().rowTint(t.text2, selected: r.id == sel, t) }.width(min: 90, ideal: 110)
+          TableColumn("Started") { r in Text(r.start, format: .dateTime.day().month(.abbreviated).hour().minute()).monospacedDigit().rowTint(t.text2, selected: r.id == sel, t) }.width(min: 90, ideal: 124)   // "Dec 12 at 12:47 PM" is 122 pt
           TableColumn("Duration") { r in Text(verbatim: r.outcome == .expired ? "–" : r.durationMs.map { fmtDur($0 / 1000) } ?? "…").monospacedDigit() }
             .width(min: 80, ideal: 96).alignment(.trailing)
           // D-35: time in the queue, kept apart from the run time (BSD 9.6 waitMs)
