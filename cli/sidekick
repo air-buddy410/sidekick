@@ -1632,6 +1632,37 @@ cmd_health() {
   ! grep -q '"state":"failed"' "${idx[@]}"
 }
 
+# R80 U58: duration of the jobs each worker ran, counted from jobs.jsonl when asked. The label says that; the words
+# for "time saved" are not used (Q39, K23). Only finished jobs have a duration, so only they are counted.
+cmd_stats() {
+  local json=0 a n keep="[]"
+  for a in "$@"; do case $a in --json) json=1 ;; -h | --help) usage ;; -*) usage ;; *) n=$(widx "$a") || die 2 "unknown worker: $a"; keep=$(printf '%s\n' "$keep" | jq -c --arg n "$a" '. + [$n]') ;; esac; done
+  command -v jq > /dev/null || die 1 "stats needs /usr/bin/jq (macOS 15 or later)"
+  [ -f "$ST/jobs.jsonl" ] || : > "$ST/jobs.jsonl"
+  jq -Rnr --arg now "$(now)" --arg lang "$(lang)" --argjson keep "$keep" --argjson json "$json" "$TXT
+    def L: {en: {since: \"since\", until: \"until\", jobs: \"jobs\", ok: \"ok\", failed: \"failed\",
+                 dur: \"job time in the worker\", longest: \"longest\"},
+            id: {since: \"sejak\", until: \"sampai\", jobs: \"job\", ok: \"berhasil\", failed: \"gagal\",
+                 dur: \"durasi job di worker\", longest: \"terlama\"}} | .[\$lang] // .en;
+    [jobs[] | select(.e != null) | . as \$j | ((\$j.s.machine // \$j.e.machine // \"\")) as \$m
+     | select(\$m != \"\" and \$m != \"host\" and (\$keep == [] or (\$keep | index(\$m) != null)))
+     | {m: \$m, day: ((\$j.s.ts // \$j.e.ts // \"\")[0:10]), sec: ((\$j.e.durationMs // 0) / 1000), f: (\$j | failed),
+        label: (\$j | name), ts: (\$j.s.ts // \$j.e.ts)}] as \$J
+    | {since: (([\$J[].ts] | min) // null), until: \$now,
+       workers: ([\$J[].m] | unique | map(. as \$m | [\$J[] | select(.m == \$m)] as \$w
+         | {name: \$m, jobs: (\$w | length), ok: ([\$w[] | select(.f | not)] | length),
+            failed: ([\$w[] | select(.f)] | length), seconds: (([\$w[].sec] | add // 0) | floor),
+            longest: (\$w | max_by(.sec) | {label, seconds: (.sec | floor), day}),
+            days: (\$w | group_by(.day) | map({day: .[0].day, jobs: length,
+              seconds: (([.[].sec] | add // 0) | floor), failed: ([.[] | select(.f)] | length)}))}))}
+    | if \$json == 1 then . else L as \$l
+        | [\"\(\$l.since) \(.since // \"-\") · \(\$l.until) \(.until)\"]
+          + [.workers[] | \"\(.name)  \(.jobs) \(\$l.jobs)  \(.ok) \(\$l.ok)  \(.failed) \(\$l.failed)  \(.seconds | dur) \(\$l.dur)  \(\$l.longest) \(.longest.label) \(.longest.seconds | dur) (\(.longest.day))\" +
+             (([.days[] | \"\u000a  \(.day)  \(.jobs) \(\$l.jobs)  \(.seconds | dur)\(if .failed > 0 then \"  \(.failed) \(\$l.failed)\" else \"\" end)\"] | add) // \"\")]
+        | join(\"\u000a\") end
+  " "$ST/jobs.jsonl"
+}
+
 # --- notify (R24-R27): `watch` loop on the host, Telegram send-only bot. State lives in $ST/watch. ---
 KC=io.github.sidekick
 TG_API=${SIDEKICK_TELEGRAM_API:-https://api.telegram.org}
@@ -2268,7 +2299,7 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | quota | health | clean) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | quota | health | stats | clean) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
@@ -2290,5 +2321,6 @@ case $CMD in
   usage) cmd_usage "$@" ;;
   quota) cmd_quota "$@" ;;
   health) cmd_health "$@" ;;
+  stats) cmd_stats "$@" ;;
   clean) cmd_clean "$@" ;;
 esac

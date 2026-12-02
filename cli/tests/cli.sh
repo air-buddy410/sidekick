@@ -934,8 +934,8 @@ t "U74 no resetAt: read above the limit, then below again = one more" [ "$(sent)
 t "AC60 quota messages carry no token, email or account id" [ -z "$(grep -lF -e "$TOKX" -e "$TOKC" -e example.com -e acct-made-up "$FAKE_TG"/sent-* 2>/dev/null)" ]
 unset SIDEKICK_CLOCK
 
-# v1.3 T49 health (AC51, AC53, U56, U64, U76): worker commands are exported functions (like sysctl above) and
-# worker files live under $FAKE_ROOT/<name> (fake ssh). No real worker, no launchctl, no sudo.
+# v1.3 T49 health (AC51, AC53, U56, U64, U76) and T50 stats (AC54): worker commands are exported functions (like
+# sysctl above) and worker files live under $FAKE_ROOT/<name> (fake ssh). No real worker, no launchctl, no sudo.
 export SIDEKICK_CLOCK="$(date +%Y-%m-%d) 12:00"
 pmset() {
   case "$*" in
@@ -1059,6 +1059,27 @@ for x in 'quota.claudeConfigDir = "rel/path"' 'quota.claudeConfigDir = 7'; do
   jq "$x" "$CQ" | skq config set > /dev/null 2>&1; [ $? = 2 ] || echo "accepted: $x"; done > "$T/badq2"
 t "config: quota.claudeConfigDir must be an absolute path" [ ! -s "$T/badq2" ]
 
+# T50 stats (AC54, R80): made-up jobs.jsonl, counted by hand: w1 2100 s over 2 jobs (1 failed), w2 60 s, host left out.
+SHOME="$T/stathome"; mkdir -p "$SHOME/state"
+jq '.telegram.lang = "id"' "$SIDEKICK_HOME/config.json" > "$SHOME/config.json"
+cat > "$SHOME/state/jobs.jsonl" <<'EOF2'
+{"id":"a","event":"start","ts":"2026-11-30T10:00:00+08:00","cmd":"x","machine":"w1","label":"build"}
+{"id":"a","event":"end","ts":"2026-11-30T10:30:00+08:00","exit":0,"durationMs":1800000,"status":"ok"}
+{"id":"b","event":"start","ts":"2026-11-30T11:00:00+08:00","cmd":"y","machine":"w1","label":"test"}
+{"id":"b","event":"end","ts":"2026-11-30T11:05:00+08:00","exit":2,"durationMs":300000,"status":"failed"}
+{"id":"c","event":"start","ts":"2026-12-01T09:00:00+08:00","cmd":"z","machine":"w2","label":"render"}
+{"id":"c","event":"end","ts":"2026-12-01T09:01:00+08:00","exit":0,"durationMs":60000,"status":"ok"}
+{"id":"d","event":"start","ts":"2026-12-01T09:30:00+08:00","cmd":"h","machine":"host","label":"on the host"}
+{"id":"d","event":"end","ts":"2026-12-01T09:40:00+08:00","exit":0,"durationMs":600000,"status":"ok"}
+EOF2
+sst() { HOME="$H" SIDEKICK_HOME="$SHOME" "$SK" "$@"; }
+sst stats --json > "$T/s1.json"
+t "AC54 stats: jobs, ok, failed, seconds, longest and days per worker" [ "$(jq -c '.workers[] | [.name, .jobs, .ok, .failed, .seconds, .longest.label, .longest.seconds, .longest.day, [.days[] | [.day, .jobs, .seconds, .failed]]]' "$T/s1.json" | tr -d '\n')" = '["w1",2,1,1,2100,"build",1800,"2026-11-30",[["2026-11-30",2,2100,1]]]["w2",1,1,0,60,"render",60,"2026-12-01",[["2026-12-01",1,60,0]]]' ]
+t "BSD 9.5 since = oldest job in the file; jobs on the host are left out" eval '[ "$(jq -r .since "$T/s1.json")" = "2026-11-30T10:00:00+08:00" ] && [ "$(jq -c "[.workers[].name]" "$T/s1.json")" = "[\"w1\",\"w2\"]" ]'
+sst stats > "$T/s1.txt"
+t "R80 text says job time in the worker, never 'saved'" eval 'grep -q "durasi job di worker" "$T/s1.txt" && ! grep -qi "dihemat\|saved" "$T/s1.txt" && grep -q build "$T/s1.txt"'
+t "stats <worker> keeps that worker only" [ "$(sst stats w2 --json | jq -c '[.workers[].name]')" = '["w2"]' ]
+sst stats nope > /dev/null 2>&1; t "stats: unknown worker exits 2" [ $? = 2 ]
 unset SIDEKICK_CLOCK
 unset -f pmset fdesetup sw_vers defaults softwareupdate
 kill $PHPID 2> /dev/null; wait $PHPID 2> /dev/null
