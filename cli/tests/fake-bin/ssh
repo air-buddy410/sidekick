@@ -6,6 +6,9 @@ while [ $# -gt 0 ]; do
 done
 h=$1; shift
 [ -f "$FAKE_ROOT/$h.down" ] && exit 255
+[ -f "$FAKE_ROOT/$h.locked" ] && { echo "This system is locked. To unlock it, use a local account name and password." >&2; echo "Permission denied (publickey,password,keyboard-interactive)." >&2; exit 255; }
+# healthfail: ssh answers, only the health reader fails (its last line is read=1).
+[ -f "$FAKE_ROOT/$h.healthfail" ] && case "$*" in (*read=1*) exit 1 ;; esac
 mkdir -p "$FAKE_ROOT/$h"
 load=$(cat "$FAKE_ROOT/$h.load" 2>/dev/null || echo 1.00)
-cd "$FAKE_ROOT/$h" && HOME="$FAKE_ROOT/$h" exec /bin/bash -c "sysctl() { echo '{ $load 0.00 0.00 }'; }; caffeinate() { shift; \"\$@\"; }; $*"
+cd "$FAKE_ROOT/$h" && HOME="$FAKE_ROOT/$h" exec /bin/bash -c "sysctl() { case \"\$*\" in *kern.boottime*) printf '{ sec = %s, usec = 0 }\n' \"\$(cat \"\$HOME/.boot\" 2>/dev/null || echo 700000000)\" ;; *) echo '{ $load 0.00 0.00 }' ;; esac; }; caffeinate() { shift; \"\$@\"; }; $*"

@@ -30,6 +30,9 @@ sidekick — run heavy jobs on a worker Mac; when every slot is taken they wait 
   sidekick board [--json]                                    harness board: agents waiting, working, done, stuck
   sidekick usage [--json]                                    9router requests and tokens today, per provider and model
   sidekick quota [--json] [--keychain] | quota set openrouter   model quota from the CLI logins on this Mac (read only)
+  sidekick health [<worker>] [--json]                        worker health reading (host only)
+  sidekick health updates <worker>                           'softwareupdate -l' on the worker, installs nothing
+  sidekick stats [<worker>] [--json]                         job time spent in each worker, from jobs.jsonl
   sidekick clean check|run [host|<worker>] [--json]          disk cleanup with Mole: rebuildable caches only
   sidekick watch [install|uninstall|--once]                  Telegram + parity loop on the host (LaunchAgent)
   sidekick telegram set|link|test                            bot token (stdin, Keychain), chat id, one test message
@@ -99,6 +102,7 @@ load_conf() {
   x=$(cfg quota.minutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 5 ] && [ "$x" -le 1440 ]; } && die 2 "config: quota.minutes must be 5-1440"
   x=$(cfg quota.lowPct) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -le 99 ]; } && die 2 "config: quota.lowPct must be 0-99"
   while IFS= read -r x; do case $x in codex | claude | openrouter) ;; *) die 2 "config: quota.exclude entries must be codex, claude or openrouter" ;; esac; done < <(cfglist quota.exclude)
+  x=$(cfg quota.claudeConfigDir) && { case $x in '~/'* | /*) ;; *) die 2 "config: quota.claudeConfigDir must be an absolute path" ;; esac; }
   x=$(cfg web.login) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: web.login must be true or false"
   x=$(cfg web.sessionMinutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 5 ] && [ "$x" -le 720 ]; } && die 2 "config: web.sessionMinutes must be 5-720"
   if plutil -extract board.bots raw -o - "$CONF" > /dev/null 2>&1; then   # BSD 8.1: {"<profile>": "<username>"}
@@ -108,7 +112,7 @@ load_conf() {
   while IFS= read -r x; do   # Mole's own rules for whitelist lines (TRD 13.4)
     [[ $x == /* || $x == "~/"* ]] && [[ $x != *..* ]] && [[ $x != *[[:cntrl:]]* ]] || die 2 "config: clean.whitelist entry must be an absolute or ~/ path without .."
   done < <(cfglist clean.whitelist)
-  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable" "$ST/watch/outbox" "$ST/clean" "$ST/queue"
+  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable" "$ST/watch/outbox" "$ST/clean" "$ST/queue" "$ST/health"
 }
 
 wname() { cfg "workers.$1.name"; }
@@ -118,18 +122,21 @@ has_tag() { cfglist "workers.$1.tags" | grep -qxF -- "$2"; }
 excludes() { local x; x=$(cfglist syncExclude); printf '%s\n' "${x:-$(printf 'node_modules\n.DS_Store')}"; }
 
 # Find a live path to worker $1: cable, then LAN, then VPN. Sets W_PATH, W_HOST, W_OPT.
+# On failure REACH_ERR holds the last ssh error: U64 reads "Permission denied" from it (no extra ssh call).
 reach() {
-  local i=$1 p a ov
+  local i=$1 p a ov e
+  REACH_ERR=""
   for p in cable lan vpn; do
     a=$(cfg "workers.$i.$p") || continue
     W_OPT=""
     [ $p = cable ] && ov=$(cat "$ST/cable/$(wname "$i")" 2>/dev/null) && W_OPT="-o HostName=$ov"
     # W_OPT is unquoted on purpose: empty must expand to nothing (bash 3.2 + set -u rejects empty arrays).
-    if ssh "${SSHO[@]}" $W_OPT "$a" true 2>/dev/null; then
+    if e=$(ssh "${SSHO[@]}" $W_OPT "$a" true 2>&1); then
       W_PATH=$p W_HOST=$a
       [ $p = lan ] && recable "$i"
       return 0
     fi
+    REACH_ERR=$e
   done
   return 1
 }
@@ -145,15 +152,27 @@ recable() {
   W_PATH=cable W_HOST=$a W_OPT="-o HostName=$ip"
 }
 
-# Updates worker $1's switch file. Sets W_STATE: "on <path>" | "off manual" | "off unreachable <since>".
-# A manual off stays off; an unreachable worker turns itself back on once it answers.
+# Updates worker $1's switch file. Sets W_STATE: "on <path>" | "off manual" | "off unreachable <since>" |
+# "off locked <since>". A manual off stays off; an unreachable worker turns itself back on once it answers.
+# U64 (K24): ssh refused with our key on a worker that answered ssh before = held at the FileVault screen, not
+# unreachable. T-26: identical error text to a wrong key, so only the earlier contact tells them apart; the banner
+# ("This system is locked") would be a second sign. Ping is never part of "on" (T-26: it failed while ssh worked).
 wstate() {
-  local i=$1 f s r
+  local i=$1 f s r lk=""
   f="$ST/switch/$(wname "$i")"
   s=$(sed -n 1p "$f" 2>/dev/null); r=$(sed -n 2p "$f" 2>/dev/null)
   if [ "$s" = off ] && [ "$r" = manual ]; then W_STATE="off manual"; return 1; fi
-  if reach "$i"; then echo on > "$f"; W_STATE="on $W_PATH"; return 0; fi
-  case $r in unreachable*) ;; *) r="unreachable $(now)" ;; esac
+  if reach "$i"; then
+    echo on > "$f"
+    echo "$(date +%s)" > "$ST/health/$(wname "$i").seen"   # answered ssh with our key: the "was on" of U64
+    W_STATE="on $W_PATH"; return 0
+  fi
+  case $REACH_ERR in *"Permission denied"* | *"This system is locked"*) lk=1 ;; esac
+  if [ -n "$lk" ] && [ -f "$ST/health/$(wname "$i").seen" ]; then
+    case $r in locked*) ;; *) r="locked $(now)" ;; esac
+  else
+    case $r in unreachable*) ;; *) r="unreachable $(now)" ;; esac
+  fi
   printf 'off\n%s\n' "$r" > "$f"
   W_STATE="off $r"
   return 1
@@ -1349,13 +1368,21 @@ qcc() { jq -r '.claudeAiOauth? | select(.accessToken | type == "string" and . !=
 
 # qsrc <name>: one source as BSD 9.2 JSON; exit 3 = no login for it on this Mac (R69). Uses QPREV, NOW, QMIN, KCF.
 qsrc() {
-  local n=$1 p f kok=0 tok="" acct c="" kc="" best exp s=ok e="" r=null rt=0 hdr=()
+  local n=$1 p f kok=0 tok="" acct c="" kc="" best exp s=ok e="" r=null rt=0 hdr=() kcname=$CC_KC cdir=""
   p=$(jq -c --arg n "$n" '.[]? | select(.name == $n)' <<< "$QPREV" 2>/dev/null)
   case $n in
     codex) f=$HOME/.codex/auth.json; [ "$(jq -r .auth_mode "$f" 2>/dev/null)" = chatgpt ] || return 3 ;;
     # U67: presence only (no -w), which never raises the macOS dialog.
-    claude) f=$HOME/.claude/.credentials.json
-      security find-generic-password -s "$CC_KC" >/dev/null 2>&1 && kok=1
+    claude) f=$HOME/.claude/.credentials.json cdir=""
+      # T-24 follow-up (maintainer option): another Claude Code config folder, item name ends in sha256(dir)[:8].
+      cdir=$(cfg quota.claudeConfigDir) || cdir=""
+      if [ -n "$cdir" ]; then
+        case $cdir in '~/'*) cdir="$HOME/${cdir#\~/}" ;; esac
+        cdir=${cdir%/}
+        kcname="$CC_KC-$(printf %s "$cdir" | shasum -a 256 | cut -c1-8)"
+        f="$cdir/.credentials.json"
+      fi
+      security find-generic-password -s "$kcname" >/dev/null 2>&1 && kok=1
       [ -f "$f" ] || [ $kok = 1 ] || return 3 ;;
     openrouter) security find-generic-password -s "$KC" -a openrouter-api-key >/dev/null 2>&1 || return 3 ;;
   esac
@@ -1371,7 +1398,7 @@ qsrc() {
     claude) [ -f "$f" ] && c=$(qcc < "$f")
       # U67: the item's content only after the user allowed it (quota.keychain or --keychain), never over ssh.
       if [ $kok = 1 ] && { [ "$(cfg quota.keychain)" = true ] || [ "$KCF" = 1 ]; } && [ -z "${SSH_CONNECTION:-}" ]; then
-        if kc=$(security find-generic-password -s "$CC_KC" -w 2>/dev/null); then
+        if kc=$(security find-generic-password -s "$kcname" -w 2>/dev/null); then
           kc=$(qcc <<< "$kc")
           [ "$KCF" = 1 ] && [ "$(cfg quota.keychain)" != true ] && jq '.quota.keychain = true' "$CONF" | "$SELF" config set >/dev/null 2>&1
         else kc=""; kok=2; fi
@@ -1481,6 +1508,130 @@ quota_set() {
   echo "saved. OpenRouter shows up in sidekick quota from the next interval"
 }
 
+# --- v1.3 T49 health (R74-R76, R79, R82; BSD 9.4) and T50 stats (R80; BSD 9.5). Read-only on the worker. ---
+# One reader per worker over ssh (TRD U61, one round trip), key=value lines; nothing here changes a setting.
+HREAD=$(cat <<'EOF2'
+suhu=${SIDEKICK_SUHU:-/usr/local/sbin/sidekick-suhu}
+src=pmset level= cpu=
+# R82: the optional reader first; no script = no sudo at all (AC53).
+if [ -x "$suhu" ] && o=$(sudo -n "$suhu" 2>/dev/null); then
+  level=$(printf '%s\n' "$o" | sed -n 's/.*[Pp]ressure level[^:]*: *//p' | head -1)
+  case $level in
+    (Nominal | Moderate | Heavy | Trapping | Sleeping) src=script ;;
+    (*) level= ;;
+  esac
+  # shortcut: powermetrics prints mW; a number without a unit is taken as W (never seen otherwise).
+  cpu=$(printf '%s\n' "$o" | awk -F: 'tolower($1) ~ /cpu power/ {v = $2; u = tolower($2); gsub(/[^0-9.]/, "", v);
+    if (u ~ /mw/) v = v / 1000; if (v != "") printf "%.1f", v; exit}')
+fi
+if [ "$src" = pmset ]; then
+  level=Nominal cpu=
+  # T-31: normal output = only "No ... has been recorded" lines; anything else is macOS slowing the machine (U76).
+  printf '%s\n' "$(pmset -g therm 2>/dev/null)" | grep -vE '^[[:space:]]*(Note: )?No .*recorded' | grep -q '[^[:space:]]' && level=warning
+fi
+printf 'thermal=%s\nlevel=%s\ncpuw=%s\n' "$src" "$level" "$cpu"
+b=$(pmset -g batt 2>/dev/null)
+pct=$(printf '%s\n' "$b" | sed -n 's/.*[^0-9]\([0-9][0-9]*\)%.*/\1/p' | head -1)
+ac=0; case $(printf '%s\n' "$b" | head -1) in (*"'AC Power'"*) ac=1 ;; esac
+printf 'batt=%s\nac=%s\n' "$pct" "$ac"
+printf 'disk=%s\n' "$(df -k / | awk 'NR==2{printf "%.0f", $4 * 1024}')"
+printf 'load=%s\n' "$(sysctl -n vm.loadavg | awk '{print $2}')"
+printf 'boot=%s\n' "$(sysctl -n kern.boottime | sed -n 's/.* sec = \([0-9]*\).*/\1/p')"
+printf 'macos=%s\n' "$(sw_vers -productVersion 2>/dev/null)"
+printf 'app=%s\n' "$(defaults read /Applications/Sidekick.app/Contents/Info.plist CFBundleShortVersionString 2>/dev/null)"
+# T-31: only AutomaticallyInstallMacOSUpdates counts; a missing AutomaticCheckEnabled is not "on" (T-31).
+printf 'autoupdate=%s\n' "$([ "$(defaults read /Library/Preferences/com.apple.SoftwareUpdate AutomaticallyInstallMacOSUpdates 2>/dev/null)" = 1 ] && echo 1 || echo 0)"
+fv=; case $(fdesetup status 2>/dev/null) in (*"is On"*) fv=1 ;; (*"is Off"*) fv=0 ;; esac
+printf 'filevault=%s\n' "$fv"
+# shortcut: any "caffeinate -s" counts; R77 owns the real keep-awake check.
+printf 'keepawake=%s\n' "$(ps -Ao args= | grep -q 'caffeinate -s' && echo 1 || echo 0)"
+# pmset -g is read-only here; the T-25 finding (SleepDisabled 1) is only reported, never changed.
+printf 'sleepdisabled=%s\n' "$(pmset -g 2>/dev/null | awk '$1 == "SleepDisabled"{print $2; exit}')"
+printf 'read=1\n'
+EOF2
+)
+
+# hjson <name> <state> <reader lines> <previous document|->: one BSD 9.4 document. Off, locked and failed keep the
+# last reading (its fields, and its checkedAt = the time of that data; failed stamps the attempt).
+hjson() {
+  local th; th=$(cfg clean.thresholdGB || echo 20)
+  jq -nc --arg n "$1" --arg st "$2" --arg ts "$(now)" --arg out "$3" --argjson th "$th" --argjson p "${4:-null}" "$QJQ"'
+    def n: if . == null then null else (tostring | if . == "" then null else (tonumber? // null) end) end;
+    def on: . == "1";
+    ($out | split("\n") | map(select(test("^[a-z]+=")) | capture("^(?<k>[a-z]+)=(?<v>.*)$") | {key: .k, value: .v})
+      | from_entries) as $o
+    | ($o.boot | n) as $boot
+    | (($p.bootAt // "") | if . == "" then null else (try ep catch null) end) as $pboot
+    | (if $o.thermal == "script" then {source: "script", level: ($o.level // null), cpuW: ($o.cpuw | n)}
+       else {source: "pmset", level: ($o.level // null), cpuW: null} end) as $t
+    | if $st != "ok" then
+        ({thermal: null, battery: null, diskFreeBytes: null, load: null, bootAt: null, macos: null, app: null,
+          autoUpdate: null, fileVault: null, keepAwake: null} + ($p // {})
+         + {name: $n, state: $st, checkedAt: (if $st == "failed" then $ts else (($p.checkedAt) // $ts) end), warn: []})
+      else
+        ($o.batt | n) as $b
+        | [(if ($o.disk | n) != null and ($o.disk | n) < $th * 1073741824 then "disk" else empty end),
+           (if ($t.source == "script" and ($t.level | IN("Heavy", "Trapping", "Sleeping"))) or
+               ($t.source == "pmset" and $t.level == "warning") then "thermal" else empty end),
+           (if $b != null and $b < 20 and ($o.ac | on | not) then "battery" else empty end),
+           (if ($o.autoupdate | on) then "autoUpdate" else empty end),
+           (if ($o.sleepdisabled | on) then "sleepDisabled" else empty end),
+           (if $boot != null and $pboot != null and $boot > $pboot then "rebooted" else empty end)] as $w
+        | {name: $n, state: "ok", checkedAt: $ts, thermal: $t,
+           battery: (if $b == null then null else {pct: $b, ac: ($o.ac | on)} end),
+           diskFreeBytes: ($o.disk | n), load: ($o.load | n),
+           bootAt: (if $boot == null then null else ($boot | liso) end),
+           macos: ($o.macos // null), app: ($o.app // null), autoUpdate: ($o.autoupdate | on),
+           fileVault: (if $o.filevault == null or $o.filevault == "" then null else ($o.filevault | on) end),
+           keepAwake: ($o.keepawake | on), warn: $w}
+      end'
+}
+HJQ='def g: if . == null then "-" else "\(. / 1073741824 * 10 | floor / 10) GB" end;
+  "\(.name) \(.state)\(if (.warn | length) > 0 then "  warn \(.warn | join(","))" else "" end)  thermal \(.thermal.level // "-") (\(.thermal.source // "-"))  disk \(.diskFreeBytes | g)  load \(.load // "-")  macOS \(.macos // "-")  app \(.app // "-")  \(.checkedAt)"'
+
+# hworker <index>: one worker's reading into state/health/<name>.json. Ping is not consulted (T-26).
+hworker() {
+  local i=$1 n p out="" st=ok
+  n=$(wname "$i")
+  p=$(cat "$ST/health/$n.json" 2>/dev/null)
+  jq -e 'objects' <<< "$p" > /dev/null 2>&1 || p=""
+  if wstate "$i"; then
+    out=$(cap 30 ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$HREAD" 2>/dev/null)
+    case $out in *read=1*) ;; *) st=failed ;; esac
+  else
+    case $W_STATE in "off locked"*) st=locked ;; *) st=off ;; esac
+  fi
+  hjson "$n" "$st" "$out" "${p:-null}" > "$ST/health/$n.$PPID.tmp" && mv -f "$ST/health/$n.$PPID.tmp" "$ST/health/$n.json"
+}
+
+# R75 U55: the update list only. Nothing is installed and nothing is restarted.
+hupdates() {
+  [ $# = 1 ] || usage
+  local i rc
+  i=$(widx "$1") || die 2 "unknown worker: $1"
+  wstate "$i" || die 4 "$1 is $W_STATE"
+  [ "$(used "$1")" = 0 ] || die 4 "$1 is busy"
+  cap 120 ssh "${SSHO[@]}" $W_OPT "$W_HOST" "softwareupdate -l" < /dev/null
+  rc=$?
+  [ $rc = 0 ] || die 1 "softwareupdate -l on $1 exited $rc"
+}
+
+cmd_health() {
+  local json=0 a n k i idx=() files=()
+  if [ "${1:-}" = updates ]; then shift; hupdates "$@"; return; fi
+  for a in "$@"; do case $a in --json) json=1 ;; -h | --help) usage ;; -*) usage ;; *) idx+=("$a") ;; esac; done
+  command -v jq > /dev/null || die 1 "health needs /usr/bin/jq (macOS 15 or later)"
+  for n in ${idx[@]+"${idx[@]}"}; do k=$(widx "$n") || die 2 "unknown worker: $n"; files+=("$k"); done
+  [ ${#files[@]} -gt 0 ] || for ((i = 0; i < NW; i++)); do files+=("$i"); done
+  for k in "${files[@]}"; do hworker "$k" & done
+  wait
+  date +%s > "$ST/health/at"
+  idx=()
+  for k in "${files[@]}"; do idx+=("$ST/health/$(wname "$k").json"); done
+  if [ $json = 1 ]; then jq -sc --arg ts "$(now)" '{ts: $ts, workers: .}' "${idx[@]}"; else jq -r "$HJQ" "${idx[@]}"; fi
+  ! grep -q '"state":"failed"' "${idx[@]}"
+}
+
 # --- notify (R24-R27): `watch` loop on the host, Telegram send-only bot. State lives in $ST/watch. ---
 KC=io.github.sidekick
 TG_API=${SIDEKICK_TELEGRAM_API:-https://api.telegram.org}
@@ -1575,15 +1726,70 @@ locked_web() {
 }
 
 # R25: worker unreachable, SSD off, tunnel down: once per occurrence (as R9). A manual off is not a problem.
+# U64: a locked worker gets its own key and word; U56: every health warn[] item gets one key per worker.
+health_keys() {
+  local th f
+  th=$(cfg clean.thresholdGB || echo 20)
+  for f in "$ST/health"/*.json; do
+    [ -f "$f" ] || continue
+    jq -r --arg lang "$(lang)" --argjson th "$th" "$TXT"'
+      T as $t | def id: $lang == "id";
+      def hm: if . == null then "?" else .[11:16] end;
+      def lvl: if id then ({Heavy: "Panas", Trapping: "Sangat panas", Sleeping: "Kritis", warning: "Diperlambat"}[.] // .)
+               else ({Heavy: "Hot", Trapping: "Very hot", Sleeping: "Critical", warning: "Slowed down"}[.] // .) end;
+      def gb: . / 1073741824 * 10 | floor / 10;
+      def head($k): if id then "Kesehatan · \($k)" else "Health · \($k)" end;
+      . as $w
+      | if $w.state == "locked" then
+          "\($w.name):locked\u001f" + ([(if id then "Menunggu sandi" else "Waiting for its password" end) + " · " + $w.name,
+             (if id then "Di layar sandi sejak \($w.checkedAt | hm)" else "At the password screen since \($w.checkedAt | hm)" end),
+             (if id then "Ketik sandi di Mac itu. Job baru ke worker lain." else "Type the password on that Mac. New jobs go to other workers." end)] | join("\u001e"))
+        elif $w.state == "ok" then
+          $w.warn[]? as $k
+          | "\($w.name):health:\($k)\u001f" + ((
+              if $k == "disk" then [(head("\($w.name): disk")),
+                 (if id then "Sisa \($w.diskFreeBytes | gb) GB, batas \($th) GB" else "\($w.diskFreeBytes | gb) GB free, below the \($th) GB limit" end)]
+              elif $k == "thermal" then [(head("\($w.name): \(if id then "suhu" else "heat" end)"))] +
+                (if $w.thermal.source == "pmset" then
+                   [(if id then "macOS memperlambat CPU" else "macOS is slowing the CPU" end),
+                    (if id then "Sumber: tanda perlambatan macOS" else "Source: macOS slowdown sign" end)]
+                 else
+                   [(if id then "\($w.thermal.level | lvl), macOS memperlambat CPU" else "\($w.thermal.level | lvl), macOS is slowing the CPU" end),
+                    (if id then "Sumber: pembaca suhu" else "Source: temperature reader" end)] end)
+              elif $k == "battery" then [(head("\($w.name): \(if id then "baterai" else "battery" end)")),
+                 (if id then "Baterai \($w.battery.pct)%, tidak dicolok" else "Battery \($w.battery.pct)%, not plugged in" end),
+                 (if id then "Colok charger sebelum baterai habis" else "Plug in the charger before the battery runs out" end)]
+              elif $k == "autoUpdate" then [(head("\($w.name): \(if id then "update otomatis" else "automatic updates" end)")),
+                 (if id then "Update otomatis macOS menyala" else "Automatic macOS updates are on" end),
+                 (if id then "Bisa restart sendiri lalu berhenti di sandi FileVault" else "It can restart by itself and stop at the FileVault password" end),
+                 (if id then "Matikan di Pengaturan Sistem di \($w.name)" else "Turn it off in System Settings on \($w.name)" end)]
+              elif $k == "rebooted" then [(head("\($w.name): \(if id then "restart" else "restart" end)")),
+                 (if id then "Restart \($w.bootAt | hm), sudah tersambung lagi" else "Restarted at \($w.bootAt | hm), connected again" end),
+                 (if id then "Cek Riwayat untuk job yang terputus" else "Check History for cut-off jobs" end)]
+              elif $k == "sleepDisabled" then [(head("\($w.name): \(if id then "tidur" else "sleep" end)")),
+                 (if id then "Setelan macOS menahan tidur (SleepDisabled 1)" else "A macOS setting keeps this Mac awake (SleepDisabled 1)" end),
+                 (if id then "Matikan di \($w.name): sudo pmset -a disablesleep 0" else "Turn it off on \($w.name): sudo pmset -a disablesleep 0" end)]
+              else [(head("\($w.name): \($k)"))] end
+              ) | join("\u001e"))
+        else empty end' "$f" 2>/dev/null
+  done
+}
+
 watch_problems() {
   local w="$ST/watch" k b
   [ -n "$1" ] || return 0   # no status this cycle: keep the old list, or every problem would be sent again
-  jq -r --arg lang "$(lang)" "$TXT"'T as $t | .workers[]? | .name as $n
-    | (select(.switch == "off" and .reason != "manual") | "\($n):off\u001f\($n) \($t.off) \(.since // "?")"),
+  { jq -r --arg lang "$(lang)" "$TXT"'T as $t | .workers[]? | .name as $n
+    | (select(.switch == "off" and .reason != "manual")
+       | if .reason == "locked" then "\($n):locked\u001f" + ([(if $lang == "id" then "Menunggu sandi" else "Waiting for its password" end) + " · " + $n,
+           (if $lang == "id" then "Di layar sandi sejak \(.since // "?" | .[11:16])" else "At the password screen since \(.since // "?" | .[11:16])" end),
+           (if $lang == "id" then "Ketik sandi di Mac itu. Job baru ke worker lain." else "Type the password on that Mac. New jobs go to other workers." end)] | join("\u001e"))
+         else "\($n):off\u001f\($n) \($t.off) \(.since // "?")" end),
       (select(.ssd == false) | "\($n):ssd\u001f\($n): \($t.ssd)"),
-      (.ports // {} | to_entries[] | select(.value == false) | "\($n):port\(.key)\u001f\($n): \($t.port) \(.key)")' <<< "$1" 2>/dev/null \
-  | { : > "$w/problems.new"
+      (.ports // {} | to_entries[] | select(.value == false) | "\($n):port\(.key)\u001f\($n): \($t.port) \(.key)")' <<< "$1" 2>/dev/null
+    health_keys
+  } | { : > "$w/problems.new"
       while IFS=$'\037' read -r k b; do
+        grep -qxF -- "$k" "$w/problems.new" 2>/dev/null && continue   # status and health can name the same problem
         echo "$k" >> "$w/problems.new"
         grep -qxF -- "$k" "$w/problems" 2>/dev/null || { queue fail "$b"; wlog "queued: $b"; }
       done
@@ -1717,6 +1923,10 @@ watch_once() {
   if [ "$(cfg quota.auto)" != false ] && [ $(($(date +%s) - $(cat "$ST/watch/quota-at" 2>/dev/null || echo 0))) -ge $(($(cfg quota.minutes || echo 5) * 60)) ]; then
     date +%s > "$ST/watch/quota-at"
     ("$SELF" quota > /dev/null 2>> "$ST/watch/quota.err" &)
+  fi
+  # R79 U56: health reading detached once per 5 min (TRD U61), like quota (AC19); state/health/at keeps the pace.
+  if [ $(($(date +%s) - $(cat "$ST/health/at" 2>/dev/null || echo 0))) -ge 300 ]; then
+    ("$SELF" health > /dev/null 2>> "$ST/watch/health.err" &)
   fi
   # R32: board.json every 60 s, written whole then renamed so the app and the web page never read half a file.
   if [ $(($(date +%s) - $(stat -f %m "$ST/board.json" 2>/dev/null || echo 0))) -ge 60 ]; then
@@ -2058,7 +2268,7 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | quota | clean) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | quota | health | clean) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
@@ -2079,5 +2289,6 @@ case $CMD in
   board) cmd_board "$@" ;;
   usage) cmd_usage "$@" ;;
   quota) cmd_quota "$@" ;;
+  health) cmd_health "$@" ;;
   clean) cmd_clean "$@" ;;
 esac

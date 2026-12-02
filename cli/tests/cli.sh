@@ -28,6 +28,8 @@ field() { plutil -extract "$2" raw -o - - <<< "$1" 2>/dev/null; }
 last() { tail -1 "$J"; }
 starts() { grep '"event":"start"' "$J" | tail -1; }
 cd "$D/proj"
+# T49: no background health read during the tests above their own block (state/health/at is what `watch` reads).
+mkdir -p "$SIDEKICK_HOME/state/health"; date -v+10y +%s > "$SIDEKICK_HOME/state/health/at"
 
 (cd /tmp && "$SK" run true 2>/dev/null); rc=$?
 t "AC3 outside dataRoot exits 3" [ $rc = 3 ]
@@ -931,6 +933,135 @@ qdoc "$(qm host ok ok 50 null)"; wq; qdoc "$(qm host ok ok 95 null)"; wq
 t "U74 no resetAt: read above the limit, then below again = one more" [ "$(sent)" = $((n + 4)) ]
 t "AC60 quota messages carry no token, email or account id" [ -z "$(grep -lF -e "$TOKX" -e "$TOKC" -e example.com -e acct-made-up "$FAKE_TG"/sent-* 2>/dev/null)" ]
 unset SIDEKICK_CLOCK
+
+# v1.3 T49 health (AC51, AC53, U56, U64, U76): worker commands are exported functions (like sysctl above) and
+# worker files live under $FAKE_ROOT/<name> (fake ssh). No real worker, no launchctl, no sudo.
+export SIDEKICK_CLOCK="$(date +%Y-%m-%d) 12:00"
+pmset() {
+  case "$*" in
+    "-g therm") cat "$HOME/.therm" 2>/dev/null || printf 'Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\nNote: No CPU power status has been recorded\n' ;;
+    "-g batt") cat "$HOME/.batt" 2>/dev/null || printf "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t80%%; AC attached; not charging\n" ;;
+    "-g") printf 'SleepDisabled\t%s\n' "$(cat "$HOME/.sleep" 2>/dev/null || echo 0)" ;;
+    *) echo "pmset $*" >> "$FAKE_TG/pmset-write"; return 1 ;;
+  esac
+}
+fdesetup() { [ -f "$HOME/.nofv" ] && echo "FileVault is Off." || echo "FileVault is On."; }
+sw_vers() { [ "${1:-}" = -productVersion ] && echo 27.2.1; }
+defaults() {
+  [ "${1:-}" = read ] || return 1
+  shift
+  case "$1" in
+    /Library/Preferences/com.apple.SoftwareUpdate) [ "${2:-}" = AutomaticallyInstallMacOSUpdates ] && { cat "$HOME/.autoupdate" 2>/dev/null || echo 0; } ;;
+    /Applications/Sidekick.app/Contents/Info.plist) cat "$HOME/.appver" 2>/dev/null || echo 1.2.0 ;;
+    *) return 1 ;;
+  esac
+}
+softwareupdate() { echo "$*" >> "$HOME/.su"; printf 'Software Update Tool\n\nFinding available software\nNo new software available.\n'; }
+export -f pmset fdesetup sw_vers defaults softwareupdate
+jq '.clean.thresholdGB = 1' "$C2" > "$T/ch2.json"   # 1 GB: the test machine's free disk is never a warning here
+skh() { HOME="$H" SIDEKICK_CONFIG="$T/ch2.json" "$SK" "$@"; }
+HS="$SIDEKICK_HOME/state/health"; HB=$(($(date +%s) - 100))
+for w in w1 w2; do
+  mkdir -p "$FAKE_ROOT/$w"; rm -f "$FAKE_ROOT/$w".{therm,batt,sleep,autoupdate,appver,nofv,healthfail,locked,down}
+  echo "$HB" > "$FAKE_ROOT/$w/.boot"; : > "$FAKE_ROOT/$w/.su"
+done
+"$SK" switch w1 on > /dev/null; "$SK" switch w2 on > /dev/null
+: > "$FAKE_TG/sudo.log"; rm -f "$FAKE_TG/pmset-write"
+skh health --json > "$T/h1.json"; rc=$?
+t "AC51 health --json: one document per worker, pmset thermal, sudo never called" eval '[ $rc = 0 ] && [ "$(jq -c "[.workers[] | [.name, .state, .thermal.source, .thermal.level]]" "$T/h1.json")" = "[[\"w1\",\"ok\",\"pmset\",\"Nominal\"],[\"w2\",\"ok\",\"pmset\",\"Nominal\"]]" ] && [ ! -s "$FAKE_TG/sudo.log" ]'
+t "BSD 9.4 reading: battery 80 on AC, bootAt, macOS, app, no warn" eval '[ "$(jq -c ".workers[0] | [.battery, .bootAt, .macos, .app, .autoUpdate, .fileVault, .warn]" "$T/h1.json")" = "[{\"pct\":80,\"ac\":true},\"$(iso8 $HB)\",\"27.2.1\",\"1.2.0\",false,true,[]]" ]'
+t "BSD 9.4 state/health/<worker>.json and state/health/at" eval '[ "$(jq -r .state "$HS/w1.json")" = ok ] && [ -s "$HS/at" ]'
+t "health text: one line per worker" [ "$(skh health | wc -l | tr -d ' ')" = 2 ]
+skh health nope > /dev/null 2>&1; t "health: unknown worker exits 2" [ $? = 2 ]
+printf 'Thermal warning level: 1\n' > "$FAKE_ROOT/w2/.therm"
+skh health --json > "$T/h2.json"
+t "U76 pmset warning: thermal in warn[] on that worker only" [ "$(jq -c '[.workers[] | [.name, (.warn | index("thermal") != null)]]' "$T/h2.json")" = '[["w1",false],["w2",true]]' ]
+n=$(sent); skh watch --once > /dev/null 2>&1; skh watch --once > /dev/null 2>&1
+t "AC51 thermal warn: one Telegram message, the next cycle none" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Health · w2: heat" && lastsent | grep -qx "Source: macOS slowdown sign"'
+rm -f "$FAKE_ROOT/w2/.therm"
+printf '#!/bin/bash\nprintf "Current pressure level: Heavy\\nCPU Power: 5000 mW\\n"\n' > "$T/suhu"; chmod +x "$T/suhu"; : > "$FAKE_TG/sudo.log"
+SIDEKICK_SUHU="$T/suhu" skh health --json w1 > "$T/h3.json"; rc=$?
+t "AC53 script: source script, Heavy, 5.0 W, one sudo argv only" eval '[ $rc = 0 ] && jq -e ".workers[0].thermal == {source: \"script\", level: \"Heavy\", cpuW: 5}" "$T/h3.json" > /dev/null && [ "$(cat "$FAKE_TG/sudo.log")" = "-n $T/suhu" ]'
+t "U56 Heavy: thermal in warn[]" [ "$(jq -r '.workers[0].warn | index("thermal") != null' "$T/h3.json")" = true ]
+skh health --json w1 > /dev/null; skh watch --once > /dev/null 2>&1   # back to pmset: the key drops, nothing sent
+: > "$FAKE_ROOT/w1/.su"
+skh health updates w1 > /dev/null; rc=$?
+t "AC51 health updates sends only 'softwareupdate -l', installs nothing" eval '[ $rc = 0 ] && [ "$(cat "$FAKE_ROOT/w1/.su")" = "-l" ]'
+sleep 300 & PHPID=$!
+c=$(skh claim w1 --label busy --pid $PHPID)
+skh health updates w1 > /dev/null 2>&1; rc=$?; skh release "$c"
+t "health updates: busy worker exits 4, nothing sent" [ $rc = 4 ]
+"$SK" switch w2 off > /dev/null; skh health updates w2 > /dev/null 2>&1; rc=$?; "$SK" switch w2 on > /dev/null
+t "health updates: off worker exits 4, nothing sent" eval '[ $rc = 4 ] && [ ! -s "$FAKE_ROOT/w2/.su" ]'
+echo 1 > "$FAKE_ROOT/w1/.autoupdate"
+skh health --json w1 > "$T/h4.json"
+t "AC51 update otomatis on: autoUpdate true, warn, no setting written" eval '[ "$(jq -r ".workers[0].autoUpdate" "$T/h4.json")" = true ] && [ "$(jq -r ".workers[0].warn | index(\"autoUpdate\") != null" "$T/h4.json")" = true ] && [ ! -e "$FAKE_TG/pmset-write" ] && ! grep -q write "$FAKE_TG/sudo.log"'
+n=$(sent); skh watch --once > /dev/null 2>&1
+t "brief A3 automatic-updates message: title, cause, where to turn it off" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Health · w1: automatic updates" && lastsent | grep -qx "Turn it off in System Settings on w1"'
+printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t14%%; discharging\n" > "$FAKE_ROOT/w1/.batt"
+skh health --json w1 > "$T/h5.json"
+t "U56 battery under 20 and not plugged in = warn" [ "$(jq -c '.workers[0] | [.battery, (.warn | index("battery") != null)]' "$T/h5.json")" = '[{"pct":14,"ac":false},true]' ]
+n=$(sent); skh watch --once > /dev/null 2>&1
+t "brief A3 battery message" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Health · w1: battery" && lastsent | grep -qx "Battery 14%, not plugged in"'
+rm -f "$FAKE_ROOT/w1/.batt"
+echo 1 > "$FAKE_ROOT/w1/.sleep"
+skh health --json w1 > "$T/h6.json"
+t "T-25 SleepDisabled 1: warning only, no pmset write" eval '[ "$(jq -r ".workers[0].warn | index(\"sleepDisabled\") != null" "$T/h6.json")" = true ] && [ ! -e "$FAKE_TG/pmset-write" ]'
+n=$(sent); skh watch --once > /dev/null 2>&1
+t "T-25 message names the setting and how to turn it off on the worker" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Health · w1: sleep" && lastsent | grep -q "sudo pmset -a disablesleep 0"'
+rm -f "$FAKE_ROOT/w1/.sleep"; echo 1 > "$FAKE_ROOT/w1/.autoupdate"; rm -f "$FAKE_ROOT/w1/.autoupdate"
+jq '.clean.thresholdGB = 100000' "$T/ch2.json" > "$T/cdh.json"
+HOME="$H" SIDEKICK_CONFIG="$T/cdh.json" "$SK" health --json w1 > "$T/h7.json"
+t "U56 disk under clean.thresholdGB = warn" [ "$(jq -r '.workers[0].warn | index("disk") != null' "$T/h7.json")" = true ]
+echo $((HB + 500)) > "$FAKE_ROOT/w1/.boot"
+skh health --json w1 > "$T/h8.json"; skh health --json w1 > "$T/h9.json"
+t "U56 restart since the last reading = warn once" eval '[ "$(jq -r ".workers[0].warn | index(\"rebooted\") != null" "$T/h8.json")" = true ] && [ "$(jq -c ".workers[0].warn" "$T/h9.json")" = "[]" ]'
+# U64: a key refused with no earlier contact is not locked; after the worker answered, the same refusal is locked.
+rm -f "$HS/w2.seen" "$SIDEKICK_HOME/state/switch/w2"; touch "$FAKE_ROOT/w2.locked"
+t "U64 key refused with no earlier contact: unreachable, not locked" [ "$(skh check w2 | cut -d' ' -f2-3)" = "off unreachable" ]
+rm -f "$FAKE_ROOT/w2.locked"; skh check w2 > /dev/null; touch "$FAKE_ROOT/w2.locked"
+skh check w2 > /dev/null
+t "U64 worker that was on and is now refused: reason locked" [ "$(skh check w2 | cut -d' ' -f3)" = locked ]
+skh status --json > "$T/st9.json"
+t "BSD 9.3 status: switch off, reason locked, since time" [ "$(jq -c '.workers[1] | [.switch, .reason, (.since | length > 0)]' "$T/st9.json")" = '["off","locked",true]' ]
+skh health --json w2 > "$T/h10.json"
+t "BSD 9.4 health: state locked, last reading kept, no warn" [ "$(jq -c '.workers[0] | [.state, .macos, .warn]' "$T/h10.json")" = '["locked","27.2.1",[]]' ]
+n=$(sent); skh watch --once > /dev/null 2>&1; skh watch --once > /dev/null 2>&1
+t "AC51/U64 locked: one message with the password screen time, next cycle none" eval '[ "$(sent)" = $((n + 1)) ] && lastsent | grep -qx "Waiting for its password · w2" && lastsent | grep -q "At the password screen since"'
+rm -f "$FAKE_ROOT/w2.locked"; skh check w2 > /dev/null
+touch "$FAKE_ROOT/w1.healthfail"
+skh health --json w1 > "$T/h11.json"; rc=$?
+t "BSD 9.4 reader failed: state failed, exit 1, last values kept" eval '[ $rc = 1 ] && [ "$(jq -c ".workers[0] | [.state, .macos]" "$T/h11.json")" = "[\"failed\",\"27.2.1\"]" ]'
+rm -f "$FAKE_ROOT/w1.healthfail"
+"$SK" switch w1 off > /dev/null; skh health --json w1 > "$T/h12.json"; "$SK" switch w1 on > /dev/null
+t "BSD 9.4 manual off: state off, last reading kept" jq -e '.workers[0] | .state == "off" and .load == 1' "$T/h12.json" > /dev/null
+rm -f "$HS/at"; skh watch --once > /dev/null 2>&1
+for _ in $(seq 50); do [ -f "$HS/at" ] && break; sleep 0.2; done
+t "U61 watch reads health in the background once per 5 min" [ -s "$HS/at" ]
+date -v+10y +%s > "$HS/at"
+
+# T-24 follow-up (maintainer option, not yet in the docs): quota.claudeConfigDir points Claude Code at another config
+# folder; the Keychain item is "Claude Code-credentials-" + sha256(absolute path, no trailing slash)[:8].
+CLD="$T/claude-dir"; mkdir -p "$CLD"; HEX=$(printf %s "$CLD" | shasum -a 256 | cut -c1-8)
+jq -nc --arg t "$TOKC" --argjson x "$((E0 + 7200))" '{claudeAiOauth: {accessToken: $t, expiresAt: ($x * 1000)}}' > "$CLD/.credentials.json"
+printf '{"five_hour":null,"seven_day":{"utilization":42,"resets_at":null}}' > "$QR/claude.json"
+mv "$QH/.claude/.credentials.json" "$T/cred.bak"
+jq --arg d "$CLD/" '.quota.claudeConfigDir = $d | .quota.keychain = false' "$CQ" > "$T/cqc.json"
+rm -f "$QS/quota.json"
+HOME="$QH" SIDEKICK_CONFIG="$T/cqc.json" "$SK" quota --json > "$T/q17.json"
+t "T-24 quota.claudeConfigDir: .credentials.json from that folder is read (no trailing slash in the hash)" [ "$(jq -c '.machines[0].sources[] | select(.name == "claude") | [.state, .windows[0].usedPct]' "$T/q17.json")" = '["ok",42]' ]
+jq -nc --arg t "$TOKK" --argjson x "$((E0 + 7200))" '{claudeAiOauth: {accessToken: $t, expiresAt: ($x * 1000)}}' > "$FAKE_TG/kc/Claude Code-credentials-$HEX."
+rm -f "$CLD/.credentials.json" "$QS/quota.json"
+HOME="$QH" SIDEKICK_CONFIG="$T/cqc.json" "$SK" quota --keychain --json > "$T/q18.json"
+t "T-24 quota.claudeConfigDir: Keychain item Claude Code-credentials-<sha256[:8]>" [ "$(jq -r '.machines[0].sources[] | select(.name == "claude") | .state' "$T/q18.json")" = ok ]
+mv "$T/cred.bak" "$QH/.claude/.credentials.json"; rm -f "$FAKE_TG/kc/Claude Code-credentials-$HEX."
+for x in 'quota.claudeConfigDir = "rel/path"' 'quota.claudeConfigDir = 7'; do
+  jq "$x" "$CQ" | skq config set > /dev/null 2>&1; [ $? = 2 ] || echo "accepted: $x"; done > "$T/badq2"
+t "config: quota.claudeConfigDir must be an absolute path" [ ! -s "$T/badq2" ]
+
+unset SIDEKICK_CLOCK
+unset -f pmset fdesetup sw_vers defaults softwareupdate
+kill $PHPID 2> /dev/null; wait $PHPID 2> /dev/null
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail

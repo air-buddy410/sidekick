@@ -1,3 +1,6 @@
 #!/bin/bash
-# Fake sudo for tests: CI runners have passwordless sudo, which clean run rightly refuses (TRD 13). No session here.
+# Fake sudo for tests: logs every call to $FAKE_TG/sudo.log (argv only, no secret). Runs the command only for the
+# optional temperature reader (SIDEKICK_SUHU, AC53); `sudo -n true` still fails, which is what `clean` relies on.
+mkdir -p "$FAKE_TG"; printf '%s\n' "$*" >> "$FAKE_TG/sudo.log"
+[ "$1" = -n ] && [ -n "${2:-}" ] && [ "${2:-}" = "${SIDEKICK_SUHU:-/usr/local/sbin/sidekick-suhu}" ] && [ -x "${2:-}" ] && exec "$2"
 exit 1
