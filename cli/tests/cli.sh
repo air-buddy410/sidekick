@@ -858,6 +858,20 @@ t "AC47 every provider request was a GET to a quota path" eval '[ -z "$(grep -vE
 t "AC47 Keychain: only reads of the Claude item, never a write" eval '! grep -q "write Claude\|other" "$FAKE_TG/kc.log"'
 t "AC46 made-up login tokens not in curl argv or under state/" [ -z "$(grep -rlF -e "$TOKX" -e "$TOKC" -e "$TOKK" "$FAKE_TG/argv" "$QS" 2>/dev/null)" ]
 
+# T43 openrouter (R67): key from stdin only, checked with the provider, kept in Sidekick's Keychain.
+KOR=sk-or-v1-madeup0123456789abcdef
+echo 'not a key!' | skq quota set openrouter 2>/dev/null; rc=$?
+t "quota set openrouter: malformed key exits 2, nothing saved" [ $rc = 2 -a ! -e "$FAKE_TG/kc/io.github.sidekick.openrouter-api-key" ]
+echo 401 > "$QR/openrouter.code"; echo "$KOR" | skq quota set openrouter 2>/dev/null; rc=$?
+t "quota set openrouter: key rejected by the provider exits 2, nothing saved" [ $rc = 2 -a ! -e "$FAKE_TG/kc/io.github.sidekick.openrouter-api-key" ]
+rm -f "$QR/openrouter.code"; echo '{"data":{"label":"made-up","usage":1.5,"limit":10,"limit_remaining":8.5,"is_free_tier":false}}' > "$QR/openrouter.json"
+echo "$KOR" | skq quota set openrouter >/dev/null; rc=$?
+t "quota set openrouter saves the key in Sidekick's Keychain" [ $rc = 0 -a "$(cat "$FAKE_TG/kc/io.github.sidekick.openrouter-api-key")" = "$KOR" ]
+skq quota set 2>/dev/null; t "quota set without a source exits 2" [ $? = 2 ]
+rm -f "$QS/quota.json"; skq quota --json > "$T/q14.json"
+t "AC45 three sources: codex, claude, openrouter with only credits.balance" [ "$(jq -c '[.machines[0].sources[] | [.name, .state]], (.machines[0].sources[2] | [.credits, .windows, .plan])' "$T/q14.json" | tr -d '\n')" = '[["codex","ok"],["claude","ok"],["openrouter","ok"]][{"balance":8.5},[],null]' ]
+t "openrouter: GET /api/v1/key with a bearer header" grep -qx "GET /api/v1/key Authorization" "$QR/requests"
+
 unset SIDEKICK_CLOCK
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
