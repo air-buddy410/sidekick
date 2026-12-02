@@ -1,0 +1,18 @@
+{"ts":"2026-12-02T14:32:00+08:00","lang":"en","staleDays":7,"waitMinutes":60,
+ "host":{"name":"host","title":"Mac mini","kind":"mini"},
+ "workers":[{"name":"macbook","title":"MacBook Pro","kind":"laptop","switch":"on","reason":null,"path":"cable","busy":true,"running":2,"maxJobs":2,"waiting":3,"up":"up"},
+            {"name":"studio","title":"Mac Studio","kind":"studio","switch":"on","reason":null,"path":"lan","busy":true,"running":2,"maxJobs":2,"waiting":2,"up":"up"},
+            {"name":"air","title":"MacBook Air","kind":"laptop","switch":"off","reason":"locked","path":null,"busy":false,"running":0,"maxJobs":2,"waiting":0,"up":"off"}],
+ "queue":[{"id":"q1","kind":"run","label":"build docs","cmd":"make docs","workers":["macbook","studio"],"since":"2026-12-02T14:05:00+08:00","pos":1},
+          {"id":"q2","kind":"run","label":"export reel","cmd":"ffmpeg -i reel.mov reel.mp4","workers":["macbook"],"since":"2026-12-02T14:12:00+08:00","pos":2}],
+ "cards":[{"id":"sidekick:j1","source":"sidekick","harness":"Sidekick","agent":"render promo","machine":"macbook","title":"npx hyperframes render .","state":"working","since":"2026-12-02T13:52:00+08:00"},
+          {"id":"sidekick:e2","source":"sidekick","harness":"Sidekick","agent":"export audio","machine":"macbook","title":"ffmpeg -i take3.wav take3.m4a","state":"stuck","since":"2026-12-02T12:47:00+08:00","reason":"expired"}],
+ "sources":[{"name":"sidekick","ok":true}],
+ "usage":{"since":"2026-12-02T00:00:00+08:00","rows":[{"model":"claude-sonnet","provider":"cc","requests":412,"input":1730000,"cached":0,"output":90000}]},
+ "quota":{"ts":"2026-12-02T14:30:00+08:00","minutes":5,"lowPct":10,"machines":[
+  {"name":"host","state":"ok","ts":"2026-12-02T14:30:00+08:00","sources":[
+    {"name":"codex","state":"ok","plan":"Plus","okAt":"2026-12-02T14:30:00+08:00","windows":[{"name":"5h","usedPct":91,"resetAt":"2026-12-02T15:10:00+08:00"},{"name":"7d","usedPct":64,"resetAt":"2026-12-05T09:00:00+08:00"}]},
+    {"name":"claude","state":"ok","plan":"Max","okAt":"2026-12-02T14:30:00+08:00","windows":[{"name":"5h","usedPct":22,"resetAt":"2026-12-02T17:00:00+08:00"},{"name":"7d","usedPct":48,"resetAt":"2026-12-03T10:00:00+08:00"},{"name":"7d opus","usedPct":81,"resetAt":"2026-12-03T10:00:00+08:00"}]}]},
+  {"name":"macbook","state":"ok","ts":"2026-12-02T14:30:00+08:00","sources":[{"name":"claude","state":"ok","okAt":"2026-12-02T14:30:00+08:00","windows":[{"name":"5h","usedPct":40,"resetAt":"2026-12-02T16:00:00+08:00"}]}]},
+  {"name":"studio","state":"ok","ts":"2026-12-02T14:30:00+08:00","sources":[{"name":"codex","state":"login","windows":[]},{"name":"claude","state":"ok","okAt":"2026-12-02T14:30:00+08:00","windows":[{"name":"5h","usedPct":40,"resetAt":"2026-12-02T16:00:00+08:00"}]}]},
+  {"name":"air","state":"off","ts":"2026-12-02T13:55:00+08:00","sources":[{"name":"claude","state":"ok","okAt":"2026-12-02T13:55:00+08:00","windows":[{"name":"5h","usedPct":10,"resetAt":"2026-12-02T16:40:00+08:00"}]}]}]}}
