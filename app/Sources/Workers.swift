@@ -89,6 +89,10 @@ extension Store {
 let suhuPath = ProcessInfo.processInfo.environment["SIDEKICK_SUHU"] ?? "/usr/local/sbin/sidekick-suhu"
 /// Installer run once as root via the macOS admin dialog. The sudoers text is checked with `visudo -c` before it is
 /// moved in, so a bad file can never lock sudo. Undo: `sudo rm /usr/local/sbin/sidekick-suhu /etc/sudoers.d/sidekick-suhu`.
+/// TRD §15.4 butir 7 U65: a file behind a NOPASSWD rule that a user can replace = root without a password. So both
+/// installers refuse (exit 5) when a path they write into, or the file there, is not root's or is writable by group
+/// or others. stat -L: a root-owned symlink to a user folder does not pass. A missing path is created by root later.
+let rootOnly = #"ro() { for p in "$@"; do [ -e "$p" ] || continue; s=$(stat -L -f '%u %Lp' "$p"); m=${s#* }; if [ "${s%% *}" != 0 ] || [ $((0$m & 022)) != 0 ]; then echo "$p is writable by an account other than root; nothing installed" >&2; exit 5; fi; done; }"#
 func suhuRule(user: String) -> String { "\(user) ALL=(root) NOPASSWD: /usr/local/sbin/sidekick-suhu \"\"" }   // "" = no arguments allowed
 func suhuInstaller(user: String) -> String {
   """
@@ -97,6 +101,8 @@ func suhuInstaller(user: String) -> String {
   printf '%s\\n' '#!/bin/sh' 'exec /usr/bin/powermetrics -n 1 -i 1000 --samplers thermal,cpu_power' > "$t/suhu"
   printf '%s\\n' '\(suhuRule(user: user))' > "$t/sudoers"
   /usr/sbin/visudo -cf "$t/sudoers" >/dev/null
+  \(rootOnly)
+  ro /usr/local /usr/local/sbin /usr/local/sbin/sidekick-suhu /etc/sudoers.d
   mkdir -p /usr/local/sbin
   install -o root -g wheel -m 755 "$t/suhu" /usr/local/sbin/sidekick-suhu
   install -o root -g wheel -m 440 "$t/sudoers" /etc/sudoers.d/sidekick-suhu
@@ -137,6 +143,8 @@ func awakeInstaller(line: String) -> String {
   set -eu
   l='\(line)'
   \(awakeCheck)
+  \(rootOnly)
+  ro /var/root /etc/sudoers.d
   t=$(mktemp -d /var/root/sidekick-awake.XXXXXX)
   printf '%s\\n' "$l" > "$t/rule"
   /usr/sbin/visudo -cf "$t/rule" >/dev/null

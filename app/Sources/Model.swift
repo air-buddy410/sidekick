@@ -982,6 +982,17 @@ enum SelfCheck {
                  && rootCheck("me" + awakeTail) == 3 && rootCheck("#5x1" + awakeTail) == 3 && rootCheck(good + ", /bin/sh") == 3)
     let ai = awakeInstaller(line: good)
     precondition(ai.contains("visudo -cf") && ai.contains("/var/root/") && ai.contains("-m 440") && ai.contains("rm -f /etc/sudoers.d/sidekick-awake"))
+    // U65: the root-only check passes system folders, refuses a folder this account owns or a group-writable one,
+    // skips a missing path; both installers run it before they write. Runs /bin/sh on stat only.
+    func ro(_ ps: String...) -> Int32 {
+      let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", rootOnly + "; ro \"$@\"", "sh"] + ps
+      p.standardError = FileHandle.nullDevice; try! p.run(); p.waitUntilExit(); return p.terminationStatus
+    }
+    let mine = NSTemporaryDirectory() + "sk-u65-\(getpid())"
+    try! FileManager.default.createDirectory(atPath: mine, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(atPath: mine) }
+    precondition(ro("/usr/bin", "/etc", mine + "/none") == 0 && ro("/usr/bin", mine) == 5 && ro("/private/tmp") == 5)
+    precondition(si.contains("ro /usr/local /usr/local/sbin /usr/local/sbin/sidekick-suhu /etc/sudoers.d") && ai.contains("ro /var/root /etc/sudoers.d"))
+    precondition(si.range(of: "ro /usr/local")!.lowerBound < si.range(of: "install -o root")!.lowerBound && ai.range(of: "ro /var/root")!.lowerBound < ai.range(of: "mktemp")!.lowerBound)
     // review D: B-4 adjective window, B-5 one bar scale, B-6 break drops the "·", B-8 list joining
     precondition(windowAdj("5h") == String(localized: "5-hour") && windowAdj("7d opus") == String(localized: "7-day") + " · Opus")
     let sw = Demo.stats!.workers, dd = Array(Set(sw.flatMap { $0.days.map(\.day) }))

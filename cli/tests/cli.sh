@@ -1046,6 +1046,13 @@ echo '/usr/bin/caffeinate -i -w 1' > "$FAKE_ROOT/w1/.ps"
 t "BSD 9.4 keepAwake false without caffeinate -s" [ "$(skh health --json w1 | jq -r '.workers[0].keepAwake')" = false ]
 echo '/usr/bin/caffeinate -i -s -w 1' > "$FAKE_ROOT/w1/.ps"
 t "BSD 9.4 keepAwake true with caffeinate -i -s" [ "$(skh health --json w1 | jq -r '.workers[0].keepAwake')" = true ]
+# Audit F-1: a job runs as `caffeinate -i <cmd>`; an -s in the child's arguments is not caffeinate's own option.
+echo '/usr/bin/caffeinate -i curl -sS https://example.invalid' > "$FAKE_ROOT/w1/.ps"
+t "F-1 keepAwake false: caffeinate -i curl -sS (the -s belongs to the job)" [ "$(skh health --json w1 | jq -r '.workers[0].keepAwake')" = false ]
+echo 'caffeinate -t 5 make -s' > "$FAKE_ROOT/w1/.ps"
+t "F-1 keepAwake false: caffeinate -t 5 make -s" [ "$(skh health --json w1 | jq -r '.workers[0].keepAwake')" = false ]
+echo '/usr/bin/caffeinate -w 12 -is' > "$FAKE_ROOT/w1/.ps"
+t "F-1 keepAwake true: caffeinate -w 12 -is (option after an option value)" [ "$(skh health --json w1 | jq -r '.workers[0].keepAwake')" = true ]
 rm -f "$FAKE_ROOT/w1/.ps"; unset -f ps
 touch "$FAKE_ROOT/w1.healthfail"
 skh health --json w1 > "$T/h11.json"; rc=$?
@@ -1136,7 +1143,20 @@ t "T52 app push: app not running on the worker = not started, nothing opened" [ 
 t "T52 app push frees every slot and records the job" eval '[ "$(skh status --json | jq ".workers[0].running")" = 0 ] && grep -q "\"label\":\"sidekick: app push\"" "$J"'
 touch "$WH/.apprunning"; ap w1 > /dev/null
 t "T52 app push with the app running: quit, then open the new bundle" eval 'grep -q "^osascript -e quit app" "$WH/.gui" && grep -qx "open Sidekick.app" "$WH/.gui"'
-rm -f "$WH/.apprunning"
+# Audit F-2 (TRD U57): quitting the worker app runs its quit hook (`awake off`); during app push that must not drop
+# disablesleep. The fake quit runs the hook through a wrapper of this CLI; the fake open starts the app again.
+WCLI="$T/wcli"; printf '#!/bin/bash\nunset SIDEKICK_CONFIG; HOME=%q SIDEKICK_HOME=%q SIDEKICK_AWAKE_RULE=%q exec %q "$@"\n' "$WH" "$T/awk" "$AWR" "$SK" > "$WCLI"; chmod +x "$WCLI"
+mkdir -p "$HA/Contents/Resources"; cp "$WCLI" "$HA/Contents/Resources/sidekick"; export WCLI
+jq '.worker.disableSleep = true' "$T/awk/config.json" > "$T/awk/c2" && mv "$T/awk/c2" "$T/awk/config.json"
+osascript() { echo "osascript $*" >> "$HOME/.gui"; rm -f "$HOME/.apprunning"; "$WCLI" awake off > /dev/null; }
+open() { echo "open $*" >> "$HOME/.gui"; touch "$HOME/.apprunning"; }; export -f osascript open
+touch "$AWR" "$WH/.apprunning"; swj on; aw > /dev/null; ap w1 > /dev/null; rc=$?
+t "F-2 app push with disablesleep held: still 1 across the quit, no mark left" eval '[ $rc = 0 ] && [ "$(cat "$WH/.sleep")" = 1 ] && [ "$(areason)" = push ] && [ ! -e "$WH/.sidekick/push" ]'
+open() { echo "open $*" >> "$HOME/.gui"; }; sleep() { :; }; export -f open sleep; touch "$WH/.apprunning"; ap w1 > /dev/null; unset -f sleep
+t "F-2 app push and the app does not come back: disablesleep released" eval '[ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = quit ]'
+swj on; aw > /dev/null; aw off > /dev/null; t "F-2 awake off without a push mark: releases as before" eval '[ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = quit ]'
+osascript() { echo "osascript $*" >> "$HOME/.gui"; }; export -f osascript
+rm -f "$WH/.apprunning" "$AWR"
 c=$(skh claim w1 --label busy --pid $PHPID); ap w1 > /dev/null 2>&1; rc=$?; skh release "$c"
 t "AC T52 busy worker: app push exits 4" [ $rc = 4 ]
 touch "$FAKE_ROOT/w1.locked"; ap w1 > /dev/null 2>&1; rc=$?; rm -f "$FAKE_ROOT/w1.locked"; skh check w1 > /dev/null

@@ -1555,12 +1555,13 @@ printf 'autoupdate=%s\n' "$([ "$(defaults read /Library/Preferences/com.apple.So
 fv=; case $(fdesetup status 2>/dev/null) in (*"is On"*) fv=1 ;; (*"is Off"*) fv=0 ;; esac
 printf 'filevault=%s\n' "$fv"
 # shortcut: any caffeinate with -s counts, whoever owns it; R77 owns the real keep-awake check. awk, not grep: a
-# grep for the text finds its own process line.
-printf 'keepawake=%s\n' "$(ps -Ao args= | awk '$1 ~ /(^|\/)caffeinate$/ && / -[a-z]*s/ {f = 1} END {print f + 0}')"
+# grep for the text finds its own process line. Only caffeinate's own options count: they stop at the first word
+# that is not an option (the job in `caffeinate -i <cmd>`); -t and -w take a value.
+printf 'keepawake=%s\n' "$(ps -Ao args= | awk '$1 ~ /(^|\/)caffeinate$/ {for (i = 2; i <= NF && $i ~ /^-/; i++) {if ($i ~ /s/) f = 1; if ($i ~ /[tw]$/) i++}} END {print f + 0}')"
 # pmset -g is read-only here; the T-25 finding (SleepDisabled 1) is only reported, never changed.
 printf 'sleepdisabled=%s\n' "$(pmset -g 2>/dev/null | awk '$1 == "SleepDisabled"{print $2; exit}')"
 # U79: Sidekick holds it = awake.json younger than 10 min with reason on (BSD 9.4 sleepAuto).
-a=~/.sidekick/awake.json; [ -n "$(find "$a" -mmin -10 2>/dev/null)" ] && grep -q '"reason":"on"' "$a" && echo sleepauto=1
+a=~/.sidekick/awake.json; [ -n "$(find "$a" -mmin -10 2>/dev/null)" ] && grep -qE '"reason":"(on|push)"' "$a" && echo sleepauto=1
 printf 'read=1\n'
 EOF2
 )
@@ -1641,7 +1642,9 @@ hsettings() {
 }
 
 # R81 U57: copies the host's installed app bundle to an idle worker; the old bundle stays next to it as
-# Sidekick.app.old. Undo on the worker: rm -rf Sidekick.app && mv Sidekick.app.old Sidekick.app (in /Applications).
+# Sidekick.app.old. A running worker app is quit and opened again; ~/.sidekick/push tells its quit hook (`awake off`)
+# to keep disablesleep (no gap for a closed lid), and if the app is not back within 10 s the push releases it.
+# Undo on the worker: rm -rf Sidekick.app && mv Sidekick.app.old Sidekick.app (in /Applications).
 cmd_app() {
   [ "${1:-}" = push ] && [ $# = 2 ] || usage
   local m=$2 i id rc v src=${SIDEKICK_APP:-/Applications/Sidekick.app} r=${SIDEKICK_APP_REMOTE:-/Applications} sshe
@@ -1654,7 +1657,8 @@ cmd_app() {
   rsync -a --delete -e "$sshe" "$src/" "$W_HOST:$r/Sidekick.app.new/" < /dev/null \
     && v=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "cd $(printf %q "$r") && rm -rf Sidekick.app.old && { [ ! -e Sidekick.app ] || mv Sidekick.app Sidekick.app.old; } && mv Sidekick.app.new Sidekick.app \
       && plutil -extract CFBundleShortVersionString raw -o - Sidekick.app/Contents/Info.plist \
-      && if pgrep -xq Sidekick; then osascript -e 'quit app \"Sidekick\"' >/dev/null 2>&1; sleep 2; open Sidekick.app; fi" < /dev/null)
+      && if pgrep -xq Sidekick; then mkdir -p ~/.sidekick && touch ~/.sidekick/push && osascript -e 'quit app \"Sidekick\"' >/dev/null 2>&1; sleep 2; open Sidekick.app; \
+        for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -xq Sidekick && break; sleep 1; done; pgrep -xq Sidekick || { rm -f ~/.sidekick/push; Sidekick.app/Contents/Resources/sidekick awake off >/dev/null; }; fi; rm -f ~/.sidekick/push" < /dev/null)
   rc=$?
   "$SELF" release "$id" --exit $rc
   [ $rc = 0 ] || die 1 "app push to $m failed (exit $rc); the old app is still in place or in Sidekick.app.old"
@@ -1668,7 +1672,7 @@ awake_line() { printf '#%s ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0
 # SleepDisabled as pmset -g prints it (TRD temuan 29). shortcut: a missing line counts as 0; the shape at 0 is T-35 (a).
 sleep_now() { [ "$(pmset -g 2>/dev/null | awk '$1 == "SleepDisabled"{print $2; exit}')" = 1 ] && echo 1 || echo 0; }
 cmd_awake() {
-  local json=0 quit=0 u want=0 why cur rule=false f=$HOME/.sidekick/awake.json sw=$HOME/.sidekick/switch.json b pct prev auto
+  local json=0 quit=0 u want=0 why cur rule=false f=$HOME/.sidekick/awake.json sw=$HOME/.sidekick/switch.json b pct prev auto push=0
   case ${1:-} in
     rule) [ $# = 1 ] || usage; u=$(id -u 2>/dev/null); [[ $u =~ ^[0-9]+$ ]] || die 2 "cannot read the account id"; awake_line "$u"; return 0 ;;
     off) [ $# = 1 ] || usage; quit=1 ;;
@@ -1677,11 +1681,14 @@ cmd_awake() {
     *) usage ;;
   esac
   [ -e "$AWAKE_RULE" ] && rule=true
+  # U57: the quit of an `app push` (mark younger than 2 min, used once) keeps the value; the push checks the reopen
+  [ $quit = 1 ] && [ -n "$(find "$HOME/.sidekick/push" -mmin -2 2>/dev/null)" ] && rm -f "$HOME/.sidekick/push" && push=1
   auto=$(cfg worker.disableSleep) || auto=true
   prev=$(jq -r '.reason // empty' "$f" 2>/dev/null)
   cur=$(sleep_now) why=""
   if [ "$auto" = false ]; then why=disabled   # never sudo with the setting off (AC61)
   elif [ $rule = false ]; then why=no-rule
+  elif [ $push = 1 ]; then why=push want=$cur
   elif [ $quit = 1 ]; then why=quit
   elif [ -z "$(find "$sw" -mmin -10 2>/dev/null)" ]; then why=stale
   elif ! grep -q '"switch":"on"' "$sw" 2>/dev/null; then why=off
