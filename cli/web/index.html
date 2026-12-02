@@ -21,8 +21,8 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--canvas);color:var(--text);font:15px/1.45 var(--sans);font-variant-numeric:tabular-nums}
-h1,h2,h3,p,ul,dl,dd,dt{margin:0;padding:0;font-size:inherit;font-weight:inherit}
-ul{list-style:none}
+h1,h2,h3,p,ul,ol,dl,dd,dt{margin:0;padding:0;font-size:inherit;font-weight:inherit}
+ul,ol{list-style:none}
 :focus{outline:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .wrap{max-width:1280px;margin:0 auto;padding:0 var(--pad) 32px}
@@ -96,6 +96,23 @@ section{margin-top:24px}
 .r2.mono{font-size:14px}
 .r3{display:flex;align-items:center;flex-wrap:wrap;column-gap:6px;font-size:13px;color:var(--text2)}
 .r3 .w{color:var(--warn);font-weight:500}.r3 .f{color:var(--fail);font-weight:500}
+
+/* v1.3 queue (S18, D-33): rows, not cards */
+.qhead{display:flex;align-items:baseline;gap:6px;margin-top:20px;font-size:15px;font-weight:600}
+.qhead .sym{align-self:center}
+.qrows li{display:flex;gap:10px;align-items:flex-start;padding:10px 13px;border-top:1px solid var(--line)}
+.qrows li:first-child{border-top:0}
+.qrows .pos{width:16px;text-align:right;font-weight:600;color:var(--text2);flex:none}
+.qrows .q{flex:1;min-width:0}
+.qrows .q p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qrows .q .l{font-weight:500}
+.qrows .q .c{font-family:var(--mono);font-size:13px;color:var(--text2)}
+.qrows .q .o{font-size:13px;color:var(--text2)}
+.qrows .tm{text-align:right;flex:none}
+.qrows .tm .s{font-size:12px;color:var(--text2)}
+.m .jobs{margin-left:auto;font-size:13px;color:var(--text2);text-align:right;white-space:pre-line}
+.m .jobs.full{color:var(--text);font-weight:500}
+.m .st.lock{color:var(--warn);font-weight:500;display:flex;align-items:center;gap:4px}
 
 /* show more */
 details.more{margin-top:8px}
@@ -214,6 +231,12 @@ footer .btn{padding-left:0}
     <symbol id="s-pw" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.8"/>
     </symbol>
+    <symbol id="s-expired" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <path d="M13.5 7A5.5 5.5 0 1 0 8 13.5M8 4.5V8l2 1.3M11 11l3 3M14 11l-3 3"/>
+    </symbol>
+    <symbol id="s-lock" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+      <rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>
+    </symbol>
     <symbol id="s-wait" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
       <path d="M4 1.5h8M4 14.5h8M5 1.5v2.2c0 1.2 3 2.4 3 4.3s-3 3.1-3 4.3v2.2M11 1.5v2.2c0 1.2-3 2.4-3 4.3s3 3.1 3 4.3v2.2"/>
     </symbol>
@@ -269,6 +292,9 @@ const T = {
       tailnet: 'This page only works through Tailscale.', expired: 'Session ended. Sign in again; your draft is kept.',
       who: u => `Signed in as ${u}. Actions go to Hermes on the host.`, out: 'Sign out'},
     paths: {cable: 'Thunderbolt', lan: 'LAN', wifi: 'Wi-Fi', vpn: 'VPN'},
+    jobsOf: (k, m) => `${k} of ${m} jobs`, full: 'full', nWaiting: n => `${n} waiting`, lock: 'Waiting for password',
+    expired: t => `Expired ${t}`, queue: 'Waiting for a slot', qSub: m => m > 0 ? `Oldest first. Not run after ${m} min.` : 'Oldest first.',
+    qEmpty: 'No jobs waiting.', qFor: w => `for ${w}`, qSince: t => `since ${t}`,
   },
   id: {
     updated: 'Diperbarui', data: 'Data',
@@ -314,6 +340,9 @@ const T = {
       tailnet: 'Halaman ini hanya bisa dibuka lewat Tailscale.', expired: 'Sesi berakhir. Masuk lagi; drafmu tetap ada.',
       who: u => `Masuk sebagai ${u}. Aksi dikirim ke Hermes di host.`, out: 'Keluar'},
     paths: {cable: 'Thunderbolt', lan: 'LAN', wifi: 'Wi-Fi', vpn: 'VPN'},
+    jobsOf: (k, m) => `${k} dari ${m} job`, full: 'penuh', nWaiting: n => `${n} menunggu`, lock: 'Menunggu sandi',
+    expired: t => `Kedaluwarsa ${t}`, queue: 'Menunggu giliran', qSub: m => m > 0 ? `Yang paling lama di atas. Tidak dijalankan sesudah ${m} mnt.` : 'Yang paling lama di atas.',
+    qEmpty: 'Tidak ada job yang menunggu.', qFor: w => `untuk ${w}`, qSince: t => `sejak ${t}`,
   },
 };
 // language: the app setting wins (board.json lang), else the browser; setLang() swaps it at runtime.
@@ -417,10 +446,10 @@ function when(c) {
     case 'working': return h('span', {}, S.since(t));
     case 'done': return h('span', {}, S.doneAt(t));
     default: {
-      const warn = c.reason === 'triage' || c.reason === 'waiting-bot';
-      const r = c.reason === 'failed' ? S.failed(str(c.exit ?? '?')) : c.reason === 'blocked' ? S.blocked(t)
+      const warn = c.reason === 'triage' || c.reason === 'waiting-bot' || c.reason === 'expired';
+      const r = c.reason === 'failed' ? S.failed(str(c.exit ?? '?')) : c.reason === 'blocked' ? S.blocked(t) : c.reason === 'expired' ? S.expired(t)
         : c.reason === 'triage' ? S.triage(t) : c.reason === 'waiting-bot' ? S.waitingBot(t) : S.silent(t);
-      return h('span', {class: warn ? 'w' : 'f'}, warn ? sym(c.reason === 'triage' ? 's-decide' : 's-wait', 'c-warn', 16, 16) : null, r);
+      return h('span', {class: warn ? 'w' : 'f'}, warn ? sym(c.reason === 'triage' ? 's-decide' : c.reason === 'expired' ? 's-expired' : 's-wait', 'c-warn', 16, 16) : null, r);
     }
   }
 }
@@ -474,6 +503,21 @@ function colBody(k, cs) {
   return out;
 }
 
+// S18 (D-33): under the working cards, with or without sign-in; read only.
+function queueList() {
+  const q = Array.isArray(data.queue) ? data.queue : [];
+  if (!Array.isArray(data.queue)) return null; // CLI before v1.3
+  return h('div', {},
+    h('h3', {class: 'qhead'}, sym('s-wait', 'c-done', 14, 14), h('span', {}, S.queue), h('span', {class: 'meta'}, q.length)),
+    h('p', {class: 'meta', style: 'margin:4px 0 8px'}, S.qSub(Number(data.waitMinutes ?? 60))),
+    q.length ? h('ol', {class: 'panel qrows'}, q.map(j => h('li', {},
+      h('span', {class: 'pos'}, j.pos),
+      h('div', {class: 'q'}, h('p', {class: 'l'}, str(j.label || j.cmd)), j.label ? h('p', {class: 'c'}, str(j.cmd)) : null,
+        h('p', {class: 'o'}, S.qFor((Array.isArray(j.workers) ? j.workers : []).map(mTitle).join(', ')))),
+      h('div', {class: 'tm'}, h('p', {}, dur((toDate(data.ts) || now()) - (toDate(j.since) || now()))), h('p', {class: 's'}, S.qSince(hm(j.since))))))) 
+      : h('p', {class: 'empty'}, S.qEmpty));
+}
+
 function build() {
   const out = [];
   if (!data) {
@@ -497,12 +541,19 @@ function build() {
   rows.push(h('li', {class: 'm'}, machineArt(kindOf('host'), null, 'up'),
     h('div', {class: 't'}, h('p', {class: 'name'}, mTitle('host')), h('p', {class: 'st'}, `${S.host} · ${hn ? S.nWorking(hn) : S.idle}`))));
   for (const w of workers()) {
-    const st = w.switch === 'off' || w.up === 'off' ? 'off' : w.up === 'down' ? 'down' : 'up';
+    const lock = w.reason === 'locked';
+    const st = lock ? 'off' : w.switch === 'off' || w.up === 'off' ? 'off' : w.up === 'down' ? 'down' : 'up';
     const path = Object.hasOwn(S.paths, w.path) ? w.path : 'cable';
     const bn = busy(w.name);
-    const txt = st === 'off' ? S.off : st === 'down' ? S.down : `${S.paths[path]} · ${bn ? S.nWorking(bn) : S.idle}`;
-    rows.push(h('li', {class: 'm' + (st === 'off' ? ' off' : '')}, machineArt(kindOf(w.name), path, st),
-      h('div', {class: 't'}, h('p', {class: 'name'}, mTitle(w.name)), h('p', {class: 'st' + (st === 'down' ? ' down' : '')}, txt))));
+    // v1.3 D-34: with maxJobs the line is the path, and the job count sits right, "full" in words
+    const slots = st === 'up' && typeof w.maxJobs === 'number';
+    const txt = st === 'off' ? S.off : st === 'down' ? S.down : slots ? S.paths[path] : `${S.paths[path]} · ${bn ? S.nWorking(bn) : S.idle}`;
+    const run = Number(w.running) || 0, wait = Number(w.waiting) || 0, full = slots && run >= w.maxJobs;
+    const jobs = slots && (run || wait) ? [S.jobsOf(run, w.maxJobs) + (full ? ` · ${S.full}` : ''), wait ? S.nWaiting(wait) : null].filter(Boolean).join('\n') : '';
+    rows.push(h('li', {class: 'm' + (st === 'off' ? ' off' : '')}, machineArt(kindOf(w.name), lock ? null : path, st),
+      h('div', {class: 't'}, h('p', {class: 'name'}, mTitle(w.name)),
+        lock ? h('p', {class: 'st lock'}, sym('s-lock', '', 12, 12), S.lock) : h('p', {class: 'st' + (st === 'down' ? ' down' : '')}, txt)),
+      jobs ? h('p', {class: 'jobs' + (full ? ' full' : '')}, jobs) : null));
   }
   out.push(h('section', {'aria-labelledby': 'h-m'}, h('h2', {class: 'sh', id: 'h-m'}, S.machines), h('ul', {class: 'panel machines'}, rows)));
 
@@ -529,7 +580,7 @@ function build() {
   out.push(h('div', {class: 'cols'}, COLS.map(k => {
     return h('section', {class: 'col', id: 'col-' + k, role: 'tabpanel', 'aria-labelledby': 'tab-' + k, tabindex: '0', 'data-k': 'p-' + k, hidden: k !== tab},
       h('h2', {class: 'sh', id: 'h-' + k}, state(k), h('span', {class: 't'}, S.col[k]), h('span', {class: 'meta'}, by[k].length)),
-      colBody(k, by[k]));
+      colBody(k, by[k]), k === 'working' ? queueList() : null);
   })));
 
   // Usage (gone without 9router, "not available" on a failed read)

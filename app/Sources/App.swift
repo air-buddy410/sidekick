@@ -32,7 +32,21 @@ struct SidekickApp: App {
         // review/screenshots: `-open ringkasan|riwayat|alat|pengaturan|setup` opens that window at launch
         let p = UserDefaults.standard.string(forKey: "open")
         if p == "setup" || (p == nil && store.demo == nil && !store.hasConfig) { openSetup() }  // AFD §4: no config = S7 at once
-        else if let p { openWindow(id: "main", value: p); NSApp.activate() }
+        else if let p, p != "menu" { openWindow(id: "main", value: p); NSApp.activate() }
+        // review without Screen Recording: `-demo <scene> -snapshot <file.png>` draws the window (or S2 with -open menu) itself, then quits
+        if store.demo != nil, let f = UserDefaults.standard.string(forKey: "snapshot") {
+          try? await Task.sleep(for: .seconds(3))
+          // -snapHeight <pt>: taller window, so a scrolling page (Settings, Workers) fits one image
+          // (a borderless window is not clamped to the screen like the titled one)
+          let sh = UserDefaults.standard.double(forKey: "snapHeight")
+          if sh > 0, let p {
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1220, height: sh), styleMask: [.borderless], backing: .buffered, defer: false)
+            w.contentView = NSHostingView(rootView: MainWindow(initial: p).environment(store)); w.orderBack(nil)
+            try? await Task.sleep(for: .seconds(2.5))
+            snapshot(view: w.contentView!, to: f); NSApp.terminate(nil)
+          }
+          snapshot(menu: p == "menu", to: f); NSApp.terminate(nil)
+        }
       }
       .onChange(of: store.setupRequested) { openSetup() }
     }
@@ -60,6 +74,21 @@ struct SidekickApp: App {
   }
   private func openSetup() { openWindow(id: "setup"); NSApp.activate() }
 
+  /// The app's own pixels (cacheDisplay), so no Screen Recording permission is needed; window frame included.
+  private func snapshot(menu: Bool, to path: String) {
+    if menu {
+      let h = NSHostingView(rootView: MenuPanel().environment(store)); h.frame.size = h.fittingSize; snapshot(view: h, to: path)
+    } else if let w = NSApp.windows.first(where: { $0.isVisible && $0.identifier?.rawValue.hasPrefix("main") == true }), let f = w.contentView?.superview {
+      snapshot(view: f, to: path)
+    }
+  }
+  private func snapshot(view v: NSView, to path: String) {
+    v.layoutSubtreeIfNeeded()
+    guard let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
+    v.cacheDisplay(in: v.bounds, to: rep)
+    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+  }
+
   /// DBD §5: height follows content. S3 = header + topology + services + jobs + toolbar; never under 600 so S4
   /// (10 rows + detail) still fits (review v3 S3-c). Read when the window is created; the user can still resize.
   private var windowHeight: CGFloat {
@@ -86,6 +115,7 @@ func linkName(_ l: Link) -> String {
   case .off: return w.since.map { String(localized: "Off since \(hm($0))") } ?? String(localized: "Off")
   case .down:
     let t = w.since.map(hm) ?? "?"
+    if w.locked { return String(localized: "Locked · waiting for password") }
     return w.link == nil ? String(localized: "Lost \(t)") : String(localized: "\(linkName(store.link(w))) · lost \(t)")
   case .up:
     let l = linkName(store.link(w))
@@ -264,7 +294,8 @@ struct Topology: View {
   let toggle: (Worker, Bool) -> Void
 
   var n: Int { max(1, s.workers.count) }
-  var rowH: CGFloat { big ? 92 : 50 }
+  /// S2 v1.3: a job line ("2 of 2 jobs · full · 3 waiting") can take two lines in the 340 pt menu
+  var rowH: CGFloat { big ? 92 : s.workers.contains { $0.maxJobs != nil && (($0.running ?? 0) > 0 || ($0.waiting ?? 0) > 0) } ? 62 : 50 }
   var H: CGFloat { big ? max(196, rowH * CGFloat(n)) + 40 : max(92, rowH * CGFloat(n)) + 8 }
   var hostR: CGRect { big ? CGRect(x: 24, y: H / 2 - 104, width: 150, height: 92) : CGRect(x: 16, y: H / 2 - 30, width: 54, height: 32) }
   func wR(_ i: Int) -> CGRect {
@@ -330,9 +361,15 @@ struct WorkerRow: View {
     HStack(alignment: .center, spacing: big ? 0 : 4) {
       VStack(alignment: .leading, spacing: big ? 3 : 2) {
         Text(verbatim: w.title).font(.system(size: big ? 15 : 14, weight: big ? .semibold : .medium)).foregroundStyle(on ? t.text : t.text2)
-        Text(verbatim: workerSub(w, store, s)).font(.system(size: 12).monospacedDigit())
-          .foregroundStyle(w.up == .down ? t.fail : t.text2).lineLimit(1).truncationMode(.tail)
-        if big { Text(verbatim: jobsLine).font(.system(size: 12)).foregroundStyle(t.text2) }
+        // S2 (D-34): the menu row's second line is the job count once a worker holds or awaits jobs
+        let sub = !big && compactJobs ? jobsLine : w.locked && !big ? String(localized: "Waiting for password") : workerSub(w, store, s)
+        HStack(spacing: 4) {
+          if w.locked { Image(systemName: "lock").font(.system(size: big ? 11 : 10, weight: .medium)).accessibilityHidden(true) }
+          Text(verbatim: sub).font(w.locked ? .system(size: 12, weight: .medium) : .system(size: 12).monospacedDigit())
+        }
+        .foregroundStyle(w.locked ? t.warn : w.up == .down ? t.fail : !big && compactJobs && w.full ? t.text : t.text2)
+        .lineLimit(!big && compactJobs ? 2 : 1).truncationMode(.tail).fixedSize(horizontal: false, vertical: !big && compactJobs)
+        if big { Text(verbatim: jobsLine).font(.system(size: 12, weight: w.full ? .medium : .regular)).foregroundStyle(w.full ? t.text : t.text2) }
       }
       .frame(minWidth: big ? 150 : nil, maxWidth: big ? 230 : nil, alignment: .leading).layoutPriority(1)
       if big {
@@ -352,8 +389,19 @@ struct WorkerRow: View {
     .accessibilityLabel(Text(w.wanted ? "\(w.title), worker active" : "\(w.title), worker released"))
     .accessibilityValue(Text(verbatim: [workerSub(w, store, s), big ? jobsLine : ""].filter { !$0.isEmpty }.joined(separator: ", ")))
   }
+  private var compactJobs: Bool { w.up == .up && w.maxJobs != nil && ((w.running ?? 0) > 0 || (w.waiting ?? 0) > 0) }
+  /// D-34: "2 of 2 jobs · full · 3 waiting"; full is said in words, not only by weight.
   var jobsLine: String {
+    if w.locked { return String(localized: "Not taking jobs") }
     guard w.up == .up else { return "" }
+    if let m = w.maxJobs {
+      let k = w.running ?? s.jobs(on: w.name).count
+      if k == 0 && (w.waiting ?? 0) == 0 { return String(localized: "No jobs") }
+      var out = String(localized: "\(k) of \(m) jobs")
+      if k >= m { out += " · " + String(localized: "full") }
+      if let q = w.waiting, q > 0 { out += " · " + String(localized: "\(q) waiting") }
+      return out
+    }
     if s.usedElsewhere(w) { return String(localized: "Locked by another process") }
     let k = s.jobs(on: w.name).count
     return k == 0 ? String(localized: "No jobs") : String(localized: "\(k) jobs running")
@@ -434,13 +482,16 @@ struct MenuJobs: View {
   var body: some View {
     let onHost = !s.isWorker && s.allOff && !s.jobs.isEmpty
     VStack(alignment: .leading, spacing: 0) {
-      Text(s.jobs.isEmpty ? String(localized: "No jobs running") : onHost ? String(localized: "\(s.jobs.count) running on host") : String(localized: "\(s.jobs.count) running"))
-        .font(.system(size: 12, weight: .semibold)).foregroundStyle(onHost ? t.warn : s.jobs.isEmpty ? t.text2 : t.text)
+      let head = s.jobs.isEmpty && s.queue.isEmpty ? String(localized: "No jobs running") : onHost ? String(localized: "\(s.jobs.count) running on host") : String(localized: "\(s.jobs.count) running")
+      Text(verbatim: s.queue.isEmpty ? head : head + " · " + String(localized: "\(s.queue.count) in queue"))
+        .font(.system(size: 12, weight: .semibold)).foregroundStyle(onHost ? t.warn : s.jobs.isEmpty && s.queue.isEmpty ? t.text2 : t.text)
         .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 2)
       if s.isWorker && s.jobs.isEmpty {
         Text("Jobs sent from the host show up here.").font(.system(size: 12)).foregroundStyle(t.text2).padding(.horizontal, 16).padding(.bottom, 4)
       }
-      ForEach(s.jobs) { j in
+      // with a queue the menu keeps two jobs and points to the Overview, so it stays one screen tall (S2 v1.3)
+      let shown = s.queue.isEmpty ? s.jobs : Array(s.jobs.prefix(2))
+      ForEach(shown) { j in
         // R20: a label leads, the command goes under it; a worker shows no machine, everything runs on this Mac
         let pre = !s.isWorker && (s.workers.count > 1 || j.machine == "host") ? "\(store.title(j.machine)) · " : ""
         let dir = shortDir(j.dir, root: s.dataRoot)
@@ -456,6 +507,10 @@ struct MenuJobs: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 5)
         .accessibilityElement(children: .combine)
+      }
+      if !s.queue.isEmpty {
+        Text(verbatim: s.jobs.count > shown.count ? String(localized: "+ \(s.jobs.count - shown.count) more running · queue in Overview") : String(localized: "Queue in Overview"))
+          .font(.system(size: 12)).foregroundStyle(t.text2).padding(.horizontal, 16).padding(.vertical, 6)
       }
       Spacer().frame(height: 6)
     }

@@ -699,6 +699,7 @@ sk8 status --json > "$T/sq.json"
 t "AC55 status queue[]: kind, label, both candidates, since, pos 1, no pid" [ "$(jq -c '.queue | map([.kind, .label, .workers, (.since | length > 0), .pos, has("pid")])' "$T/sq.json")" = '[["run","q1",["w1","w2"],true,1,false]]' ]
 t "status workers[].waiting counts the ticket" [ "$(jq -c '[.workers[].waiting]' "$T/sq.json")" = '[1,1]' ]
 t "board --json carries queue[] and running/maxJobs/waiting" [ "$(sk8 board --json | jq -c '[(.queue | length), .workers[0].running, .workers[0].maxJobs, .workers[0].waiting]')" = '[1,1,1,1]' ]
+t "T57 board --json carries waitMinutes and workers[].reason for the page" [ "$(sk8 board --json | jq -c '[(.waitMinutes | numbers | . >= 0), (.workers[0] | has("reason"))]')" = '[true,true]' ]
 n=$(cbl); sk8 claim w1 --label "ci: full" --pid $P1 >/dev/null 2>&1; rc=$?
 t "AC56 claim on a full worker: exit 1, no ticket, one claim-busy line 'full'" eval '[ $rc = 1 ] && qn 1 && [ $(cbl) = $((n + 1)) ] && tail -1 "$CB" | grep -q "	w1	full	ci: full$"'
 sleep 1.2; sk8 claim w1 --label q2 --wait --pid $P1 > "$T/q2" 2>/dev/null & Q2=$!

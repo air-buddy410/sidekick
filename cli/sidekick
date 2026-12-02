@@ -1192,14 +1192,14 @@ board_json() {
   # title = model name from status (config kind / system_profiler); kind = drawing; up: up | off (manual) | down.
   mh=$(printf '%s' "${1:-}" | jq -c 'def dk: ascii_downcase | if test("studio") then "studio" elif test("book") then "laptop" else "mini" end;
     {host: (.host | if . then {title: (.kind // "Host"), kind: ((.kind // "") | dk)} else null end),
-     workers: [.workers[]? | {name, title: (.kind // .name), kind: ((.kind // .name) | dk), switch, path, busy, running, maxJobs, waiting,
+     workers: [.workers[]? | {name, title: (.kind // .name), kind: ((.kind // .name) | dk), switch, reason, path, busy, running, maxJobs, waiting,
        up: (if .switch == "on" then "up" elif .reason == "manual" then "off" else "down" end)}], queue: (.queue // [])}' 2>/dev/null)
   [ -n "$mh" ] || mh='{"host":null,"workers":[],"queue":[]}'
   # sources[].since = first failed read, carried over from the last board.json while the source keeps failing.
   prev=$(jq -c '[.sources[]? | select(.ok == false and .since != null) | {(.name): .since}] | add // {}' "$ST/board.json" 2>/dev/null)
   [ -n "$prev" ] || prev='{}'
   # Spec §7: a transcript whose folder belongs to a live Orca agent is that agent; Orca's card wins.
-  jq -sc --arg ts "$(now)" --arg lang "$(lang)" --argjson sd "$(cfg board.staleDays || echo 7)" --argjson now "$NOW" --argjson ex "$ex" --argjson mh "$mh" --argjson prev "$prev" '
+  jq -sc --arg ts "$(now)" --arg lang "$(lang)" --argjson sd "$(cfg board.staleDays || echo 7)" --argjson wm "$(qmin)" --argjson now "$NOW" --argjson ex "$ex" --argjson mh "$mh" --argjson prev "$prev" '
     [.[].cards[]] as $all
     | [$all[] | select(.source == "orca" and .state != "done") | ._dir | strings] as $od
     | [$all[] | . as $c
@@ -1207,7 +1207,7 @@ board_json() {
        | select($ex | any(. == $c.source or . == "\($c.source):\($c.agent)") | not)
        | if .state == "working" and ._last != null and $now - ._last > 7200 then .state = "stuck" | .reason = "silent" else . end
        | del(._last, ._dir)] as $cards
-    | {ts: $ts, lang: $lang, staleDays: $sd, host: $mh.host,
+    | {ts: $ts, lang: $lang, staleDays: $sd, waitMinutes: $wm, host: $mh.host,
        sources: [.[] | .name as $n | {name, ok, error, cards: ([$cards[] | select(.source == $n)] | length),
          since: (if .ok then null else ($prev[$n] // $ts) end)}],
        cards: (($cards | map(select(.state == "decide")) | sort_by(.since))

@@ -107,6 +107,21 @@ ID.update({
  "Unblocked, bot hasn't picked it up · %@": "Sudah dibuka, bot belum mengambil · %@",
  "Write an answer first.": "Tulis jawaban dulu.", "Your answer": "Jawabanmu",
 })
+# v1.3 T57 queue (BRIEF-DESAIN-v1.3 D-33..D-35, B3)
+ID |= {" · it waits here when every worker is full": " · antre di sini kalau semua worker penuh", "#": "#",
+       "%lld in queue": "%lld di antrean", "%lld of %lld jobs": "%lld dari %lld job", "%lld waiting": "%lld menunggu",
+       "+ %lld more running · queue in Overview": "+ %lld lainnya berjalan · antrean di Ringkasan",
+       "A job that waits longer does not run and is listed as Expired. With no queue, a job runs on this Mac when every worker is full.":
+         "Job yang menunggu lebih lama tidak dijalankan dan tercatat Kedaluwarsa. Tanpa antre, job jalan di Mac ini saat semua worker penuh.",
+       "Expired": "Kedaluwarsa", "Expired %@": "Kedaluwarsa %@", "Expired · not run": "Kedaluwarsa · tidak dijalankan",
+       "Job expired: %@": "Job kedaluwarsa: %@", "Locked · waiting for password": "Terkunci · menunggu sandi",
+       "No jobs waiting.": "Tidak ada job yang menunggu.", "No queue": "Tanpa antre", "Not run: waited %@": "Tidak jalan: menunggu %@",
+       "Not taking jobs": "Tidak menerima job", "Queue": "Antrean", "Queue in Overview": "Antrean di Ringkasan",
+       "Run it again, or raise the wait limit or jobs at once in Settings.": "Jalankan ulang, atau naikkan batas tunggu atau job sekaligus di Pengaturan.",
+       "Since": "Sejak", "Wait at most": "Tunggu paling lama", "Waited": "Antre", "Waiting": "Menunggu", "Waiting for": "Menunggu worker",
+       "Waiting for a slot": "Menunggu giliran", "Waiting for password": "Menunggu sandi", "full": "penuh",
+       "not run after %lld min": "tidak dijalankan sesudah %lld mnt", "oldest first": "yang paling lama di atas",
+       "up to %lld per worker": "maks %lld per worker", "waited %@ for %@": "menunggu %@ untuk %@"}
 # English plurals: "1 job running", not "1 jobs running".
 PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs")}
 d = json.loads(P.read_text())

@@ -29,10 +29,14 @@ struct Worker: Codable, Identifiable, Hashable {
   var diskFreeBytes: Int64?
   var iface: String?
   var busy: Bool?
+  var running: Int? = nil, maxJobs: Int? = nil, waiting: Int? = nil   // v1.3 BSD 9.3; nil = CLI v1.2
   var id: String { name }
 
   var title: String { kind ?? name }
-  var up: Up { `switch` == "on" ? .up : (reason == "unreachable" ? .down : .off) }
+  /// Locked = at the FileVault password screen after a restart (U64): drawn like unreachable, but its own words.
+  var locked: Bool { `switch` != "on" && reason == "locked" }
+  var up: Up { `switch` == "on" ? .up : (reason == "unreachable" || locked ? .down : .off) }
+  var full: Bool { up == .up && maxJobs.map { (running ?? 0) >= $0 } == true }
   /// Saklar shows intent: an unreachable worker is still switched on.
   var wanted: Bool { !(`switch` == "off" && reason == "manual") }
   var link: Link? {
@@ -78,10 +82,11 @@ struct Status: Decodable {
   var host: Metrics?
   var workers: [Worker]
   var jobs: [RunningJob]
+  var queue: [Queued] = []   // v1.3 S18, oldest first; host only
 
-  private enum K: String, CodingKey { case ts, role, dataRoot, dataFreeBytes, host, workers, jobs }
-  init(ts: Date, role: String? = nil, dataRoot: String?, dataFreeBytes: Int64?, host: Metrics?, workers: [Worker], jobs: [RunningJob]) {
-    self.ts = ts; self.role = role; self.dataRoot = dataRoot; self.dataFreeBytes = dataFreeBytes; self.host = host; self.workers = workers; self.jobs = jobs
+  private enum K: String, CodingKey { case ts, role, dataRoot, dataFreeBytes, host, workers, jobs, queue }
+  init(ts: Date, role: String? = nil, dataRoot: String?, dataFreeBytes: Int64?, host: Metrics?, workers: [Worker], jobs: [RunningJob], queue: [Queued] = []) {
+    self.ts = ts; self.role = role; self.dataRoot = dataRoot; self.dataFreeBytes = dataFreeBytes; self.host = host; self.workers = workers; self.jobs = jobs; self.queue = queue
   }
   /// Host shape (BSD §2) and worker shape (§6.7): a worker has its own metrics at the top and no workers.
   init(from d: Decoder) throws {
@@ -93,6 +98,7 @@ struct Status: Decodable {
     dataFreeBytes = try c.decodeIfPresent(Int64.self, forKey: .dataFreeBytes)
     host = try role == "worker" ? Metrics(from: d) : c.decodeIfPresent(Metrics.self, forKey: .host)
     workers = try c.decodeIfPresent([Worker].self, forKey: .workers) ?? []
+    queue = try c.decodeIfPresent([Queued].self, forKey: .queue) ?? []
     jobs = try c.decode([RunningJob].self, forKey: .jobs).map { j in
       var j = j
       if let e = j.elapsed, j.startedAt == .distantPast { j.startedAt = ts.addingTimeInterval(-Double(RunningJob.seconds(e))) }
@@ -112,19 +118,25 @@ struct Status: Decodable {
   var allOff: Bool { workers.allSatisfy { $0.up != .up } }
 }
 
+/// One ticket of `status --json` queue[] (BSD 9.3).
+struct Queued: Decodable, Identifiable, Hashable {
+  var id: String, kind: String?, label: String?, cmd: String, workers: [String], since: Date, pos: Int
+}
+
 struct JobRecord: Identifiable, Hashable {
   let id: String
   var cmd = "", dir = "", machine: String? = nil, fallback = false
   var start = Date.distantPast
   var exit: Int?, durationMs: Int?, status: String?
   var label: String? = nil, kind: String? = nil, quiet = false
+  var waitMs: Int? = nil, workers: [String]? = nil   // v1.3: time in the queue; expired = the workers it waited for
 
   /// R20: label, else the first 80 characters of the command (same as `watch`).
   var name: String { label ?? String(cmd.prefix(80)) }
   /// Same rule as `watch` (R25): rejected is the user's own mistake, shown in the terminal at once.
   var failed: Bool { status != nil && status != "ok" && status != "rejected" }
 
-  enum Outcome { case running, ok, onHost, failed, interrupted, pullFailed, rejected }
+  enum Outcome { case running, ok, onHost, failed, interrupted, pullFailed, rejected, expired }
   var outcome: Outcome {
     switch status {
     case nil: .running
@@ -132,16 +144,19 @@ struct JobRecord: Identifiable, Hashable {
     case "interrupted": .interrupted
     case "pull-failed": .pullFailed
     case "rejected": .rejected
+    case "expired": .expired
     default: exit == 3 ? .rejected : .failed
     }
   }
-  var isProblem: Bool { [.failed, .interrupted, .pullFailed, .rejected].contains(outcome) }
+  /// Expired counts with the failures (brief K24 B4): it needs action, though it is drawn warn, not fail.
+  var isProblem: Bool { [.failed, .interrupted, .pullFailed, .rejected, .expired].contains(outcome) }
 
   private struct Line: Decodable {
     let id: String, event: String, ts: Date
     let cmd: String?, dir: String?, machine: String?, fallback: Bool?
     let exit: Int?, durationMs: Int?, status: String?
     let label: String?, kind: String?, quiet: Bool?
+    let waitMs: Int?, workers: [String]?
   }
 
   /// Merges the start/end lines of each id (BSD §3), newest first.
@@ -159,6 +174,8 @@ struct JobRecord: Identifiable, Hashable {
       if let v = l.label { r.label = v }
       if let v = l.kind { r.kind = v }
       if let v = l.quiet { r.quiet = v }
+      if let v = l.waitMs { r.waitMs = v }
+      if let v = l.workers { r.workers = v }
       if l.event == "start" { r.start = l.ts } else {
         r.exit = l.exit; r.durationMs = l.durationMs; r.status = l.status ?? "failed"
         if r.start == .distantPast { r.start = l.ts.addingTimeInterval(-Double(l.durationMs ?? 0) / 1000) }
@@ -277,7 +294,8 @@ struct Config: Codable, Equatable {
   struct Worker: Codable, Equatable, Identifiable {
     var id = UUID()
     var name = "", kind: String?, tags: [String]?, cable: String?, lan = "", vpn: String?, cableHostOverride: String?
-    enum CodingKeys: String, CodingKey { case name, kind, tags, cable, lan, vpn, cableHostOverride }
+    var maxJobs: Int?   // v1.3 1-8, nil = 2; app v1.2 dropped it on save (BSD 9.1)
+    enum CodingKeys: String, CodingKey { case name, kind, tags, cable, lan, vpn, cableHostOverride, maxJobs }
   }
   struct Share: Codable, Equatable { var url: String? }
   struct Notify: Codable, Equatable { var longJobSeconds = 60 }
@@ -285,11 +303,13 @@ struct Config: Codable, Equatable {
   struct Telegram: Codable, Equatable { var summaryTime: String?, lang: String? }   // chatId belongs to `telegram link`
   struct BoardOpts: Codable, Equatable { var exclude: [String]?, bots: [String: String]?, staleDays: Int? }
   struct Web: Codable, Equatable { var port: Int?, login: Bool? }
+  struct Queue: Codable, Equatable { var waitMinutes: Int? }   // v1.3 BSD 9.1, host only; nil = 60
   var version = 1, role = "host", dataRoot = ""
   var share: Share?, forwardPorts: [Int]?
   var pollSeconds = 30, notify = Notify()
   var syncExclude: [String]?, tools: Tools?, workers: [Worker]?
   var telegram: Telegram?, board: BoardOpts?, web: Web?
+  var queue: Queue?
 
   /// Trimmed, empty optionals dropped, so the file only holds what the user filled in.
   func cleaned() -> Config {
@@ -307,6 +327,7 @@ struct Config: Codable, Equatable {
     c.board = bo == BoardOpts() ? nil : bo
     let wb = Web(port: web?.port, login: web?.login == true ? true : nil)
     c.web = wb == Web() ? nil : wb
+    c.queue = queue?.waitMinutes == nil || queue?.waitMinutes == 60 ? nil : queue
     c.workers = workers?.map { w in
       var w = w
       w.name = t(w.name) ?? ""; w.lan = t(w.lan) ?? ""; w.kind = t(w.kind); w.tags = l(w.tags); w.cable = t(w.cable); w.vpn = t(w.vpn)
@@ -325,7 +346,7 @@ struct Config: Codable, Equatable {
     var n = try JSONSerialization.jsonObject(with: encoded()) as! [String: Any]
     let own: [String: Set<String>?] = ["version": nil, "role": nil, "dataRoot": nil, "share": nil, "forwardPorts": nil,
       "pollSeconds": nil, "syncExclude": nil, "workers": nil, "notify": ["longJobSeconds"], "tools": ["exclude"],
-      "telegram": ["summaryTime", "lang"], "board": ["exclude", "bots", "staleDays"], "web": ["port", "login"]]
+      "telegram": ["summaryTime", "lang"], "board": ["exclude", "bots", "staleDays"], "web": ["port", "login"], "queue": ["waitMinutes"]]
     for (k, v) in o {
       guard let sub = own[k] else { n[k] = v; continue }
       guard let sub, let ov = v as? [String: Any] else { continue }
@@ -368,6 +389,7 @@ struct Problem: Equatable {
   var settingsDraft: Config?             // S6 unsaved edits, kept across page switches (review T6 A-3)
   var setupRequested = 0                 // bumped to open the S7 window (the menu bar label view watches it)
   var longJobSeconds = 60
+  var waitMinutes = 60                   // queue.waitMinutes (BSD 9.1); 0 = no queue
   var seenFailuresAt: Date
   var board: Board?
   var boardError: String?
@@ -404,12 +426,13 @@ struct Problem: Equatable {
   var hostTitle: String { status?.host?.kind ?? String(localized: "Host") }
 
   func refresh() async {
-    if let demo { if status == nil { status = Demo.status(demo) }; role = status?.role ?? "host"; history = Demo.history; checkedAt = Demo.now; return }
+    if let demo { if status == nil { status = Demo.status(demo) }; role = status?.role ?? "host"; history = Demo.history(demo); checkedAt = Demo.now; return }
     if let d = try? Data(contentsOf: Paths.config),
        let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
       if let s = o["pollSeconds"] as? Int { pollSeconds = min(max(s, 10), 300) }
       role = o["role"] as? String
       if let n = o["notify"] as? [String: Any], let s = n["longJobSeconds"] as? Int { longJobSeconds = s }
+      waitMinutes = (o["queue"] as? [String: Any])?["waitMinutes"] as? Int ?? 60
     }
     do { status = try Status.decode(try await cli(["status", "--json"])); cliError = nil }
     catch { cliError = error.localizedDescription }
@@ -459,6 +482,7 @@ struct Problem: Equatable {
     return r
   }
   var decideCount: Int { board?.cards.filter { $0.state == "decide" }.count ?? 0 }
+
 
   var hasConfig: Bool { FileManager.default.fileExists(atPath: Paths.config.path) }
   func loadConfig() -> Config? {
@@ -556,7 +580,7 @@ struct Problem: Equatable {
     }
     guard let s = status else { return out }
     let others = s.workers.filter { $0.up == .up }.count > 0
-    for w in s.workers where w.up == .down {
+    for w in s.workers where w.up == .down && !w.locked {   // locked has its own line in the Overview list (T51)
       out.append(Problem(kind: .unreachable, worker: w.name, title: String(localized: "\(w.title) unreachable"),
                          body: others ? String(localized: "New jobs go to the other workers.") : String(localized: "New jobs run on this Mac."),
                          button: String(localized: "Try again"), args: ["check", w.name]))
@@ -600,6 +624,8 @@ struct Problem: Equatable {
         switch n {
         case .start: post(r.id + " s", String(localized: "Job started: \(r.name)"), m)
         case .done: post(r.id + " e", String(localized: "Job finished: \(r.name)"), [m, d].compactMap { $0 }.joined(separator: " · "))
+        case .failed where r.outcome == .expired:
+          post(r.id + " e", String(localized: "Job expired: \(r.name)"), String(localized: "Not run: waited \(fmtWaited(r.waitMs))"))
         case .failed: post(r.id + " e", String(localized: "Job failed: \(r.name)"), [m, r.exit.map { String(localized: "Exit \($0)") }, d].compactMap { $0 }.joined(separator: " · "))
         }
       }
@@ -721,6 +747,21 @@ enum SelfCheck {
     let w4 = m4["web"] as! [String: Any], b4 = m4["board"] as! [String: Any]
     precondition(w4["login"] == nil && w4["sessionMinutes"] as? Int == 60 && b4["staleDays"] as? Int == 9 && (b4["bots"] as? [String: String]) == ["infra": "PerumBot"], "\(m4)")
     precondition(bots(" infra = PerumBot , x, perumnet=@Atlas_bot ") == ["infra": "PerumBot", "perumnet": "Atlas_bot"] && bots("") == nil)
+    // T57: queue[], running/maxJobs/waiting, locked, expired with waitMs (BSD 9.3, 9.6)
+    let qs = try! Status.decode(Data(#"""
+    {"ts":"2026-12-02T14:32:00+08:00","role":"host","workers":[{"name":"a","switch":"on","running":2,"maxJobs":2,"waiting":3},
+     {"name":"b","switch":"off","reason":"locked","since":"2026-12-02T13:58:00+08:00"},{"name":"c","switch":"on","running":1,"maxJobs":2,"waiting":0}],
+     "queue":[{"id":"q1","kind":"run","label":null,"cmd":"make","workers":["a","c"],"since":"2026-12-02T14:05:00+08:00","pos":1}],"jobs":[]}
+    """#.utf8))
+    precondition(qs.queue.map(\.pos) == [1] && qs.queue[0].workers == ["a", "c"] && qs.workers.map(\.full) == [true, false, false])
+    precondition(qs.workers[1].locked && qs.workers[1].up == .down && qs.workers[1].wanted && !s.workers[0].locked)
+    let ex = JobRecord.parse(#"{"id":"x","event":"end","ts":"2026-12-02T12:47:00+08:00","cmd":"ffmpeg","machine":null,"exit":null,"durationMs":0,"status":"expired","waitMs":3600000,"workers":["a"]}"#)[0]
+    precondition(ex.outcome == .expired && ex.isProblem && ex.failed && ex.waitMs == 3_600_000 && ex.workers == ["a"])
+    var c5 = c2; c5.queue = .init(waitMinutes: 0)
+    let m5 = try! JSONSerialization.jsonObject(with: try! c5.encoded(keeping: Data(#"{"queue":{"waitMinutes":30}}"#.utf8))) as! [String: Any]
+    precondition((m5["queue"] as? [String: Int]) == ["waitMinutes": 0], "\(m5)")
+    c5.queue = .init(waitMinutes: 60)
+    precondition((try! JSONSerialization.jsonObject(with: try! c5.encoded(keeping: Data(#"{"queue":{"waitMinutes":30}}"#.utf8))) as! [String: Any])["queue"] == nil)
     print("selftest ok")
   }
 }

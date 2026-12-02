@@ -21,6 +21,26 @@
         }
       }
     },
+    " · it waits here when every worker is full": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · antre di sini kalau semua worker penuh"
+          }
+        }
+      }
+    },
+    "#": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "#"
+          }
+        }
+      }
+    },
     "%@ cannot open files on the shared drive until it is back.": {
       "localizations": {
         "id": {
@@ -279,6 +299,16 @@
         }
       }
     },
+    "%lld in queue": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld di antrean"
+          }
+        }
+      }
+    },
     "%lld jobs running": {
       "localizations": {
         "en": {
@@ -357,6 +387,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld belum ada"
+          }
+        }
+      }
+    },
+    "%lld of %lld jobs": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld dari %lld job"
           }
         }
       }
@@ -447,12 +487,32 @@
         }
       }
     },
+    "%lld waiting": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld menunggu"
+          }
+        }
+      }
+    },
     "%lld workers": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld worker"
+          }
+        }
+      }
+    },
+    "+ %lld more running · queue in Overview": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+ %lld lainnya berjalan · antrean di Ringkasan"
           }
         }
       }
@@ -483,6 +543,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pemakaian 9router hari ini"
+          }
+        }
+      }
+    },
+    "A job that waits longer does not run and is listed as Expired. With no queue, a job runs on this Mac when every worker is full.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job yang menunggu lebih lama tidak dijalankan dan tercatat Kedaluwarsa. Tanpa antre, job jalan di Mac ini saat semua worker penuh."
           }
         }
       }
@@ -1113,6 +1183,36 @@
         }
       }
     },
+    "Expired": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kedaluwarsa"
+          }
+        }
+      }
+    },
+    "Expired %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kedaluwarsa %@"
+          }
+        }
+      }
+    },
+    "Expired · not run": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kedaluwarsa · tidak dijalankan"
+          }
+        }
+      }
+    },
     "Failed": {
       "localizations": {
         "id": {
@@ -1375,6 +1475,16 @@
         }
       }
     },
+    "Job expired: %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job kedaluwarsa: %@"
+          }
+        }
+      }
+    },
     "Job failed: %@": {
       "localizations": {
         "id": {
@@ -1521,6 +1631,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dikunci proses lain"
+          }
+        }
+      }
+    },
+    "Locked · waiting for password": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terkunci · menunggu sandi"
           }
         }
       }
@@ -1805,6 +1925,16 @@
         }
       }
     },
+    "No jobs waiting.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada job yang menunggu."
+          }
+        }
+      }
+    },
     "No jobs yet": {
       "localizations": {
         "id": {
@@ -1831,6 +1961,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tanpa kabar sejak %@"
+          }
+        }
+      }
+    },
+    "No queue": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tanpa antre"
           }
         }
       }
@@ -1885,6 +2025,16 @@
         }
       }
     },
+    "Not run: waited %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak jalan: menunggu %@"
+          }
+        }
+      }
+    },
     "Not sent · exit 1. Your answer is still here.": {
       "localizations": {
         "id": {
@@ -1911,6 +2061,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Belum disiapkan"
+          }
+        }
+      }
+    },
+    "Not taking jobs": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak menerima job"
           }
         }
       }
@@ -2155,6 +2315,26 @@
         }
       }
     },
+    "Queue": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antrean"
+          }
+        }
+      }
+    },
+    "Queue in Overview": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antrean di Ringkasan"
+          }
+        }
+      }
+    },
     "Quit": {
       "localizations": {
         "id": {
@@ -2331,6 +2511,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tinjau"
+          }
+        }
+      }
+    },
+    "Run it again, or raise the wait limit or jobs at once in Settings.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jalankan ulang, atau naikkan batas tunggu atau job sekaligus di Pengaturan."
           }
         }
       }
@@ -2720,6 +2910,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Masuk di halaman web supaya bisa bertindak dari HP"
+          }
+        }
+      }
+    },
+    "Since": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sejak"
           }
         }
       }
@@ -3211,6 +3411,66 @@
         }
       }
     },
+    "Wait at most": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tunggu paling lama"
+          }
+        }
+      }
+    },
+    "Waited": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antre"
+          }
+        }
+      }
+    },
+    "Waiting": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menunggu"
+          }
+        }
+      }
+    },
+    "Waiting for": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menunggu worker"
+          }
+        }
+      }
+    },
+    "Waiting for a slot": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menunggu giliran"
+          }
+        }
+      }
+    },
+    "Waiting for password": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menunggu sandi"
+          }
+        }
+      }
+    },
     "Web page port": {
       "localizations": {
         "id": {
@@ -3341,6 +3601,16 @@
         }
       }
     },
+    "full": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "penuh"
+          }
+        }
+      }
+    },
     "has every tool this Mac has": {
       "localizations": {
         "id": {
@@ -3357,6 +3627,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS menunggu persetujuan Anda di Pengaturan Sistem > Umum > Item Login."
+          }
+        }
+      }
+    },
+    "not run after %lld min": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tidak dijalankan sesudah %lld mnt"
+          }
+        }
+      }
+    },
+    "oldest first": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yang paling lama di atas"
           }
         }
       }
@@ -3417,6 +3707,32 @@
           "stringUnit": {
             "state": "translated",
             "value": "tak terjangkau"
+          }
+        }
+      }
+    },
+    "up to %lld per worker": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "maks %lld per worker"
+          }
+        }
+      }
+    },
+    "waited %@ for %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "waited %1$@ for %2$@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "menunggu %@ untuk %@"
           }
         }
       }

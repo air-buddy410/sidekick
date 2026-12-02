@@ -3,11 +3,14 @@ import Foundation
 // Fixed data for screenshots and design review: `Sidekick -demo <scene>`. Never reads real logs (design review question #2).
 // Same numbers as mockup v3 (desain/src/v3.swift): check at 14:32, SSD lost 14:30, start + running time = 14:32.
 enum Demo {
-  static let now = d("27T14:32:00")
+  /// v1.3 scenes (`v13…`) use the brief's moment, Wed 2 Dec 2026 14:32 (BRIEF-DESAIN-v1.3 Prinsip 4).
+  static let v13 = UserDefaults.standard.string(forKey: "demo")?.hasPrefix("v13") == true
+  static let now = v13 ? d13("14:32:00") : d("27T14:32:00")
   static let ssdLost = d("27T14:30:00")
   static let seenFailuresAt = d("27T09:00:00")
   static func d(_ s: String) -> Date { try! Date("2026-11-\(s)+08:00", strategy: .iso8601) }
-  static let scenes = ["checking", "1w-normal", "1w-wifi", "1w-vpn", "1w-off", "1w-down", "1w-ssd", "3w-normal", "3w-masalah", "3w-ssd", "worker", "worker-empty"]
+  static func d13(_ hms: String, day: String = "02") -> Date { try! Date("2026-12-\(day)T\(hms)+08:00", strategy: .iso8601) }
+  static let scenes = ["checking", "1w-normal", "1w-wifi", "1w-vpn", "1w-off", "1w-down", "1w-ssd", "3w-normal", "3w-masalah", "3w-ssd", "worker", "worker-empty", "v13", "v13-worker"]
 
   static let root = "/Volumes/Work"
   static let host = Metrics(kind: "Mac mini", ssd: true, ports: ["20128": true], cpuPct: 41, memFreeBytes: 12_400_000_000, diskFreeBytes: 318_000_000_000)
@@ -58,6 +61,10 @@ enum Demo {
     case "3w-normal": return s([mbp, studio, air], [jHF, jUV, jBL])
     case "3w-masalah": return s([mbp, off(studio, "manual", "27T13:40:00"), off(air, "unreachable", "27T14:21:00")], [jHF, jUV])
     case "3w-ssd": return s([ssdOff, studio, air], [jHF, jUV, jBL])
+    case "v13": return v13Status
+    case "v13-worker":
+      return Status(ts: now, role: "worker", dataRoot: nil, dataFreeBytes: nil,
+                    host: Metrics(kind: "MacBook Pro", ssd: true, ports: [:], cpuPct: 78, memFreeBytes: 6_200_000_000, diskFreeBytes: 398_000_000_000), workers: [], jobs: [])
     case "worker", "worker-empty":   // S10: this Mac is a worker, jobs from running.json (no dir, no machine)
       let js = k == "worker" ? [jHF, jUV].map { RunningJob(id: $0.id, cmd: $0.cmd, dir: "", startedAt: $0.startedAt, machine: nil, label: $0.label) } : []
       return Status(ts: now, role: "worker", dataRoot: nil, dataFreeBytes: nil,
@@ -77,6 +84,42 @@ enum Demo {
     }
     return st
   }
+
+  // MARK: v1.3 moment (mockup v1.3-part-1 run4/queue4): MacBook Pro and Mac Studio full 2/2, MacBook Air locked 13:58
+  static var v13Status: Status {
+    func w13(_ x: Worker, run: Int, wait: Int, cpu: Double, mem: Int64, disk: Int64) -> Worker {
+      var x = x; x.running = run; x.maxJobs = 2; x.waiting = wait; x.busy = run > 0; x.cpuPct = cpu; x.memFreeBytes = mem; x.diskFreeBytes = disk; return x
+    }
+    var a = off(air, "locked", "27T00:00:00"); a.since = d13("13:58:00"); a.maxJobs = 2; a.running = 0; a.waiting = 0
+    func j(_ id: String, _ cmd: String, _ dir: String, _ start: String, _ on: String, _ label: String, kind: String = "run") -> RunningJob {
+      RunningJob(id: id, cmd: cmd, dir: "\(root)/\(dir)", startedAt: d13(start), machine: on, label: label, kind: kind)
+    }
+    func q(_ pos: Int, _ label: String, _ cmd: String, _ ws: [String], _ since: String) -> Queued {
+      Queued(id: "q\(pos)", kind: "run", label: label, cmd: cmd, workers: ws, since: d13(since), pos: pos)
+    }
+    return Status(ts: now, dataRoot: root, dataFreeBytes: 1_200_000_000_000, host: host,
+      workers: [w13(mbp, run: 2, wait: 3, cpu: 78, mem: 6_200_000_000, disk: 398_000_000_000),
+                w13(studio, run: 2, wait: 2, cpu: 92, mem: 21_400_000_000, disk: 18_000_000_000), a],
+      jobs: [j("r1", "npx hyperframes render .", "Video/2026-12-02-promo", "13:51:48", "macbook", "render promo"),
+             j("r2", "uv run build.py", "Brief/2026-12-02-deck", "14:00:55", "macbook", "build deck"),
+             j("r3", "blender -b scene.blend -a", "3D/2026-11-26-villa-uluwatu", "13:39:20", "studio", "render villa"),
+             j("r4", "gh run watch", "Dev/example-repo", "13:57:58", "studio", "CI example-repo #142", kind: "external")],
+      queue: [q(1, "render reel", "npx hyperframes render .", ["macbook"], "14:05:00"),
+              q(2, "build docs", "uv run mkdocs build", ["macbook", "studio"], "14:12:00"),
+              q(3, "thumbnail", "python3 thumbs.py", ["macbook"], "14:19:00"),
+              q(4, "render kamar", "blender -b kamar.blend -a", ["studio"], "14:26:00")])
+  }
+  /// History of the v1.3 moment (mockup S4-S8): a done job that waited 12 min, one expired after 60 min.
+  static let history13: [JobRecord] = {
+    var ok = JobRecord(id: "e1", cmd: "uv run build.py", dir: "\(root)/Brief/2026-12-02-deck", machine: "macbook", start: d13("13:12:00"), exit: 0, durationMs: 41_000, status: "ok", label: "build deck")
+    ok.waitMs = 12 * 60_000
+    let ex = JobRecord(id: "e2", cmd: "ffmpeg -i take3.wav take3.m4a", dir: "\(root)/Video/podcast-12", machine: nil, start: d13("12:47:00"), exit: nil, durationMs: 0,
+                       status: "expired", label: "export audio", waitMs: 60 * 60_000, workers: ["macbook"])
+    return [ok, ex,
+            JobRecord(id: "e3", cmd: "npm test", dir: "\(root)/Dev/checkout", machine: "macbook", start: d13("12:05:00"), exit: 1, durationMs: 48_000, status: "failed", label: "checkout tests"),
+            JobRecord(id: "e4", cmd: "blender -b scene.blend -a", dir: "\(root)/3D/2026-11-26-villa-uluwatu", machine: "studio", start: d13("11:30:00"), exit: 0, durationMs: 8_040_000, status: "ok", label: "render villa")]
+  }()
+  static func history(_ scene: String) -> [JobRecord] { scene.hasPrefix("v13") ? history13 : history }
 
   static let history: [JobRecord] = [
     r("h1", "npx hyperframes render .", "Video/2026-11-27-promo", "27T14:27:47", 133, 1, "failed", on: "macbook", label: "render promo"),
@@ -190,6 +233,10 @@ enum Demo {
   ]
   static func board() -> Board? {
     guard var b = try? Board.decode(Data(boardJSON.utf8)) else { return nil }
+    if v13 {   // S4-S8: the expired job on top of the Stuck column (BSD 9.3 reason expired)
+      b.cards.insert(Board.Card(id: "sidekick:e2", source: "sidekick", harness: "Sidekick", agent: "export audio", machine: "macbook-pro",
+                                title: "ffmpeg -i take3.wav take3.m4a", state: "stuck", since: d13("12:47:00"), reason: "expired"), at: 0)
+    }
     if Locale.preferredLanguages.first?.hasPrefix("id") == true {
       for i in b.cards.indices { b.cards[i].title = b.cards[i].title.map { boardID[$0] ?? $0 }; b.cards[i].agent = b.cards[i].agent.map { boardID[$0] ?? $0 } }
     }

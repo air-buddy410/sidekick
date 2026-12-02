@@ -82,7 +82,7 @@ struct Overview: View {
               ReleaseConfirm(w: w, t: t, focus: $focus, cancel: { releasing = nil }, release: { store.setWorker(w, on: false); releasing = nil })
             }
             Panel(t: t) { Services(s: s, t: t, compact: false) }
-            Panel(t: t) { JobTable(s: s, t: t) }
+            Panel(t: t) { JobTable(s: s, t: t) }   // S18: running, then the queue (D-33)
             let logged = s.jobs.filter { $0.kind != "external" && !s.isWorker }   // external jobs have no log (R22)
             if !logged.isEmpty { Panel(t: t) { LiveLog(jobs: logged, t: t) } }
           } else if store.checking {
@@ -123,8 +123,21 @@ struct Overview: View {
 struct JobTable: View {
   @Environment(Store.self) private var store
   let s: Status, t: T
+  /// "up to 2 per worker" only when every worker has the same limit (CLI v1.3)
+  private var perWorker: Int? { let m = Set(s.workers.compactMap(\.maxJobs)); return m.count == 1 && !s.isWorker ? m.first : nil }
   var body: some View {
     VStack(spacing: 0) {
+      if !s.isWorker && (!s.queue.isEmpty || perWorker != nil) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          Image(systemName: "circle.dotted").font(.system(size: 12, weight: .medium)).foregroundStyle(t.accent).accessibilityHidden(true)
+          Text("Running").font(.system(size: 13, weight: .semibold)).foregroundStyle(t.text)
+          Text(verbatim: perWorker.map { "\(s.jobs.count) · " + String(localized: "up to \($0) per worker") } ?? "\(s.jobs.count)")
+            .font(.system(size: 12)).foregroundStyle(t.text2)
+          Spacer()
+        }
+        .padding(.horizontal, 20).frame(height: 36).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+        Hair(t: t)
+      }
       if s.jobs.isEmpty {
         HStack { Text("No jobs running.").font(.system(size: 13)).foregroundStyle(t.text); Spacer() }.padding(.horizontal, 20).frame(height: 40)
       } else {
@@ -149,11 +162,50 @@ struct JobTable: View {
         .frame(height: CGFloat(32 + s.jobs.count * 28))
         .scrollDisabled(true)
       }
+      if !s.isWorker && (!s.queue.isEmpty || perWorker != nil) { Hair(t: t); QueueTable(s: s, t: t) }
       Hair(t: t)
       HStack {
-        (Text("Send a job: ") + Text("sidekick run <command>").font(mono(13))).font(.system(size: 13)).foregroundStyle(t.text2)
+        (Text("Send a job: ") + Text("sidekick run <command>").font(mono(13)) + (store.waitMinutes > 0 && !s.isWorker && perWorker != nil ? Text(" · it waits here when every worker is full") : Text(verbatim: "")))
+          .font(.system(size: 13)).foregroundStyle(t.text2)
         Spacer()
       }.padding(.horizontal, 20).frame(height: 36)
+    }
+  }
+}
+
+/// S18 queue (D-33): oldest first, read only; the panel grows with the list, the page scrolls.
+struct QueueTable: View {
+  @Environment(Store.self) private var store
+  let s: Status, t: T
+  var body: some View {
+    let lim = store.waitMinutes
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Image(systemName: "hourglass").font(.system(size: 12, weight: .medium)).foregroundStyle(t.text2).accessibilityHidden(true)
+      Text("Waiting for a slot").font(.system(size: 13, weight: .semibold)).foregroundStyle(t.text)
+      Text(s.queue.count, format: .number).font(.system(size: 13).monospacedDigit()).foregroundStyle(t.text2)
+      // C-6: the limit comes from queue.waitMinutes; 0 = no sentence about a limit
+      Text(verbatim: "· " + String(localized: "oldest first") + (lim > 0 ? " · " + String(localized: "not run after \(lim) min") : ""))
+        .font(.system(size: 12)).foregroundStyle(t.text2)
+      Spacer()
+    }
+    .padding(.horizontal, 20).frame(height: 36).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+    Hair(t: t)
+    if s.queue.isEmpty {
+      HStack { Text("No jobs waiting.").font(.system(size: 13)).foregroundStyle(t.text2); Spacer() }.padding(.horizontal, 20).frame(height: 36)
+    } else {
+      Table(s.queue) {
+        TableColumn("#") { q in Text(q.pos, format: .number).monospacedDigit().foregroundStyle(t.text2) }.width(22).alignment(.trailing)
+        TableColumn("Label") { q in Text(verbatim: q.label ?? "").lineLimit(1) }.width(min: 100, ideal: 120)
+        TableColumn("Command") { q in Text(verbatim: q.cmd).font(mono(13)).lineLimit(1) }.width(min: 180, ideal: 220)
+        TableColumn("Waiting for") { q in Text(verbatim: q.workers.map(store.title).joined(separator: ", ")).foregroundStyle(t.text2).lineLimit(1) }.width(min: 120)
+        TableColumn("Since") { q in Text(verbatim: hm(q.since)).font(mono(13)).foregroundStyle(t.text2) }.width(56)
+        TableColumn("Waiting") { q in Text(verbatim: fmtWait(store.now.timeIntervalSince(q.since))).monospacedDigit() }.width(min: 96, ideal: 104).alignment(.trailing)
+      }
+      .tableStyle(.inset(alternatesRowBackgrounds: false))
+      .scrollContentBackground(.hidden)
+      .font(.system(size: 13))
+      .frame(height: CGFloat(32 + s.queue.count * 28))
+      .scrollDisabled(true)
     }
   }
 }
@@ -245,13 +297,16 @@ struct History: View {
       } else {
         Table(rows, selection: $sel) {
           TableColumn("Result") { r in OutcomeLabel(r: r, t: t, selected: r.id == sel) }.width(120)
-          TableColumn("Label") { r in Text(verbatim: r.label ?? "").lineLimit(1).truncationMode(.tail) }.width(min: 90, ideal: 140)
-          TableColumn("Command") { r in Text(verbatim: r.cmd).font(mono(13)).lineLimit(1).truncationMode(.tail) }.width(min: 160, ideal: 240)
+          TableColumn("Label") { r in Text(verbatim: r.label ?? "").lineLimit(1).truncationMode(.tail) }.width(min: 90, ideal: 120)
+          TableColumn("Command") { r in Text(verbatim: r.cmd).font(mono(13)).lineLimit(1).truncationMode(.tail) }.width(min: 160, ideal: 220)
           TableColumn("Folder") { r in Text(verbatim: shortDir(r.dir, root: store.status?.dataRoot)).rowTint(t.text2, selected: r.id == sel, t).lineLimit(1).truncationMode(.middle) }
-            .width(min: 120, ideal: 200)
+            .width(min: 80)   // flexible, so Waited (v1.3) never falls off the right edge
           TableColumn("Started") { r in Text(r.start, format: .dateTime.day().month(.abbreviated).hour().minute()).monospacedDigit().rowTint(t.text2, selected: r.id == sel, t) }.width(min: 90, ideal: 110)
-          TableColumn("Duration") { r in Text(verbatim: r.durationMs.map { fmtDur($0 / 1000) } ?? "…").monospacedDigit() }
+          TableColumn("Duration") { r in Text(verbatim: r.outcome == .expired ? "–" : r.durationMs.map { fmtDur($0 / 1000) } ?? "…").monospacedDigit() }
             .width(min: 80, ideal: 96).alignment(.trailing)
+          // D-35: time in the queue, kept apart from the run time (BSD 9.6 waitMs)
+          TableColumn("Waited") { r in Text(verbatim: r.waitMs.map(fmtWaited) ?? "–").monospacedDigit().rowTint(t.text2, selected: r.id == sel, t) }
+            .width(min: 64, ideal: 80).alignment(.trailing)
         }
         .font(.system(size: 13))
         .tableStyle(.inset(alternatesRowBackgrounds: false))
@@ -297,6 +352,7 @@ struct OutcomeLabel: View {
     case .interrupted: ("bolt.horizontal.circle", String(localized: "Interrupted"), t.fail)
     case .pullFailed: ("arrow.down.circle", String(localized: "Results not pulled"), t.fail)
     case .rejected: ("nosign", String(localized: "Rejected"), t.fail)
+    case .expired: ("clock.badge.xmark", String(localized: "Expired"), t.warn)   // never ran, so warn, not fail (K24)
     }
   }
 }
@@ -306,7 +362,7 @@ struct Detail: View {
   let r: JobRecord, t: T
   private var exists: Bool { store.demo == nil && FileManager.default.fileExists(atPath: Paths.log(r.id).path) }
   private var lines: [String] {
-    if store.demo != nil { return r.isProblem && r.outcome != .rejected ? Demo.log.components(separatedBy: "\n") : [] }
+    if store.demo != nil { return r.isProblem && r.outcome != .rejected && r.outcome != .expired ? Demo.log.components(separatedBy: "\n") : [] }
     guard let text = try? String(contentsOf: Paths.log(r.id), encoding: .utf8) else { return [] }
     return Array(text.split(separator: "\n").suffix(4).map(String.init))
   }
@@ -319,6 +375,11 @@ struct Detail: View {
     case .interrupted: String(localized: "Interrupted")
     case .pullFailed: String(localized: "Results not pulled")
     case .rejected: String(localized: "Rejected · folder outside the data root")
+    case .expired: String(localized: "Expired · not run")
+    }
+    if r.outcome == .expired {
+      let w = (r.workers ?? []).map(store.title).formatted(.list(type: .or))
+      return "\(what) · " + String(localized: "waited \(fmtWaited(r.waitMs)) for \(w)")
     }
     guard let ms = r.durationMs, r.outcome != .rejected else { return what }
     return "\(what) · \(fmtDur(ms / 1000))"
@@ -330,13 +391,14 @@ struct Detail: View {
           Image(systemName: s.0).font(.system(size: 14, weight: .semibold)).foregroundStyle(s.2).accessibilityHidden(true)
         }
         Text(verbatim: head).font(.system(size: 15, weight: .semibold)).foregroundStyle(t.text)
-        Text(verbatim: ([r.label].compactMap { $0 } + [store.title(r.machine)]).map { "· " + $0 }.joined(separator: " ")).font(.system(size: 13)).foregroundStyle(t.text2)
+        Text(verbatim: ([r.label].compactMap { $0 } + (r.outcome == .expired ? [] : [store.title(r.machine)])).map { "· " + $0 }.joined(separator: " ")).font(.system(size: 13)).foregroundStyle(t.text2)
         Spacer()
         Button("Copy command") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(r.cmd, forType: .string) }
         if exists { Button("Open full log") { NSWorkspace.shared.open(Paths.log(r.id)) } }  // review #18: hidden when there is no log
       }
       if lines.isEmpty {
-        Text(r.outcome == .rejected ? "Nothing ran, so there is no log." : "No log was saved for this job.").font(.system(size: 13)).foregroundStyle(t.text2)
+        Text(r.outcome == .rejected || r.outcome == .expired ? "Nothing ran, so there is no log." : "No log was saved for this job.").font(.system(size: 13)).foregroundStyle(t.text2)
+        if r.outcome == .expired { Text("Run it again, or raise the wait limit or jobs at once in Settings.").font(.system(size: 13)).foregroundStyle(t.text2) }
       } else {
         VStack(alignment: .leading, spacing: 4) {
           ForEach(Array(lines.enumerated()), id: \.offset) { i, s in

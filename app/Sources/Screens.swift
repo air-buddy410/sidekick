@@ -431,6 +431,16 @@ struct SettingsPage: View {
             Text("Aliases are Host names from ~/.ssh/config. Sidekick stores only the names, never keys. Each path is tried Thunderbolt, then LAN, then VPN.")
           }.foregroundStyle(t.text2)
         }
+        // v1.3 B3: queue.waitMinutes right after the worker list
+        let wm = draft.queue?.waitMinutes ?? 60
+        Section {
+          Stepper(value: Binding(get: { wm }, set: { draft.queue = .init(waitMinutes: $0) }), in: 0...1440, step: 5) {
+            LabeledContent("Wait at most") { Text(verbatim: wm == 0 ? String(localized: "No queue") : String(localized: "\(wm) min")).monospacedDigit() }
+          }
+          .accessibilityLabel(Text("Wait at most")).accessibilityValue(Text(verbatim: wm == 0 ? String(localized: "No queue") : String(localized: "\(wm) min")))
+        } header: { Text("Queue").foregroundStyle(t.text) } footer: {
+          Text("A job that waits longer does not run and is listed as Expired. With no queue, a job runs on this Mac when every worker is full.").foregroundStyle(t.text2)
+        }
       }
 
       Section {
