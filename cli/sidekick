@@ -69,6 +69,7 @@ load_conf() {
   case $ROLE in host | worker) ;; *) die 2 "config: role must be host or worker" ;; esac
   DATA=$(cfg dataRoot) || die 2 "config: dataRoot is required"
   NW=0
+  local x
   if [ "$ROLE" = host ]; then
     NW=$(cfg workers) || NW=0
     [ "$NW" -gt 0 ] 2>/dev/null || die 2 "config: a host needs at least one worker"
@@ -78,13 +79,13 @@ load_conf() {
       [[ $n =~ ^[a-z0-9-]+$ ]] || die 2 "config: worker name '$n' may only use a-z 0-9 -"
       case $seen in *" $n "*) die 2 "config: duplicate worker name '$n'" ;; esac
       cfg "workers.$i.lan" >/dev/null || die 2 "config: workers[$i].lan is required"
+      x=$(cfg "workers.$i.maxJobs") && ! { [[ $x =~ ^[1-8]$ ]]; } && die 2 "config: workers[$i].maxJobs must be 1-8"
       seen="$seen$n "
     done
   fi
   WEB_PORT=$(cfg web.port) || WEB_PORT=""
   [ -z "$WEB_PORT" ] || { [[ $WEB_PORT =~ ^[0-9]+$ ]] && [ "$WEB_PORT" -ge 1024 ] && [ "$WEB_PORT" -le 65535 ]; } \
     || die 2 "config: web.port must be a number 1024-65535"
-  local x
   x=$(cfg telegram.summaryTime) && ! [[ $x =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] && die 2 "config: telegram.summaryTime must be HH:MM"
   x=$(cfg telegram.lang) && [ "$x" != en ] && [ "$x" != id ] && die 2 "config: telegram.lang must be en or id"
   x=$(cfg clean.thresholdGB) && ! [[ $x =~ ^[0-9]+(\.[0-9]+)?$ && $x != 0 && $x != 0.0 ]] && die 2 "config: clean.thresholdGB must be a number > 0"
@@ -163,6 +164,12 @@ lock() {
 }
 locked() { local p; p=$(readlink "$ST/lock/$1" 2>/dev/null) && kill -0 "$p" 2>/dev/null; }
 unlock() { [ "$(readlink "$ST/lock/$1" 2>/dev/null)" = "${2:-$$}" ] && rm -f "$ST/lock/$1"; }
+# R78 slots (TRD U63): slot 1 = lock/<name>, slot k = lock/<name>.<k>; worker names have no dot, so no clash.
+wmax() { cfg "workers.$1.maxJobs" || echo 2; }
+used() { local f n=0; for f in "$ST/lock/$1" "$ST/lock/$1".*; do locked "${f##*/}" && n=$((n + 1)); done; echo $n; }
+# slot <name> <pid> <max>: takes the first free slot and prints its lock name.
+slot() { local k s; for ((k = 1; k <= $3; k++)); do s=$1; [ $k = 1 ] || s=$1.$k; lock "$s" "$2" && { echo "$s"; return 0; }; done; return 1; }
+unslot() { local s; for s in $1; do unlock "$s" "${2:-$$}"; done; }
 
 # R23: the jobs this host has on worker $1, as the worker's ~/.sidekick/running.json (BSD §6.2).
 wrunning() {
@@ -181,9 +188,10 @@ wrunning() {
 wput() { printf '(mkdir -p ~/.sidekick && printf %%s %q > ~/.sidekick/running.json.tmp && mv -f ~/.sidekick/running.json.tmp ~/.sidekick/running.json) 2>/dev/null;' "$(wrunning "$1")"; }
 wpush() { ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(wput "$1")" 2>/dev/null; }
 
-# Sets PICK (worker index, -1 = host) and WHY (jobs.jsonl "pick"). Order: --on, --tag, idle with lowest load.
+# Sets PICK (worker index, -1 = host), SLOT, PICK_C (candidates) and WHY (jobs.jsonl "pick").
+# Order: --on, --tag, then fewest filled slots, then lowest load (TRD U63).
 pick() {
-  local i c="" l why ranked="" seen_on=0
+  local i c="" l why ranked="" seen_on=0 n u
   if [ -n "$ON" ]; then
     i=$(widx "$ON") || die 2 "unknown worker: $ON"
     c=$i why=on
@@ -194,18 +202,21 @@ pick() {
   else
     c=$(seq 0 $((NW - 1))) why=idle-load
   fi
+  PICK_C=$c
   for i in $c; do
-    locked "$(wname $i)" && { seen_on=1; continue; }
+    n=$(wname $i) u=$(used "$(wname $i)")
+    [ "$u" -ge "$(wmax $i)" ] && { seen_on=1; continue; }
     wstate $i || continue
     seen_on=1
     l=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "sysctl -n vm.loadavg" 2>/dev/null | awk '{print $2}')
-    ranked="$ranked${l:-99} $i"$'\n'
+    ranked="$ranked$u ${l:-99} $i"$'\n'
   done
-  for i in $(printf '%s' "$ranked" | sort -n | awk '{print $2}'); do
-    lock "$(wname $i)" && wstate $i && { PICK=$i WHY=$why; return; }
-    unlock "$(wname $i)"
+  for i in $(printf '%s' "$ranked" | sort -k1,1n -k2,2n | awk '{print $3}'); do
+    SLOT=$(slot "$(wname $i)" $$ "$(wmax $i)") || continue
+    wstate $i && { PICK=$i WHY=$why; return; }
+    unlock "$SLOT"
   done
-  PICK=-1
+  PICK=-1 SLOT=""
   if [ $seen_on = 1 ]; then WHY=all-busy; else WHY=all-off; fi
 }
 
@@ -233,7 +244,7 @@ prune() {
 
 finish() {
   rm -f "$ST/running/$JOB_ID"
-  [ "$MACHINE" != host ] && unlock "$MACHINE" && wpush "$MACHINE"
+  [ "$MACHINE" != host ] && unslot "$SLOT" && wpush "$MACHINE"
   [ "$JOB_DONE" = 1 ] && return
   rec "{\"id\":$(js "$JOB_ID"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"exit\":null,\"durationMs\":$((($(date +%s) - T0) * 1000)),\"status\":\"interrupted\"}"
 }
@@ -255,7 +266,7 @@ cmd_run() {
   LABEL=$(clean_label "$LABEL")
   local src root inside=0 fallback=false rp="" b keep="" x rc st log sshe start
   src=$(pwd -P)
-  JOB_ID=$(uuidgen | tr 'A-Z' 'a-z') T0=$(date +%s) JOB_DONE=0 MACHINE=host
+  JOB_ID=$(uuidgen | tr 'A-Z' 'a-z') T0=$(date +%s) JOB_DONE=0 MACHINE=host SLOT=""
   root=$(cd "$DATA" 2>/dev/null && pwd -P) || root=""
   [ -n "$root" ] && case "$src/" in "$root"/*) inside=1 ;; esac
   if [ $inside = 0 ] || [ ! -w "$src" ]; then
@@ -272,8 +283,8 @@ cmd_run() {
     rp=".sidekick/work/$b-$(md5 -q -s "$src" | cut -c1-8)"
     sshe="ssh ${SSHO[*]} $W_OPT"
     if ! { ssh "${SSHO[@]}" $W_OPT "$W_HOST" "mkdir -p ~/$rp" && rsync -a --delete "${EX[@]}" -e "$sshe" "$src/" "$W_HOST:$rp/"; }; then
-      unlock "$MACHINE"
-      MACHINE=host PICK=-1 WHY=sync-failed
+      unlock "$SLOT"
+      MACHINE=host PICK=-1 WHY=sync-failed SLOT=""
       echo "sidekick: sync failed, running on this Mac" >&2
     fi
   fi
@@ -284,7 +295,7 @@ cmd_run() {
   log="$ST/logs/$JOB_ID.log"
   start="{\"id\":$(js "$JOB_ID"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "$*"),\"dir\":$(js "$src"),\"machine\":$(js "$MACHINE"),\"fallback\":$fallback,\"pick\":$(js "$WHY"),\"label\":$(jsn "$LABEL"),\"kind\":\"run\",\"quiet\":false,\"path\":$(jsn "$([ "$MACHINE" = host ] || echo "${W_PATH:-}")")"
   rec "$start}"
-  printf '%s,"startedAt":%s,"pid":%s}' "$start" "$(js "$(now)")" $$ > "$ST/running/$JOB_ID"   # BSD §2: the app needs startedAt
+  printf '%s,"startedAt":%s,"pid":%s,"slot":%s}' "$start" "$(js "$(now)")" $$ "$(jsn "$SLOT")" > "$ST/running/$JOB_ID"   # BSD §2: the app needs startedAt; slot: TRD U63
   trap finish EXIT
   trap 'exit 130' INT TERM HUP
 
@@ -313,7 +324,7 @@ cmd_run() {
 }
 
 cmd_claim() {
-  local m=${1:-} label="" c="" quiet=false pid=$PPID i id start
+  local m=${1:-} label="" c="" quiet=false pid=$PPID i id start excl=0 sl="" k
   [ $# -gt 0 ] && shift
   while [ $# -gt 0 ]; do
     case $1 in
@@ -321,6 +332,7 @@ cmd_claim() {
       --cmd) [ $# -ge 2 ] || usage; c=$2; shift 2 ;;
       --pid) [ $# -ge 2 ] || usage; pid=$2; shift 2 ;;
       --quiet) quiet=true; shift ;;
+      --exclusive) excl=1; shift ;;
       *) die 2 "claim: unknown option $1" ;;
     esac
   done
@@ -331,19 +343,27 @@ cmd_claim() {
   kill -0 "$pid" 2>/dev/null || die 2 "claim: pid $pid is not running"
   if [ "$m" != host ]; then
     i=$(widx "$m") || die 2 "unknown worker: $m"
-    lock "$m" "$pid" || die 1 "$m is busy"
-    wstate "$i" || { unlock "$m" "$pid"; die 1 "$m is $W_STATE"; }
+    if [ $excl = 1 ]; then   # clean, parity: every slot or nothing (TRD U63)
+      [ "$(used "$m")" = 0 ] || die 1 "$m is busy"
+      for ((k = 1; k <= $(wmax "$i"); k++)); do
+        lock "$m$([ $k = 1 ] || echo ".$k")" "$pid" || { unslot "$sl" "$pid"; die 1 "$m is busy"; }
+        sl="$sl $m$([ $k = 1 ] || echo ".$k")"
+      done
+    else
+      sl=$(slot "$m" "$pid" "$(wmax "$i")") || die 1 "$m is busy"
+    fi
+    wstate "$i" || { unslot "$sl" "$pid"; die 1 "$m is $W_STATE"; }
   fi
   id=$(uuidgen | tr 'A-Z' 'a-z')
   start="{\"id\":$(js "$id"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "${c:-$label}"),\"dir\":$(js "$(pwd -P)"),\"machine\":$(js "$m"),\"fallback\":false,\"pick\":\"claim\",\"label\":$(js "$label"),\"kind\":\"external\",\"quiet\":$quiet,\"path\":$(jsn "$([ "$m" = host ] || echo "${W_PATH:-}")")"
   rec "$start}"
-  printf '%s,"startedAt":%s,"pid":%s}' "$start" "$(js "$(now)")" "$pid" > "$ST/running/$id"
+  printf '%s,"startedAt":%s,"pid":%s,"slot":%s}' "$start" "$(js "$(now)")" "$pid" "$(jsn "${sl# }")" > "$ST/running/$id"
   [ "$m" = host ] || wpush "$m"
   echo "$id"
 }
 
 cmd_release() {
-  local id=${1:-} rc=0 f m p st i
+  local id=${1:-} rc=0 f m p st i sl
   [ $# -gt 0 ] && shift
   while [ $# -gt 0 ]; do
     case $1 in
@@ -356,11 +376,12 @@ cmd_release() {
   case $id in '' | *[!a-z0-9-]*) f=/nonexistent ;; esac
   [ -f "$f" ] && [ "$(plutil -extract kind raw -o - "$f" 2>/dev/null)" = external ] || die 2 "release: unknown id: $id"
   m=$(plutil -extract machine raw -o - "$f") p=$(plutil -extract pid raw -o - "$f")
+  sl=$(plutil -extract slot raw -o - "$f" 2>/dev/null) || sl=$m   # running file from v1.2: slot 1
   st=ok; [ "$rc" = 0 ] || st=failed
   rec "{\"id\":$(js "$id"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"exit\":$rc,\"durationMs\":$((($(date +%s) - $(stat -f %m "$f")) * 1000)),\"status\":\"$st\"}"
   rm -f "$f"
   [ "$m" = host ] && return 0
-  unlock "$m" "$p"
+  unslot "$sl" "$p"
   i=$(widx "$m") && wstate "$i" && wpush "$m"
   return 0
 }
@@ -423,9 +444,9 @@ metrics_json() {
 }
 
 wjson() {
-  local i=$1 n busy=false out h lat
-  n=$(wname "$i")
-  locked "$n" && busy=true
+  local i=$1 n busy=false out h lat u
+  n=$(wname "$i") u=$(used "$n")
+  [ "$u" -gt 0 ] && busy=true
   wstate "$i"
   set -- $W_STATE
   printf '{"name":%s,"kind":%s,"switch":"%s",' "$(js "$n")" "$(jsn "$(cfg "workers.$i.kind")")" "$1"
@@ -438,7 +459,7 @@ wjson() {
     [ "$2" = manual ] && set -- "$1" "$2" "$(now "$(stat -f %m "$ST/switch/$n")")"
     printf '"reason":"%s","since":%s,"path":null,"latencyMs":null,"ssd":null,"ports":{},"load":null,"memFreePct":null,"diskFree":null,"cpuPct":null,"memFreeBytes":null,"diskFreeBytes":null,"iface":null,' "$2" "$(jsn "${3:-}")"
   fi
-  printf '"busy":%s}' $busy
+  printf '"busy":%s,"running":%s,"maxJobs":%s}' $busy "$u" "$(wmax "$i")"
 }
 
 cmd_status() {
@@ -705,7 +726,7 @@ cmd_clean() {
     st=ok out=""
     if [ "$m" != host ]; then i=$(widx "$m"); wstate "$i" || st=off; fi
     if [ $st = ok ]; then
-      if [ "$m" = host ]; then host_busy $([ $auto = 1 ] && echo auto) && st=busy; else locked "$m" && st=busy; fi
+      if [ "$m" = host ]; then host_busy $([ $auto = 1 ] && echo auto) && st=busy; else [ "$(used "$m")" = 0 ] || st=busy; fi
     fi
     if [ "$sub" = check ]; then
       if [ $st = ok ]; then out=$(clean_exec check "$m"); r=$?
@@ -719,7 +740,7 @@ cmd_clean() {
       case $st in no-mole | failed) rc=1 ;; esac
     else
       [ $st = ok ] || { echo "$m: $st, not cleaned" >&2; [ $rc = 1 ] || rc=4; continue; }
-      id=$("$SELF" claim "$m" --label "sidekick: clean" --cmd "mo clean" --quiet --pid $$ 2>/dev/null) \
+      id=$("$SELF" claim "$m" --label "sidekick: clean" --cmd "mo clean" --quiet --exclusive --pid $$ 2>/dev/null) \
         || { echo "$m: busy, not cleaned" >&2; [ $rc = 1 ] || rc=4; continue; }
       out=$(clean_exec run "$m"); r=$?
       grep -q $'^mole\t-' <<< "$out" && { r=1; out="$out"$'\nerr\tMole not installed'; }
@@ -1027,7 +1048,7 @@ board_json() {
   # title = model name from status (config kind / system_profiler); kind = drawing; up: up | off (manual) | down.
   mh=$(printf '%s' "${1:-}" | jq -c 'def dk: ascii_downcase | if test("studio") then "studio" elif test("book") then "laptop" else "mini" end;
     {host: (.host | if . then {title: (.kind // "Host"), kind: ((.kind // "") | dk)} else null end),
-     workers: [.workers[]? | {name, title: (.kind // .name), kind: ((.kind // .name) | dk), switch, path, busy,
+     workers: [.workers[]? | {name, title: (.kind // .name), kind: ((.kind // .name) | dk), switch, path, busy, running, maxJobs,
        up: (if .switch == "on" then "up" elif .reason == "manual" then "off" else "down" end)}]}' 2>/dev/null)
   [ -n "$mh" ] || mh='{"host":null,"workers":[]}'
   # sources[].since = first failed read, carried over from the last board.json while the source keeps failing.
@@ -1276,7 +1297,7 @@ watch_parity() {
           + ([$f.files[]? | select(.state | IN("missing", "differs"))] | length) end' 2>/dev/null)
     echo "$n ${c:-off}" >> "$w/parity.new"
     [ "$(cfg parity.auto)" = true ] && [ "${c:-off}" != off ] && [ "$c" -gt 0 ] || continue
-    id=$("$SELF" claim "$n" --label "sidekick: parity" --quiet --pid $$ 2>/dev/null) || { wlog "parity: $n busy or off, skipped"; continue; }
+    id=$("$SELF" claim "$n" --label "sidekick: parity" --quiet --exclusive --pid $$ 2>/dev/null) || { wlog "parity: $n busy or off, skipped"; continue; }
     "$SELF" tools sync "$n" >/dev/null 2>&1; rc=$?
     "$SELF" files sync "$n" >/dev/null 2>&1 || rc=1
     "$SELF" release "$id" --exit $rc

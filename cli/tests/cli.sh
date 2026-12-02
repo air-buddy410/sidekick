@@ -10,8 +10,8 @@ D=$(cd "$T/data" && pwd -P)
 J="$SIDEKICK_HOME/state/jobs.jsonl"
 cat > "$SIDEKICK_HOME/config.json" <<EOF
 {"version":1,"role":"host","dataRoot":"$D","pollSeconds":30,"forwardPorts":[1],
- "workers":[{"name":"w1","kind":"MacBook Air","lan":"w1","tags":["render"]},
-            {"name":"w2","kind":"Mac mini","lan":"w2"}]}
+ "workers":[{"name":"w1","kind":"MacBook Air","lan":"w1","tags":["render"],"maxJobs":1},
+            {"name":"w2","kind":"Mac mini","lan":"w2","maxJobs":1}]}
 EOF
 fail=0
 # Fake brew/npm/uv read ~/.fi/* (empty = nothing installed) and log every other call to ~/.fi/log; exported
@@ -635,6 +635,47 @@ for bad in '{"clean":{"thresholdGB":0}}' '{"clean":{"minHours":200}}' '{"clean":
 done
 
 t "every jobs.jsonl line is valid JSON" sh -c "while IFS= read -r l; do printf '%s' \"\$l\" | plutil -extract id raw -o - - >/dev/null || exit 1; done < '$J'"
+
+# v1.3 T48 (AC52, R78): slots. The base config pins maxJobs 1 (v1.2); here the key is absent = default 2.
+C6="$T/c6.json"; jq 'del(.workers[].maxJobs)' "$SIDEKICK_HOME/config.json" > "$C6"
+sk6() { SIDEKICK_CONFIG="$C6" "$SK" "$@"; }
+L6="$SIDEKICK_HOME/state/lock"
+sleep 60 & P1=$!
+a=$(sk6 claim w1 --label s1 --pid $P1); ra=$?
+b=$(sk6 claim w1 --label s2 --pid $P1); rb=$?
+t "AC52 no maxJobs: two claims on one worker both get a slot" [ $ra = 0 -a $rb = 0 -a -L "$L6/w1" -a -L "$L6/w1.2" ]
+sk6 status --json > "$T/st6.json"
+t "AC52 status: running 2, maxJobs 2, busy true" [ "$(jq -c '.workers[0] | [.running, .maxJobs, .busy]' "$T/st6.json")" = '[2,2,true]' ]
+t "AC52 idle worker: running 0, busy false" [ "$(jq -c '.workers[1] | [.running, .maxJobs, .busy]' "$T/st6.json")" = '[0,2,false]' ]
+sk6 claim w1 --label s3 --pid $P1 >/dev/null 2>&1; rc=$?
+t "AC52 third claim on a full worker exits 1" [ $rc = 1 ]
+sk6 release "$a"
+t "U63 release frees exactly its own slot (same --pid)" [ ! -e "$L6/w1" -a -L "$L6/w1.2" ]
+skc run w1 2>/dev/null >/dev/null; rc=$?
+t "AC56 clean: one slot taken = busy, exit 4" [ $rc = 4 ]
+sk6 release "$b"
+c=$(sk6 claim w1 --label ex --exclusive --pid $P1); rc=$?
+t "U63 claim --exclusive takes every slot" [ $rc = 0 -a -L "$L6/w1" -a -L "$L6/w1.2" ]
+sk6 claim w1 --label s4 --pid $P1 >/dev/null 2>&1; rc=$?
+t "U63 nothing else fits next to an exclusive job" [ $rc = 1 ]
+sk6 release "$c"
+t "U63 release of an exclusive job frees every slot" [ -z "$(ls -A "$L6")" ]
+a=$(sk6 claim w1 --label s1 --pid $P1)
+sk6 claim w1 --label ex --exclusive --pid $P1 >/dev/null 2>&1; rc=$?
+t "U63 --exclusive with one slot taken exits 1, takes nothing" [ $rc = 1 -a "$(ls -A "$L6")" = w1 ]
+sk6 release "$a"
+kill $P1; wait $P1 2>/dev/null
+SIDEKICK_CONFIG="$SIDEKICK_HOME/config.json" "$SK" claim w1 --label one --pid $$ > "$T/m1" && "$SK" claim w1 --label two --pid $$ >/dev/null 2>&1; rc=$?
+"$SK" release "$(cat "$T/m1")"
+t "AC52 maxJobs 1: the second claim gets no slot" [ $rc = 1 ]
+sk6 run sh -c 'sleep 4; pwd' > "$T/o61" &
+locks 1
+sk6 run sh -c 'sleep 4; pwd' > "$T/o62" &
+locks 2
+wait
+t "AC52 two runs at once, two workers: fewest slots first, so different workers" eval '[ "$(wk "$T/o61")" != "$(wk "$T/o62")" ] && grep -q "$FAKE_ROOT/w" "$T/o61" && grep -q "$FAKE_ROOT/w" "$T/o62"'
+jq '.workers[0].maxJobs = 9' "$C6" > "$T/c7.json"
+SIDEKICK_CONFIG="$T/c7.json" "$SK" check 2>/dev/null; t "config: maxJobs 9 rejected, exit 2" [ $? = 2 ]
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail
