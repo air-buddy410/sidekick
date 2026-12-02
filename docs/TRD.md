@@ -1,6 +1,6 @@
 # TRD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12); usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12); hasil uji 02-12 di §15.3; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Kebutuhan: lihat PRD.md §4.
 
 ## 1. Arsitektur
@@ -393,10 +393,11 @@ Sidekick.app ── tombol di kartu ──────────────�
 - Sidekick tidak tahu apakah bot benar-benar lanjut sesudah blokir terbuka; ia hanya melihat status tugas (R63).
 - Tugas yang sudah dijawab dan jatuh ke `todo` karena menunggu induknya tidak tampil di papan sampai induknya selesai.
 
-## 15. v1.3: kuota model dan worker (R64–R88)
+## 15. v1.3: kuota model dan worker (R64–R91)
 Tanda, HASIL-SPIKE, dan RENCANA: PRD §30. Jawaban pemilik 01-12 atas tujuh butir terbuka: PRD K20 dan K21;
-persetujuan atas rincian `claim` dan batasan job CI: K22; atas U49, U53, U55–U58, dan U67: K23; atas U62, U64, U75, dan U76: K24. Usulan yang masih
-bertanda `[USUL]` belum ditanyakan ke pemilik.
+persetujuan atas rincian `claim` dan batasan job CI: K22; atas U49, U53, U55–U58, dan U67: K23; atas U62, U64, U75, dan U76: K24;
+atas pokok U77 (tidur worker): K25. Usulan yang masih
+bertanda `[USUL]` belum ditanyakan ke pemilik. Hasil uji 02-12 ditulis di butir uji §15.3 tanpa nilai id.
 
 ### 15.1 Arsitektur
 ```
@@ -503,6 +504,26 @@ Sesudah K20 (dibaca 01-12 16:57 dari `jobs.jsonl` host, 274 job sejak 27-11 16:1
 25. Dari awal riwayat sampai bacaan itu paling banyak 1 job berjalan bersamaan di worker (dihitung dari pasangan
     baris mulai dan selesai). Beban 19–27 pada 10 inti dan memori 72% bebas di RENCANA tercatat dalam keadaan itu.
 
+Sesudah K25 (dibaca 02-12; hasil uji 02-12 ada di butir uji §15.3):
+26. Saklar worker hanya ada di host: `switch` menulis `state/switch/<nama>` dan tidak menghubungi worker
+    (`cli/sidekick:368`–`377`), dan saklar yang dimatikan dengan tangan membuat `wstate` kembali tanpa ssh
+    (`cli/sidekick:147`). Yang ditulis host ke worker hanya `running.json`, bersama job (`cli/sidekick:181`, `296`).
+    Jadi worker tidak tahu saklarnya menyala atau mati.
+27. Selama saklar menyala host sudah membuka satu ssh ke worker tiap siklus status untuk metrik
+    (`cli/sidekick:433`). `watch` memanggil status tiap `pollSeconds` (`cli/sidekick:1335`, `1430`), app juga
+    (`app/Sources/Model.swift:387`–`391`).
+28. App tidak punya kait saat keluar: keluar = `NSApp.terminate` (`app/Sources/App.swift:156`, `184`) dan tidak ada
+    `applicationWillTerminate` di `app/Sources`. Di sana juga tidak ada `caffeinate` atau `pmset`:
+    `worker.keepAwake` belum ada di kode.
+29. `disablesleep` tidak ada di halaman man `pmset` (dicari di host 02-12: nol baris). `pmset -g` di host mencetak
+    baris `SleepDisabled` bernilai 1: host pemilik juga memasangnya. Bentuk keluaran saat nilainya 0 belum terlihat
+    (T-35).
+30. `/usr/bin/pmset` milik root, mode 755, berbendera `restricted` (`ls -lO`, host 02-12): tidak bisa diganti akun
+    pengguna, berbeda dari berkas di `/usr/local/sbin` (butir 12). Halaman man `sudoers`: perintah yang ditulis
+    dengan argumen hanya cocok kalau argumennya sama, dan berkas di `/etc/sudoers.d` yang namanya memuat titik atau
+    berakhiran `~` dilewati. Satu baris berisi dua perintah R91 lulus `visudo -cf` di host (berkas sementara, nama
+    akun karangan). `visudo -cf` hanya memeriksa tata tulis: baris yang terpotong tetap lulus.
+
 ### 15.3 Rancangan (usulan penyusun) dan butir uji terbuka
 Kuota:
 - Sumber dan tempat token dibaca. `codex`: `tokens.access_token` dan `tokens.account_id` dari `~/.codex/auth.json`,
@@ -517,7 +538,8 @@ Kuota:
   menjalankan `sidekick quota --keychain`, sehingga dialog macOS muncul saat diminta. Tombol itu menyalakan
   `quota.keychain`; sesudahnya pembacaan berkala ikut membaca butir itu. Sebelum itu sumbernya berkeadaan `permit`.
   Lewat ssh butir itu tidak pernah dibaca. Alasan: dialog sandi yang muncul sendiri dari proses latar tiap interval
-  tidak bisa diterima. Perilaku dialognya belum diuji (T-27).
+  tidak bisa diterima. Teruji sebagian 02-12 (T-27): mengecek adanya butir tidak memunculkan dialog; membaca isinya
+  belum diuji.
 - `[USUL]` U52: token yang menurut `expiresAt` sudah lewat tidak dikirim; sumbernya langsung `login`. Jawaban 401
   atau 403 juga `login`. Tidak ada jalur refresh di kode (R73).
 - `[USUL]` U60 Batas waktu: tiap adaptor = `cap 10 curl -sS -m 10 -K -` (`cli/sidekick:9`); alamat, header, dan
@@ -551,19 +573,63 @@ Kuota:
   sesudah dipasang, jendela yang sudah di bawah ambang ikut memicu satu pesan; pada spike 01-12 jendela 7 hari Codex
   di host sudah terpakai 100% (PRD §30.1).
   Dua mesin yang melaporkan sumber, jendela, dan `resetAt` yang sama digabung menjadi satu pesan yang menyebut
-  keduanya: id akun tidak dibawa (U66), jadi hanya itu tanda bahwa keduanya login ke akun yang sama. Belum diuji
-  bahwa dua mesin dengan akun yang sama memang melihat `reset_at` yang sama (T-30).
+  keduanya: id akun tidak dibawa (U66), jadi hanya itu tanda bahwa keduanya login ke akun yang sama. Teruji
+  sebagian 02-12 (T-30): `reset_at` sama persis di dua mesin untuk jendela yang sudah berjalan.
   `quota.lowPct` 0 mematikan pesan dan tanda. Kelas `fail` dipilih supaya pesan bertahan 24 jam di kotak keluar
-  (temuan 21); waktu reset di dalamnya membuat pesan yang terlambat masih bisa dinilai. Untuk `claude` ambang ini
-  baru bisa dipercaya sesudah skala `utilization` diketahui (T-24). Sumber yang hanya punya saldo (`openrouter`) tidak
+  (temuan 21); waktu reset di dalamnya membuat pesan yang terlambat masih bisa dinilai. Skala `utilization` pada
+  `claude` 0–100 (T-24, 02-12), sama dengan `usedPct`. Sumber yang hanya punya saldo (`openrouter`) tidak
   punya persen, jadi tidak memicu pesan.
 
 Worker:
 - U62 Terjaga (R77; disetujui pemilik, PRD K24): app mode worker memegang `caffeinate -s -w <pid app>` selama
   `worker.keepAwake` (bawaan false) menyala di config worker; mati bersama app. Batasnya: `-s` hanya berlaku saat
-  charger terpasang (temuan 10); memakai baterai worker tidur seperti biasa. Tidak ada daemon dan tidak
-  ada perubahan `pmset`. Kalau T-25 menunjukkan cara ini tidak menahan worker, tidak ada aturan sudo kedua: kartu
-  worker hanya memperingatkan (PRD K23).
+  charger terpasang (temuan 10); memakai baterai worker tidur seperti biasa. Tidak ada daemon, dan U62 sendiri
+  tidak mengubah `pmset`. Kalimat tidak ada aturan sudo kedua (PRD K23) diganti PRD K25: jalan dengan sudo = U77;
+  hubungan keduanya = U78. Efek `caffeinate -s` saat lid tertutup belum terbukti (T-25).
+- U77 Tidur worker (R89–R91). Pokoknya disetujui pemilik (PRD K25): setelan otomatis atau mati, `disablesleep`
+  mengikuti saklar, tiga pengaman, satu aturan sudo. Cara kerja di bawah tetap rancangan penyusun.
+  Pelaku = CLI di worker: `sidekick awake` memutuskan dan menerapkan sekali jalan. App worker memanggilnya tiap
+  `pollSeconds`, dan memanggil `awake off` saat keluar dan saat setelan dipindah ke mati; untuk itu app butuh kait
+  keluar (temuan 28). Logikanya di CLI supaya teruji dengan tiruan (IPD).
+  Saklar sampai ke worker (temuan 26): host menulis `~/.sidekick/switch.json` berisi `on` atau `off` lewat ssh
+  metrik yang sudah ada tiap siklus (temuan 27, pola `wput`, `cli/sidekick:181`); `switch off` menambah satu ssh
+  sekali coba untuk menulis `off`. Umur berkas dihitung dari mtime di worker, jadi selisih jam dua mesin tidak
+  berpengaruh.
+  Nilai yang dimaui = 1 hanya kalau semuanya benar: `worker.disableSleep` true; berkas aturan ada; `switch.json`
+  berisi `on` dan lebih muda dari 10 menit; baterai tidak sedang di bawah 20% tanpa charger (`pmset -g batt`).
+  Selain itu 0. `awake` membaca baris `SleepDisabled` dari `pmset -g` dan hanya memanggil
+  `sudo -n /usr/bin/pmset -a disablesleep <nilai>` kalau berbeda, lalu membaca ulang; nilai yang tidak berubah →
+  `reason` `failed`. Dengan setelan mati `awake` tidak pernah memanggil sudo. Tiap panggilan menulis
+  `~/.sidekick/awake.json` (BSD §9.6).
+  Batas 10 menit (`[USUL]`, angka penyusun) menutup tiga keadaan dengan satu aturan: saklar dimatikan saat worker
+  tak terjangkau, laptop dibawa pergi tanpa mematikan saklar, dan host mati. Akibatnya `disablesleep` 1 hanya
+  bertahan selama `watch` atau app host jalan.
+  Pengaman baterai: siklus yang pertama melihat baterai lewat ambang hanya mencatat `reason` `battery`; pelepasan
+  dijalankan siklus berikutnya, paling lama `pollSeconds` kemudian, supaya host sempat membacanya sebelum worker
+  berlid tertutup tertidur. Worker tidak punya Telegram; pesannya dikirim host (U79).
+  Sisa crash: tidak ada cek khusus saat app mulai. Siklus pertama memakai aturan yang sama, jadi `disablesleep` 1
+  dengan saklar mati kembali ke 0 di situ.
+  Aturan (R91): `/etc/sudoers.d/sidekick-awake`, satu baris, dua perintah persis, `NOPASSWD`, untuk satu akun
+  (ditulis sebagai id angka).
+  Tombol di app worker memasangnya lewat `osascript` `with administrator privileges` (pola Suhu di bawah): baris
+  dari `sidekick awake rule` ditulis ke berkas sementara, diperiksa `visudo -cf`, dipasang milik root bermode 440,
+  lalu diuji dengan `sudo -n` memasang nilai yang sedang berlaku; uji gagal → berkas dihapus lagi. Keamanannya:
+  §15.4 butir 12.
+- `[USUL]` U78 Hubungan dengan `worker.keepAwake` (U62); pilihan penyusun, diminta lewat PRD K25: tidak digabung.
+  `worker.keepAwake` tetap jalan tanpa sudo: bawaan mati, berlaku selama app worker jalan (tidak mengikuti saklar),
+  hanya saat dicolok. Alasan: menggabungkan berarti `caffeinate -s` ikut menyala secara bawaan lewat setelan
+  otomatis, padahal K24 menyetujuinya dengan bawaan mati dan efeknya saat lid tertutup belum terbukti (T-25);
+  desainer juga sudah memberi kata untuk setelan itu (DBD D-30). Keduanya menyala bersamaan tidak saling
+  mengganggu. Pilihan yang tidak diambil: satu setelan yang jatuh ke `caffeinate -s` selama aturan belum dipasang.
+  Kalau T-25 ulang menunjukkan `caffeinate -s` tidak menahan worker berlid tertutup, usul menghapus
+  `worker.keepAwake` kembali ke pemilik.
+- `[USUL]` U79 Butir `sleepDisabled` dan pesannya (R90): pembaca kesehatan (U61) membaca `SleepDisabled` langsung
+  dari `pmset -g` di worker, jadi butir itu ada juga tanpa app worker, tanpa aturan, dan saat dipasang di luar
+  Sidekick. `sleepAuto` = `awake.json` lebih muda dari 10 menit dan `reason`-nya `on`. `sleepDisabled` true selalu
+  masuk `warn[]` (PRD K25). Telegram untuk butir ini hanya dikirim kalau `sleepAuto` false; tanpa itu tiap saklar
+  menyala mengirim satu pesan. Itu juga satu-satunya tanda untuk app worker yang mati selagi memegang (§15.6).
+  Pelepasan karena baterai memakai kunci butir `battery` yang sudah ada (U56): host membaca `reason` `battery` di
+  siklus status dan tidak menunggu pembaca kesehatan 5 menit. Kuncinya sama, jadi satu kejadian = satu pesan.
 - `[USUL]` U63 Batas job (R78; bawaan 2 = K20): slot kedua dan seterusnya = symlink `state/lock/<nama>.<k>`; slot
   pertama tetap `state/lock/<nama>`. Nama worker tidak boleh memuat titik (`cli/sidekick:78`), jadi nama slot tidak
   bisa bertabrakan dengan nama worker lain. Kandidat diurutkan menurut jumlah slot terisi, lalu beban
@@ -631,7 +697,7 @@ Worker:
   `with administrator privileges`; `SMAppService` ditunda sampai app bertanda tangan Developer ID (RENCANA).
 - U64 Tertahan FileVault (R76; disetujui pemilik, PRD K24): worker yang tadinya `on`, sekarang menjawab ping tetapi
   ssh berkunci ditolak dengan `Permission denied`, dicatat dengan alasan `locked`, bukan `unreachable`, dan memicu
-  satu pesan. Belum diuji (T-26). Kata desainer untuk pesan ini (DBD D-31) menyatakan kepastian; T49 menunggu
+  satu pesan. Teruji sebagian 02-12 (T-26). Kata desainer untuk pesan ini (DBD D-31) menyatakan kepastian; T49 menunggu
   T-26 (IPD), jadi kata itu baru dipakai sesudah uji itu lulus. Jam restart tidak terbaca selama worker terkunci:
   jam di kartu dan di pesan = saat host pertama mencatat `locked` (BSD §9.3).
 - U55 Update macOS (R74, R75; disetujui pemilik, PRD K23): pembaca melapor `autoUpdate`. Tombol hanya menjalankan
@@ -645,32 +711,71 @@ Worker:
   worker yang diam, atas klik pemilik (T-29). Tidak ada yang otomatis.
 
 Butir uji:
-- TERBUKA T-24 (maintainer, uji kontrak; butuh pemilik login Claude Code sekali): satu GET sukses ke endpoint
-  Claude. Dicatat: bentuk jawaban, skala `utilization`, satuan `expiresAt`, isi `limits[]` dan `extra_usage`, dan
-  jawaban untuk token yang kedaluwarsa. Sampai lulus, adaptor `claude` hanya memetakan `five_hour`, `seven_day`, dan
-  `seven_day_<model>`.
-- TERBUKA T-25 (maintainer dan pemilik, uji di worker): `caffeinate -s` saat dicolok dengan lid ditutup, 10 menit:
-  ssh masih menjawab atau tidak. Juga saat memakai baterai. Kalau tidak menjawab: cukup peringatan di kartu worker,
-  tanpa aturan sudo kedua (PRD K23).
-- TERBUKA T-26 (maintainer dan pemilik, uji di worker): restart dengan FileVault menyala. Dicatat: teks galat ssh
-  berkunci, jawaban ping, dan apakah keadaan itu bisa dibedakan dari kunci ssh yang memang salah. U64 sudah
-  disetujui (PRD K24); kalau keduanya tidak terbedakan, hasilnya kembali ke pemilik.
-- TERBUKA T-27 (maintainer, uji): butir `Claude Code-credentials`: apakah mengecek adanya butir tanpa meminta isinya
-  memang tidak memunculkan dialog; membaca isinya dari CLI anak app, dari Terminal, dari `watch`, dan lewat ssh.
-  Dicatat: dialog muncul atau tidak dan atas nama proses apa; kode keluar `security` untuk ditolak, tidak ada sesi
-  layar, dan butir tidak ada (tiruan tes memakai 44, `cli/tests/fake-bin/security:6`); apakah izin menetap sesudah
-  app diperbarui. U67 sudah disetujui (PRD K23); uji ini memeriksa bahwa macOS memang berperilaku seperti yang
-  diandaikan U67. Kalau tidak, hasilnya kembali ke pemilik.
+- SELESAI T-24 (02-12, maintainer bersama pemilik, uji kontrak): satu GET sukses ke endpoint Claude. Urutannya:
+  (1) Token yang ada di kedua Mac dijawab 401: di host kedaluwarsa, di worker tidak sah (`expiresAt` 0).
+  (2) Di kedua Mac Claude Code sehari-hari masuk lewat `apiKeyHelper` ke proksi lokal, bukan OAuth: status login
+  CLI itu menyebut cara masuk `api_key_helper`, dan di host `settings.json` memuat kunci `apiKeyHelper` serta
+  `env.ANTHROPIC_BASE_URL` beralamat mesin itu sendiri (dicek penyusun 02-12, nama kunci saja). Butir Keychain dan
+  `.credentials.json` yang ada sisa login lama; login app desktop tersimpan terenkripsi dan bukan sumber. Akibatnya
+  adaptor `claude` tidak punya token yang hidup di mesin pemilik: PRD Q45, TERBUKA untuk pemilik.
+  (3) Pemilik login OAuth di folder config terpisah → 200. Login itu tersimpan di Keychain sebagai butir bernama
+  `Claude Code-credentials-<8 hex>` (8 hex = awal sha256 jalur folder config); tidak ada `.credentials.json` di
+  folder itu; folder bawaan dan setelan proksi tidak berubah.
+  Bentuk jawaban: `utilization` berskala 0–100 (ada juga `utilization_precise`); `resets_at` ISO 8601 UTC;
+  `expiresAt` di kredensial = epoch milidetik. Pada akun uji `five_hour` null, `seven_day` terisi, dan
+  `seven_day_<model>` null: jendela yang null dilewati. `limits[]` berisi `weekly_all` dan `weekly_scoped` (persen,
+  tingkat, waktu reset); `extra_usage.is_enabled` false; banyak kunci lain bernilai null. Pemetaan tetap tiga
+  jendela dasar (BSD §9.2), sisanya tidak diteruskan (U66). Belum terlihat: jendela 5 jam yang terisi, dan jawaban
+  saat ditanya terlalu sering.
+- TERBUKA T-25 (maintainer dan pemilik, uji di worker). Dijalankan 02-12 dengan pemilik di depan worker dan
+  TERGANGGU. Dicolok dengan lid tertutup 1,5 menit, lalu memakai baterai (semua kabel dicabut) dengan lid tertutup
+  ±10 menit, 20 sampel: ssh dan ping menjawab terus, baterai tetap 80%. Tetapi `pmset -g` di worker menulis
+  `SleepDisabled` 1, dipasang sebelumnya dengan sudo di luar Sidekick, dan satu app lain memegang penahan tidur
+  karena diam. Jadi yang menahan worker adalah setelan itu, bukan `caffeinate -s`; efek `caffeinate -s` sendiri
+  belum terbukti. Yang terbukti: `disablesleep` 1 menahan worker berlid tertutup, juga memakai baterai (dasar U77).
+  Diulang dengan `disablesleep` 0 (mengubah setelan worker: izin pemilik; bisa bersama T-35): `caffeinate -s` saat
+  dicolok dengan lid ditutup, 10 menit, lalu memakai baterai. Kalau tidak menahan: U78.
+- SEBAGIAN T-26 (02-12, maintainer dan pemilik, uji di worker): restart dengan FileVault menyala. Sebelum sandi
+  diketik (±2,5 menit, 15 sampel): ping menjawab; ssh berkunci ditolak dengan
+  `Permission denied (publickey,password,keyboard-interactive)`. Pada percobaan pertama saja ssh mencetak
+  pemberitahuan bahwa sistem terkunci; sesudahnya tidak. Sesudah sandi diketik: ssh jalan, jam boot baru, kunci
+  host sama, app Sidekick di worker mulai sendiri, `SleepDisabled` tetap 1. Teks galatnya sama persis dengan kunci
+  ssh yang salah (dicoba dengan identitas yang tidak sah), jadi dari satu jawaban keduanya tidak terbedakan. Yang
+  membedakan: worker tadinya `on` dengan kunci yang sama. Itu sudah syarat U64 (PRD K24), jadi U64 tetap; worker
+  yang kuncinya salah sejak awal tidak pernah tercatat `locked` (§15.6). Pemberitahuan terkunci tidak dipakai
+  sebagai syarat karena tidak selalu muncul. Catatan: sesudah sandi diketik, ping dari host tidak dijawab walau ssh
+  jalan; `on` memang tidak memakai ping (`cli/sidekick:121`), tetapi `locked` memakainya, dan selama terkunci ping
+  menjawab di semua sampel. Belum: uji yang sama pada rilis yang memuat U64.
+- SEBAGIAN T-27 (02-12, maintainer, uji): mengecek adanya butir `Claude Code-credentials` tanpa meminta isinya
+  (`security find-generic-password -s`, tanpa `-w`) keluar 0 tanpa dialog, di host dari sesi agen dan di
+  worker lewat ssh; butir tidak ada → 44, sama dengan tiruan tes (`cli/tests/fake-bin/security:6`). Temuan T-24:
+  nama butir bisa berakhiran `-<8 hex>`, jadi cek nama persis tidak menemukan login di folder config bukan bawaan
+  (PRD Q45). Belum (butuh pemilik di depan layar): membaca isinya dari CLI anak app, dari Terminal, dari `watch`,
+  dan lewat ssh; dialog muncul atau tidak dan atas nama proses apa; kode keluar `security` untuk ditolak dan tanpa
+  sesi layar; apakah izin menetap sesudah app diperbarui. U67 sudah disetujui (PRD K23); kalau macOS tidak
+  berperilaku seperti yang diandaikan U67, hasilnya kembali ke pemilik.
 - TERBUKA T-28 (maintainer, uji; butuh kunci dari pemilik): bentuk jawaban OpenRouter `/api/v1/key`.
-- TERBUKA T-29 (maintainer, uji): menyalin bundel bertanda tangan ad-hoc ke worker lewat rsync selagi app jalan:
-  tanda tangan masih sah, tidak ada karantina, cara memulai ulang app di sesi layar worker. Juga perintah membuka
-  panel Software Update lewat ssh.
-- TERBUKA T-30 (maintainer, amati): jawaban Codex saat token kedaluwarsa dan saat ditanya terlalu sering. Spike
-  hanya melihat 200. Juga: apakah dua mesin yang login ke akun yang sama melihat `reset_at` yang sama (U74).
-- TERBUKA T-31 (maintainer, amati): keluaran `pmset -g therm` saat macOS memperlambat mesin; di kedua Mac yang
-  terlihat hanya keadaan tanpa peringatan. U76 sudah disetujui (PRD K24); uji ini menentukan cara `level`
-  `warning` dikenali dari keluaran itu. Juga arti kunci update otomatis yang tidak ada di berkas setelannya: di
-  host ketiga kunci itu ada dan bernilai 0; mesin yang belum pernah diubah belum dilihat.
+- SEBAGIAN T-29 (02-12, maintainer, uji): bundel bertanda tangan ad-hoc disalin ke folder sementara di worker lewat
+  rsync: `codesign --verify --deep --strict` lulus dan tidak ada karantina; `spctl` menolaknya, sama seperti bundel
+  yang terpasang sekarang (ad-hoc). Worker punya sesi layar. Salinan uji dihapus. Panel Software Update lewat ssh:
+  `open "x-apple.systempreferences:com.apple.Software-Update-Settings.extension"` keluar 0 dan panelnya terbuka di
+  layar worker. Belum: menyalin ke tempat terpasangnya selagi app jalan, dan memulai ulang app di sesi layar worker
+  (butuh build v1.3).
+- SEBAGIAN T-30 (02-12, maintainer, amati): Codex menjawab 200 di kedua Mac. `reset_at` jendela 7 hari sama persis
+  di keduanya; `reset_at` jendela 5 jam berbeda 2 dtk, karena jendela itu belum mulai (`used_percent` 0) dan
+  resetnya dihitung dari saat ditanya. Jadi tanda akun sama di U74 berlaku untuk jendela yang sudah berjalan, dan
+  hanya jendela seperti itu yang bisa berada di bawah ambang. Lipatan tampilan (DBD D-25) butuh kelonggaran untuk
+  jendela yang belum mulai. Field lain yang terlihat dan tidak diteruskan (U66): `rate_limit.allowed`,
+  `reset_after_seconds`, `credits.has_credits`, `credits.unlimited`, `credits.overage_limit_reached`, dan perkiraan
+  jumlah pesan. Belum: jawaban saat token kedaluwarsa dan saat ditanya terlalu sering.
+- SEBAGIAN T-31 (02-12, maintainer, amati): `pmset -g therm` di kedua Mac hanya mencetak tiga baris tanpa
+  peringatan; keluaran saat macOS memperlambat mesin belum terlihat, jadi cara `level` `warning` dikenali (U76,
+  PRD K24) belum ditentukan. Kunci update otomatis di kedua Mac (macOS 27.2.1): `AutomaticCheckEnabled` tidak ada,
+  `AutomaticDownload` 0, `AutomaticallyInstallMacOSUpdates` 0. Jadi kunci yang tidak ada juga terjadi di mesin yang
+  setelannya pernah diubah; arti `AutomaticallyInstallMacOSUpdates` yang tidak ada di mesin yang belum pernah
+  diubah belum dilihat. Bacaan worker ini tidak sama dengan RENCANA 30-11, yang mencatat update otomatis menyala
+  di worker (PRD §30.1); sebabnya belum dicari: setelannya diubah sesudah itu, atau RENCANA membaca tanda lain.
+  Sampai jelas, peringatan R74 di worker pemilik tidak akan muncul.
 - TERBUKA T-32 (maintainer dan pemilik, ukur di worker): dua job bersamaan (`maxJobs` 2, K20), yaitu satu job CI
   dan satu `run`; dua job CI bersamaan tidak terjadi dari pemanggil yang ada (T-33). Dicatat: beban,
   memori bebas, tekanan suhu dari pembaca yang terpasang, dan lama tiap job dibanding median 118 dtk (temuan 22).
@@ -700,6 +805,13 @@ Butir uji:
   sumber angka T-34 dan T58; log supervisor CI tidak dipakai. Bagian yang diukur = `claim` ditolak dibagi
   ditolak ditambah diterima, untuk label job CI. Dibaca tiap minggu: `jobs.jsonl` dipangkas ke 2000 baris terakhir
   saat melewati 1 MB (`cli/sidekick:230`), dan pada 01-12 ia bertambah 290 baris.
+- TERBUKA T-35 (maintainer dan pemilik, uji di worker; mengubah setelan worker = izin pemilik; PRD K25): (a) bentuk
+  `pmset -g` saat `disablesleep` 0: baris `SleepDisabled` bernilai 0 atau tidak ada (temuan 29); (b) dengan aturan
+  R91 terpasang (ditulis dengan `#<uid>`): dua argv itu jalan tanpa sandi lewat `sudo -n`, dan `pmset` dengan argumen lain, argumen tambahan,
+  atau `-b` ditolak; (c) batal di jendela sandi → tidak ada berkas, dan baris yang diubah satu huruf ditolak pemasang; (d) lid ditutup 10 menit dengan nilai 1 lalu 0,
+  dicolok dan memakai baterai, supaya terlihat nilai 0 memang mengembalikan tidur; (e) kait keluar app: Keluar dari
+  menu, logout, mematikan Mac, dan paksa keluar (yang terakhir diperkirakan tidak melepas); (f) nilai sesudah
+  restart (terlihat di T-26: tetap 1). Sampai (a) dan (b) lulus, U77 tidak dirilis.
 
 ### 15.4 Keamanan
 1. Token login CLI hanya hidup di memori proses adaptor: dibaca dari berkas atau Keychain, dikirim ke `curl` lewat
@@ -714,19 +826,49 @@ Butir uji:
 5. Jawaban provider tak tepercaya: diurai `jq`, field di luar daftar izin dibuang, teks ditulis sebagai teks (§10
    butir 1). Email dan id akun tidak diteruskan dan tidak disimpan.
 6. Antar-mesin hanya hasil yang berpindah. Berkas hasil bermode 600.
-7. Skrip suhu: satu-satunya perintah yang dijalankan Sidekick lewat `sudo`, selalu `sudo -n`, jalur mutlak, tanpa
+7. Skrip suhu: satu dari dua perintah yang dijalankan Sidekick lewat `sudo` (yang kedua: butir 12), selalu
+   `sudo -n`, jalur mutlak, tanpa
    argumen. Proses mana pun milik akun itu bisa menjalankannya; keluarannya hanya angka suhu dan daya. `[USUL]` U65:
    pemasang menolak kalau `/usr/local/sbin` atau berkasnya bukan milik root atau bisa ditulis selain root, karena
    berkas yang bisa diganti pengguna di balik aturan `NOPASSWD` = root tanpa sandi. `clean` tetap hanya memakai
    `sudo -n true` untuk menolak jalan saat ada sesi sudo aktif (`cli/sidekick:645`).
 8. Tombol aktifkan suhu meminta sandi admin lewat jendela macOS; Sidekick tidak melihat dan tidak menyimpan sandinya.
-9. `health`, `stats`, dan pemeriksaan update tidak mengubah setelan worker. Yang menulis ke worker hanya `app push`,
-   atas klik pemilik.
+9. `health`, `stats`, dan pemeriksaan update tidak mengubah setelan worker. Yang ditulis host ke worker: `app push`,
+   atas klik pemilik, dan berkas keadaan saklar `~/.sidekick/switch.json` (U77), yang isinya hanya `on` atau `off`.
+   `disablesleep` hanya diubah CLI di worker itu sendiri (butir 12); host tidak pernah menjalankan `sudo` di worker.
 10. Pesan Telegram kuota (R88) hanya memuat nama mesin, nama sumber, nama jendela, persen sisa, dan waktu reset:
     semuanya sudah ada di `board.json`. Token, email, id akun, dan nama paket tidak ikut.
 11. Tiket antre memuat perintah apa adanya, sama seperti `state/running/<id>` dan `jobs.jsonl`; tidak ada rahasia
     baru yang disimpan. Isi tiket tidak pernah dijalankan: perintah tetap dijalankan proses penunggunya sendiri, jadi
     menulis berkas ke `state/queue/` tidak bisa memulai job.
+12. Aturan tidur worker (R91, U77; PRD K25), aturan `NOPASSWD` kedua sesudah skrip suhu:
+    - Isi: satu baris, `#<uid> ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1`.
+      Jalur mutlak, argumen lengkap, tanpa wildcard. `sudo` mencocokkan argumen persis (temuan 30), jadi `pmset`
+      dengan argumen lain (jadwal, hibernasi, `-b`, `-c`) tetap meminta sandi. Dua argv itu tidak memuat jalur
+      berkas atau teks dari pengguna.
+    - Biner: `/usr/bin/pmset` milik root dan dilindungi sistem (temuan 30), jadi syarat U65 (berkas di balik
+      `NOPASSWD` tidak boleh bisa ditulis pengguna) terpenuhi tanpa cek pemasang.
+    - Yang didapat proses mana pun milik akun itu, termasuk sesi ssh dari host: memasang `disablesleep` 0 atau 1
+      tanpa sandi. Akibat terburuk: Mac tetap bangun saat lid ditutup (panas, baterai habis), atau tidur saat tidak
+      dimaui. Bukan akses ke data dan bukan root umum. Butir `sleepDisabled` (U79) membuat nilai 1 terlihat, siapa
+      pun yang memasangnya.
+    - Pemasangan: hanya atas klik pemilik di app worker, lewat jendela sandi admin macOS (butir 8). Yang menyeberang
+      ke proses root hanya satu baris dari `sidekick awake rule`. Proses root memasangnya hanya kalau baris itu
+      cocok persis dengan pola tetap: `#`, angka saja, lalu sisa baris yang sama huruf demi huruf. Jadi tidak ada
+      teks bebas yang masuk ke berkas sudoers. Akun ditulis sebagai `#<uid>`, bukan nama:
+      nama akun bisa bertabrakan dengan kata kunci sudoers (`ALL`) atau awalan bermakna (`%`, `+`); angka tidak.
+      Bentuk `#<uid>` lulus `visudo -cf` di host; bahwa `sudo` mencocokkannya di macOS belum diuji (T-35).
+      Bagian yang jalan sebagai root = potongan skrip tetap di dalam app, bukan jalur ke berkas yang bisa ditulis
+      pengguna. `visudo -cf` hanya memeriksa tata tulis (temuan 30); yang menjamin isinya adalah pola tetap itu.
+      Berkas sementara dibuat proses root di folder milik root, bukan di folder sementara pengguna, supaya isinya
+      tidak bisa ditukar di antara cek dan pasang. Hasil: milik root, mode 440, nama tanpa titik (temuan 30).
+    - Pemakaian: Sidekick hanya memanggil dua argv itu, selalu `sudo -n`, dari `sidekick awake` di worker. Ada
+      tidaknya berkas aturan hanya menentukan `awake` mencoba atau tidak; yang memberi izin tetap `sudo` sendiri,
+      jadi jalur pengganti untuk tes (`SIDEKICK_AWAKE_RULE`) tidak memberi hak apa pun. Semua
+      keadaan ragu berakhir di 0: berkas saklar tidak ada atau tua, `pmset -g batt` gagal, setelan tidak terbaca.
+      Tes tidak pernah menjalankan `pmset` asli (IPD).
+    - Mundur: `sudo rm /etc/sudoers.d/sidekick-awake`; sesudah itu `awake` hanya melapor. Mencopot app tidak
+      menghapus aturan dan tidak mengembalikan `disablesleep` (IPD, jalan mundur).
 
 ### 15.5 Dampak bila endpoint berubah (PRD Q27: risiko diterima pemilik, K20)
 - Bentuk berubah: adaptor mengecek field yang ia pakai; tidak cocok → sumber itu `error` dengan alasan `shape`,
@@ -759,3 +901,21 @@ Butir uji:
 - Angka provider tampil apa adanya. Sidekick tidak menghitung sendiri dan tidak memperkirakan kapan habis.
 - Host tidak punya kartu kesehatan di v1.3. Tanpa skrip suhu, yang terbaca hanya tanda perlambatan macOS.
 - Statistik hanya sejauh isi `jobs.jsonl` sesudah `prune`.
+- Sumber `claude` hanya membaca login OAuth Claude Code di tempat bawaannya. Mesin yang Claude Code-nya masuk lewat
+  `apiKeyHelper` atau kunci API tidak punya sumber itu; begitu keadaan kedua Mac pemilik (T-24, PRD Q45).
+- Tidur worker (U77). `disablesleep` 1 hanya bertahan selama host menulis keadaan saklar, jadi selama `watch` atau
+  app host jalan. Saklar dimatikan saat worker tak terjangkau, atau host mati: pelepasan paling lama 10 menit
+  kemudian. App worker yang mati tanpa kait keluar (crash, paksa keluar) meninggalkan nilai 1 dan pengaman baterai
+  tidak jalan sampai app mulai lagi; host hanya memperingatkan (U79) dan tidak melepas dari jauh. Nilai itu
+  bertahan sesudah restart (T-26); worker yang tertahan di layar sandi tidak bisa melepasnya. Sisa crash tidak
+  terbedakan dari nilai yang dipasang pengguna sendiri: dengan setelan otomatis dan aturan terpasang keduanya
+  dikembalikan ke 0 saat saklar mati.
+- Melepas `disablesleep` selagi lid tertutup = worker tidur. Job yang sedang jalan di sana terputus dan tercatat
+  `interrupted` (`cli/sidekick:300`), baik karena saklar dimatikan maupun karena pengaman baterai. Sidekick sendiri
+  tetap tidak menghentikan job saat saklar dimatikan (AFD A39); sebelum K25 worker berlid tertutup memang tidur.
+- Pesan pelepasan karena baterai tidak dijamin: worker mengumumkannya satu siklus sebelum melepas, dan host yang
+  tidak membaca dalam jeda itu (`pollSeconds` host lebih panjang, atau host mati) tidak mengirimnya. Yang tetap
+  terkirim: pesan worker tak terjangkau (R25) begitu worker tidur. Kalau ini terjadi di pemakaian, worker perlu
+  menyimpan jam pelepasan terakhir untuk dibaca host belakangan.
+- `locked` (U64) hanya untuk worker yang tadinya `on` dengan kunci yang sama. Kunci ssh yang salah sejak awal
+  memberi galat yang sama persis (T-26) dan tetap tercatat tak terjangkau.

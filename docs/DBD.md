@@ -1,6 +1,6 @@
 # DBD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya TERBUKA (daftar di §14)
+- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya TERBUKA (daftar di §14), ditambah D-36 sesudah PRD K25
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - 2026-11-27: arah v1 "panel instrumen yang diam" (monokrom sistem, ikon grafit + kotak hijau) DITOLAK pemilik ("masih AI-SLOP",
   "icon aku kurang suka", "color palete terlalu basic"). §3–6 di bawah = v2 dan sesudahnya. Arsip v1 dan bahan desain
@@ -257,8 +257,8 @@ berlaku: §3–§5, batas keterbacaan §7, keputusan
   mesin, per sumber. Sumber: BSD §9.2.
 - Isi satu sumber: nama sumber, paket (kalau ada), tiap jendela dengan nama (`5h`, `7d`, `7d <model>`), persen
   terpakai, dan waktu reset; saldo kredit (kalau ada); keadaan; jam data. Jumlah jendela per sumber tidak tetap:
-  2 pada Codex (HASIL-SPIKE); pada Claude belum terlihat (TRD T-24), dan menurut kode 9router bertambah satu per
-  model yang punya jendela sendiri.
+  2 pada Codex (HASIL-SPIKE); pada Claude terlihat 02-12 (TRD T-24): pada akun uji hanya jendela 7 hari yang
+  terisi, jendela 5 jam dan jendela per model kosong, jadi satu sumber bisa tampil dengan satu jendela saja.
 - Provider memberi persen TERPAKAI, bukan sisa. Kalau tampilan memakai sisa, angkanya 100 dikurangi terpakai dan
   labelnya harus menyebut yang mana.
 - Ambang hampir habis dari pemilik dinyatakan dalam SISA: di bawah 10% (PRD K20, `quota.lowPct`). Tanda di tampilan
@@ -315,7 +315,8 @@ angka, jarak, dan seluruh string EN dan ID ada di brief itu dan tidak disalin ke
 bertambah; kontras teks terendah menurut brief 4,82:1 (belum dicek ulang penyusun). Yang tidak dijawab brief tetap TERBUKA dan didaftar di bawah
 tabel kedua. Nama di AFD §15–§17 adalah isi, bukan kata final. Jawaban pemilik
 01-12 (PRD K20) menambah antrean dan pesan kuota: D-33 sampai D-35, dan mengubah D-31 serta D-32. PRD K23 menjawab
-separuh D-26 (ikon menu bar) dan mengikat kata di D-29.
+separuh D-26 (ikon menu bar) dan mengikat kata di D-29. PRD K25 (02-12, sesudah brief) menambah D-36, yang belum
+ditanyakan ke desainer.
 | ID | Butir | Catatan fakta (bukan usulan) |
 |---|---|---|
 | D-20 | Letak kuota di app host dan di app worker; nama EN dan ID | host: sidebar 5 butir (`app/Sources/Window.swift:5`), panel pemakaian di bawah papan; worker: tanpa Papan dan Alat |
@@ -334,6 +335,7 @@ separuh D-26 (ikon menu bar) dan mengikat kata di D-29.
 | D-33 | Letak dan bentuk antrean job di app host dan di web; hubungannya dengan kolom Sedang kerja | job antre bukan kartu; di web tampil dengan atau tanpa login; isi per baris di BSD §9.3 |
 | D-34 | Rupa baris worker saat memuat lebih dari satu job dan saat ada yang menunggu; angka di ikon menu bar ikut menghitung job antre atau tidak | S1 sekarang: angka = job berjalan (AFD §2); S3 dan web menulis jumlah job saja |
 | D-35 | Simbol dan teks hasil kedaluwarsa di Riwayat dan di kartu papan (kolom Macet atau terlewat) | token yang ada: `warn`, `fail`, `text2`; alasan kartu `expired` (BSD §9.3) |
+| D-36 | Tidur worker (PRD K25): nama setelan di app worker dan dua pilihannya; tombol pasang aturan dan teks jendela sandi; rupa butir tidur dimatikan di kartu kesehatan; teks dua pesan Telegram; teks enam kondisi baru di AFD §17; EN dan ID | nama kerja penyusun: Tahan tetap bangun saat jadi worker, otomatis atau mati; butir `sleepDisabled` dan `sleepAuto` di BSD §9.4; isi pesan di BSD §9.7; setelan `worker.keepAwake` tetap ada di samping setelan baru (TRD U78) |
 
 | ID | Jawaban desainer (02-12), diringkas penyusun |
 |---|---|
@@ -376,8 +378,28 @@ Selisih brief dengan kontrak (temuan penyusun; pemutus maintainer bersama desain
 - Kalimat tertahan menyebut jam restart; selama worker terkunci jam itu tidak terbaca. Yang ada jam host pertama
   mencatat `locked` (TRD §15.3).
 - Kartu Macet menulis lama menunggu; `cards[]` tidak membawa `waitMs` (BSD §9.3). Riwayat membawanya.
-- Lipatan login sama (D-25): id akun tidak dibawa, jadi tandanya hanya sumber, jendela, dan `resetAt` yang sama;
-  itu belum diuji (TRD T-30).
+- Lipatan login sama (D-25): id akun tidak dibawa, jadi tandanya hanya sumber, jendela, dan `resetAt` yang sama.
+  Teruji sebagian 02-12 (TRD T-30): sama persis untuk jendela yang sudah berjalan, berbeda beberapa detik untuk
+  jendela yang belum mulai.
 - Mockup menulis jumlah inti di bawah beban; `health` tidak membawanya.
 - Angka ambang di dalam teks (sisa 10%, tunggu 60 mnt) mengikuti `quota.lowPct` dan `queue.waitMinutes`, bukan
   angka tetap.
+
+D-36 (TERBUKA, pemutus desainer; ditambahkan 02-12 sesudah PRD K25, brief belum memuatnya). Yang dibutuhkan dari
+desainer, dengan fakta dari penyusun dan tanpa usulan rupa:
+- Kata EN dan ID untuk setelan di app worker dan dua pilihannya. Nama kerja penyusun (PRD K25) bukan kata final.
+  Setelan itu berdampingan dengan Stay awake on power / Tetap bangun saat dicolok (D-30), yang tetap ada (TRD U78):
+  dua setelan yang mirip harus terbedakan oleh pengguna. Yang satu butuh aturan sudo dan berlaku juga memakai
+  baterai; yang lain tanpa sudo dan hanya saat dicolok.
+- Tombol pasang aturan, teks yang menjelaskan apa yang dipasang sebelum jendela sandi muncul, dan keadaan setelan
+  saat aturan belum dipasang (setelan otomatis tetapi belum bekerja).
+- Butir tidur dimatikan di kartu kesehatan. Kisi 5 × 2 (D-28) sudah penuh dengan sepuluh butir; ini butir
+  kesebelas. Menurut PRD K25 ia masuk `warn[]` selama aktif, jadi dengan aturan D-28 kartu worker yang sedang
+  dipegang Sidekick selalu bersegitiga dan bertulis n butir perlu dilihat, dan angka di butir sidebar Worker ikut
+  naik. Rupa untuk dua keadaannya, dipegang Sidekick (`sleepAuto` true) dan dipasang di luar Sidekick, diputuskan
+  di sini; datanya membedakan keduanya (BSD §9.4).
+- Kalimat masalah (`FixLine`) dan petunjuk untuk: tidur dimatikan di luar Sidekick, dan tidur dikembalikan karena
+  baterai. Yang kedua bertumpang dengan kalimat baterai lewat ambang yang masih TERBUKA di atas (D-30).
+- Dua pesan Telegram (BSD §9.7), menurut pola D-31.
+- Enam kondisi baru di AFD §17 (jadi 29, bukan 23 seperti di D-32); belum satu pun digambar.
+- Hubungan butir Terjaga (D-28) dengan butir baru: keduanya menjawab pertanyaan yang sama dari dua sumber berbeda.
