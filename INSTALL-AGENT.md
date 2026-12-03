@@ -96,7 +96,9 @@ quota read every 5 minutes. Check with `sidekick quota` and `sidekick health`.
   Each is one sudo rule for one command, and macOS asks for an admin password once. Undo:
   `sudo rm /usr/local/sbin/sidekick-suhu /etc/sudoers.d/sidekick-suhu` and `sudo rm /etc/sudoers.d/sidekick-awake`.
   Without them nothing uses sudo; `sidekick awake` on the worker says `no-rule`.
-- Worker sleep is off by default (not yet tested on every Mac). Only if the user asks, 🔒 USER: turn on "Stay awake
-  while a worker" in the worker app's Settings (or set `worker.disableSleep: true` in the worker config); it still
-  needs the sleep rule above. Until then `sidekick awake` says `disabled` and never calls sudo.
+- Worker sleep is on by default since 1.3.1 once the sleep rule above is installed (tested on one MacBook Air,
+  macOS 27.2: switch off/on, quit/reopen the app; the below-20% battery guard is not tested yet). Without the rule
+  `sidekick awake` says `no-rule` and never calls sudo. Only if the user asks, 🔒 USER: set "Stay awake while a
+  worker" to Off in the worker app's Settings (or `worker.disableSleep: false`); then it says `disabled`.
+- The app's About panel (menu bar panel → About Sidekick) shows the installed version and build.
 - After updating the app on the host, `sidekick app push <worker>` copies it to an idle worker.

@@ -624,7 +624,7 @@ struct WorkerSelf: View {
   var body: some View {
     let on = Binding(get: { draft.worker?.keepAwake ?? false }, set: { draft.worker = .init(keepAwake: $0, disableSleep: draft.worker?.disableSleep) })
     // D-36 open: working names of PRD K25 until the designer gives the final words
-    let auto = Binding(get: { draft.worker?.disableSleep ?? false }, set: { draft.worker = .init(keepAwake: draft.worker?.keepAwake, disableSleep: $0) })
+    let auto = Binding(get: { draft.sleepOff }, set: { draft.worker = .init(keepAwake: draft.worker?.keepAwake, disableSleep: $0) })
     Section {
       LabeledContent {
         Picker("Stay awake while a worker", selection: auto) {
