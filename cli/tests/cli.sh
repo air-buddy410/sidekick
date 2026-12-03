@@ -552,6 +552,14 @@ t "AC17 usage: today only, per provider+model, cache apart from input, no cost" 
 t "AC17 usage database unchanged (sha256)" [ "$(shasum -a 256 "$UD")" = "$u0" ]
 rm -f "$bj"; HOME="$B" "$SK" watch --once >/dev/null 2>&1
 t "R36 watch puts usage into board.json" [ "$(jq -c '.usage.rows | length' "$bj")" = 2 ]
+# 1.3.2: without --json a table, most requests first, k/M units, one total line
+sqlite3 "$UD" "insert into usageHistory (timestamp, provider, model, promptTokens, completionTokens, tokens) values
+  ('$(iso $((d0 + 3)))', 'p2', 'm2', 2500000, 1500, '{\"cached_tokens\":1200000}'), ('$(iso $((d0 + 4)))', 'p2', 'm2', 1, 1, null)"
+u=$(HOME="$B" "$SK" usage 2>/dev/null); rc=$?
+t "1.3.2 usage table: header, rows by requests, k/M, total" eval '[ $rc = 0 ] && [ "$(awk "{\$1=\$1; print}" <<< "$u" | tail -n +2)" = "PROVIDER MODEL REQUESTS INPUT CACHED OUTPUT
+p2 m2 3 1.3M 1.2M 1.5k
+p1 m1 2 110 40 15
+total 5 1.3M 1.2M 1.5k" ] && ! jq -e . <<< "$u" >/dev/null 2>&1'
 sqlite3 "$UD" "alter table usageHistory rename column promptTokens to prompt"
 HOME="$B" "$SK" usage --json >/dev/null 2>&1; rc=$?
 rm -f "$bj"; HOME="$B" "$SK" watch --once >/dev/null 2>&1

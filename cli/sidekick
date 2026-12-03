@@ -1318,9 +1318,18 @@ usage_json() {
 }
 
 cmd_usage() {
-  case ${1:-} in --json | '') ;; *) usage ;; esac
+  local json=0
+  case ${1:-} in --json) json=1 ;; '') ;; *) usage ;; esac
   command -v jq >/dev/null || die 1 "usage needs /usr/bin/jq (macOS 15 or later)"
-  usage_json
+  local u; u=$(usage_json) || return 1
+  [ $json = 1 ] && { printf '%s\n' "$u"; return 0; }
+  # rows are already sorted by requests (usage_json); " " keeps column from collapsing the empty model cell
+  jq -r 'def k: if . >= 1e6 then "\(. / 1e5 | round / 10)M" elif . >= 1e3 then "\(. / 1e2 | round / 10)k" else tostring end;
+    "9router usage since \(.since)",
+    (["PROVIDER", "MODEL", "REQUESTS", "INPUT", "CACHED", "OUTPUT"] | @tsv),
+    (.rows[] | [(.provider // "-"), (.model // "-"), .requests, (.input | k), (.cached | k), (.output | k)] | @tsv),
+    (["total", " ", (.rows | map(.requests) | add // 0), (.rows | map(.input) | add // 0 | k),
+      (.rows | map(.cached) | add // 0 | k), (.rows | map(.output) | add // 0 | k)] | @tsv)' <<< "$u" | column -t -s $'\t'
 }
 
 # --- v1.3 quota (R64-R73, R83; BSD 9.2, TRD 15.3-15.4). Tokens live in shell variables only: read from a file or
