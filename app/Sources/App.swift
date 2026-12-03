@@ -562,13 +562,13 @@ struct MenuRow: View {
 /// the credits follow README §Credits/§Built with. LSUIElement app, so activate first or the panel opens behind.
 @MainActor func showAbout() {
   let lines = [String(localized: "Made by Bruno + @Air_Buddy"), String(localized: "Built with Hermes Agent, 9router"),
-               "Powered by PerumNet Labs by PerumNet Enterprise"]   // README keeps this line in English in both languages
+               "Powered by PerumNet\u{00A0}Labs by PerumNet\u{00A0}Enterprise"]   // README keeps this line in English in both languages; U+00A0 keeps each name on one line
   let p = NSMutableParagraphStyle(); p.alignment = .center
   let s = NSMutableAttributedString(string: lines.joined(separator: "\n"),
     attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor, .paragraphStyle: p])
   for (word, url) in [("@Air_Buddy", "https://www.instagram.com/air_buddy/"), ("Hermes Agent", "https://github.com/NousResearch/hermes-agent"),
-                      ("9router", "https://github.com/decolua/9router"), ("PerumNet Labs", "https://labs.perumnet.id"),
-                      ("PerumNet Enterprise", "https://enterprise.perumnet.id")] {
+                      ("9router", "https://github.com/decolua/9router"), ("PerumNet\u{00A0}Labs", "https://labs.perumnet.id"),
+                      ("PerumNet\u{00A0}Enterprise", "https://enterprise.perumnet.id")] {
     let r = (s.string as NSString).range(of: word)
     if r.location != NSNotFound { s.addAttribute(.link, value: URL(string: url)!, range: r) }
   }
