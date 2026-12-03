@@ -1592,7 +1592,7 @@ hjson() {
                ($t.source == "pmset" and $t.level == "warning") then "thermal" else empty end),
            (if $b != null and $b < 20 and ($o.ac | on | not) then "battery" else empty end),
            (if ($o.autoupdate | on) then "autoUpdate" else empty end),
-           (if ($o.sleepdisabled | on) then "sleepDisabled" else empty end),
+           (if ($o.sleepdisabled | on) and ($o.sleepauto | on | not) then "sleepDisabled" else empty end),   # held by Sidekick = no warning (1.3.2)
            (if $boot != null and $pboot != null and $boot > $pboot then "rebooted" else empty end)] as $w
         | {name: $n, state: "ok", checkedAt: $ts, thermal: $t,
            battery: (if $b == null then null else {pct: $b, ac: ($o.ac | on)} end),

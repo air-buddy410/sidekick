@@ -1133,10 +1133,11 @@ t "BSD 9.3 status workers[].awake = the worker's awake.json, null without one" [
 for _ in $(seq 50); do grep -q '"switch":"off"' "$WH/.sidekick/switch.json" && break; sleep 0.1; done
 t "U77 switch off writes switch.json off on the worker" grep -q '"switch":"off"' "$WH/.sidekick/switch.json"
 "$SK" switch w1 on > /dev/null
-# U79: held by Sidekick = in warn[] but no Telegram; battery release = one message under the battery key
+# U79: held by Sidekick = not in warn[] (1.3.2) and no Telegram; battery release = one message under the battery key
 echo 1 > "$WH/.sleep"; swj on; aw > /dev/null
 skh health --json w1 > "$T/h13.json"
-t "U79 health: sleepDisabled and sleepAuto true, still in warn[]" [ "$(jq -c '.workers[0] | [.sleepDisabled, .sleepAuto, (.warn | index("sleepDisabled") != null)]' "$T/h13.json")" = '[true,true,true]' ]
+t "U79 health: sleepDisabled and sleepAuto true, not in warn[] (1.3.2)" [ "$(jq -c '.workers[0] | [.sleepDisabled, .sleepAuto, (.warn | index("sleepDisabled") != null)]' "$T/h13.json")" = '[true,true,false]' ]
+t "1.3.2 health text: no warn sleepDisabled when Sidekick holds it" eval '! skh health w1 | grep -q sleepDisabled'
 n=$(sent); skh watch --once > /dev/null 2>&1
 t "U79 sleepDisabled held by Sidekick: no message" [ "$(sent)" = "$n" ]
 printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t15%%; discharging\n" > "$WH/.batt"; aw > /dev/null
