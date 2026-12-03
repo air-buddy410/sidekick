@@ -15,4 +15,5 @@
   <key>NSAccentColorName</key><string>AccentColor</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSHumanReadableCopyright</key><string>© 2026 Bruno + @Air_Buddy · MIT</string>
 </dict></plist>

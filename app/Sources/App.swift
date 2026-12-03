@@ -29,9 +29,10 @@ struct SidekickApp: App {
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(Text(verbatim: a11y))
       .task {
-        // review/screenshots: `-open ringkasan|riwayat|alat|pengaturan|setup` opens that window at launch
+        // review/screenshots: `-open ringkasan|riwayat|alat|pengaturan|setup|about` opens that window at launch
         let p = UserDefaults.standard.string(forKey: "open")
         if p == "setup" || (p == nil && store.demo == nil && !store.hasConfig) { openSetup() }  // AFD §4: no config = S7 at once
+        else if p == "about" { showAbout() }
         else if let p, p != "menu" { openWindow(id: "main", value: p); NSApp.activate() }
         // review without Screen Recording: `-demo <scene> -snapshot <file.png>` draws the window (or S2 with -open menu) itself, then quits
         if store.demo != nil, let f = UserDefaults.standard.string(forKey: "snapshot") {
@@ -45,7 +46,9 @@ struct SidekickApp: App {
             try? await Task.sleep(for: .seconds(2.5))
             snapshot(view: w.contentView!, to: f); NSApp.terminate(nil)
           }
-          snapshot(menu: p == "menu", to: f); NSApp.terminate(nil)
+          if p == "about", let v = NSApp.windows.first(where: { $0.isVisible && $0 is NSPanel })?.contentView?.superview { snapshot(view: v, to: f) }
+          else { snapshot(menu: p == "menu", to: f) }
+          NSApp.terminate(nil)
         }
       }
       .onChange(of: store.setupRequested) { openSetup() }
@@ -58,6 +61,7 @@ struct SidekickApp: App {
     .defaultSize(width: 1220, height: windowHeight)
     .windowResizability(.contentMinSize)
     .commands {
+      CommandGroup(replacing: .appInfo) { Button("About Sidekick") { showAbout() } }
       CommandGroup(replacing: .appSettings) {
         Button("Settings…") {   // an open main window switches page; a new value would open a second window
           if NSApp.windows.contains(where: { $0.isVisible && $0.identifier?.rawValue.hasPrefix("main") == true }) { store.openSettings += 1 }
@@ -134,10 +138,10 @@ struct MenuPanel: View {
   @FocusState private var focus: Int?
   @State private var releasing: Worker?
 
-  /// Keyboard order: problem button, one row per worker, then the three menu items (review #8).
+  /// Keyboard order: problem button, one row per worker, then the four menu items (review #8).
   /// While the release confirm is open, Cancel (201) and Release (200) join the arrow order in screen order (review v3 S2-b).
   private var entries: [Int] {
-    (store.top != nil ? [0] : []) + (store.status?.isWorker == true ? [] : store.workers.indices.map { 10 + $0 }) + (releasing != nil ? [201, 200] : []) + [100, 101, 102]
+    (store.top != nil ? [0] : []) + (store.status?.isWorker == true ? [] : store.workers.indices.map { 10 + $0 }) + (releasing != nil ? [201, 200] : []) + [100, 101, 103, 102]
   }
   private var width: CGFloat { locale.language.languageCode == .indonesian ? 360 : 340 }
 
@@ -183,6 +187,7 @@ struct MenuPanel: View {
           .keyboardShortcut("o")
         MenuRow(title: Text("Refresh"), key: "⌘R", t: t, focused: focus == 101) { Task { await store.refresh() } }.focusable().focused($focus, equals: 101)
           .keyboardShortcut("r")
+        MenuRow(title: Text("About Sidekick"), key: "", t: t, focused: focus == 103) { showAbout() }.focusable().focused($focus, equals: 103)
         MenuRow(title: Text("Quit"), key: "⌘Q", t: t, focused: focus == 102) { NSApp.terminate(nil) }.focusable().focused($focus, equals: 102)
           .keyboardShortcut("q")
       }.padding(.vertical, 6)
@@ -205,13 +210,14 @@ struct MenuPanel: View {
   }
   private func activate() {
     // confirm open: Return = Release (defaultAction) unless Cancel has focus; a menu item with focus still runs itself
-    if let w = releasing, !(100...102).contains(focus ?? -1) { if focus == 201 { cancelRelease() } else { release(w) }; return }
+    if let w = releasing, !(100...103).contains(focus ?? -1) { if focus == 201 { cancelRelease() } else { release(w) }; return }
     switch focus {
     case 0: if let p = store.top { store.run(p) }
     case let .some(f) where f >= 10 && f < 100: let w = store.workers[f - 10]; toggle(w, !w.wanted)
     case 100: open()
     case 101: Task { await store.refresh() }
     case 102: NSApp.terminate(nil)
+    case 103: showAbout()
     default: break
     }
   }
@@ -550,4 +556,22 @@ struct MenuRow: View {
     .buttonStyle(.plain).padding(.horizontal, 6)
     .onHover { hover = $0 }
   }
+}
+
+/// macOS's own About panel: name, icon, "Version 1.3.1 (6)" and NSHumanReadableCopyright come from Info.plist;
+/// the credits follow README §Credits/§Built with. LSUIElement app, so activate first or the panel opens behind.
+@MainActor func showAbout() {
+  let lines = [String(localized: "Made by Bruno + @Air_Buddy"), String(localized: "Built with Hermes Agent, 9router"),
+               "Powered by PerumNet Labs by PerumNet Enterprise"]   // README keeps this line in English in both languages
+  let p = NSMutableParagraphStyle(); p.alignment = .center
+  let s = NSMutableAttributedString(string: lines.joined(separator: "\n"),
+    attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor, .paragraphStyle: p])
+  for (word, url) in [("@Air_Buddy", "https://www.instagram.com/air_buddy/"), ("Hermes Agent", "https://github.com/NousResearch/hermes-agent"),
+                      ("9router", "https://github.com/decolua/9router"), ("PerumNet Labs", "https://labs.perumnet.id"),
+                      ("PerumNet Enterprise", "https://enterprise.perumnet.id")] {
+    let r = (s.string as NSString).range(of: word)
+    if r.location != NSNotFound { s.addAttribute(.link, value: URL(string: url)!, range: r) }
+  }
+  NSApp.activate()
+  NSApp.orderFrontStandardAboutPanel(options: [.credits: s])
 }
