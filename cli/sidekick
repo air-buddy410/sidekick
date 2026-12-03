@@ -384,7 +384,7 @@ cmd_run() {
   done
   [ $# -gt 0 ] || usage
   LABEL=$(clean_label "$LABEL")
-  local src root inside=0 fallback=false rp="" b x rc st log sshe start
+  local src root inside=0 fallback=false rp="" b keep="" x rc st log sshe start
   src=$(pwd -P)
   JOB_ID=$(uuidgen | tr 'A-Z' 'a-z') T0=$(date +%s) JOB_DONE=0 MACHINE=host SLOT=""
   root=$(cd "$DATA" 2>/dev/null && pwd -P) || root=""
@@ -395,7 +395,7 @@ cmd_run() {
   fi
 
   EX=()
-  while IFS= read -r x; do [ -n "$x" ] && EX+=(--exclude "$x"); done < <(excludes)
+  while IFS= read -r x; do [ -n "$x" ] && EX+=(--exclude "$x") && keep="$keep ! -name $(printf %q "$x")"; done < <(excludes)
   if [ "$ROLE" = host ]; then pick; else PICK=-1 WHY=local; fi
   local qat="" qn=() rcq
   if [ "$WHY" = all-busy ] && [ "$(qmin)" != 0 ]; then   # R85: wait for a slot instead of the host
@@ -411,8 +411,9 @@ cmd_run() {
   if [ "$PICK" -ge 0 ]; then
     MACHINE=$(wname "$PICK")
     b=$(basename "$src"); b=${b//[^A-Za-z0-9._-]/_}
-    # T-32: one folder per job, so two jobs from one folder on one worker (maxJobs 2) never share or delete each other's copy.
-    rp=".sidekick/work/$b-$(md5 -q -s "$src" | cut -c1-8)-${JOB_ID:0:8}"
+    # T-32: one folder per slot, so two jobs from one folder on one worker (maxJobs 2) never share or delete each
+    # other's copy; the slot is locked while the job runs, and node_modules made there is still reused by the next job.
+    rp=".sidekick/work/$b-$(md5 -q -s "$src" | cut -c1-8)"; case $SLOT in *.*) rp="$rp-${SLOT##*.}" ;; esac
     sshe="ssh ${SSHO[*]} $W_OPT"
     if ! { ssh "${SSHO[@]}" $W_OPT "$W_HOST" "mkdir -p ~/$rp" && rsync -a --delete "${EX[@]}" -e "$sshe" "$src/" "$W_HOST:$rp/"; }; then
       unlock "$SLOT"
@@ -444,7 +445,7 @@ cmd_run() {
     st=ok; [ $rc = 0 ] || st=failed; [ $rc = 255 ] && st=interrupted
     # -u: never overwrite a host file that is newer than the worker copy.
     if rsync -a -u "${EX[@]}" -e "$sshe" "$W_HOST:$rp/" "$src/"; then
-      ssh "${SSHO[@]}" $W_OPT "$W_HOST" "rm -rf ~/$rp" 2>/dev/null   # only this job's folder; a pull-failed one stays
+      ssh "${SSHO[@]}" $W_OPT "$W_HOST" "cd ~/$rp && find . -mindepth 1 -maxdepth 1$keep -exec rm -rf {} + && cd && rmdir ~/$rp" 2>/dev/null
     else
       [ $st = interrupted ] || st=pull-failed
       echo "sidekick: could not pull results; they are still on $MACHINE:~/$rp" >&2

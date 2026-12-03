@@ -49,7 +49,7 @@ t "empty worker copy removed after the pull" [ ! -d "$out" ]
 "$SK" run sh -c 'echo hasil > out.txt; mkdir -p node_modules; touch node_modules/x'
 t "results pulled back to host" [ "$(cat out.txt 2>/dev/null)" = hasil ]
 t "node_modules not pulled" [ ! -e node_modules ]
-t "worker copy removed, node_modules too (one folder per job, never reused)" [ -z "$(ls -A "$FAKE_ROOT"/w1/.sidekick/work)" ]
+t "worker copy cleaned except node_modules" [ "$(ls -A "$FAKE_ROOT"/w1/.sidekick/work/proj-*)" = node_modules ]
 
 "$SK" run false; rc=$?
 t "AC4 failure exit code passed through" [ $rc = 1 -a "$(field "$(last)" status)" = failed ]

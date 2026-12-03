@@ -46,8 +46,8 @@ Tanpa dependensi pihak ketiga di v0.1. v1.0 memakai yang sudah ada di macOS: `sq
   `run`, batas 3 dtk per worker) → host. Pilihan + alasan dicatat di riwayat.
 - **Kunci (R19):** `mkdir state/lock/<nama>` (atomik) berisi pid; dilepas lewat `trap` saat selesai; kunci dengan pid
   mati dibersihkan saat `run` berikutnya.
-- **Sinkron job:** `rsync -a --delete` ke `~/.sidekick/work/<nama>-<hash8>-<job8>/` (satu folder per job, T-32),
-  jalankan dengan `caffeinate -i`, tarik `rsync -a -u`, lalu hapus folder job itu saja. Gagal tarik → salinan dibiarkan (cegah hilang data).
+- **Sinkron job:** `rsync -a --delete` ke `~/.sidekick/work/<nama>-<hash8>/`, jalankan dengan `caffeinate -i`,
+  tarik `rsync -a -u`, bersihkan kecuali `node_modules`. Gagal tarik → salinan dibiarkan (cegah hilang data).
 - **Port diteruskan:** LaunchAgent di worker menjalankan `ssh -N -L 127.0.0.1:<port>:127.0.0.1:<port>`; kunci
   terbatas di `authorized_keys` host: `restrict,port-forwarding,permitopen="127.0.0.1:<port>",command="/usr/bin/false"`.
 - **SSD:** mount SMB `smb://<host>.local/<share>` dari worker; LaunchAgent cek tiap 60 dtk, diam bila host tak
