@@ -30,7 +30,7 @@ sidekick health updates macbook    # `softwareupdate -l` on an idle worker; inst
 sidekick health settings macbook   # open Software Update in System Settings on the worker
 sidekick stats [<worker>] [--json] # job time spent in each worker, from the history
 sidekick app push macbook          # copy this Mac's Sidekick.app to an idle worker, old one kept as Sidekick.app.old
-sidekick awake                     # on a worker: hold sleep off while its switch is on (needs the sudo rule)
+sidekick awake                     # on a worker: hold sleep off while its switch is on (worker.disableSleep true + the sudo rule)
 sidekick awake off                 # on a worker: let it sleep again
 sidekick awake rule                # print the one sudoers line the app installs
 sidekick telegram set < token.txt  # bot token into Keychain; then `telegram link` and `telegram test`
@@ -75,7 +75,7 @@ In the host config unless noted. The full reference is in `docs/BSD.md`.
 | `quota.keychain` | false | read the Claude Code login from the Keychain; `quota --keychain` turns it on |
 | `quota.claudeConfigDir` | not set | absolute path of a Claude Code config folder other than `~/.claude` |
 | `worker.keepAwake` | false | worker config: keep awake on power while the app runs |
-| `worker.disableSleep` | true | worker config: `awake` holds sleep off while the switch is on; false = never |
+| `worker.disableSleep` | false | worker config: true = `awake` holds sleep off while the switch is on (needs `awake rule`). Off by default: not yet tested on every Mac, turn it on yourself |
 
 ## Setup
 An agent can do this for you: see [../INSTALL-AGENT.md](../INSTALL-AGENT.md).
