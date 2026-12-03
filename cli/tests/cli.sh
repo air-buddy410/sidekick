@@ -49,7 +49,7 @@ t "empty worker copy removed after the pull" [ ! -d "$out" ]
 "$SK" run sh -c 'echo hasil > out.txt; mkdir -p node_modules; touch node_modules/x'
 t "results pulled back to host" [ "$(cat out.txt 2>/dev/null)" = hasil ]
 t "node_modules not pulled" [ ! -e node_modules ]
-t "worker copy cleaned except node_modules" [ "$(ls -A "$FAKE_ROOT"/w1/.sidekick/work/proj-*)" = node_modules ]
+t "worker copy removed, node_modules too (one folder per job, never reused)" [ -z "$(ls -A "$FAKE_ROOT"/w1/.sidekick/work)" ]
 
 "$SK" run false; rc=$?
 t "AC4 failure exit code passed through" [ $rc = 1 -a "$(field "$(last)" status)" = failed ]
@@ -679,6 +679,17 @@ sk6 run sh -c 'sleep 4; pwd' > "$T/o62" &
 locks 2
 wait
 t "AC52 two runs at once, two workers: fewest slots first, so different workers" eval '[ "$(wk "$T/o61")" != "$(wk "$T/o62")" ] && grep -q "$FAKE_ROOT/w" "$T/o61" && grep -q "$FAKE_ROOT/w" "$T/o62"'
+# T-32: two runs from one folder on one worker (maxJobs 2) shared ~/.sidekick/work/<name>-<hash>; the first
+# finisher deleted it and the second ended pull-failed with its results lost.
+rm -f r1.txt r2.txt; echo b > in.txt
+sk6 run --on w1 sh -c 'sleep 2; echo a > r1.txt' > /dev/null 2>&1 &
+locks 1
+sk6 run --on w1 sh -c 'sleep 4; cat in.txt > r2.txt' > /dev/null 2>&1 &
+locks 2
+wait
+t "T-32 two runs, one folder, one worker: both ok" [ "$(grep '"event":"end"' "$J" | tail -2 | grep -c '"status":"ok"')" = 2 ]
+t "T-32 both results pulled back to host" [ "$(cat r1.txt r2.txt 2>/dev/null)" = "$(printf 'a\nb')" ]
+rm -f r1.txt r2.txt in.txt
 jq '.workers[0].maxJobs = 9' "$C6" > "$T/c7.json"
 SIDEKICK_CONFIG="$T/c7.json" "$SK" check 2>/dev/null; t "config: maxJobs 9 rejected, exit 2" [ $? = 2 ]
 
