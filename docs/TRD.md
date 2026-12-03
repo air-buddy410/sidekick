@@ -1,6 +1,6 @@
 # TRD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12); hasil uji 02-12 di §15.3, catatan build cabang `v1.3` di §15.7; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), cara rilis dan bawaan U77 lewat K27 (03-12); hasil uji 02-12 di §15.3, catatan build di §15.7; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Kebutuhan: lihat PRD.md §4.
 
 ## 1. Arsitektur
@@ -396,9 +396,10 @@ Sidekick.app ── tombol di kartu ──────────────�
 ## 15. v1.3: kuota model dan worker (R64–R91)
 Tanda, HASIL-SPIKE, dan RENCANA: PRD §30. Jawaban pemilik 01-12 atas tujuh butir terbuka: PRD K20 dan K21;
 persetujuan atas rincian `claim` dan batasan job CI: K22; atas U49, U53, U55–U58, dan U67: K23; atas U62, U64, U75, dan U76: K24;
-atas pokok U77 (tidur worker): K25; atas PRD Q45 (sumber `claude` di mesin pemilik): K26. Usulan yang masih
+atas pokok U77 (tidur worker): K25; atas PRD Q45 (sumber `claude` di mesin pemilik): K26; atas cara rilis v1.3 dan
+bawaan U77 (mati): K27. Usulan yang masih
 bertanda `[USUL]` belum ditanyakan ke pemilik. Hasil uji 02-12 ditulis di butir uji §15.3 tanpa nilai id. Pilihan
-maintainer saat membangun di cabang `v1.3` dan selisihnya dengan dokumen ini: §15.7.
+maintainer saat membangun dan selisihnya dengan dokumen ini: §15.7.
 
 ### 15.1 Arsitektur
 ```
@@ -598,6 +599,9 @@ Worker:
   hubungan keduanya = U78. Efek `caffeinate -s` saat lid tertutup belum terbukti (T-25).
 - U77 Tidur worker (R89–R91). Pokoknya disetujui pemilik (PRD K25): setelan otomatis atau mati, `disablesleep`
   mengikuti saklar, tiga pengaman, satu aturan sudo. Cara kerja di bawah tetap rancangan penyusun.
+  Bawaan (PRD K27, 03-12; mengganti bawaan K25): mati. Config tanpa kunci `worker.disableSleep` dibaca `false`;
+  hanya `true` yang ditulis pengguna, lewat setelan app worker atau lewat config, yang membuat `awake` bekerja.
+  Syarat di bawah lainnya tidak berubah.
   Pelaku = CLI di worker: `sidekick awake` memutuskan dan menerapkan sekali jalan. App worker memanggilnya tiap
   `pollSeconds`, dan memanggil `awake off` saat keluar dan saat setelan dipindah ke mati; untuk itu app butuh kait
   keluar (temuan 28). Logikanya di CLI supaya teruji dengan tiruan (IPD).
@@ -633,9 +637,13 @@ Worker:
   mengganggu. Pilihan yang tidak diambil: satu setelan yang jatuh ke `caffeinate -s` selama aturan belum dipasang.
   Kalau T-25 ulang menunjukkan `caffeinate -s` tidak menahan worker berlid tertutup, usul menghapus
   `worker.keepAwake` kembali ke pemilik.
+  Catatan penyusun sesudah K27: setelan otomatis sendiri kini mati secara bawaan, jadi alasan pertama di atas
+  (ikut menyala secara bawaan) gugur. Yang tersisa: efek saat lid tertutup belum terbukti (T-25) dan kata desainer
+  sudah ada. Usul tidak digabung tetap, belum ditinjau pemilik.
 - `[USUL]` U79 Butir `sleepDisabled` dan pesannya (R90): pembaca kesehatan (U61) membaca `SleepDisabled` langsung
   dari `pmset -g` di worker, jadi butir itu ada juga tanpa app worker, tanpa aturan, dan saat dipasang di luar
-  Sidekick. `sleepAuto` = `awake.json` lebih muda dari 10 menit dan `reason`-nya `on`. `sleepDisabled` true selalu
+  Sidekick. `sleepAuto` = `awake.json` lebih muda dari 10 menit dan `reason`-nya `on`, atau `push` (catatan build
+  03-12, U57). `sleepDisabled` true selalu
   masuk `warn[]` (PRD K25). Telegram untuk butir ini hanya dikirim kalau `sleepAuto` false; tanpa itu tiap saklar
   menyala mengirim satu pesan. Itu juga satu-satunya tanda untuk app worker yang mati selagi memegang (§15.6).
   Pelepasan karena baterai memakai kunci butir `battery` yang sudah ada (U56): host membaca `reason` `battery` di
@@ -727,9 +735,23 @@ Worker:
   worker, `app push` juga menutupnya lalu membukanya lagi; tanpa itu worker terus menjalankan versi lama sampai
   login ulang. App yang tidak sedang jalan tidak dibuka. Bundel lama hanya satu generasi: `Sidekick.app.old`
   ditimpa pada `app push` berikutnya. Mundur di worker: hapus `Sidekick.app`, kembalikan `Sidekick.app.old`.
-  Temuan penyusun, belum diuji: menutup app worker memanggil `awake off` (U77), jadi selama jeda tutup dan buka
-  `disablesleep` kembali 0. Pada worker berlid tertutup yang sedang dipegang Sidekick, worker bisa tertidur di jeda
-  itu sebelum app dibuka lagi, dan tertinggal tidur dengan app tertutup. Diuji bersama sisa T-29 dan T-35 butir (d).
+  Temuan penyusun saat revisi K26: menutup app worker memanggil `awake off` (U77), jadi selama jeda tutup dan buka
+  `disablesleep` kembali 0, dan worker berlid tertutup yang sedang dipegang Sidekick bisa tertidur di jeda itu.
+  Diperbaiki maintainer 03-12 (`a2bd0dc`; dicocokkan penyusun dengan kode): sebelum menutup app, `app push` menaruh
+  penanda `~/.sidekick/push` di worker. `awake off` yang menemukan penanda lebih muda dari 2 menit memakainya
+  sekali (penandanya dihapus), tidak mengubah `disablesleep`, dan menulis `reason` `push` (BSD §9.6); `reason`
+  itu dihitung sebagai dipegang Sidekick (`sleepAuto`, U79). Tanpa sudo baru dan tanpa `caffeinate`. Kalau app
+  tidak jalan lagi dalam 10 dtk sesudah dibuka, `app push` sendiri menghapus penanda dan memanggil `awake off`
+  dari bundel baru, jadi nilainya kembali 0. Penanda hanya berpengaruh kalau setelan menyala dan aturan terpasang.
+  Menurut laporan build tiga cek tiruan lulus (nilai tertahan, app tidak kembali, `awake off` biasa). Belum diuji
+  di worker sungguhan (T-29, T-35 butir (d)).
+  Bacaan penyusun atas kode itu, tidak diuji: jeda antara perintah tutup dan perintah buka tetap 2 dtk, dan tanda
+  app sudah kembali = ada proses bernama Sidekick. App lama yang belum selesai keluar dalam 2 dtk itu terhitung
+  sebagai sudah kembali, dan penandanya dihapus di akhir. Kalau sesudah itu tidak ada app yang jalan, hasilnya
+  menurut urutan kait keluar app lama: kait sudah jalan → nilai 1 tertinggal sampai app dibuka lagi (batas yang
+  sama dengan app yang mati tanpa kait keluar, §15.6); kait baru jalan sesudah penanda dihapus → `awake off` biasa,
+  nilai 0, dan worker berlid tertutup tidur dengan app tertutup, seperti sebelum perbaikan. Apa yang dilakukan
+  perintah buka terhadap app yang sedang keluar tidak diketahui penyusun.
 
 Butir uji:
 - SELESAI T-24 (02-12, maintainer bersama pemilik, uji kontrak): satu GET sukses ke endpoint Claude. Urutannya:
@@ -792,7 +814,8 @@ Butir uji:
   yang terpasang sekarang (ad-hoc). Worker punya sesi layar. Salinan uji dihapus. Panel Software Update lewat ssh:
   `open "x-apple.systempreferences:com.apple.Software-Update-Settings.extension"` keluar 0 dan panelnya terbuka di
   layar worker. Belum: menyalin ke tempat terpasangnya selagi app jalan, app terbuka lagi di sesi layar worker
-  sesudah ditutup `app push` (U57), tanda tangan bundel sesudah dipindah, dan tombol Buka Pengaturan Sistem dari
+  sesudah ditutup `app push` (U57), penanda `~/.sidekick/push` dengan `disablesleep` sedang 1 (U57), tanda tangan
+  bundel sesudah dipindah, dan tombol Buka Pengaturan Sistem dari
   kartu worker. Semuanya butuh build v1.3 terpasang di kedua Mac.
 - SEBAGIAN T-30 (02-12, maintainer, amati): Codex menjawab 200 di kedua Mac. `reset_at` jendela 7 hari sama persis
   di keduanya; `reset_at` jendela 5 jam berbeda 2 dtk, karena jendela itu belum mulai (`used_percent` 0) dan
@@ -845,8 +868,11 @@ Butir uji:
   atau `-b` ditolak; (c) batal di jendela sandi → tidak ada berkas, dan baris yang diubah satu huruf ditolak pemasang; (d) lid ditutup 10 menit dengan nilai 1 lalu 0,
   dicolok dan memakai baterai, supaya terlihat nilai 0 memang mengembalikan tidur; (e) kait keluar app: Keluar dari
   menu, logout, mematikan Mac, dan paksa keluar (yang terakhir diperkirakan tidak melepas); (f) nilai sesudah
-  restart (terlihat di T-26: tetap 1). Sampai (a) dan (b) lulus, U77 tidak dirilis. Kodenya sudah ada di cabang
-  `v1.3` dan lulus dengan tiruan; itu tidak mengganti butir ini. Sampai (a) terlihat, baris `SleepDisabled` yang
+  restart (terlihat di T-26: tetap 1). Syarat rilis yang ditulis di sini sejak K25 (sampai (a) dan (b) lulus, U77
+  tidak dirilis) DIGANTI PRD K27 (03-12): U77 ikut dirilis di v1.3 dalam keadaan mati secara bawaan. Butir ini
+  tetap TERBUKA seluruhnya dan menjadi syarat sebelum bawaan itu dinyalakan di rilis berikutnya. Sampai itu
+  pengguna yang menyalakan setelannya sendiri memakai jalan yang baru lulus dengan tiruan; tiruan tidak mengganti
+  butir ini. Butir (d) kini juga memuat `app push` selagi nilai 1 (U57). Sampai (a) terlihat, baris `SleepDisabled` yang
   tidak ada dibaca sebagai 0 (§15.7 butir 9).
 
 ### 15.4 Keamanan
@@ -866,8 +892,8 @@ Butir uji:
    `sudo -n`, jalur mutlak, tanpa
    argumen. Proses mana pun milik akun itu bisa menjalankannya; keluarannya hanya angka suhu dan daya. `[USUL]` U65:
    pemasang menolak kalau `/usr/local/sbin` atau berkasnya bukan milik root atau bisa ditulis selain root, karena
-   berkas yang bisa diganti pengguna di balik aturan `NOPASSWD` = root tanpa sandi (belum dibangun di cabang
-   `v1.3`, §15.7 butir 11). `clean` tetap hanya memakai
+   berkas yang bisa diganti pengguna di balik aturan `NOPASSWD` = root tanpa sandi (dibangun maintainer 03-12,
+   §15.7 butir 11; tanda `[USUL]` tetap sampai ditinjau pemilik). `clean` tetap hanya memakai
    `sudo -n true` untuk menolak jalan saat ada sesi sudo aktif (`cli/sidekick:645`).
 8. Tombol aktifkan suhu meminta sandi admin lewat jendela macOS; Sidekick tidak melihat dan tidak menyimpan sandinya.
 9. `health`, `stats`, dan pemeriksaan update tidak mengubah setelan worker. Yang ditulis host ke worker: `app push`,
@@ -884,7 +910,8 @@ Butir uji:
       dengan argumen lain (jadwal, hibernasi, `-b`, `-c`) tetap meminta sandi. Dua argv itu tidak memuat jalur
       berkas atau teks dari pengguna.
     - Biner: `/usr/bin/pmset` milik root dan dilindungi sistem (temuan 30), jadi syarat U65 (berkas di balik
-      `NOPASSWD` tidak boleh bisa ditulis pengguna) terpenuhi tanpa cek pemasang.
+      `NOPASSWD` tidak boleh bisa ditulis pengguna) terpenuhi tanpa cek pemasang. Sejak 03-12 pemasang aturan ini
+      juga menjalankan cek U65 atas folder tempat ia menulis (§15.7 butir 11).
     - Yang didapat proses mana pun milik akun itu, termasuk sesi ssh dari host: memasang `disablesleep` 0 atau 1
       tanpa sandi. Akibat terburuk: Mac tetap bangun saat lid ditutup (panas, baterai habis), atau tidur saat tidak
       dimaui. Bukan akses ke data dan bukan root umum. Butir `sleepDisabled` (U79) membuat nilai 1 terlihat, siapa
@@ -950,13 +977,19 @@ Butir uji:
   sepanjang waktu. Rumus
   nama butir Keychain diamati pada satu versi Claude Code (T-24) dan tidak terdokumentasi; kalau berubah, sumbernya
   tidak ditemukan dan tidak tampil. Kunci itu tidak punya isian di app: diubah lewat `config set`.
-- Tidur worker (U77). `disablesleep` 1 hanya bertahan selama host menulis keadaan saklar, jadi selama `watch` atau
+- Tidur worker (U77). Bawaannya mati (PRD K27): di rilis v1.3 worker berlid tertutup tidur seperti di v1.2 sampai
+  pengguna menyalakan setelannya dan memasang aturan. Jalan itu baru lulus dengan tiruan (T-35 terbuka).
+  Yang membedakan sengaja mati dari belum pernah disetel tidak ada: app hanya menulis kunci itu saat nilainya
+  `true`, dan config yang memuat `false` tertulis kehilangan kunci itu pada simpan berikutnya dari app. Kalau
+  bawaan kelak dinyalakan, pilihan mati pengguna seperti itu ikut berubah; cara mencegahnya belum dirancang.
+  `disablesleep` 1 hanya bertahan selama host menulis keadaan saklar, jadi selama `watch` atau
   app host jalan. Saklar dimatikan saat worker tak terjangkau, atau host mati: pelepasan paling lama 10 menit
   kemudian. App worker yang mati tanpa kait keluar (crash, paksa keluar) meninggalkan nilai 1 dan pengaman baterai
   tidak jalan sampai app mulai lagi; host hanya memperingatkan (U79) dan tidak melepas dari jauh. Nilai itu
   bertahan sesudah restart (T-26); worker yang tertahan di layar sandi tidak bisa melepasnya. Sisa crash tidak
   terbedakan dari nilai yang dipasang pengguna sendiri: dengan setelan otomatis dan aturan terpasang keduanya
-  dikembalikan ke 0 saat saklar mati.
+  dikembalikan ke 0 saat saklar mati. Dengan setelan mati (bawaan) Sidekick tidak menyentuh nilai itu sama sekali,
+  jadi nilai 1 yang dipasang di luar Sidekick tetap 1 dan hanya dilaporkan (U79).
 - Melepas `disablesleep` selagi lid tertutup = worker tidur. Job yang sedang jalan di sana terputus dan tercatat
   `interrupted` (`cli/sidekick:300`), baik karena saklar dimatikan maupun karena pengaman baterai. Sidekick sendiri
   tetap tidak menghentikan job saat saklar dimatikan (AFD A39); sebelum K25 worker berlid tertutup memang tidur.
@@ -969,14 +1002,16 @@ Butir uji:
   diganti di worker sesudah pernah berhasil terbaca `locked`, bukan tak terjangkau: tanpa riwayat lain keduanya
   tidak terbedakan. Aturan untuk melupakan riwayat itu belum ada; kalau perlu, itu keputusan pemilik.
 
-### 15.7 Catatan build cabang `v1.3` (pilihan maintainer dan selisih dengan dokumen; bukan keputusan pemilik)
-Dasar: cabang `v1.3`, 19 commit kerja dan satu merge yang belum ada di `main` (`30b2fbe`), ujung `f8619a0` (dicek
-03-12 01:48 WITA; cabang itu masih bertambah selagi revisi ini ditulis); belum digabung, belum dirilis, versi masih
-1.2.0. Sumber: laporan tiap batch build dan satu audit (di luar repo), dicocokkan penyusun dengan kode CLI dan
-tesnya pada `3e327f2` (dibaca, tidak dijalankan); keduanya tidak berubah sesudah itu. Empat commit sesudahnya =
+### 15.7 Catatan build v1.3 (pilihan maintainer dan selisih dengan dokumen; bukan keputusan pemilik)
+Dasar saat revisi K26: cabang `v1.3`, ujung `f8619a0` (dicek 03-12 01:48 WITA), belum digabung. Keadaan saat revisi
+K27 (dicek 03-12 09:26 WITA): cabang itu digabung ke `main` pada `8c2cbad`, termasuk perbaikan `a2bd0dc` (butir
+10, 11, dan U57); satu commit sesudahnya, `72e3c5a` (bawaan K27, butir 16), belum digabung. Versi masih 1.2.0 dan
+belum ada tag v1.3.0. Sumber: laporan tiap batch build dan satu audit (di luar repo), dicocokkan penyusun dengan kode CLI dan
+tesnya pada `3e327f2` (dibaca, tidak dijalankan), lalu dengan selisih `a2bd0dc` dan `72e3c5a`. Empat commit di antaranya =
 dokumentasi pengguna (`8bfe413`) dan perbaikan app serta web dari review desainer (DBD §14); dari keempatnya
-penyusun hanya membaca laporan dan daftar berkasnya. Laporan build menyebut 386 cek CLI lulus dan build app lulus
-dengan selftest.
+penyusun hanya membaca laporan dan daftar berkasnya. Keluaran tes sesudah `a2bd0dc` memuat 392 baris lulus dan nol
+gagal (dihitung penyusun dari berkas keluaran di luar repo; tes tidak dijalankan penyusun) dan build app lulus
+dengan selftest; laporan `72e3c5a` menyebut semua tes lulus tanpa angka.
 Butir yang mengubah perilaku yang dijanjikan dokumen bertanda `[USUL]` dan belum ditinjau pemilik; sisanya pilihan
 yang tidak mengubah janji, dicatat supaya dokumen dan kode tidak berselisih diam-diam.
 1. Antrean dan slot. Nama tiket = jam masuk 10 digit, pid 5 digit, lalu id; umur dibaca dari mtime tiket.
@@ -1019,20 +1054,33 @@ yang tidak mengubah janji, dicatat supaya dokumen dan kode tidak berselisih diam
 9. `[USUL]` Baris `SleepDisabled` yang tidak ada di `pmset -g` dibaca 0, sampai T-35 butir (a) memastikan
    bentuknya. Kalau ternyata keliru, `awake` bisa melapor `failed` padahal nilainya sudah benar.
 10. `[USUL]` Field `keepAwake` = ada proses `caffeinate` berbendera `-s` di worker, milik siapa pun; BSD §9.4
-    menulis milik app Sidekick. Temuan penyusun (pola pencarinya dicoba saat revisi K26 pada baris karangan, bukan
-    di worker): job Sidekick sendiri jalan di bawah `caffeinate -i <perintah>`, dan perintah yang argumennya memuat
-    bendera berhuruf `s` (contoh `curl -sS`) ikut cocok. Selama job seperti itu jalan, kartu bisa menulis terjaga
-    padahal `worker.keepAwake` mati. Belum diperbaiki.
+    menulis milik app Sidekick. Temuan penyusun saat revisi K26: job Sidekick sendiri jalan di bawah
+    `caffeinate -i <perintah>`, dan perintah yang argumennya memuat bendera berhuruf `s` (contoh `curl -sS`) ikut
+    cocok, jadi kartu bisa menulis terjaga padahal `worker.keepAwake` mati. Diperbaiki maintainer 03-12
+    (`a2bd0dc`): yang dibaca hanya opsi `caffeinate` sendiri, berhenti di kata pertama yang bukan opsi; `-t` dan
+    `-w` memakan satu nilai sesudahnya. Pola barunya dicoba penyusun pada delapan baris karangan (bukan di worker):
+    `caffeinate -i curl -sS` dan `caffeinate -t 5 make -s` tidak cocok; `caffeinate -w 12 -is` cocok. Yang tetap
+    dari usul ini: milik siapa pun.
 11. Pemasang. Aturan tidur worker dibangun seperti §15.4 butir 12. Kedua pemasang memeriksa berkas aturannya dengan
     `visudo -cf` sebelum memindahkannya ke tempatnya. Aturan suhu ditulis dengan nama akun, bukan id
     angka: app menolak nama di luar pola huruf, angka, `_`, `.`, `-`, dan barisnya menolak argumen. Temuan penyusun
     dari membaca pola itu (tidak diuji): nama yang sama dengan kata kunci sudoers lolos (alasan butir 12 memakai id
-    angka); akibat terburuknya di sini akun lain di Mac itu ikut boleh menjalankan pembaca suhu. U65 (menolak
-    kalau `/usr/local/sbin` bukan milik root atau bisa ditulis selain root) BELUM dibangun: pemasang hanya membuat
-    folder itu kalau belum ada. Di host pemilik `/usr/local` milik root dan folder itu belum ada (dicek saat revisi
-    K26; worker tidak dicek),
-    jadi yang terbuka adalah mesin yang folder itu sudah ada dan bisa ditulis pengguna; patut dicek sebelum rilis
-    publik: Mac yang pengelola paketnya memasang ke `/usr/local` (tidak dicek di sesi ini).
+    angka); akibat terburuknya di sini akun lain di Mac itu ikut boleh menjalankan pembaca suhu. U65 dibangun
+    maintainer 03-12 (`a2bd0dc`; dicocokkan penyusun dengan kode). Kedua pemasang, sebagai root dan sebelum menulis
+    apa pun, memeriksa tiap jalur yang mereka tulisi: pemasang suhu `/usr/local`, `/usr/local/sbin`, berkas suhu,
+    dan `/etc/sudoers.d`; pemasang aturan tidur folder rumah root (tempat berkas sementaranya) dan
+    `/etc/sudoers.d`. Jalur yang ada
+    tetapi bukan milik root, atau bisa ditulis grup atau akun lain → exit 5 dan tidak ada yang dipasang; menurut
+    kode, pesannya tampil di bawah tombol. Symlink diikuti, jadi tautan milik root ke folder pengguna tidak lolos. Jalur yang
+    belum ada dilewati, lalu dibuat root. Selftest app menjalankan cek itu pada jalur nyata. Di host pemilik
+    tiga jalur yang ada (`/usr/local`, `/etc/sudoers.d`, folder rumah root) lolos (dibaca penyusun 03-12: milik
+    root, tidak bisa ditulis grup atau akun lain); `/usr/local/sbin` dan berkas suhu belum ada. Worker tidak dicek.
+    Yang belum diuji: cek itu sebagai root sungguhan lewat jendela sandi (T-35 butir (c)).
+    Akibat bagi pengguna, patut masuk catatan rilis: di Mac yang `/usr/local` atau `/usr/local/sbin`-nya milik
+    pengguna (bacaan penyusun: bisa terjadi di Mac yang pengelola paketnya pernah memasang ke `/usr/local`; tidak
+    dicek di sesi ini) tombol
+    Aktifkan pembacaan suhu kini menolak, dan Sidekick tetap memakai tanda perlambatan macOS. Pesan tolakannya
+    hanya berbahasa Inggris (dibaca penyusun: teksnya tidak ada di tabel terjemahan app).
 12. `sidekick awake rule` jalan di peran apa pun, karena hanya mencetak; `awake` dan `awake off` tetap hanya
     worker. `board.json` menambah `waitMinutes` dan `workers[].reason` (BSD §9.3).
 13. Teks yang disusun maintainer dari pola D-31, bukan disalin dari brief (menurut laporan build): pesan Telegram
@@ -1043,7 +1091,19 @@ yang tidak mengubah janji, dicatat supaya dokumen dan kode tidak berselisih diam
     v1.2 tidak berubah. Dua cek waktu lama (batas waktu papan dan batas waktu alat MCP) gagal saat beban mesin
     tinggi dan lulus saat diulang, juga tanpa perubahan batch itu: menurut laporan bukan regresi. Menurut laporan
     yang sama tidak ada tes yang memanggil provider, `sudo`, atau `pmset` asli.
-15. Belum di cabang: nomor versi (masih 1.2.0, sedangkan README di cabang sudah menulis versi 1.3); AC19 tidak
-    diukur ulang; semua uji di worker (§15.3). Sudah di cabang sesudah `3e327f2`: README, README bahasa Indonesia,
+15. Belum ada: nomor versi (masih 1.2.0, sedangkan README sudah menulis versi 1.3); AC19 tidak
+    diukur ulang; semua uji di worker (§15.3). Sudah ada sesudah `3e327f2`: README, README bahasa Indonesia,
     `cli/README.md`, dan INSTALL-AGENT (bagian dokumentasi T53; menurut laporan build janji jatuh ke host saat sibuk
     sudah diganti antre). Review desainer atas tangkapan build jalan 03-12 (DBD §14).
+16. Bawaan tidur worker mati (PRD K27), dibangun maintainer 03-12 (`72e3c5a`; dicocokkan penyusun dengan
+    selisihnya, tidak dijalankan). Di CLI: config tanpa kunci `worker.disableSleep` dibaca `false`, jadi `awake`
+    menulis `reason` `disabled` dan tidak memanggil sudo; satu cek baru menguji itu dengan aturan tiruan terpasang
+    dan saklar menyala. Di app: pilihan bawaan setelan itu mati; yang ditulis ke config hanya `true`; memindah
+    setelan dari menyala ke mati memanggil `awake off` lebih dulu. Dokumentasi pengguna menulis mati secara
+    bawaan, belum diuji di semua Mac, dinyalakan sendiri, dan tetap butuh aturan sudo. Menurut laporan build
+    peringatan `sleepDisabled` tidak diubah. Saat revisi K27 ditulis commit itu belum ada di `main`: kode di `main` masih berbawaan menyala,
+    jadi rilis harus memuat `72e3c5a`.
+    Akibat cara menulis itu: batasan di §15.6 (sengaja mati tidak terbedakan dari belum disetel).
+    Di host pemilik saat itu (dibaca penyusun, tidak diubah): CLI yang terpasang dan proses `watch` menunjuk ke
+    berkas CLI di pohon kerja repo ini, jadi sejak penggabungan `8c2cbad` kode v1.3 sudah dibaca di host walau
+    nomor versinya 1.2.0; proses `watch` yang jalan dimulai sebelum penggabungan itu; app host masih bundel 1.2.0.

@@ -1,7 +1,7 @@
 # PRD — Sidekick
 
 - Pemilik: pemilik proyek · Penyusun: maintainer
-- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik
+- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); cara rilis v1.3 diputuskan pemilik 03-12 (K27: dirilis dengan tidur worker mati secara bawaan); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2); keputusan tetap dari pemilik.
 
 ## 1. Masalah
@@ -411,7 +411,7 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
 | G16 | Worker yang tidak siap ketahuan sebelum job gagal | tiap keadaan R74–R77 dan R79 tampil paling lama 2 pembacaan kesehatan (10 menit) sesudah terjadi; satu pesan per kejadian, tidak berulang |
 | G17 | Job `run` berlebih menunggu worker, tidak membebani host (K20, K21) | selama ada worker yang menyala: nol job jalan di host bertanda `all-busy`; job yang antre memegang slot paling lama 10 dtk sesudah slot itu kosong (kandidatnya terjangkau), menurut urutan masuk |
 | G18 | Kuota hampir habis ketahuan tanpa membuka app (K20) | satu pesan Telegram paling lama 2 × `quota.minutes` sesudah sisa satu jendela turun di bawah 10%; nol pesan lagi untuk jendela itu sampai reset |
-| G19 | Worker terjaga selama jadi worker dan tidak tertinggal terjaga sesudahnya (K25) | dengan aturan R91 terpasang dan setelan otomatis: `disablesleep` 1 paling lama 2 × `pollSeconds` sesudah saklar worker menyala; 0 seketika saat app worker ditutup lewat menu, paling lama 2 × `pollSeconds` sesudah saklar dimatikan selagi worker terjangkau atau sesudah baterai di bawah 20% tanpa charger, dan paling lama 10 menit ditambah satu siklus sesudah host tidak terdengar; nol kejadian `disablesleep` 1 tanpa butir di kartu worker |
+| G19 | Worker terjaga selama jadi worker dan tidak tertinggal terjaga sesudahnya (K25; setelannya mati secara bawaan sejak K27) | dengan aturan R91 terpasang dan setelan otomatis dinyalakan: `disablesleep` 1 paling lama 2 × `pollSeconds` sesudah saklar worker menyala; 0 seketika saat app worker ditutup lewat menu, paling lama 2 × `pollSeconds` sesudah saklar dimatikan selagi worker terjangkau atau sesudah baterai di bawah 20% tanpa charger, dan paling lama 10 menit ditambah satu siklus sesudah host tidak terdengar; nol kejadian `disablesleep` 1 tanpa butir di kartu worker |
 
 ## 31. Kebutuhan v1.3 (lanjutan §24)
 | ID | Kebutuhan | Prioritas |
@@ -433,7 +433,7 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
 | R78 | Batas beban: paling banyak `workers[].maxJobs` job bersamaan per worker, bawaan 2 (K19 butir 2, K20) | wajib |
 | R79 | Kartu kesehatan worker: tekanan suhu, baterai, disk, beban, restart terakhir, versi macOS; lewat ambang (U56, K23; tanpa pembaca suhu U76, K24) → Telegram (K19 butir 3) | wajib |
 | R80 | Statistik worker: jam terpakai per hari, job terberat, gagal dan berhasil, waktu host yang dihemat (K19 butir 4), ditampilkan sebagai jumlah durasi job di worker; kata dihemat tidak dipakai (U58, K23) | sebaiknya |
-| R81 | App worker ikut diperbarui saat host dirilis (K19 butir 5). Caranya (U57, K23): host memberi tahu versi berbeda; tombol di host menyalin bundel ke worker saat diam, atas klik pemilik; tidak ada yang otomatis. Catatan build (`[USUL]`, TRD U57): app worker yang sedang jalan ikut ditutup lalu dibuka lagi | sebaiknya |
+| R81 | App worker ikut diperbarui saat host dirilis (K19 butir 5). Caranya (U57, K23): host memberi tahu versi berbeda; tombol di host menyalin bundel ke worker saat diam, atas klik pemilik; tidak ada yang otomatis. Catatan build (`[USUL]`, TRD U57): app worker yang sedang jalan ikut ditutup lalu dibuka lagi; sejak perbaikan 03-12 penutupan itu tidak melepas tidur worker yang sedang dipegang Sidekick | sebaiknya |
 | R82 | Pembaca suhu opsional (K19): tanpa skrip, tanda perlambatan macOS tanpa sudo; dengan skrip, tekanan suhu dan daya. Tombol aktifkan memakai jendela sandi admin macOS | sebaiknya |
 | R83 | Interval: tiap sumber ditanya paling sering sekali per `quota.minutes` (`[USUL]` U51: 5), berapa pun pemanggilnya | wajib |
 | R84 | Kuota tampil di app host, app worker, dan halaman web (K18); di web hanya untuk sesi yang masuk (U53, K23) | wajib |
@@ -441,8 +441,8 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
 | R86 | Batas tunggu (U72, disetujui pemilik lewat K21): job yang antre lebih lama dari `queue.waitMinutes` (bawaan 60) tidak dijalankan, tercatat, dan diberitahukan. Worker yang ditunggu mati atau dimatikan → job itu diperlakukan seperti job yang baru datang | wajib |
 | R87 | Antrean tampil di app host dan halaman web: job apa, menunggu worker mana, sejak kapan, urutan ke berapa (K20) | wajib |
 | R88 | Notifikasi kuota (K20): sisa satu jendela di bawah `quota.lowPct` (bawaan 10) → satu pesan Telegram; tidak diulang untuk jendela itu sampai reset | wajib |
-| R89 | Tidur worker (K25): setelan di app worker, otomatis (bawaan) atau mati. Otomatis: saklar worker menyala → `pmset -a disablesleep 1`; saklar dimatikan atau app worker ditutup → `pmset -a disablesleep 0` | wajib |
-| R90 | Pengaman tidur worker (K25): baterai di bawah 20% dan tidak dicolok → `disablesleep 0` dan satu Telegram; tiap app worker mulai, `disablesleep` 1 padahal saklar worker mati → dikembalikan ke 0; kartu kesehatan worker menampilkan tidur dimatikan selama `disablesleep` 1, juga saat dipasang di luar Sidekick | wajib |
+| R89 | Tidur worker (K25; bawaan diganti K27): setelan di app worker, otomatis atau mati (bawaan sejak K27; K25 menulis otomatis sebagai bawaan). Otomatis: saklar worker menyala → `pmset -a disablesleep 1`; saklar dimatikan atau app worker ditutup → `pmset -a disablesleep 0` | wajib |
+| R90 | Pengaman tidur worker (K25): baterai di bawah 20% dan tidak dicolok → `disablesleep 0` dan satu Telegram; tiap app worker mulai, `disablesleep` 1 padahal saklar worker mati → dikembalikan ke 0; kartu kesehatan worker menampilkan tidur dimatikan selama `disablesleep` 1, juga saat dipasang di luar Sidekick. Dua yang pertama hanya berlaku selama setelan R89 menyala (bawaan mati, K27); yang ketiga selalu | wajib |
 | R91 | Akses root untuk R89 (K25): satu aturan sudo yang hanya mengizinkan `/usr/bin/pmset -a disablesleep 0` dan `/usr/bin/pmset -a disablesleep 1`, dipasang atas klik pemilik lewat jendela sandi admin macOS (pola R82). Tanpa aturan itu Sidekick tidak mengubah apa pun dan hanya memperingatkan (perilaku K23) | wajib |
 
 ## 32. Lingkup v1.3
@@ -469,7 +469,8 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
   membuka FileVault dari jauh; alat MCP untuk kuota dan kesehatan; pembaca suhu di host (RENCANA: belum perlu).
 - TERBUKA: D-36 (desainer) untuk R89–R91, dan bagian build yang belum dinilai desainer (pesan Telegram, empat
   keadaan kuota, aksi update di kartu worker; DBD §14). Review desainer atas tangkapan build jalan 03-12: sepuluh
-  temuan, semuanya diperbaiki di cabang `v1.3`. Arah, letak, dan rupa
+  temuan, semuanya diperbaiki dan lulus cek ulang. TRD T-35 tetap terbuka: v1.3 dirilis dengan tidur worker mati
+  secara bawaan (K27). Arah, letak, dan rupa
   dijawab desainer 02-12, sisanya lewat tambahan brief pada hari yang sama. Q31, Q33–Q35, dan Q37–Q41 dijawab
   lewat K23; bagian Q37 diganti K25; Q45 dijawab lewat K26: kuota Claude tidak ditampilkan di mesin pemilik.
 
@@ -532,7 +533,8 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
   dan keadaan saklar dari host menyala serta baru → `awake` memanggil `sudo -n /usr/bin/pmset -a disablesleep 1`
   tepat sekali; panggilan berikut dengan keadaan sama → nol panggilan sudo. Saklar mati, keadaan saklar lebih tua
   dari 10 menit, atau berkasnya tidak ada → `disablesleep 0`. `awake off` → 0. Setelan mati → nol panggilan sudo
-  dalam keadaan apa pun. Tanpa aturan → tidak ada yang berubah, exit 0, dan keluaran menyebut aturan belum dipasang.
+  dalam keadaan apa pun; config tanpa kunci `worker.disableSleep` = setelan mati (bawaan, K27), juga dengan aturan
+  terpasang dan saklar menyala. Tanpa aturan → tidak ada yang berubah, exit 0, dan keluaran menyebut aturan belum dipasang.
   Sepanjang uji, argv sudo yang tercatat hanya dua argv R91.
 - AC62 (R90): baterai tiruan 19% tanpa charger dengan saklar menyala → `awake` pertama hanya mencatat `reason`
   `battery`, `awake` berikutnya → `disablesleep 0`; charger terpasang → 1 lagi.
@@ -651,7 +653,8 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
   K25 MENGGANTI sebagian K23 butir Q37: bagian tidak ada aturan sudo kedua tidak berlaku lagi. Yang tetap dari butir
   itu: selama aturan R91 belum dipasang, cukup peringatan di kartu worker.
   Isi usulan yang disetujui, bukan kata pemilik:
-  - Setelan di app worker, nama kerja Tahan tetap bangun saat jadi worker: otomatis (bawaan) atau mati. Otomatis:
+  - Setelan di app worker, nama kerja Tahan tetap bangun saat jadi worker: otomatis (bawaan) atau mati. Bagian
+    bawaan ini DIGANTI K27 (03-12): bawaannya mati. Otomatis:
     saklar worker menyala → `pmset -a disablesleep 1`; saklar dimatikan atau app worker ditutup →
     `pmset -a disablesleep 0` (R89).
   - Pengaman (R90): baterai di bawah 20% dan tidak dicolok → `disablesleep 0` dan satu Telegram; tiap app worker
@@ -669,6 +672,7 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
     lewat satu berkas kecil; worker yang tidak mendengar host lebih dari 10 menit melepas sendiri (TRD U77). Itu
     menutup kasus laptop dibawa pergi tanpa mematikan saklar.
   - Bawaan otomatis tidak berbuat apa-apa sebelum aturan R91 dipasang, jadi memasang v1.3 tidak mengubah worker.
+    (Bawaan itu diganti K27: mati.)
   - Sidekick tidak bisa membedakan sisa crash dari `disablesleep` yang dipasang pengguna sendiri. Dengan setelan
     otomatis dan aturan terpasang keduanya dikembalikan ke 0 saat saklar mati, dan itu dicek tiap siklus, bukan hanya
     saat app mulai. Di worker pemilik `disablesleep` sudah 1 sebelum fitur ini ada (uji 02-12, TRD T-25); sesudah
@@ -700,15 +704,47 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
 
   Catatan penyusun, bukan kata pemilik:
   - Dimatikan = `claude` di `quota.exclude[]` (BSD §9.1), di config host dan di config worker, karena tiap mesin
-    membaca config-nya sendiri. Di worker kunci itu diubah lewat CLI: app worker tidak punya isian kuota. Belum
-    dipasang (dicek penyusun 03-12: config host belum punya kunci `quota`; worker tidak dibaca); langkahnya di IPD,
-    urutan U68 langkah 2.
+    membaca config-nya sendiri. Di worker kunci itu diubah lewat CLI: app worker tidak punya isian kuota. Di host
+    sudah dipasang (dibaca penyusun 03-12 pagi: config host memuat `claude` di `quota.exclude[]`, dan isian
+    mesin host di `state/quota.json` hanya memuat sumber `codex`). Config worker tidak dibaca; isian worker di
+    berkas itu berkeadaan `off` tanpa sumber. Langkahnya di IPD, urutan U68 langkah 2.
   - Tanpa itu sumbernya tetap muncul di kedua Mac sebagai perlu izin atau perlu login: sisa login lama masih ada di
     tempat bawaannya (dicek penyusun di host sesudah K26: berkas dan butir Keychain ada; isinya tidak dibaca).
   - Yang disetujui hanya untuk mesin pemilik. Bawaan produk tidak berubah: `quota.exclude[]` kosong, dan pengguna
     dengan login OAuth melihat kuota Claude tanpa mengisi apa pun (R69).
   - Cara kerja `quota.claudeConfigDir` adalah keputusan maintainer saat membangun, dicatat di TRD U80. Kunci itu
     tidak dipakai di mesin pemilik.
+- K27 (03-12) Atas pertanyaan cara rilis v1.3 pemilik memutuskan: "rilis sekarang".
+  K27 MENGGANTI bagian bawaan K25: K25 menulis setelan tidur worker otomatis sebagai bawaan; sejak K27 bawaannya
+  mati. Yang tetap dari K25: setelan itu sendiri, tiga pengamannya, dan aturan sudo sempit (R89–R91).
+  K27 juga mengganti syarat rilis yang ditulis penyusun di TRD T-35 sejak K25 (bagian tidur worker tidak dirilis
+  sebelum T-35 butir (a) dan (b) lulus): bagian itu ikut dirilis, dalam keadaan mati.
+  Isi usulan yang disetujui, bukan kata pemilik:
+  - v1.3 dirilis sebelum T-35 diuji di worker.
+  - `worker.disableSleep` bawaan menjadi `false`: tidur otomatis K25 mati sampai pengguna menyalakannya sendiri,
+    lewat setelan di app worker atau lewat config, dan tetap dengan aturan sudo sempit (R91).
+  - T-35 tetap TERBUKA dan menjadi syarat sebelum bawaan itu dinyalakan di rilis berikutnya.
+
+  Catatan penyusun, bukan kata pemilik:
+  - Pertanyaannya tidak bernomor di §36. Asalnya temuan penyusun pada revisi K26: kode tidur worker ada di build
+    yang sama dengan sisa v1.3, jadi syarat T-35 menahan seluruh rilis (IPD). Bagaimana pertanyaan itu diajukan ke
+    pemilik dan pilihan apa yang ditawarkan tidak dilihat penyusun; isi di atas disalin dari pesan tugas.
+  - Akibat bagi pengguna v1.3: worker berlid tertutup tetap tidur seperti di v1.2, kecuali setelan itu dinyalakan
+    dan aturannya dipasang. Sampai itu yang ada peringatan di kartu worker (perilaku K23) dan `worker.keepAwake`,
+    yang hanya menahan tidur saat dicolok (U62).
+  - Dengan bawaan mati, Sidekick tidak pernah memanggil sudo di worker yang belum menyalakan setelan itu, juga
+    kalau aturannya sudah terpasang dan saklar menyala (AC61). Butir tidur dimatikan di kartu worker (R90) tidak
+    bergantung pada setelan itu dan tetap jalan.
+  - Menyalakan setelan itu sebelum T-35 lulus = memakai jalan yang, menurut laporan build dan butir uji, belum
+    dijalankan di Mac sungguhan mana pun: ia baru lulus dengan tiruan. Yang belum terlihat: bentuk `pmset -g` saat
+    nilainya 0, kecocokan aturan `#<uid>` di `sudo` macOS, dan kait keluar app (TRD T-35). Temuan penyusun:
+    dokumentasi pengguna (di `72e3c5a`) menulisnya sebagai belum diuji di semua Mac; kata itu lebih lunak daripada
+    keadaannya. Mengubah kata itu bukan bagian revisi dokumen ini.
+  - K27 menjadikan T-35 syarat, bukan jadwal: rilis mana yang menyalakan bawaan itu lagi tidak ditetapkan.
+    Temuan penyusun untuk saat itu: app hanya menulis kunci itu saat nilainya `true`, jadi pengguna yang sengaja
+    memilih mati tidak terbedakan dari yang belum pernah menyetel; kalau bawaan dibalik, pilihan mati mereka ikut
+    berubah menjadi otomatis (TRD §15.6).
+  - Keadaan build saat K27 ditulis: TRD §15.7 butir 16.
 
 ## 35. Temuan penyusun yang mengubah rancangan (rincian TRD §15.2)
 - Endpoint kuota Codex dan Claude tidak terdokumentasi resmi. Codex menjawab 200 dengan token yang terakhir
@@ -763,10 +799,14 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
 - T-26 dijalankan 02-12: teks galat ssh worker yang tertahan sama persis dengan kunci ssh yang salah. Yang
   membedakan hanya riwayat: worker tadinya menyala dengan kunci yang sama. Itu aturan U64, jadi U64 tetap; batasnya
   di TRD §15.6.
+- Sesudah K27 (03-12, bawaan tidur worker mati): commit yang membangun bawaan itu (`72e3c5a`) belum ada di `main`
+  saat revisi K27 ditulis, jadi rilis harus memuatnya; dan app tidak membedakan sengaja mati dari belum disetel,
+  yang baru berakibat kalau bawaan itu kelak dinyalakan (TRD §15.6, §15.7 butir 16).
 
 ## 36. Pertanyaan terbuka v1.3
 Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20, §34), Q43 dan Q44 lewat K21, Q31, Q33–Q35, dan Q37–Q41
-lewat K23 (bagian Q37 diganti K25), Q45 lewat K26; Q42 gugur. Barisnya dibiarkan supaya nomornya tidak dipakai
+lewat K23 (bagian Q37 diganti K25), Q45 lewat K26; Q42 gugur. Cara rilis v1.3 diputuskan lewat K27 (§34; tanpa
+nomor Q). Barisnya dibiarkan supaya nomornya tidak dipakai
 ulang. Yang masih TERBUKA: bagian Q36 yang ditambahkan K25 (DBD D-36, desainer).
 | ID | Hal | Bawaan aman sampai dijawab | Pemutus |
 |---|---|---|---|
@@ -791,5 +831,6 @@ ulang. Yang masih TERBUKA: bagian Q36 yang ditambahkan K25 (DBD D-36, desainer).
 | Q45 | Sumber `claude` di mesin pemilik. Uji 02-12: di kedua Mac Claude Code sehari-hari masuk lewat `apiKeyHelper` ke proksi lokal, bukan OAuth; butir Keychain dan `.credentials.json` yang ada sisa login lama (401). Adaptor `claude` (R66) hanya membaca login OAuth, jadi di mesin pemilik ia tidak punya sumber. Pilihan, belum diputuskan: (a) diterima: kuota Claude tidak tampil di mesin pemilik; (b) pemilik memelihara satu login OAuth di folder config terpisah khusus untuk dibaca, dan Sidekick diberi tahu tempatnya (kunci config baru) atau mencari butir Keychain yang namanya berakhiran hash folder itu (TRD T-24); (c) cara lain dari pemilik. Yang perlu diketahui untuk (b): itu login tambahan (K18 menyebut tanpa login baru); Sidekick tidak me-refresh (R73), jadi sesudah token itu kedaluwarsa sumbernya kembali perlu login sampai CLI dijalankan lagi di folder itu; masa berlakunya belum diukur | DIJAWAB (K26): (a). Kuota Claude tidak ditampilkan di mesin pemilik; sumber `claude` dimatikan di config kedua Mac lewat `quota.exclude[]`. Adaptor `claude` dan kunci `quota.claudeConfigDir` tetap ada untuk pengguna yang masuk lewat OAuth. Diukur sesudah pertanyaan ini ditulis: token akses login terpisah itu kedaluwarsa ±8 jam sesudah login (TRD T-24) | pemilik |
 
 Butir uji teknis (pemutus maintainer), TRD §15.3: T-33 selesai 01-12; T-24 dan T-26 selesai 02-12; T-27, T-29,
-T-30, dan T-31 sebagian (02-12); T-25 terganggu dan diulang; T-28, T-32, T-34, dan T-35 belum. Bagian tidur worker
-(K25) tidak dirilis sebelum T-35 butir (a) dan (b) lulus.
+T-30, dan T-31 sebagian (02-12); T-25 terganggu dan diulang; T-28, T-32, T-34, dan T-35 belum. Syarat rilis yang
+dulu tertulis di sini (bagian tidur worker tidak dirilis sebelum T-35 butir (a) dan (b) lulus) diganti K27: v1.3
+dirilis dengan tidur worker mati secara bawaan, dan T-35 menjadi syarat sebelum bawaan itu dinyalakan.

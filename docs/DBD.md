@@ -1,6 +1,6 @@
 # DBD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya dijawab lewat tambahan brief pada hari yang sama (§14); review desainer atas build 03-12: sepuluh temuan, semuanya diperbaiki di cabang `v1.3`; TERBUKA: D-36 (sesudah PRD K25) dan bagian build yang belum dinilai desainer (§14)
+- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya dijawab lewat tambahan brief pada hari yang sama (§14); review desainer atas build 03-12: sepuluh temuan (B-1 sampai B-10), semuanya diperbaiki dan lulus cek ulang, build digabung ke `main` 03-12; TERBUKA: D-36 (sesudah PRD K25; bawaan setelannya mati sejak PRD K27) dan bagian build yang belum dinilai desainer (§14)
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - 2026-11-27: arah v1 "panel instrumen yang diam" (monokrom sistem, ikon grafit + kotak hijau) DITOLAK pemilik ("masih AI-SLOP",
   "icon aku kurang suka", "color palete terlalu basic"). §3–6 di bawah = v2 dan sesudahnya. Arsip v1 dan bahan desain
@@ -307,7 +307,7 @@ berlaku: §3–§5, batas keterbacaan §7, keputusan
   terbedakan dari gagal dengan teks; app v1.2 menampilkannya sebagai gagal (`app/Sources/Model.swift:135`).
 - Kuota tidak tampil di ikon menu bar dan R16 tidak berubah (PRD K23). Angka ikon saat ada job antre: D-34.
 
-## 14. [DESAINER] Tampilan v1.3 (arah desainer 02-12, review build 03-12; TERBUKA: D-36 dan yang belum dinilai)
+## 14. [DESAINER] Tampilan v1.3 (arah desainer 02-12, review build 03-12 lulus; TERBUKA: D-36 dan yang belum dinilai)
 Desainer menjawab D-20 sampai D-35 pada 02-12 lewat brief dan mockup v1.3 di luar repo. Dua pilihan selera di dalamnya
 disetujui pemilik (PRD K24): Kuota dan Worker menjadi butir sidebar sendiri, dan kedaluwarsa berwarna `warn`. Tabel
 pertama = pertanyaan dan fakta dari penyusun, tidak diubah. Tabel kedua = jawaban desainer, diringkas penyusun;
@@ -440,6 +440,12 @@ lewat review tangkapan build. Review itu jalan 03-12; putusannya di daftar berik
 - Isian kunci OpenRouter di Pengaturan app tidak dibangun; kunci disimpan lewat `sidekick quota set openrouter`
   (BSD §9.7). Brief mengizinkan baris itu hilang kalau tidak dibangun di app.
 - Semua kata tidur worker di build memakai nama kerja PRD K25 sampai D-36 dijawab.
+- Sesudah PRD K27 (03-12) setelan tidur worker tampil mati sebagai pilihan bawaan (dibangun 03-12, TRD §15.7 butir
+  16). Kata di dokumentasi pengguna untuk itu (mati secara bawaan, belum diuji di semua Mac) disusun maintainer,
+  bukan dari desainer.
+- Pesan tolakan pemasang (TRD §15.7 butir 11, dibangun 03-12) tampil di bawah tombol Aktifkan pembacaan suhu dan
+  tombol pasang aturan tidur, dengan warna `fail`. Teksnya disusun maintainer dan hanya berbahasa Inggris; belum
+  ada kata desainer dan belum ada terjemahan ID.
 
 Review desainer atas build (03-12; diringkas penyusun dari berkas review di luar repo, ukuran dan kata tetap di
 sana). Yang dinilai: 44 tangkapan itu (commit `e167259`, `be4b999`, `62a6451`, `2f00941`), lalu tiga cek ulang:
@@ -447,7 +453,7 @@ sana). Yang dinilai: 44 tangkapan itu (commit `e167259`, `be4b999`, `62a6451`, `
   tanpa login. Empat hal yang ditanyakan maintainer dari tangkapan (sidebar kosong, blok gelap di butir terpilih,
   kartu antrean terpotong, abu di worker terkunci) diputus artefak alat tangkap atau lulus, kecuali Folder yang
   terpotong (B-1) dan angka di butir terpilih (B-2).
-- Sepuluh temuan, semuanya diperbaiki di cabang `v1.3` (`e794185`, `7acbc92`, `f8619a0`) dan lulus cek ulang:
+- Sepuluh temuan, semuanya diperbaiki (`e794185`, `7acbc92`, `f8619a0`; digabung ke `main` 03-12) dan lulus cek ulang:
   B-1 tabel antrean dan tabel Berjalan di Ringkasan memakai grid kolom yang sama (D-33) dan Folder tampil utuh;
   B-2 angka di butir sidebar yang terpilih disembunyikan, label VoiceOver tetap menyebutnya;
   B-3 kabel dan port worker terkunci berwarna `warn`, bukan `fail` (merah tetap untuk tak terjangkau);
@@ -466,7 +472,9 @@ sana). Yang dinilai: 44 tangkapan itu (commit `e167259`, `be4b999`, `62a6451`, `
   tidak ada, karena field datanya tidak ada di kontrak.
 - BELUM dinilai desainer, jadi TERBUKA: pesan Telegram v1.3 (tidak ada tangkapannya; TRD §15.7 butir 13); keadaan
   Kuota habis, gagal, sedang membaca, dan kosong; tombol Perbarui app dan aksi update di kartu worker; semua
-  tampilan tidur worker (K25, D-36).
+  tampilan tidur worker (K25, D-36), termasuk setelan dengan bawaan mati (K27); pesan tolakan pemasang. Yang
+  dibangun sesudah cek ulang terakhir (perbaikan 03-12 dan bawaan mati) tidak punya tangkapan dan tidak dilihat
+  desainer.
 
 D-36 (TERBUKA, pemutus desainer; ditambahkan 02-12 sesudah PRD K25, brief belum memuatnya). Yang dibutuhkan dari
 desainer, dengan fakta dari penyusun dan tanpa usulan rupa:
@@ -476,6 +484,11 @@ desainer, dengan fakta dari penyusun dan tanpa usulan rupa:
   baterai; yang lain tanpa sudo dan hanya saat dicolok.
 - Tombol pasang aturan, teks yang menjelaskan apa yang dipasang sebelum jendela sandi muncul, dan keadaan setelan
   saat aturan belum dipasang (setelan otomatis tetapi belum bekerja).
+- Fakta baru sesudah PRD K27 (03-12): setelan itu mati secara bawaan, jadi keadaan yang pertama dilihat pengguna
+  adalah mati, bukan otomatis yang belum bekerja. Di build tombol pasang aturan tampil selama aturan belum ada,
+  juga saat setelan mati; teks belum bekerja hanya tampil saat setelan otomatis. Jalan itu belum diuji di Mac
+  sungguhan (TRD T-35); apakah dan bagaimana hal itu dikatakan di samping setelan = kata desainer. Yang juga
+  butuh kata EN dan ID: pesan tolakan pemasang saat folder tujuannya bukan milik root (TRD §15.7 butir 11).
 - Butir tidur dimatikan di kartu kesehatan. Kisi 5 × 2 (D-28) sudah penuh dengan sepuluh butir; ini butir
   kesebelas. Menurut PRD K25 ia masuk `warn[]` selama aktif, jadi dengan aturan D-28 kartu worker yang sedang
   dipegang Sidekick selalu bersegitiga dan bertulis n butir perlu dilihat, dan angka di butir sidebar Worker ikut

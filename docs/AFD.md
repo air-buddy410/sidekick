@@ -1,6 +1,6 @@
 # AFD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12), sumber `claude` di mesin pemilik lewat K26 (02-12); letak dan rupa: arah desainer 02-12 (DBD §14); usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12), sumber `claude` di mesin pemilik lewat K26 (02-12), tidur worker mati secara bawaan lewat K27 (03-12); letak dan rupa: arah desainer 02-12 (DBD §14); usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Desain visual: DBD.md.
 
 ## 1. Peran
@@ -230,7 +230,8 @@ menunggu induknya tidak ditampilkan: induknya sendiri tampil kalau diblokir atau
 Letak dan bentuk S15–S18: arah desainer 02-12 (DBD §14). Di app host S15 dan S16–S17 masing-masing butir sidebar
 sendiri, Kuota dan Worker (PRD K24); di app worker hanya Kuota; S18 ada di Ringkasan dan di tab Kerja halaman web.
 S6 Pengaturan menambah `quota.*`, `workers[].maxJobs`, dan
-`queue.waitMinutes` di host; di worker `worker.keepAwake`, setelan tidur worker (R89) dengan tombol pasang
+`queue.waitMinutes` di host; di worker `worker.keepAwake`, setelan tidur worker (R89; mati secara bawaan, PRD K27)
+dengan tombol pasang
 aturannya (R91), tombol izin Keychain, dan tombol Aktifkan pembacaan suhu.
 S9 menampilkan S15 hanya untuk sesi yang sudah masuk (U53, PRD K23); S18 tampil di S9 dengan atau tanpa
 login, seperti kartu Sedang kerja. Kesehatan dan statistik tidak tampil di web. App worker tidak menampilkan S18:
@@ -285,7 +286,8 @@ A33 dan peringatannya saja yang ada. Efek cara ini saat lid tertutup belum terbu
 
 **A34 Aktifkan pembacaan suhu (di worker).** Tombol di app worker → jendela sandi admin macOS → pemasang menaruh
 pembaca dan aturan sudo-nya → uji `sudo -n` → S16 menampilkan tekanan suhu dan daya. Batal atau gagal: tetap memakai
-tanda perlambatan macOS.
+tanda perlambatan macOS. Catatan build 03-12 (TRD §15.7 butir 11): kalau folder tujuan pemasang bukan milik root
+atau bisa ditulis akun lain, pemasang menolak sebelum menulis apa pun dan sebabnya tampil di bawah tombol.
 
 **A35 Periksa update (R75, K23).** S16 → Periksa update → worker diam → `softwareupdate -l` di worker → daftar tampil → Buka
 Pengaturan di worker. Worker sibuk: ditolak dengan teks. Sidekick tidak memasang dan tidak me-restart. Buka
@@ -295,7 +297,8 @@ yang melanjutkan adalah orang di depan worker itu.
 **A36 Perbarui app worker (R81, K23).** Versi app worker berbeda dari host → tanda di S16 → Perbarui app →
 konfirmasi → worker diam → bundel disalin, bundel lama disimpan → app worker yang sedang jalan ditutup lalu dibuka
 lagi (catatan build, TRD U57) → versi dibaca ulang. Bundel lama hanya satu generasi: yang tersimpan selalu bundel
-sebelum pembaruan terakhir.
+sebelum pembaruan terakhir. Catatan build 03-12: penutupan itu tidak melepas tidur worker yang sedang dipegang
+Sidekick (A41); kalau app tidak kembali jalan, tidur dikembalikan (TRD U57).
 
 **A37 Antre (R85, K20, K21).** `run` → semua slot kandidat terisi → tiket di `state/queue/` → S18 dan teks
 di terminal pemanggil: menunggu worker mana, urutan ke berapa → slot kosong dan tidak ada tiket lebih tua untuk
@@ -321,14 +324,18 @@ ok bersisa di bawah `quota.lowPct` → belum pernah diberitahukan untuk masa res
 jendela, sisa, waktu reset → pembacaan berikut dengan keadaan sama: tidak ada pesan → waktu reset lewat → jendela
 itu boleh memicu pesan lagi. Sumber gagal, perlu login, atau worker off: tidak ada pesan dari angka lama.
 
-**A41 Tidur worker mengikuti saklar (R89, K25).** Setelan otomatis dan aturan terpasang (A43). Saklar worker
+**A41 Tidur worker mengikuti saklar (R89, K25).** Setelan otomatis dan aturan terpasang (A43). Sejak K27 setelan
+itu mati secara bawaan: alur ini baru berlaku sesudah pemilik worker memindahnya ke otomatis di Pengaturan app
+worker (atau lewat config). Saklar worker
 menyala di host → host menulis keadaan saklar ke worker tiap siklus → app worker, tiap siklus: `sidekick awake` →
 `disablesleep` 1 → S16 menulis tidur dimatikan, oleh Sidekick. Saklar dimatikan (A2) → host menulis mati → siklus
-berikut di worker: `disablesleep` 0. App worker ditutup → `disablesleep` 0 seketika. Setelan dipindah ke mati →
+berikut di worker: `disablesleep` 0. App worker ditutup → `disablesleep` 0 seketika; kecuali ditutup oleh Perbarui
+app (A36), yang tidak melepasnya. Setelan dipindah ke mati →
 `disablesleep` 0, dan sesudahnya Sidekick tidak menyentuhnya lagi. Job yang sedang jalan di worker berlid tertutup
 terputus saat tidur dikembalikan (TRD §15.6).
 
-**A42 Pengaman tidur worker (R90, K25).**
+**A42 Pengaman tidur worker (R90, K25).** Tiga butir pertama hanya berlaku selama setelan otomatis dan aturan
+terpasang; dengan setelan mati (bawaan, K27) hanya butir keempat.
 - Baterai di bawah 20% dan tidak dicolok → siklus itu worker mencatat sebabnya → siklus berikut `disablesleep` 0 →
   host mengirim satu pesan → charger dipasang: `disablesleep` 1 lagi selama saklar masih menyala.
 - Host tidak terdengar 10 menit (laptop dibawa pergi, host mati, saklar dimatikan saat worker tak terjangkau) →
@@ -339,8 +346,12 @@ terputus saat tidur dikembalikan (TRD §15.6).
   jalan) → S16 menulis tidur dimatikan, di luar Sidekick, dan satu pesan; Sidekick tidak mengubahnya.
 
 **A43 Pasang aturan tidur worker (R91, K25; di worker).** Pengaturan app worker → tombol pasang → jendela sandi
-admin macOS → satu berkas aturan dipasang → uji `sudo -n` → setelan otomatis mulai bekerja (A41). Batal atau gagal:
+admin macOS → satu berkas aturan dipasang → uji `sudo -n` → setelan otomatis mulai bekerja (A41). Dengan setelan mati
+(bawaan, K27) aturan terpasang tetapi tidak dipakai sampai setelan dipindah ke otomatis; urutan keduanya bebas.
+Batal atau gagal:
 tidak ada berkas, setelan tetap tampil dengan teks aturan belum dipasang, dan worker hanya diperingatkan (A33).
+Catatan build (dibaca penyusun di kode): tombol pasang tampil selama aturan belum ada, juga saat setelan mati; teks
+belum bekerja hanya tampil saat setelan otomatis. Folder tujuan yang bukan milik root: pemasang menolak (A34).
 Mencabut: satu perintah di Terminal worker (IPD, jalan mundur); tombol cabut tidak dibangun di v1.3.
 
 ## 17. Kondisi tambahan v1.3
@@ -374,4 +385,4 @@ Mencabut: satu perintah di Terminal worker (IPD, jalan mundur); tombol cabut tid
 | Tidur dimatikan di luar Sidekick | S16: butir yang sama dengan keterangan bukan oleh Sidekick; satu Telegram | pemilik mengembalikannya di worker; atau setelan otomatis dengan aturan terpasang (A42) |
 | Tidur dikembalikan karena baterai | S16: butir baterai bertanda; app worker menulis sebabnya; satu Telegram | pasang charger (A42) |
 | Perintah tidur ditolak atau nilainya tidak berubah (galat) | Pengaturan app worker: teks gagal dengan sebabnya; S16: keadaan terakhir yang terbaca | pasang ulang aturan (A43) |
-| Setelan tidur worker mati | Pengaturan app worker: mati; S16 seperti tanpa aturan | Pengaturan |
+| Setelan tidur worker mati (bawaan sejak K27) | Pengaturan app worker: mati; tombol pasang tetap tampil selama aturan belum ada (catatan build); S16 seperti tanpa aturan | Pengaturan |
