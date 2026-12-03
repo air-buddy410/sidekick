@@ -1148,7 +1148,9 @@ rm -f "$WH/.batt" "$WH/.sleep" "$AWR" "$WH/.sidekick/awake.json" "$WH/.sidekick/
 # "Applications" under its fake home (SIDEKICK_APP_REMOTE), and open, pgrep and osascript are exported fakes that log
 # to ~/.gui, so nothing reaches the real /Applications, the owner's running app or System Settings.
 open() { echo "open $*" >> "$HOME/.gui"; }
-pgrep() { [ -f "$HOME/.apprunning" ]; }
+# ~/.apprunning holds the PID (empty = 100); ~/.quitting = pgrep calls left before a quitting app is gone (1.3.1 race)
+pgrep() { [ -f "$HOME/.apprunning" ] || return 1; local q; q=$(cat "$HOME/.quitting" 2>/dev/null) && { [ "$q" -le 0 ] && { rm -f "$HOME/.quitting" "$HOME/.apprunning"; return 1; }; echo $((q - 1)) > "$HOME/.quitting"; }
+  [ "$1" = -xq ] || { local p; p=$(cat "$HOME/.apprunning"); echo "${p:-100}"; }; }
 osascript() { echo "osascript $*" >> "$HOME/.gui"; }
 export -f open pgrep osascript
 HA="$T/hostapp/Sidekick.app"; mkdir -p "$HA/Contents/MacOS" "$WH/Applications/Sidekick.app/Contents"
@@ -1167,11 +1169,16 @@ WCLI="$T/wcli"; printf '#!/bin/bash\nunset SIDEKICK_CONFIG; HOME=%q SIDEKICK_HOM
 mkdir -p "$HA/Contents/Resources"; cp "$WCLI" "$HA/Contents/Resources/sidekick"; export WCLI
 jq '.worker.disableSleep = true' "$T/awk/config.json" > "$T/awk/c2" && mv "$T/awk/c2" "$T/awk/config.json"
 osascript() { echo "osascript $*" >> "$HOME/.gui"; rm -f "$HOME/.apprunning"; "$WCLI" awake off > /dev/null; }
-open() { echo "open $*" >> "$HOME/.gui"; touch "$HOME/.apprunning"; }; export -f osascript open
+open() { echo "open $*" >> "$HOME/.gui"; echo 200 > "$HOME/.apprunning"; }; export -f osascript open
 touch "$AWR" "$WH/.apprunning"; swj on; aw > /dev/null; ap w1 > /dev/null; rc=$?
 t "F-2 app push with disablesleep held: still 1 across the quit, no mark left" eval '[ $rc = 0 ] && [ "$(cat "$WH/.sleep")" = 1 ] && [ "$(areason)" = push ] && [ ! -e "$WH/.sidekick/push" ]'
 open() { echo "open $*" >> "$HOME/.gui"; }; sleep() { :; }; export -f open sleep; touch "$WH/.apprunning"; ap w1 > /dev/null; unset -f sleep
 t "F-2 app push and the app does not come back: disablesleep released" eval '[ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = quit ]'
+# 1.3.1 bug (03-12): the old app takes a while to exit; open on a dying app does nothing, the push must wait and reopen
+osascript() { echo "osascript $*" >> "$HOME/.gui"; echo 3 > "$HOME/.quitting"; "$WCLI" awake off > /dev/null; }
+open() { echo "open $*" >> "$HOME/.gui"; [ -f "$HOME/.apprunning" ] || echo 200 > "$HOME/.apprunning"; }; sleep() { :; }; export -f osascript open sleep
+swj on; aw > /dev/null; touch "$WH/.apprunning"; ap w1 > /dev/null; rc=$?; unset -f sleep
+t "1.3.2 app push with a slow quit: waits for the old app, opens a new one, disablesleep held" eval '[ $rc = 0 ] && [ "$(cat "$WH/.apprunning" 2>/dev/null)" = 200 ] && [ "$(cat "$WH/.sleep")" = 1 ] && [ "$(areason)" = push ] && [ ! -e "$WH/.sidekick/push" ]'
 swj on; aw > /dev/null; aw off > /dev/null; t "F-2 awake off without a push mark: releases as before" eval '[ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = quit ]'
 osascript() { echo "osascript $*" >> "$HOME/.gui"; }; export -f osascript
 rm -f "$WH/.apprunning" "$AWR"

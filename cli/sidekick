@@ -1645,7 +1645,8 @@ hsettings() {
 
 # R81 U57: copies the host's installed app bundle to an idle worker; the old bundle stays next to it as
 # Sidekick.app.old. A running worker app is quit and opened again; ~/.sidekick/push tells its quit hook (`awake off`)
-# to keep disablesleep (no gap for a closed lid), and if the app is not back within 10 s the push releases it.
+# to keep disablesleep (no gap for a closed lid). The old PID must be gone (up to 15 s) before `open`, else open hits
+# the dying app (1.3.1 bug); if no new PID shows within 10 s more, the push releases disablesleep.
 # Undo on the worker: rm -rf Sidekick.app && mv Sidekick.app.old Sidekick.app (in /Applications).
 cmd_app() {
   [ "${1:-}" = push ] && [ $# = 2 ] || usage
@@ -1659,8 +1660,10 @@ cmd_app() {
   rsync -a --delete -e "$sshe" "$src/" "$W_HOST:$r/Sidekick.app.new/" < /dev/null \
     && v=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "cd $(printf %q "$r") && rm -rf Sidekick.app.old && { [ ! -e Sidekick.app ] || mv Sidekick.app Sidekick.app.old; } && mv Sidekick.app.new Sidekick.app \
       && plutil -extract CFBundleShortVersionString raw -o - Sidekick.app/Contents/Info.plist \
-      && if pgrep -xq Sidekick; then mkdir -p ~/.sidekick && touch ~/.sidekick/push && osascript -e 'quit app \"Sidekick\"' >/dev/null 2>&1; sleep 2; open Sidekick.app; \
-        for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -xq Sidekick && break; sleep 1; done; pgrep -xq Sidekick || { rm -f ~/.sidekick/push; Sidekick.app/Contents/Resources/sidekick awake off >/dev/null; }; fi; rm -f ~/.sidekick/push" < /dev/null)
+      && o=\$(pgrep -x Sidekick | head -1) && if [ -n \"\$o\" ]; then mkdir -p ~/.sidekick && touch ~/.sidekick/push && osascript -e 'quit app \"Sidekick\"' >/dev/null 2>&1; \
+        for i in \$(seq 15); do pgrep -x Sidekick | grep -qxF \"\$o\" || break; sleep 1; done; open Sidekick.app; \
+        for i in \$(seq 10); do pgrep -x Sidekick | grep -qvxF \"\$o\" && break; sleep 1; done; \
+        pgrep -x Sidekick | grep -qvxF \"\$o\" || { rm -f ~/.sidekick/push; Sidekick.app/Contents/Resources/sidekick awake off >/dev/null; }; fi; rm -f ~/.sidekick/push" < /dev/null)
   rc=$?
   "$SELF" release "$id" --exit $rc
   [ $rc = 0 ] || die 1 "app push to $m failed (exit $rc); the old app is still in place or in Sidekick.app.old"
