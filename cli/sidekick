@@ -2,7 +2,7 @@
 # sidekick: run heavy jobs on a worker Mac, fall back to the host Mac. Contract: docs/BSD.md.
 # Plain bash 3.2 + macOS built-ins (ssh, rsync, plutil, caffeinate; jq for doctor/mcp). No dependencies.
 set -u
-VERSION=1.3.1
+VERSION=1.3.2
 # readlink -f: installs symlink the CLI into ~/.local/bin, and web/index.html lives next to the real file.
 SELF=$(readlink -f "$0")
 # cap <secs> <cmd...>: /usr/bin/timeout is new in macOS 27.2; older systems get perl's alarm (exit 142 instead of 124).
@@ -1318,9 +1318,18 @@ usage_json() {
 }
 
 cmd_usage() {
-  case ${1:-} in --json | '') ;; *) usage ;; esac
+  local json=0
+  case ${1:-} in --json) json=1 ;; '') ;; *) usage ;; esac
   command -v jq >/dev/null || die 1 "usage needs /usr/bin/jq (macOS 15 or later)"
-  usage_json
+  local u; u=$(usage_json) || return 1
+  [ $json = 1 ] && { printf '%s\n' "$u"; return 0; }
+  # rows are already sorted by requests (usage_json); " " keeps column from collapsing the empty model cell
+  jq -r 'def k: if . >= 1e6 then "\(. / 1e5 | round / 10)M" elif . >= 1e3 then "\(. / 1e2 | round / 10)k" else tostring end;
+    "9router usage since \(.since)",
+    (["PROVIDER", "MODEL", "REQUESTS", "INPUT", "CACHED", "OUTPUT"] | @tsv),
+    (.rows[] | [(.provider // "-"), (.model // "-"), .requests, (.input | k), (.cached | k), (.output | k)] | @tsv),
+    (["total", " ", (.rows | map(.requests) | add // 0), (.rows | map(.input) | add // 0 | k),
+      (.rows | map(.cached) | add // 0 | k), (.rows | map(.output) | add // 0 | k)] | @tsv)' <<< "$u" | column -t -s $'\t'
 }
 
 # --- v1.3 quota (R64-R73, R83; BSD 9.2, TRD 15.3-15.4). Tokens live in shell variables only: read from a file or
@@ -1592,7 +1601,7 @@ hjson() {
                ($t.source == "pmset" and $t.level == "warning") then "thermal" else empty end),
            (if $b != null and $b < 20 and ($o.ac | on | not) then "battery" else empty end),
            (if ($o.autoupdate | on) then "autoUpdate" else empty end),
-           (if ($o.sleepdisabled | on) then "sleepDisabled" else empty end),
+           (if ($o.sleepdisabled | on) and ($o.sleepauto | on | not) then "sleepDisabled" else empty end),   # held by Sidekick = no warning (1.3.2)
            (if $boot != null and $pboot != null and $boot > $pboot then "rebooted" else empty end)] as $w
         | {name: $n, state: "ok", checkedAt: $ts, thermal: $t,
            battery: (if $b == null then null else {pct: $b, ac: ($o.ac | on)} end),
@@ -1645,7 +1654,8 @@ hsettings() {
 
 # R81 U57: copies the host's installed app bundle to an idle worker; the old bundle stays next to it as
 # Sidekick.app.old. A running worker app is quit and opened again; ~/.sidekick/push tells its quit hook (`awake off`)
-# to keep disablesleep (no gap for a closed lid), and if the app is not back within 10 s the push releases it.
+# to keep disablesleep (no gap for a closed lid). The old PID must be gone (up to 15 s) before `open`, else open hits
+# the dying app (1.3.1 bug); if no new PID shows within 10 s more, the push releases disablesleep.
 # Undo on the worker: rm -rf Sidekick.app && mv Sidekick.app.old Sidekick.app (in /Applications).
 cmd_app() {
   [ "${1:-}" = push ] && [ $# = 2 ] || usage
@@ -1659,8 +1669,10 @@ cmd_app() {
   rsync -a --delete -e "$sshe" "$src/" "$W_HOST:$r/Sidekick.app.new/" < /dev/null \
     && v=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "cd $(printf %q "$r") && rm -rf Sidekick.app.old && { [ ! -e Sidekick.app ] || mv Sidekick.app Sidekick.app.old; } && mv Sidekick.app.new Sidekick.app \
       && plutil -extract CFBundleShortVersionString raw -o - Sidekick.app/Contents/Info.plist \
-      && if pgrep -xq Sidekick; then mkdir -p ~/.sidekick && touch ~/.sidekick/push && osascript -e 'quit app \"Sidekick\"' >/dev/null 2>&1; sleep 2; open Sidekick.app; \
-        for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -xq Sidekick && break; sleep 1; done; pgrep -xq Sidekick || { rm -f ~/.sidekick/push; Sidekick.app/Contents/Resources/sidekick awake off >/dev/null; }; fi; rm -f ~/.sidekick/push" < /dev/null)
+      && o=\$(pgrep -x Sidekick | head -1) && if [ -n \"\$o\" ]; then mkdir -p ~/.sidekick && touch ~/.sidekick/push && osascript -e 'quit app \"Sidekick\"' >/dev/null 2>&1; \
+        for i in \$(seq 15); do pgrep -x Sidekick | grep -qxF \"\$o\" || break; sleep 1; done; open Sidekick.app; \
+        for i in \$(seq 10); do pgrep -x Sidekick | grep -qvxF \"\$o\" && break; sleep 1; done; \
+        pgrep -x Sidekick | grep -qvxF \"\$o\" || { rm -f ~/.sidekick/push; Sidekick.app/Contents/Resources/sidekick awake off >/dev/null; }; fi; rm -f ~/.sidekick/push" < /dev/null)
   rc=$?
   "$SELF" release "$id" --exit $rc
   [ $rc = 0 ] || die 1 "app push to $m failed (exit $rc); the old app is still in place or in Sidekick.app.old"

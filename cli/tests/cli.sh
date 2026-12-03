@@ -552,6 +552,14 @@ t "AC17 usage: today only, per provider+model, cache apart from input, no cost" 
 t "AC17 usage database unchanged (sha256)" [ "$(shasum -a 256 "$UD")" = "$u0" ]
 rm -f "$bj"; HOME="$B" "$SK" watch --once >/dev/null 2>&1
 t "R36 watch puts usage into board.json" [ "$(jq -c '.usage.rows | length' "$bj")" = 2 ]
+# 1.3.2: without --json a table, most requests first, k/M units, one total line
+sqlite3 "$UD" "insert into usageHistory (timestamp, provider, model, promptTokens, completionTokens, tokens) values
+  ('$(iso $((d0 + 3)))', 'p2', 'm2', 2500000, 1500, '{\"cached_tokens\":1200000}'), ('$(iso $((d0 + 4)))', 'p2', 'm2', 1, 1, null)"
+u=$(HOME="$B" "$SK" usage 2>/dev/null); rc=$?
+t "1.3.2 usage table: header, rows by requests, k/M, total" eval '[ $rc = 0 ] && [ "$(awk "{\$1=\$1; print}" <<< "$u" | tail -n +2)" = "PROVIDER MODEL REQUESTS INPUT CACHED OUTPUT
+p2 m2 3 1.3M 1.2M 1.5k
+p1 m1 2 110 40 15
+total 5 1.3M 1.2M 1.5k" ] && ! jq -e . <<< "$u" >/dev/null 2>&1'
 sqlite3 "$UD" "alter table usageHistory rename column promptTokens to prompt"
 HOME="$B" "$SK" usage --json >/dev/null 2>&1; rc=$?
 rm -f "$bj"; HOME="$B" "$SK" watch --once >/dev/null 2>&1
@@ -1133,10 +1141,11 @@ t "BSD 9.3 status workers[].awake = the worker's awake.json, null without one" [
 for _ in $(seq 50); do grep -q '"switch":"off"' "$WH/.sidekick/switch.json" && break; sleep 0.1; done
 t "U77 switch off writes switch.json off on the worker" grep -q '"switch":"off"' "$WH/.sidekick/switch.json"
 "$SK" switch w1 on > /dev/null
-# U79: held by Sidekick = in warn[] but no Telegram; battery release = one message under the battery key
+# U79: held by Sidekick = not in warn[] (1.3.2) and no Telegram; battery release = one message under the battery key
 echo 1 > "$WH/.sleep"; swj on; aw > /dev/null
 skh health --json w1 > "$T/h13.json"
-t "U79 health: sleepDisabled and sleepAuto true, still in warn[]" [ "$(jq -c '.workers[0] | [.sleepDisabled, .sleepAuto, (.warn | index("sleepDisabled") != null)]' "$T/h13.json")" = '[true,true,true]' ]
+t "U79 health: sleepDisabled and sleepAuto true, not in warn[] (1.3.2)" [ "$(jq -c '.workers[0] | [.sleepDisabled, .sleepAuto, (.warn | index("sleepDisabled") != null)]' "$T/h13.json")" = '[true,true,false]' ]
+t "1.3.2 health text: no warn sleepDisabled when Sidekick holds it" eval '! skh health w1 | grep -q sleepDisabled'
 n=$(sent); skh watch --once > /dev/null 2>&1
 t "U79 sleepDisabled held by Sidekick: no message" [ "$(sent)" = "$n" ]
 printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t15%%; discharging\n" > "$WH/.batt"; aw > /dev/null
@@ -1148,7 +1157,9 @@ rm -f "$WH/.batt" "$WH/.sleep" "$AWR" "$WH/.sidekick/awake.json" "$WH/.sidekick/
 # "Applications" under its fake home (SIDEKICK_APP_REMOTE), and open, pgrep and osascript are exported fakes that log
 # to ~/.gui, so nothing reaches the real /Applications, the owner's running app or System Settings.
 open() { echo "open $*" >> "$HOME/.gui"; }
-pgrep() { [ -f "$HOME/.apprunning" ]; }
+# ~/.apprunning holds the PID (empty = 100); ~/.quitting = pgrep calls left before a quitting app is gone (1.3.1 race)
+pgrep() { [ -f "$HOME/.apprunning" ] || return 1; local q; q=$(cat "$HOME/.quitting" 2>/dev/null) && { [ "$q" -le 0 ] && { rm -f "$HOME/.quitting" "$HOME/.apprunning"; return 1; }; echo $((q - 1)) > "$HOME/.quitting"; }
+  [ "$1" = -xq ] || { local p; p=$(cat "$HOME/.apprunning"); echo "${p:-100}"; }; }
 osascript() { echo "osascript $*" >> "$HOME/.gui"; }
 export -f open pgrep osascript
 HA="$T/hostapp/Sidekick.app"; mkdir -p "$HA/Contents/MacOS" "$WH/Applications/Sidekick.app/Contents"
@@ -1167,11 +1178,16 @@ WCLI="$T/wcli"; printf '#!/bin/bash\nunset SIDEKICK_CONFIG; HOME=%q SIDEKICK_HOM
 mkdir -p "$HA/Contents/Resources"; cp "$WCLI" "$HA/Contents/Resources/sidekick"; export WCLI
 jq '.worker.disableSleep = true' "$T/awk/config.json" > "$T/awk/c2" && mv "$T/awk/c2" "$T/awk/config.json"
 osascript() { echo "osascript $*" >> "$HOME/.gui"; rm -f "$HOME/.apprunning"; "$WCLI" awake off > /dev/null; }
-open() { echo "open $*" >> "$HOME/.gui"; touch "$HOME/.apprunning"; }; export -f osascript open
+open() { echo "open $*" >> "$HOME/.gui"; echo 200 > "$HOME/.apprunning"; }; export -f osascript open
 touch "$AWR" "$WH/.apprunning"; swj on; aw > /dev/null; ap w1 > /dev/null; rc=$?
 t "F-2 app push with disablesleep held: still 1 across the quit, no mark left" eval '[ $rc = 0 ] && [ "$(cat "$WH/.sleep")" = 1 ] && [ "$(areason)" = push ] && [ ! -e "$WH/.sidekick/push" ]'
 open() { echo "open $*" >> "$HOME/.gui"; }; sleep() { :; }; export -f open sleep; touch "$WH/.apprunning"; ap w1 > /dev/null; unset -f sleep
 t "F-2 app push and the app does not come back: disablesleep released" eval '[ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = quit ]'
+# 1.3.1 bug (03-12): the old app takes a while to exit; open on a dying app does nothing, the push must wait and reopen
+osascript() { echo "osascript $*" >> "$HOME/.gui"; echo 3 > "$HOME/.quitting"; "$WCLI" awake off > /dev/null; }
+open() { echo "open $*" >> "$HOME/.gui"; [ -f "$HOME/.apprunning" ] || echo 200 > "$HOME/.apprunning"; }; sleep() { :; }; export -f osascript open sleep
+swj on; aw > /dev/null; touch "$WH/.apprunning"; ap w1 > /dev/null; rc=$?; unset -f sleep
+t "1.3.2 app push with a slow quit: waits for the old app, opens a new one, disablesleep held" eval '[ $rc = 0 ] && [ "$(cat "$WH/.apprunning" 2>/dev/null)" = 200 ] && [ "$(cat "$WH/.sleep")" = 1 ] && [ "$(areason)" = push ] && [ ! -e "$WH/.sidekick/push" ]'
 swj on; aw > /dev/null; aw off > /dev/null; t "F-2 awake off without a push mark: releases as before" eval '[ "$(cat "$WH/.sleep")" = 0 ] && [ "$(areason)" = quit ]'
 osascript() { echo "osascript $*" >> "$HOME/.gui"; }; export -f osascript
 rm -f "$WH/.apprunning" "$AWR"
