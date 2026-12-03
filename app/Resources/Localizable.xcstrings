@@ -941,6 +941,16 @@
         }
       }
     },
+    "About Sidekick": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentang Sidekick"
+          }
+        }
+      }
+    },
     "Actions off: Hermes CLI not found.": {
       "localizations": {
         "id": {
@@ -1257,6 +1267,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Token bot"
+          }
+        }
+      }
+    },
+    "Built with Hermes Agent, 9router": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibangun dengan Hermes Agent, 9router"
           }
         }
       }
@@ -2471,6 +2491,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mac mini"
+          }
+        }
+      }
+    },
+    "Made by Bruno + @Air_Buddy": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibuat oleh Bruno + @Air_Buddy"
           }
         }
       }

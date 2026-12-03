@@ -5,8 +5,8 @@
   <key>CFBundleName</key><string>Sidekick</string>
   <key>CFBundleExecutable</key><string>Sidekick</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.3.0</string>
-  <key>CFBundleVersion</key><string>5</string>
+  <key>CFBundleShortVersionString</key><string>1.3.1</string>
+  <key>CFBundleVersion</key><string>6</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>id</string></array>
   <key>CFBundleIconFile</key><string>AppIcon</string>
@@ -15,4 +15,5 @@
   <key>NSAccentColorName</key><string>AccentColor</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSHumanReadableCopyright</key><string>© 2026 Bruno + @Air_Buddy · MIT</string>
 </dict></plist>

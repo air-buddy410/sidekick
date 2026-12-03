@@ -52,8 +52,9 @@ Kabel Thunderbolt terukur 18,9 Gbit/s dengan iperf3 dan ping 0,4 ms. Lewat Tails
 
 ## Status
 
-Versi 1.3. CLI dan app sudah dipakai setiap hari pada pasangan dua Mac. App punya menu bar, ringkasan, riwayat,
-alat, papan, kuota, kesehatan worker, pengaturan, penyiapan pertama, dan buka saat login. Unduh dari
+Versi 1.3.1. CLI dan app sudah dipakai setiap hari pada pasangan dua Mac. App punya menu bar, ringkasan, riwayat,
+alat, papan, kuota, kesehatan worker, pengaturan, penyiapan pertama, buka saat login, dan panel Tentang (versi,
+build, kredit; di panel menu bar). Unduh dari
 [Releases](https://github.com/air-buddy410/sidekick/releases/latest) (zip atau dmg, Apple silicon) atau bangun dari
 sumber seperti di bawah.
 
@@ -77,10 +78,11 @@ Baru di 1.3:
 - `sidekick stats`: waktu job di tiap worker, dihitung dari riwayat.
 - `sidekick app push <worker>`: menyalin Sidekick.app dari Mac ini ke worker yang menganggur dan menyimpan yang lama
   sebagai `Sidekick.app.old`. Kartu worker di app menawarkannya kalau versinya berbeda.
-- Tidur worker: kalau dinyalakan, worker tetap terjaga walau tutup laptop ditutup selama saklarnya menyala
-  (`sidekick awake`, `worker.disableSleep`, bawaan mati: belum diuji di worker sungguhan, jadi nyalakan sendiri di Pengaturan
-  app worker atau dengan `worker.disableSleep: true`; tetap butuh aturan tidur di bawah). Di bawah 20% baterai tanpa
-  charger, ia dilepas. `awake off` melepasnya, dan app melakukannya saat keluar. `worker.keepAwake` (bawaan mati)
+- Tidur worker: worker tetap terjaga walau tutup laptop ditutup selama saklarnya menyala (`sidekick awake`,
+  `worker.disableSleep`). Bawaan menyala sejak 1.3.1 bila aturan tidur di bawah terpasang; tanpa aturan itu hanya
+  peringatan. Diuji di satu MacBook Air (macOS 27.2): saklar off/on dan tutup/buka app. Pengaman baterai di bawah 20%
+  belum diuji. Matikan di Pengaturan app worker atau dengan `worker.disableSleep: false`; app selalu menulis
+  pilihanmu, jadi pilihan itu tetap walau bawaan berganti lagi. Di bawah 20% baterai tanpa charger, ia dilepas. `awake off` melepasnya, dan app melakukannya saat keluar. `worker.keepAwake` (bawaan mati)
   menjaga worker terjaga selama app jalan dan charger terpasang.
 - Dua aturan sudo opsional, masing-masing hanya untuk satu perintah, dipasang dari Pengaturan app worker sesudah satu
   klik dan satu permintaan sandi admin macOS: pembaca suhu (`/usr/local/sbin/sidekick-suhu`, satu sampel

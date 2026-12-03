@@ -679,6 +679,17 @@ sk6 run sh -c 'sleep 4; pwd' > "$T/o62" &
 locks 2
 wait
 t "AC52 two runs at once, two workers: fewest slots first, so different workers" eval '[ "$(wk "$T/o61")" != "$(wk "$T/o62")" ] && grep -q "$FAKE_ROOT/w" "$T/o61" && grep -q "$FAKE_ROOT/w" "$T/o62"'
+# T-32: two runs from one folder on one worker (maxJobs 2) shared ~/.sidekick/work/<name>-<hash>; the first
+# finisher deleted it and the second ended pull-failed with its results lost.
+rm -f r1.txt r2.txt; echo b > in.txt
+sk6 run --on w1 sh -c 'sleep 2; echo a > r1.txt' > /dev/null 2>&1 &
+locks 1
+sk6 run --on w1 sh -c 'sleep 4; cat in.txt > r2.txt' > /dev/null 2>&1 &
+locks 2
+wait
+t "T-32 two runs, one folder, one worker: both ok" [ "$(grep '"event":"end"' "$J" | tail -2 | grep -c '"status":"ok"')" = 2 ]
+t "T-32 both results pulled back to host" [ "$(cat r1.txt r2.txt 2>/dev/null)" = "$(printf 'a\nb')" ]
+rm -f r1.txt r2.txt in.txt
 jq '.workers[0].maxJobs = 9' "$C6" > "$T/c7.json"
 SIDEKICK_CONFIG="$T/c7.json" "$SK" check 2>/dev/null; t "config: maxJobs 9 rejected, exit 2" [ $? = 2 ]
 
@@ -1078,9 +1089,12 @@ skh awake > /dev/null 2>&1; t "BSD 9.7 awake on a host exits 2" [ $? = 2 ]
 l=$(aw rule); u=$(id -u); printf '%s\n' "$l" > "$T/rule.txt"
 t "AC63 awake rule: one line, the account id and the two R91 commands, no wildcard" eval '[ "$(printf "%s\n" "$l" | wc -l | tr -d " ")" = 1 ] && [ "$l" = "#$u ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1" ] && [[ $l != *"*"* ]]'
 t "AC63 awake rule passes visudo -cf (read only)" /usr/sbin/visudo -cf "$T/rule.txt"
-# K25 off by default (owner 03-12, until T-35 on more Macs): no key = never sudo, even with the rule and the switch on
-touch "$AWR"; swj on; aw > /dev/null; aw off > /dev/null; rm -f "$AWR"
-t "K25 worker.disableSleep unset: off, zero sudo calls" eval '[ "$(areason)" = disabled ] && [ "$(nsudo)" = 0 ]'
+# K25 on by default since v1.3.1 (T-35 passed on a real worker, owner 03-12): no key = holds with the rule, never sudo without it
+swj on; aw > /dev/null
+t "K25 worker.disableSleep unset, no rule: no-rule, zero sudo calls" eval '[ "$(areason)" = no-rule ] && [ "$(nsudo)" = 0 ]'
+touch "$AWR"; aw > /dev/null
+t "K25 worker.disableSleep unset + rule + switch on: disablesleep 1" eval '[ "$(areason)" = on ] && [ "$(cat "$WH/.sleep")" = 1 ]'
+aw off > /dev/null; rm -f "$AWR"; : > "$FAKE_TG/sudo.log"
 jq '.worker.disableSleep = true' "$T/awk/config.json" > "$T/awk/c2" && mv "$T/awk/c2" "$T/awk/config.json"
 swj on; out=$(aw); rc=$?
 t "AC61 no rule: nothing changed, exit 0, says the rule is not installed" eval '[ $rc = 0 ] && [ "$(areason)" = no-rule ] && grep -q "not installed" <<< "$out" && [ "$(nsudo)" = 0 ]'

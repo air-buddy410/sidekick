@@ -382,7 +382,7 @@ struct Config: Codable, Equatable {
     let qo = QuotaOpts(auto: quota?.auto == false ? false : nil, minutes: quota?.minutes == 5 ? nil : quota?.minutes,
                        lowPct: quota?.lowPct == 10 ? nil : quota?.lowPct, exclude: l(quota?.exclude))
     c.quota = qo == QuotaOpts() ? nil : qo
-    let wo = WorkerOpts(keepAwake: worker?.keepAwake == true ? true : nil, disableSleep: worker?.disableSleep == true ? true : nil)   // defaults not written (K25 off by default, owner 03-12)
+    let wo = WorkerOpts(keepAwake: worker?.keepAwake == true ? true : nil, disableSleep: worker?.disableSleep)   // K25: the user's choice is always written, so a later default change keeps it
     c.worker = wo == WorkerOpts() ? nil : wo
     c.workers = workers?.map { w in
       var w = w
@@ -392,6 +392,8 @@ struct Config: Codable, Equatable {
     }
     return c
   }
+  /// K25 on by default since v1.3.1 (same default as the CLI); no key = the default.
+  var sleepOff: Bool { worker?.disableSleep ?? true }
   func encoded() throws -> Data {
     let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
     return try e.encode(cleaned())
@@ -616,7 +618,7 @@ struct Problem: Equatable {
   func save(_ c: Config) async throws {
     if demo != nil { try await Task.sleep(for: .milliseconds(600)); return }
     // A41: moving the setting to off releases first; with the setting off `awake` never touches it again
-    if c.role == "worker", c.worker?.disableSleep != true, loadConfig()?.worker?.disableSleep == true {
+    if c.role == "worker", !c.sleepOff, loadConfig()?.sleepOff == true {
       _ = try? await cli(["awake", "off"], ok: [0, 1])
     }
     _ = try await cli(["config", "set"], input: try c.encoded(keeping: try? Data(contentsOf: Paths.config)))
@@ -967,12 +969,12 @@ enum SelfCheck {
     precondition((m7["workers"] as! [[String: Any]]).map { $0["maxJobs"] as? Int } == [nil, 3] && m7["worker"] == nil, "\(m7)")
     let si = suhuInstaller(user: "me")
     precondition(si.contains(suhuRule(user: "me")) && si.contains("visudo -cf") && suhuRule(user: "me") == #"me ALL=(root) NOPASSWD: /usr/local/sbin/sidekick-suhu """#)
-    // K25: worker.disableSleep off by default (owner 03-12): true written, false not written; root's pattern check takes the exact line
-    // and refuses a one-letter change or a name instead of the id (TRD §15.4 butir 12). Runs /bin/sh on strings only.
-    var c8 = Config(role: "worker"); c8.worker = .init(keepAwake: nil, disableSleep: false)
-    precondition((try! JSONSerialization.jsonObject(with: try! c8.encoded()) as! [String: Any])["worker"] == nil)
-    c8.worker = .init(keepAwake: nil, disableSleep: true)
-    precondition(((try! JSONSerialization.jsonObject(with: try! c8.encoded()) as! [String: Any])["worker"] as? [String: Bool]) == ["disableSleep": true])
+    // K25: on by default (v1.3.1); the user's choice is written either way so a later default change keeps it, no key = default.
+    // root's pattern check takes the exact line and refuses a one-letter change or a name instead of the id (TRD §15.4 butir 12).
+    func w8(_ c: Config) -> [String: Bool]? { (try! JSONSerialization.jsonObject(with: try! c.encoded()) as! [String: Any])["worker"] as? [String: Bool] }
+    var c8 = Config(role: "worker"); precondition(w8(c8) == nil && c8.sleepOff)
+    c8.worker = .init(keepAwake: nil, disableSleep: false); precondition(w8(c8) == ["disableSleep": false] && !c8.sleepOff)
+    c8.worker = .init(keepAwake: nil, disableSleep: true); precondition(w8(c8) == ["disableSleep": true] && c8.sleepOff)
     func rootCheck(_ l: String) -> Int32 {
       let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", "set -eu; l=\"$1\"; " + awakeCheck, "sh", l]
       try! p.run(); p.waitUntilExit(); return p.terminationStatus
