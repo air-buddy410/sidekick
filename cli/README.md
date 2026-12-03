@@ -75,7 +75,7 @@ In the host config unless noted. The full reference is in `docs/BSD.md`.
 | `quota.keychain` | false | read the Claude Code login from the Keychain; `quota --keychain` turns it on |
 | `quota.claudeConfigDir` | not set | absolute path of a Claude Code config folder other than `~/.claude` |
 | `worker.keepAwake` | false | worker config: keep awake on power while the app runs |
-| `worker.disableSleep` | false | worker config: true = `awake` holds sleep off while the switch is on (needs `awake rule`). Off by default: not yet tested on every Mac, turn it on yourself |
+| `worker.disableSleep` | false | worker config: true = `awake` holds sleep off while the switch is on (needs `awake rule`). Off by default: not yet tested on a real worker, turn it on yourself |
 
 ## Setup
 An agent can do this for you: see [../INSTALL-AGENT.md](../INSTALL-AGENT.md).

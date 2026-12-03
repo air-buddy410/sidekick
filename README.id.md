@@ -78,7 +78,7 @@ Baru di 1.3:
 - `sidekick app push <worker>`: menyalin Sidekick.app dari Mac ini ke worker yang menganggur dan menyimpan yang lama
   sebagai `Sidekick.app.old`. Kartu worker di app menawarkannya kalau versinya berbeda.
 - Tidur worker: kalau dinyalakan, worker tetap terjaga walau tutup laptop ditutup selama saklarnya menyala
-  (`sidekick awake`, `worker.disableSleep`, bawaan mati: belum diuji di semua Mac, jadi nyalakan sendiri di Pengaturan
+  (`sidekick awake`, `worker.disableSleep`, bawaan mati: belum diuji di worker sungguhan, jadi nyalakan sendiri di Pengaturan
   app worker atau dengan `worker.disableSleep: true`; tetap butuh aturan tidur di bawah). Di bawah 20% baterai tanpa
   charger, ia dilepas. `awake off` melepasnya, dan app melakukannya saat keluar. `worker.keepAwake` (bawaan mati)
   menjaga worker terjaga selama app jalan dan charger terpasang.

@@ -76,7 +76,7 @@ New in 1.3:
 - `sidekick app push <worker>`: copies this Mac's Sidekick.app to an idle worker and keeps the old one as
   `Sidekick.app.old`. The app's worker card offers it when the versions differ.
 - Worker sleep: once turned on, a worker stays awake with the lid closed while its switch is on (`sidekick awake`,
-  `worker.disableSleep`, off by default: not yet tested on every Mac, so turn it on yourself in the worker app's
+  `worker.disableSleep`, off by default: not yet tested on a real worker, so turn it on yourself in the worker app's
   Settings or with `worker.disableSleep: true`; it also needs the sleep rule below). Below 20% battery and off power
   it lets go. `awake off` releases it, and the app does that when it quits. `worker.keepAwake` (off by default) keeps
   the worker awake on power while the app runs.
