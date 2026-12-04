@@ -612,6 +612,9 @@ struct Problem: Equatable {
       quota = Demo.quota(worker: role == "worker"); quotaAuto = UserDefaults.standard.string(forKey: "demoQuota") != "off"
       // review shot `-demoQuota out`: one window used up (0% left) on the MacBook
       if UserDefaults.standard.string(forKey: "demoQuota") == "out", role != "worker" { quota?.machines[1].sources[0].windows?[0].usedPct = 100 }
+      // review shots `-demoLow 0 -demoMinutes 60`: the Quota head sentence at its longest and with the icon off
+      if let v = UserDefaults.standard.object(forKey: "demoLow") as? Int { quota?.lowPct = v }
+      if let v = UserDefaults.standard.object(forKey: "demoMinutes") as? Int { quota?.minutes = v }
       return
     }
     if !keychain, role != "worker", reportRunning, let q = board?.quota { quota = q; quotaError = nil; return }
@@ -1060,9 +1063,9 @@ enum SelfCheck {
     precondition(aw.ac == false && aw.jobs == 2)
     func hh(_ j: String) -> Health { try! Health.decode(Data((#"{"name":"m","state":"ok","battery":{"pct":80,"ac":false},"keepAwake":true,"#  + j + "}").utf8)) }
     precondition(awakeText(hh(#""sleepDisabled":true,"sleepAuto":true,"sleepReason":"on""#), running: 0) == (String(localized: "Stays awake, lid closed too"), String(localized: "by Sidekick, plugged in")))
-    precondition(awakeText(hh(#""sleepDisabled":true,"sleepAuto":true,"sleepReason":"job""#), running: 1).1 == String(localized: "by Sidekick, job running on battery"))
+    precondition(awakeText(hh(#""sleepDisabled":true,"sleepAuto":true,"sleepReason":"job""#), running: 1).1 == String(localized: "by Sidekick, job on battery"))
     precondition(awakeText(hh(#""sleepDisabled":false,"sleepReason":"on-battery""#), running: 0) == (String(localized: "Sleeps as usual"), String(localized: "on battery, no job")))
-    precondition(awakeText(hh(#""sleepDisabled":false"#), running: 1) == (String(localized: "Awake while the job runs"), String(localized: "on battery; a closed lid may still sleep it")))
+    precondition(awakeText(hh(#""sleepDisabled":false"#), running: 1) == (String(localized: "Awake while the job runs"), String(localized: "may sleep if the lid closes")))
     precondition(awakeText(hh(#""sleepDisabled":false"#), running: 0) == (String(localized: "Sleeps when the lid closes"), String(localized: "on battery")))
     precondition(lostHint(hh(#""sleepReason":"on-battery""#)) == String(localized: "Last seen on battery with no job, so it may be asleep.") + " " + String(localized: "New jobs go to the other workers.")
                  && lostHint(hh(#""sleepReason":"on""#)) == String(localized: "New jobs go to the other workers.") && lostHint(nil) == String(localized: "New jobs go to the other workers."))
@@ -1070,8 +1073,8 @@ enum SelfCheck {
     precondition(Services(s: vs, t: T(.light), compact: false).lost.isEmpty && Services(s: vs, t: T(.light), compact: false).unmounted.map(\.name) == ["c"]
                  && Services(s: s, t: T(.light), compact: false).lost.map(\.name) == ["c"] && Services(s: s, t: T(.light), compact: false).unmounted.isEmpty)
     // v1.3.5 T79 (AC90, TRD U103): the Quota head sentence explains the colours; the icon part follows quota.lowPct
-    precondition(quotaHead(10) == String(localized: "Left of each provider window. Above 70% green, 30 to 70% yellow, below 30% red.") + " " + String(localized: "Warning icon below \(10)%."))
-    precondition(quotaHead(0).hasSuffix(String(localized: "No warning icon: the threshold is off.")) && !quotaHead(0).contains("10%"))
+    precondition(quotaHead(10) == String(localized: "Left of each window: green above 70%, yellow 30 to 70%, red below 30%.") + " " + String(localized: "Warning icon below \(10)%."))
+    precondition(quotaHead(0).hasSuffix(String(localized: "Warning icon off.")) && !quotaHead(0).contains("10%"))
     // v1.3.5 T80 B-10: a pending app update is not counted and is text2; a failed one is fail and counted
     precondition(lookCount(4, SyncW(name: "s", app: nil, state: "pending", reason: "busy", since: nil)) == 4)
     precondition(lookCount(4, SyncW(name: "s", app: nil, state: "failed", reason: nil, since: nil)) == 5 && lookCount(0, nil) == 0)

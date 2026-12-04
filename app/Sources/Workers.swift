@@ -192,7 +192,7 @@ func awakeText(_ h: Health, running: Int) -> (String, String?) {
     guard h.sleepAuto == true else { return (String(localized: "Stays awake, lid closed too"), String(localized: "outside Sidekick")) }
     let why: String = switch h.sleepReason {
       case "on": String(localized: "by Sidekick, plugged in")
-      case "job": String(localized: "by Sidekick, job running on battery")
+      case "job": String(localized: "by Sidekick, job on battery")
       default: String(localized: "by Sidekick") }
     return (String(localized: "Stays awake, lid closed too"), why)
   }
@@ -201,7 +201,7 @@ func awakeText(_ h: Health, running: Int) -> (String, String?) {
   if let b = h.battery {
     if k && b.ac == true { return (String(localized: "Stays awake on power"), nil) }
     // shortcut: a guess until TRD T-43 measures caffeinate -i with the lid closed
-    if k && running > 0 { return (String(localized: "Awake while the job runs"), String(localized: "on battery; a closed lid may still sleep it")) }
+    if k && running > 0 { return (String(localized: "Awake while the job runs"), String(localized: "may sleep if the lid closes")) }
     if k { return (String(localized: "Sleeps when the lid closes"), String(localized: "on battery")) }
     return (String(localized: "Sleeps when the lid closes"), String(localized: "setting off or app closed"))
   }

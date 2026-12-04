@@ -6,8 +6,8 @@ import AppKit
 func sourceTitle(_ n: String) -> String { ["codex": "Codex", "claude": "Claude", "openrouter": "OpenRouter"][n] ?? n }
 /// R120 (AFD §23): the colour bands of R106, then the icon threshold quota.lowPct; 0 = no icon.
 func quotaHead(_ low: Int) -> String {
-  String(localized: "Left of each provider window. Above 70% green, 30 to 70% yellow, below 30% red.") + " "
-    + (low > 0 ? String(localized: "Warning icon below \(low)%.") : String(localized: "No warning icon: the threshold is off."))
+  String(localized: "Left of each window: green above 70%, yellow 30 to 70%, red below 30%.") + " "
+    + (low > 0 ? String(localized: "Warning icon below \(low)%.") : String(localized: "Warning icon off."))
 }
 /// "5h" → 5 hours, "7d" → 7 days, "7d opus" → 7 days · Opus (D-30).
 func windowTitle(_ n: String) -> String {

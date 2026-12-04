@@ -1508,7 +1508,10 @@ t "B-2 web cell icon follows the number" eval '! grep -q "lw ? sym(.s-stuck., .c
 t "U92 web: band classes on the window cell, failed source dimmed" eval 'grep -q "band(left)" "$WEB" && grep -q "wcell.dim" "$WEB"'
 # v1.3.5 T80 B-5 (DBD §19): a source folds only when every window has 30% or more left; the sentence names max(lowPct, 30)
 t "B-5 web fold: only sources with every window at 30 or more" grep -q "allAbove(s, 30)" "$WEB"
-t "B-5 web fold sentence: the larger of quota.lowPct and 30" grep -q "S.fold(andList(groups), Math.max(low, 30))" "$WEB"
+t "B-5 web fold sentence: the larger of quota.lowPct and 30" grep -q "S.fold(grouped(folded), Math.max(low, 30))" "$WEB"
+# design review B-15 (1.3.5): stale sources get their own sentence without a number, never the ok one
+t "B-15 web stale sources fold into their own sentence" eval 'grep -q "if (st === .stale.) { old.push(" "$WEB" && grep -q "S.oldFold(grouped(old))" "$WEB"'
+t "B-15 web stale sentence words EN + ID" eval 'grep -qF "oldFold: list => \`\${list}: old data.\`" "$WEB" && grep -qF "oldFold: list => \`\${list}: data lama.\`" "$WEB"'
 
 # find-vpn (04-12, MacBook unreachable while on Tailscale): doctor warns without vpn, find-vpn adds alias + config
 VH=$(cd "$(mktemp -d "$T/vh.XXXX")" && pwd); VC="$T/vpnhome"; mkdir -p "$VC"

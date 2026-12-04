@@ -134,7 +134,7 @@ ID |= {"Quota": "Kuota", "Model quota": "Kuota model",
        "Open %@ CLI once on %@. Sidekick reads again by itself within %lld min.": "Buka %@ CLI sekali di %@. Sidekick membaca lagi sendiri dalam %lld mnt.",
        "The Claude Code login on this Mac is in the Keychain. macOS asks once; Sidekick only reads the quota.": "Login Claude Code di Mac ini ada di Keychain. macOS bertanya sekali; Sidekick hanya membaca kuota.",
        "The login is in the Keychain of %@. Allow it from Sidekick on that Mac.": "Login ada di Keychain %@. Izinkan dari Sidekick di Mac itu.",
-       "Timed out.": "Batas waktu.", "Network.": "Jaringan.", "Answer shape changed.": "Bentuk jawaban berubah.",
+       "Timed out.": "Waktu habis.", "Network.": "Jaringan.", "Answer shape changed.": "Bentuk jawaban berubah.",
        "Numbers from %@.": "Angka dari %@.", "Trying again %@.": "Dicoba lagi %@.",
        "Log in to Claude Code or Codex on this Mac and its quota shows up here.": "Login Claude Code atau Codex di Mac ini, kuotanya muncul di sini.",
        "Log in to Claude Code or Codex on %@ and its quota shows up here.": "Login Claude Code atau Codex di %@, kuotanya muncul di sini.",
@@ -213,7 +213,7 @@ ID |= {"Stay awake while a worker": "Tahan tetap bangun saat jadi worker", "Auto
        "Sidekick could not read the sudo rule for this account.": "Sidekick tidak bisa membaca aturan sudo untuk akun ini.",
        "Sleep turned off by Sidekick while it is a worker": "Tidur dimatikan Sidekick selama jadi worker",
        "Back on when you switch %@ off, when Sidekick quits there, or below 20%% battery.": "Kembali menyala saat %@ dimatikan, saat Sidekick di sana ditutup, atau baterai di bawah 20%%.",
-       "Stays awake, lid closed too": "Tetap bangun, juga lid tertutup", "by Sidekick": "oleh Sidekick", "outside Sidekick": "di luar Sidekick",
+       "Stays awake, lid closed too": "Bangun meski lid ditutup", "by Sidekick": "oleh Sidekick", "outside Sidekick": "di luar Sidekick",
        "Update app to %@…": "Perbarui app ke %@…", "Update app": "Perbarui app", "Update the Sidekick app on %@?": "Perbarui app Sidekick di %@?",
        "Version %@ is replaced by %@ from this Mac. The old app is kept next to it, so you can go back.": "Versi %@ diganti %@ dari Mac ini. App lama disimpan di sampingnya, jadi bisa kembali.",
        "Copies the Sidekick app from this Mac to %@. The old app is kept next to it.": "Menyalin app Sidekick dari Mac ini ke %@. App lama disimpan di sampingnya.",
@@ -257,15 +257,15 @@ ID |= {"Check for Updates…": "Periksa Pembaruan…", "%@ available": "%@ terse
        "Waiting for %lld jobs to finish. Installing starts by itself after that.": "Menunggu %lld job selesai. Sesudah itu pemasangan mulai sendiri."}
 # v1.3.5 T75 (AFD §23, working words; final words DBD D-39)
 ID.update({
- "Automatic: while the host has this Mac switched on as a worker and it is plugged in, macOS does not sleep, even with the lid closed. On battery it sleeps as usual, except while a job is running here. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.":
+ "Automatic: while the host has this Mac switched on as a worker and it is plugged in, macOS does not sleep, even with the lid closed. On battery it sleeps as usual, except while a job runs here. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.":
    "Otomatis: selama host menyalakan Mac ini sebagai worker dan Mac ini dicolok, macOS tidak tidur, juga saat lid ditutup. Di baterai ia tidur seperti biasa, kecuali selama ada job yang jalan di sini. Kembali normal saat dimatikan, saat Sidekick ditutup, atau baterai di bawah 20%.",
- "by Sidekick, plugged in": "oleh Sidekick, dicolok", "by Sidekick, job running on battery": "oleh Sidekick, ada job di baterai",
+ "by Sidekick, plugged in": "oleh Sidekick, dicolok", "by Sidekick, job on battery": "oleh Sidekick, job di baterai",
  "Sleeps as usual": "Tidur seperti biasa", "on battery, no job": "pakai baterai, tanpa job",
- "Awake while the job runs": "Bangun selama ada job", "on battery; a closed lid may still sleep it": "pakai baterai; lid tertutup mungkin tetap menidurkannya",
+ "Awake while the job runs": "Bangun selama ada job", "may sleep if the lid closes": "mungkin tidur bila lid ditutup",
  "Last seen on battery with no job, so it may be asleep.": "Terakhir terlihat pakai baterai tanpa job, mungkin sedang tidur.",
  "Not mounted on %@ (vpn path)": "Tidak di-mount di %@ (jalur vpn)", "Not mounted (vpn path)": "Tidak di-mount (jalur vpn)",
- "Left of each provider window. Above 70% green, 30 to 70% yellow, below 30% red.": "Sisa jatah tiap jendela provider. Di atas 70% hijau, 30 sampai 70% kuning, di bawah 30% merah.",
- "Warning icon below %lld%%.": "Ikon peringatan di bawah %lld%%.", "No warning icon: the threshold is off.": "Tanpa ikon peringatan: ambangnya mati.",
+ "Left of each window: green above 70%, yellow 30 to 70%, red below 30%.": "Sisa jatah: hijau di atas 70%, kuning 30 sampai 70%, merah di bawah 30%.",
+ "Warning icon below %lld%%.": "Ikon peringatan di bawah %lld%%.", "Warning icon off.": "Ikon peringatan mati.",
 })
 # English plurals: "1 job running", not "1 jobs running".
 PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs"),

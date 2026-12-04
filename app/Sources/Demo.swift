@@ -119,7 +119,8 @@ enum Demo {
     // v1.3.5 review shots (`-demo135 YES`): macbook on battery with a job, air last seen on battery with no job
     if UserDefaults.standard.bool(forKey: "demo135") {
       let m5 = m.replacingOccurrences(of: #""battery":{"pct":84,"ac":true}"#, with: #""battery":{"pct":71,"ac":false}"#).replacingOccurrences(of: #""warn":[]"#, with: #""warn":[],"sleepDisabled":true,"sleepAuto":true,"sleepReason":"job""#)
-      let a5 = a.replacingOccurrences(of: #""warn":[]"#, with: #""warn":[],"sleepDisabled":false,"sleepReason":"on-battery""#)
+        .replacingOccurrences(of: UserDefaults.standard.string(forKey: "demoAwake") == "keep" ? #","sleepDisabled":true,"sleepAuto":true,"sleepReason":"job""# : "\u{0}", with: "")   // `-demoAwake keep`: keepAwake only
+      let a5 = a.replacingOccurrences(of: #""battery":{"pct":62,"ac":true}"#, with: #""battery":{"pct":62,"ac":false}"#).replacingOccurrences(of: #""warn":[]"#, with: #""warn":[],"sleepDisabled":false,"sleepReason":"on-battery""#)
       return Dictionary(uniqueKeysWithValues: [m5, s, a5].compactMap { try? Health.decode(Data($0.utf8)) }.map { ($0.name, $0) })
     }
     return Dictionary(uniqueKeysWithValues: [m, s, a].compactMap { try? Health.decode(Data($0.utf8)) }.map { ($0.name, $0) })
@@ -152,7 +153,7 @@ enum Demo {
     let j = #"{"checkedAt":"2026-12-02T14:10:00+08:00","okAt":"2026-12-02T14:10:00+08:00","error":\#(k == "failed" ? #""timeout""# : "null"),"current":"1.3.0","cli":"1.3.0","latest":"\#(latest)","available":\#(k != "latest"),"publishedAt":"2026-12-02T02:00:00Z","url":"https://github.com/air-buddy410/sidekick/releases/tag/v1.3.3","notes":\#(String(decoding: try! JSONEncoder().encode(notes), as: UTF8.self)),"blocked":\#(k == "blocked" ? #""not-writable""# : "null"),"devCli":\#(k == "devcli")}"#
     return try? UpdateInfo.decode(Data(j.utf8))
   }
-  static let sync: [String: SyncW] = ["studio": SyncW(name: "studio", app: "1.2.0", state: "pending", reason: "busy", since: d13("14:05:00"))]   // B-10 shot: 4 to look at, update row text2
+  static let sync: [String: SyncW] = ["studio": SyncW(name: "studio", app: "1.2.0", state: UserDefaults.standard.string(forKey: "demoSync") ?? "pending", reason: "busy", since: d13("14:05:00"))]   // B-10 shot: 4 to look at, update row text2
   // MARK: v1.3 quota (mockup v1.3-part-1 quotaA); BSD 9.2 shape, so it goes through the same decoder as real data
   nonisolated(unsafe) static var keychainAllowed = false
   nonisolated(unsafe) static var suhuOn = false

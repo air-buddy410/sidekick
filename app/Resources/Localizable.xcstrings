@@ -1254,7 +1254,7 @@
         }
       }
     },
-    "Automatic: while the host has this Mac switched on as a worker and it is plugged in, macOS does not sleep, even with the lid closed. On battery it sleeps as usual, except while a job is running here. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.": {
+    "Automatic: while the host has this Mac switched on as a worker and it is plugged in, macOS does not sleep, even with the lid closed. On battery it sleeps as usual, except while a job runs here. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.": {
       "localizations": {
         "id": {
           "stringUnit": {
@@ -2634,12 +2634,12 @@
         }
       }
     },
-    "Left of each provider window. Above 70% green, 30 to 70% yellow, below 30% red.": {
+    "Left of each window: green above 70%, yellow 30 to 70%, red below 30%.": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sisa jatah tiap jendela provider. Di atas 70% hijau, 30 sampai 70% kuning, di bawah 30% merah."
+            "value": "Sisa jatah: hijau di atas 70%, kuning 30 sampai 70%, merah di bawah 30%."
           }
         }
       }
@@ -3220,16 +3220,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tidak ada update."
-          }
-        }
-      }
-    },
-    "No warning icon: the threshold is off.": {
-      "localizations": {
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tanpa ikon peringatan: ambangnya mati."
           }
         }
       }
@@ -4829,7 +4819,7 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tetap bangun, juga lid tertutup"
+            "value": "Bangun meski lid ditutup"
           }
         }
       }
@@ -5225,7 +5215,7 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Batas waktu."
+            "value": "Waktu habis."
           }
         }
       }
@@ -5725,6 +5715,16 @@
         }
       }
     },
+    "Warning icon off.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ikon peringatan mati."
+          }
+        }
+      }
+    },
     "Web page port": {
       "localizations": {
         "id": {
@@ -5945,12 +5945,12 @@
         }
       }
     },
-    "by Sidekick, job running on battery": {
+    "by Sidekick, job on battery": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "oleh Sidekick, ada job di baterai"
+            "value": "oleh Sidekick, job di baterai"
           }
         }
       }
@@ -6112,6 +6112,16 @@
         }
       }
     },
+    "may sleep if the lid closes": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mungkin tidur bila lid ditutup"
+          }
+        }
+      }
+    },
     "needs restart": {
       "localizations": {
         "id": {
@@ -6168,16 +6178,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "pakai baterai, tanpa job"
-          }
-        }
-      }
-    },
-    "on battery; a closed lid may still sleep it": {
-      "localizations": {
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "pakai baterai; lid tertutup mungkin tetap menidurkannya"
           }
         }
       }

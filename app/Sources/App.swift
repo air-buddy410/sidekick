@@ -39,9 +39,9 @@ struct SidekickApp: App {
           try? await Task.sleep(for: .seconds(3))
           // -snapHeight <pt>: taller window, so a scrolling page (Settings, Workers) fits one image
           // (a borderless window is not clamped to the screen like the titled one)
-          let sh = UserDefaults.standard.double(forKey: "snapHeight")
+          let sh = UserDefaults.standard.double(forKey: "snapHeight"), sw = UserDefaults.standard.double(forKey: "snapWidth")   // -snapWidth 1180 = minimum window
           if sh > 0, let p {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1220, height: sh), styleMask: [.borderless], backing: .buffered, defer: false)
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: sw > 0 ? sw : 1220, height: sh), styleMask: [.borderless], backing: .buffered, defer: false)
             w.contentView = NSHostingView(rootView: MainWindow(initial: p).environment(store)); w.orderBack(nil)
             try? await Task.sleep(for: .seconds(2.5))
             snapshot(view: w.contentView!, to: f); NSApp.terminate(nil)
