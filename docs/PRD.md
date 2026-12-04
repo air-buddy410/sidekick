@@ -1,7 +1,7 @@
 # PRD — Sidekick
 
 - Pemilik: pemilik proyek · Penyusun: maintainer
-- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); cara rilis v1.3 diputuskan pemilik 03-12 (K27: dirilis dengan tidur worker mati secara bawaan); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik
+- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); cara rilis v1.3 diputuskan pemilik 03-12 (K27: dirilis dengan tidur worker mati secara bawaan); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, 1.3.2 pada 04-12 (susulan di §37); bagian v1.3.3 (§38): pembaruan app disetujui pemilik 04-12 (K28), Q46–Q55 dan DBD D-37 terbuka, belum ada kode
 - Disusun bersama agen LLM (Claude Fable 5.2); keputusan tetap dari pemilik.
 
 ## 1. Masalah
@@ -411,7 +411,7 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
 | G16 | Worker yang tidak siap ketahuan sebelum job gagal | tiap keadaan R74–R77 dan R79 tampil paling lama 2 pembacaan kesehatan (10 menit) sesudah terjadi; satu pesan per kejadian, tidak berulang |
 | G17 | Job `run` berlebih menunggu worker, tidak membebani host (K20, K21) | selama ada worker yang menyala: nol job jalan di host bertanda `all-busy`; job yang antre memegang slot paling lama 10 dtk sesudah slot itu kosong (kandidatnya terjangkau), menurut urutan masuk |
 | G18 | Kuota hampir habis ketahuan tanpa membuka app (K20) | satu pesan Telegram paling lama 2 × `quota.minutes` sesudah sisa satu jendela turun di bawah 10%; nol pesan lagi untuk jendela itu sampai reset |
-| G19 | Worker terjaga selama jadi worker dan tidak tertinggal terjaga sesudahnya (K25; setelannya mati secara bawaan sejak K27) | dengan aturan R91 terpasang dan setelan otomatis dinyalakan: `disablesleep` 1 paling lama 2 × `pollSeconds` sesudah saklar worker menyala; 0 seketika saat app worker ditutup lewat menu, paling lama 2 × `pollSeconds` sesudah saklar dimatikan selagi worker terjangkau atau sesudah baterai di bawah 20% tanpa charger, dan paling lama 10 menit ditambah satu siklus sesudah host tidak terdengar; nol kejadian `disablesleep` 1 tanpa butir di kartu worker |
+| G19 | Worker terjaga selama jadi worker dan tidak tertinggal terjaga sesudahnya (K25; setelannya mati secara bawaan sejak K27, menyala lagi sejak 1.3.1, §37) | dengan aturan R91 terpasang dan setelan otomatis dinyalakan: `disablesleep` 1 paling lama 2 × `pollSeconds` sesudah saklar worker menyala; 0 seketika saat app worker ditutup lewat menu, paling lama 2 × `pollSeconds` sesudah saklar dimatikan selagi worker terjangkau atau sesudah baterai di bawah 20% tanpa charger, dan paling lama 10 menit ditambah satu siklus sesudah host tidak terdengar; nol kejadian `disablesleep` 1 tanpa butir di kartu worker |
 
 ## 31. Kebutuhan v1.3 (lanjutan §24)
 | ID | Kebutuhan | Prioritas |
@@ -441,8 +441,8 @@ disk sisa 28 GB dari 228 GB. Tidak satu pun tampil di Sidekick.
 | R86 | Batas tunggu (U72, disetujui pemilik lewat K21): job yang antre lebih lama dari `queue.waitMinutes` (bawaan 60) tidak dijalankan, tercatat, dan diberitahukan. Worker yang ditunggu mati atau dimatikan → job itu diperlakukan seperti job yang baru datang | wajib |
 | R87 | Antrean tampil di app host dan halaman web: job apa, menunggu worker mana, sejak kapan, urutan ke berapa (K20) | wajib |
 | R88 | Notifikasi kuota (K20): sisa satu jendela di bawah `quota.lowPct` (bawaan 10) → satu pesan Telegram; tidak diulang untuk jendela itu sampai reset | wajib |
-| R89 | Tidur worker (K25; bawaan diganti K27): setelan di app worker, otomatis atau mati (bawaan sejak K27; K25 menulis otomatis sebagai bawaan). Otomatis: saklar worker menyala → `pmset -a disablesleep 1`; saklar dimatikan atau app worker ditutup → `pmset -a disablesleep 0` | wajib |
-| R90 | Pengaman tidur worker (K25): baterai di bawah 20% dan tidak dicolok → `disablesleep 0` dan satu Telegram; tiap app worker mulai, `disablesleep` 1 padahal saklar worker mati → dikembalikan ke 0; kartu kesehatan worker menampilkan tidur dimatikan selama `disablesleep` 1, juga saat dipasang di luar Sidekick. Dua yang pertama hanya berlaku selama setelan R89 menyala (bawaan mati, K27); yang ketiga selalu | wajib |
+| R89 | Tidur worker (K25; bawaan diganti K27): setelan di app worker, otomatis atau mati (bawaan sejak K27; K25 menulis otomatis sebagai bawaan; sejak 1.3.1 bawaannya otomatis lagi, §37). Otomatis: saklar worker menyala → `pmset -a disablesleep 1`; saklar dimatikan atau app worker ditutup → `pmset -a disablesleep 0` | wajib |
+| R90 | Pengaman tidur worker (K25): baterai di bawah 20% dan tidak dicolok → `disablesleep 0` dan satu Telegram; tiap app worker mulai, `disablesleep` 1 padahal saklar worker mati → dikembalikan ke 0; kartu kesehatan worker menampilkan tidur dimatikan selama `disablesleep` 1, juga saat dipasang di luar Sidekick. Dua yang pertama hanya berlaku selama setelan R89 menyala (bawaan mati, K27; menyala sejak 1.3.1); yang ketiga selalu, dan sejak 1.3.2 tidak dihitung peringatan selama Sidekick yang memegangnya (§37) | wajib |
 | R91 | Akses root untuk R89 (K25): satu aturan sudo yang hanya mengizinkan `/usr/bin/pmset -a disablesleep 0` dan `/usr/bin/pmset -a disablesleep 1`, dipasang atas klik pemilik lewat jendela sandi admin macOS (pola R82). Tanpa aturan itu Sidekick tidak mengubah apa pun dan hanya memperingatkan (perilaku K23) | wajib |
 
 ## 32. Lingkup v1.3
@@ -533,13 +533,13 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
   dan keadaan saklar dari host menyala serta baru → `awake` memanggil `sudo -n /usr/bin/pmset -a disablesleep 1`
   tepat sekali; panggilan berikut dengan keadaan sama → nol panggilan sudo. Saklar mati, keadaan saklar lebih tua
   dari 10 menit, atau berkasnya tidak ada → `disablesleep 0`. `awake off` → 0. Setelan mati → nol panggilan sudo
-  dalam keadaan apa pun; config tanpa kunci `worker.disableSleep` = setelan mati (bawaan, K27), juga dengan aturan
+  dalam keadaan apa pun; config tanpa kunci `worker.disableSleep` = setelan mati (bawaan, K27; DIGANTI di 1.3.1: tanpa kunci = otomatis, dan mati = `false` tertulis, §37), juga dengan aturan
   terpasang dan saklar menyala. Tanpa aturan → tidak ada yang berubah, exit 0, dan keluaran menyebut aturan belum dipasang.
   Sepanjang uji, argv sudo yang tercatat hanya dua argv R91.
 - AC62 (R90): baterai tiruan 19% tanpa charger dengan saklar menyala → `awake` pertama hanya mencatat `reason`
   `battery`, `awake` berikutnya → `disablesleep 0`; charger terpasang → 1 lagi.
   `awake` pertama dengan `disablesleep` 1 dan saklar mati → 0. Di host: `health` melapor `sleepDisabled` true → butir
-  itu ada di `warn[]`, dengan setelan mati atau tanpa aturan sekalipun; satu pesan Telegram hanya kalau `sleepAuto`
+  itu ada di `warn[]`, dengan setelan mati atau tanpa aturan sekalipun (sejak 1.3.2 hanya kalau `sleepAuto` false, §37); satu pesan Telegram hanya kalau `sleepAuto`
   false, siklus berikut nol (TRD U79). Baterai lewat ambang → satu pesan (butir `battery`, AC51).
 - AC63 (R91): `awake rule` mencetak tepat satu baris: id angka akun itu dan dua perintah R91, tanpa wildcard; baris
   itu lulus `visudo -cf`. Dengan tangan di worker pemilik (jendela sandi tidak bisa ditiru, TRD T-35): berkas
@@ -715,6 +715,7 @@ Semua dengan provider, Keychain, dan worker tiruan (IPD), kecuali disebut lain.
   - Cara kerja `quota.claudeConfigDir` adalah keputusan maintainer saat membangun, dicatat di TRD U80. Kunci itu
     tidak dipakai di mesin pemilik.
 - K27 (03-12) Atas pertanyaan cara rilis v1.3 pemilik memutuskan: "rilis sekarang".
+  Bagian bawaan K27 DIGANTI di 1.3.1 (03-12 malam, sesudah T-35 dijalankan): bawaannya menyala lagi (§37).
   K27 MENGGANTI bagian bawaan K25: K25 menulis setelan tidur worker otomatis sebagai bawaan; sejak K27 bawaannya
   mati. Yang tetap dari K25: setelan itu sendiri, tiga pengamannya, dan aturan sudo sempit (R89–R91).
   K27 juga mengganti syarat rilis yang ditulis penyusun di TRD T-35 sejak K25 (bagian tidur worker tidak dirilis
@@ -834,3 +835,177 @@ Butir uji teknis (pemutus maintainer), TRD §15.3: T-33 selesai 01-12; T-24 dan 
 T-30, dan T-31 sebagian (02-12); T-25 terganggu dan diulang; T-28, T-32, T-34, dan T-35 belum. Syarat rilis yang
 dulu tertulis di sini (bagian tidur worker tidak dirilis sebelum T-35 butir (a) dan (b) lulus) diganti K27: v1.3
 dirilis dengan tidur worker mati secara bawaan, dan T-35 menjadi syarat sebelum bawaan itu dinyalakan.
+Keadaan sesudah 03-12 dan 04-12 (T-32 selesai, T-35 sebagian, T-34 berjalan, bawaan menyala lagi): §37.
+
+## 37. Susulan rilis 1.3.1 dan 1.3.2 (03-12 dan 04-12)
+Ditulis 04-12 dari kode pada `d12986d` (rilis v1.3.2), catatan rilis, dan catatan uji di luar repo. v1.3.0 bertag
+03-12 pada `e43caa5` dan memuat `72e3c5a`. Teks §30–§36 tidak dihapus; yang diganti disebut di sini.
+
+Keputusan pemilik 03-12 untuk 1.3.1, tanpa nomor K. Menurut catatan build di luar repo jawabannya "gas ikut saranmu"
+atas tiga usulan; lembar aslinya tidak dilihat penyusun. Isi usulan, bukan kata pemilik:
+- Panel About di app host dan worker (R92).
+- Tidur worker kembali menyala secara bawaan. Ini MENGGANTI bagian bawaan K27. Dasarnya T-35 yang dijalankan 03-12
+  di satu worker: bentuk baris `SleepDisabled`, aturan sudo, saklar, dan keluar biasa dari app lulus; yang belum
+  dijalankan ada di TRD §15.8. Tanpa aturan R91 tetap tidak ada sudo dan hanya ada peringatan.
+- App selalu menulis pilihan pengguna untuk setelan itu, menyala atau mati; config tanpa kunci = bawaan.
+
+| ID | Kebutuhan | Prioritas |
+|---|---|---|
+| R92 | Panel About (1.3.1): versi, nomor build, kredit, dan hak cipta; dibuka dari menu bar dan dari menu app, di host dan worker. Isi kredit mengikuti README | sebaiknya |
+
+Yang berubah dari §30–§36:
+- G19, R89, AC61, dan K27: bawaan `worker.disableSleep` sekarang menyala. Worker yang config-nya tanpa kunci itu dan
+  aturannya sudah terpasang mulai menahan tidur sesudah diperbarui ke 1.3.1.
+- Batasan sengaja mati tidak terbedakan dari belum disetel (K27, §35) gugur: pilihan mati kini tertulis `false`.
+- R90 dan AC62, sejak 1.3.2: butir `sleepDisabled` tidak masuk `warn[]` selama Sidekick sendiri yang memegangnya
+  (`sleepAuto` true). K25 menulis butir itu ada selama aktif. Sel Terjaga di kartu worker tetap menulis tidur
+  dimatikan oleh Sidekick; yang hilang baris peringatan dan hitungannya. Selisih dengan kata K25 ini pilihan
+  maintainer dan belum ditinjau pemilik.
+- R81, sejak 1.3.2: `app push` menunggu proses app lama keluar, baru membuka app, lalu menunggu proses baru.
+  Teruji di worker 04-12 (TRD §15.8).
+- R78: dua job bersamaan diukur 03-12 (T-32). Uji itu menemukan dua `run` dari folder yang sama berbagi satu folder
+  kerja di worker, sehingga hasil job kedua tidak kembali ke host. Sejak 1.3.1 tiap slot punya folder kerja sendiri.
+  Uji ulang lulus, dan `maxJobs` 2 menjadi keadaan akhir di mesin pemilik (K20).
+- R36: `sidekick usage` tanpa `--json` mencetak tabel (1.3.2); `--json` tidak berubah.
+- Butir uji: T-32 selesai. T-35 sebagian: yang dijalankan lulus; belum dijalankan antara lain pengaman baterai, app
+  yang mati tanpa kait keluar, lid tertutup dengan nilai 0, dan job yang sedang jalan saat tidur dilepas (TRD
+  §15.8). T-34 berjalan sejak 03-12 23:43.
+
+## 38. v1.3.3 (04-12): pembaruan app dan worker yang selaras
+### 38.1 Masalah
+Temuan penyusun: app tidak punya pemeriksa pembaruan (TRD §15.2 butir 15). Dalam dua hari terbit tiga rilis (1.3.0,
+1.3.1, 1.3.2), semuanya dipasang dengan tangan di host lalu disalin ke worker dengan `app push` atas klik (R81).
+Pengguna lain tidak punya cara mengetahui ada rilis baru selain membuka halaman rilis.
+
+### 38.2 Tujuan terukur
+| ID | Tujuan | Ukuran |
+|---|---|---|
+| G20 | Rilis baru sampai ke semua mesin tanpa unduh dan salin dengan tangan (K28) | rilis terbit → tawaran tampil di app paling lama 24 jam kemudian; satu klik atau satu perintah → host berjalan dengan versi baru; tiap worker yang menyala dan kosong berversi sama paling lama dua pembacaan kesehatan (10 menit) sesudahnya; unduhan yang sha256-nya tidak cocok tidak pernah terpasang |
+
+### 38.3 Kebutuhan (lanjutan §31 dan §37)
+| ID | Kebutuhan | Prioritas |
+|---|---|---|
+| R93 | Periksa pembaruan: butir menu di app, dan pengecekan otomatis paling sering sekali sehari, ke rilis terbaru repo publik proyek (API `releases/latest`, tanpa token) | wajib |
+| R94 | Ada versi lebih baru → tawaran pasang dengan catatan rilis singkat. Tidak ada yang terpasang tanpa klik di app atau perintah di CLI | wajib |
+| R95 | Pengecekan otomatis bisa dimatikan di Pengaturan; butir menu tetap bekerja | wajib |
+| R96 | Pasang: unduh zip rilis dan `SHA256SUMS`, cocokkan sha256. Tidak cocok atau gagal → batal, app lama utuh | wajib |
+| R97 | Bundel di `/Applications/Sidekick.app` diganti, bundel lama disimpan sebagai `Sidekick.app.old`, app dibuka ulang dengan pola PID `app push` 1.3.2 | wajib |
+| R98 | Tanpa sudo selama `/Applications/Sidekick.app` milik pengguna. Tidak bisa ditulis → tidak ada yang diubah, pengguna diarahkan mengunduh sendiri | wajib |
+| R99 | Selaraskan worker: di host, sesudah host terbarui, tiap worker yang menyala dan kosong mendapat `app push` otomatis (klaim eksklusif yang ada). Worker sibuk → ditunda sampai kosong, dan penundaan itu tampil di kartu worker | wajib |
+| R100 | App worker boleh memeriksa sendiri; yang menyelaraskan versi tetap host | sebaiknya |
+| R101 | CLI: `sidekick update --check [--json]` (versi sekarang dan terbaru; keluar 0 = terbaru, 10 = ada pembaruan) dan `sidekick update` (pasang ke app di `/Applications`, lalu `app push` ke worker kosong) | wajib |
+| R102 | CLI yang jalan dari repo git (symlink pengembang) menolak `update` dan menyarankan `git pull` | wajib |
+| R103 | Keamanan unduhan: hanya HTTPS ke host yang dipatok; sha256 wajib; tidak ada skrip dari unduhan yang dijalankan; karantina dihapus hanya sesudah sha cocok | wajib |
+| R104 | Telegram: satu pesan saat versi baru terpasang di semua mesin | wajib |
+| R105 | Tautan lihat semua rilis menuju landing page publik proyek. Halaman itu tidak dipakai sebagai sumber data pembaruan | sebaiknya |
+
+### 38.4 Lingkup
+- Masuk: R93–R105 di host dan worker.
+- Perubahan lingkup atas K28 (temuan penyusun, bukan dicoret diam-diam):
+  - K23 butir Q35 dan R81 menulis tidak ada yang otomatis untuk app worker. R99 mengganti bagian itu: sesudah host
+    terbarui, `app push` jalan tanpa klik. Tombol Perbarui app di kartu worker tetap ada.
+  - Ini pertama kalinya Sidekick menghubungi internet atas kemauannya sendiri untuk dirinya sendiri: sekali sehari
+    ke GitHub, tanpa token dan tanpa data pengguna. GitHub melihat alamat IP dan waktu permintaan itu.
+  - Sidekick sekarang menulis ke `/Applications` di host. Sampai 1.3.2 ia hanya menulis ke sana di worker (`app push`).
+- Di luar: pasang otomatis tanpa klik atau perintah; menurunkan versi; prarilis dan kanal beta; pembaruan delta;
+  notarisasi dan tanda tangan Developer ID; memperbarui lewat dmg; memperbarui CLI yang dipasang dari repo; memakai
+  landing page sebagai sumber data; pemeriksaan tanda tangan rilis di luar sha256 (Q51).
+- TERBUKA: Q46–Q55 (pemilik) dan DBD D-37 (desainer).
+
+### 38.5 Kriteria penerimaan
+Semua dengan GitHub tiruan (tiruan `curl` yang ada, diperluas; IPD), kecuali disebut lain.
+- AC64 (R93, R101): rilis tiruan lebih baru → `update --check --json` memuat versi sekarang, versi terbaru, dan
+  `available` true, keluar 10; sama atau lebih tua → `available` false, keluar 0; `1.3.10` terbaca lebih baru dari
+  `1.3.9`. Dua pengecekan otomatis dalam 24 jam → tiruan menerima satu permintaan. API gagal, lambat, atau menjawab
+  bentuk lain → keluar 1 dengan sebabnya, dan nilai terakhir tetap tersimpan dengan jamnya.
+- AC65 (R95): `update.auto` `false` → nol permintaan dari `watch` dan dari pembacaan berkala app; `update --check`
+  dengan tangan tetap mengirim satu.
+- AC66 (R96, R103): zip yang sha256-nya tidak cocok, `SHA256SUMS` tanpa baris zip itu, atau unduhan terpotong →
+  keluar 1, sha256 bundel terpasang sama sebelum dan sesudah, tidak ada `Sidekick.app.new` atau berkas sementara
+  yang tertinggal. Dalam catatan tiruan tidak ada alamat selain `https://` ke host di daftar izin; pengalihan ke
+  host lain → batal.
+- AC67 (R97): sha cocok → bundel berganti, `Sidekick.app.old` berisi versi sebelumnya, versi di bundel = versi
+  rilis, dan app dibuka ulang hanya sesudah PID lama hilang. Tidak ada berkas dari dalam unduhan yang dijalankan
+  sebelum penggantian selesai (dicek dari catatan tiruan).
+- AC68 (R98): folder tujuan tiruan tidak bisa ditulis → keluar 4, tidak ada unduhan, teks menyebut alamat unduh
+  manual; `sudo` tidak pernah dipanggil.
+- AC69 (R99): sesudah host tiruan terbarui, worker tiruan yang menyala, kosong, dan berversi lebih tua menerima
+  satu `app push`. Worker yang memegang job atau ditunggu job antre tidak menerimanya dan tercatat tertunda;
+  sesudah kosong, pembacaan berikut mengirimnya. Worker berversi sama atau lebih baru tidak pernah disentuh.
+- AC70 (R102): `SELF` berada di dalam pohon kerja git → `update` keluar 4, teksnya menyebut `git pull`, nol
+  permintaan unduh; `update --check` tetap bekerja.
+- AC71 (R104): host dan semua worker di config berversi sama dengan rilis yang baru dipasang → satu pesan
+  Telegram berisi versi dan mesin; siklus berikut nol. Arti semua mesin saat ada worker yang mati: Q49.
+- AC72 (R94, R105): tampilan tawaran memuat versi sekarang, versi baru, catatan rilis sebagai teks biasa (tidak
+  dirender sebagai HTML, tautan di dalamnya tidak dibuka otomatis), tombol pasang, dan tautan semua rilis.
+  Aksesibilitas seperti AC50.
+- AC73 (dengan tangan, TRD T-36 sampai T-40): host berpindah ke versi baru lewat pembaru, worker ikut, dan jalur
+  gagal meninggalkan app lama utuh.
+
+### 38.6 Keputusan pemilik
+- K28 (04-12) Atas usulan Check for Updates pemilik menjawab: "oke". Tambahannya: "selaraskan nanti versi sidekick macbook".
+  K28 MENGGANTI bagian tidak ada yang otomatis di K23 butir Q35, khusus untuk `app push` sesudah host terbarui (R99).
+  Isi usulan yang disetujui, bukan kata pemilik:
+  - App: butir menu Check for Updates… / Periksa Pembaruan… dan pengecekan otomatis paling sering sekali sehari ke
+    rilis terbaru repo publik (API `releases/latest`, tanpa token). Ada versi lebih baru → tawaran pasang dengan
+    catatan rilis singkat. Bisa dimatikan di Pengaturan.
+  - Pasang: unduh zip rilis dan `SHA256SUMS`, cocokkan sha256; gagal → batal, app lama utuh. Ganti
+    `/Applications/Sidekick.app` atomik dengan `Sidekick.app.old` tersimpan, lalu buka ulang (pola PID `app push`
+    1.3.2). Tidak butuh sudo bila bundel itu milik pengguna; tidak bisa ditulis → arahkan unduh manual.
+  - Selaraskan worker: di host, sesudah host terbarui, tiap worker yang menyala dan kosong otomatis `app push`
+    (klaim eksklusif yang ada); worker sibuk → ditunda sampai kosong dan tampil di kartu worker. Worker boleh
+    memeriksa sendiri, tetapi host yang menyelaraskan.
+  - CLI: `sidekick update --check [--json]` (keluar 0 terbaru, 10 ada pembaruan) dan `sidekick update`. CLI di
+    repo git menolak `update` dan menyarankan `git pull`.
+  - Keamanan: hanya HTTPS ke `github.com` dan `objects.githubusercontent.com`, sha256 wajib, tidak menjalankan
+    skrip dari unduhan, karantina dihapus hanya sesudah sha cocok; risiko ad-hoc tanpa notarisasi dicatat.
+  - Telegram: satu pesan saat versi baru terpasang di semua mesin.
+  - Landing page publik (labs.perumnet.id/sidekick, dikerjakan di luar repo ini) menjadi tautan lihat semua
+    rilis; tidak dipakai sebagai sumber data pembaruan.
+
+  Catatan penyusun, bukan kata pemilik:
+  - Lembar usulan aslinya tidak dilihat penyusun; isi di atas disalin dari pesan tugas.
+  - Tambahan pemilik dibaca sebagai butir selaraskan worker. Kata nanti bisa juga berarti urutan: host dulu, worker
+    kemudian. Kedua bacaan menghasilkan R99.
+  - Daftar host di butir keamanan tidak cukup untuk yang terlihat 04-12 (§38.7 butir 1): Q46.
+  - Kata atomik: `mv` saja tidak menukar dua folder dalam satu langkah. Usul penyusun: tukar satu langkah lewat
+    panggilan sistem macOS, dicoba 04-12 di folder sementara (TRD §16.2 butir 13, U85). Yang terjadi kalau jalan
+    itu tidak tersedia di satu mesin: Q55.
+  - 1.3.2 tidak punya pembaru, jadi 1.3.3 sendiri masih dipasang dengan tangan (§38.7 butir 3): Q48.
+
+### 38.7 Temuan penyusun yang mengubah rancangan (04-12; rincian TRD §16.2)
+1. Aset rilis diunduh dari host yang tidak disebut K28. Permintaan ke `github.com` dijawab 302 ke
+   `release-assets.githubusercontent.com`, dan API-nya ada di `api.github.com`. Dengan daftar K28 apa adanya, tidak
+   ada unduhan yang berhasil.
+2. `SHA256SUMS` diunduh dari rilis yang sama dengan zip-nya. Mencocokkannya menangkap unduhan rusak atau terpotong.
+   Ia tidak menangkap rilis yang diganti oleh pihak yang menguasai akun atau repo: pihak itu mengganti keduanya.
+3. Pembaru baru ada mulai 1.3.3. Host berversi 1.3.2 tidak bisa memperbarui dirinya, jadi uji nyata pembaru butuh
+   mesin yang sudah menjalankan kode 1.3.3 dan rilis yang lebih baru daripadanya.
+4. Di host pemilik CLI di PATH dan LaunchAgent `watch` menunjuk ke berkas CLI di pohon kerja repo ini. Menurut R102
+   `sidekick update` menolak di sana. App memakai CLI di dalam bundelnya sendiri, jadi tombol di app tidak ikut
+   menolak, dan sesudah itu versi app dan versi CLI yang dipakai `watch` bisa berbeda.
+5. Unduhan lewat `curl` tidak diberi tanda karantina di macOS 27.2.1 (hanya `com.apple.provenance`). Butir
+   karantina di K28 jadi tidak berbuat apa-apa di jalur ini; ia tetap ditulis sebagai aturan urutan.
+6. Antarmuka pemrograman rilis GitHub tanpa token dibatasi 60 permintaan per jam per alamat IP. Sekali sehari per
+   mesin jauh di bawah itu, tetapi beberapa mesin di balik satu alamat berbagi jatah dengan alat lain.
+7. Landing page: alamatnya menjawab 404 pada percobaan pertama 04-12 dan 200 pada pukul 10:38 hari yang sama. Isinya
+   tidak dinilai penyusun.
+8. Tombol Periksa update di kartu worker (R75) memeriksa update macOS. Butir menu baru memeriksa update Sidekick.
+   Dua nama yang hampir sama untuk dua hal berbeda: DBD D-37.
+
+### 38.8 Pertanyaan terbuka v1.3.3
+Bawaan aman dipakai sampai dijawab. Usul di kolom ketiga belum disetujui siapa pun.
+| ID | Hal | Usul penyusun; bawaan aman sampai dijawab | Pemutus |
+|---|---|---|---|
+| Q46 | Host yang boleh dihubungi pembaru. K28 menyebut dua; yang terlihat dipakai 04-12 tiga (`api.github.com`, `github.com`, `release-assets.githubusercontent.com`), dan host kedua K28 tidak terlihat dipakai | Daftar izin: `api.github.com`, `github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com`; pengalihan hanya diikuti ke daftar itu. Bawaan aman: daftar K28 apa adanya, artinya pasang lewat pembaru belum bisa jalan dan yang bekerja hanya pemberitahuan | pemilik |
+| Q47 | Mesin yang CLI-nya dari repo (host pemilik): tombol pasang di app boleh mengganti bundel di `/Applications` walau `watch` dan CLI di PATH tetap dari repo? | Ya, dengan satu kalimat peringatan bahwa CLI di PATH tidak ikut diperbarui; penyelarasan worker memakai bundel yang baru dipasang. Bawaan aman: di mesin seperti itu app hanya memberi tahu, tidak memasang | pemilik |
+| Q48 | Cara menguji pembaru sebelum pengguna memakainya, karena 1.3.2 belum punya pembaru | Rilis 1.3.3 diterbitkan dulu sebagai prarilis (tidak terlihat oleh `releases/latest`); host diberi build berkode 1.3.3 yang bernomor lebih rendah; pembaru diarahkan ke prarilis itu lewat alamat pengganti untuk tes; lulus → rilis dijadikan terbaru. Bawaan aman: 1.3.3 dipasang dengan tangan dan pembaru baru teruji nyata saat 1.3.4 terbit | pemilik |
+| Q49 | Arti semua mesin untuk pesan Telegram bila ada worker yang mati atau dibawa pergi | Satu pesan saat host dan semua worker yang sedang menyala selaras, dengan worker yang tertinggal disebut di dalamnya; worker itu diselaraskan diam-diam saat kembali. Bawaan aman: pesan hanya dikirim saat semua worker di config selaras, jadi bisa tidak pernah terkirim | pemilik |
+| Q50 | Penyelarasan otomatis berlaku kapan: hanya sesudah pembaru memasang, atau tiap kali worker berversi lebih tua dari host (juga sesudah host dipasang dengan tangan), dan bisa dimatikan atau tidak | Tiap kali worker lebih tua dari host, tidak pernah menurunkan, dan bisa dimatikan dengan `update.syncWorkers` `false`. Bawaan aman: hanya sesudah pembaru memasang di host | pemilik |
+| Q51 | Cukupkah sha256 dari rilis yang sama (§38.7 butir 2), atau rilis ditandatangani dengan kunci yang kunci publiknya tertanam di app | Cukup untuk 1.3.3 dan dicatat sebagai risiko yang diterima, seperti Q27; tanda tangan rilis dirancang untuk rilis sesudahnya. Bawaan aman: sama dengan usul, karena K28 menyebut sha256 | pemilik |
+| Q52 | Host menjalankan job saat pembaruan diminta: bundel diganti di bawah job yang sedang jalan atau menunggu | Menunggu sampai tidak ada job `run` yang berjalan atau antre di host itu, dengan teks sebabnya; `sidekick update --force` melewatinya. Bawaan aman: menolak dengan keluar 4 selama ada job | pemilik |
+| Q53 | Pengecekan otomatis menyala secara bawaan untuk pengguna baru? K28 menyebut bisa dimatikan | Menyala, dan dokumentasi pengguna menyebut satu permintaan sehari ke GitHub tanpa data pengguna. Bawaan aman: menyala, menurut bacaan atas K28 | pemilik |
+| Q54 | Worker yang memeriksa sendiri (R100): sesudah tahu ada versi baru, app worker boleh memasang sendiri, atau hanya memberi tahu? K28 menyebut worker boleh cek dan host yang menyelaraskan | Hanya memberi tahu, dengan kalimat bahwa host yang akan menyalin versinya; `sidekick update` di Terminal worker tetap memasang, untuk worker yang host-nya tidak diperbarui. Bawaan aman: di peran worker app hanya memberi tahu dan `sidekick update` (pasang) keluar 4 | pemilik |
+| Q55 | Kata atomik di K28. Tukar satu langkah (TRD U85) butuh `/usr/bin/ruby` dan volume yang mendukungnya. Kalau salah satunya tidak ada di satu mesin: pembaru memakai dua pemindahan (sekejap tanpa `Sidekick.app`) atau menolak? | Dua pemindahan, dengan `Sidekick.app.old` dikembalikan kalau pemindahan kedua gagal, seperti `app push` di worker sejak v1.3. Bawaan aman: menolak dengan keluar 4 dan teks unduh manual, karena K28 menulis atomik | pemilik |
+
+Butir uji teknis (pemutus maintainer), TRD §16.4: T-36 sebagian (04-12); T-37 sampai T-40 belum.

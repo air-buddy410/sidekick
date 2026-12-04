@@ -1,6 +1,6 @@
 # IPD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12, 02-12, dan 03-12 (PRD K20–K27); T45 selesai 02-12 (sisa: DBD D-36); uji T41 sebagian jalan 02-12; tugas CLI, app, dan web v1.3 dibangun 02-12 dan 03-12, direview desainer 03-12 (sepuluh temuan, semuanya lulus cek ulang), dan digabung ke `main` 03-12; rilis v1.3 (T53) berjalan sejak K27 dan belum bertag; T56, T58, dan TRD T-35 terbuka
+- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12, 02-12, dan 03-12 (PRD K20–K27); T45 selesai 02-12 (sisa: DBD D-36); uji T41 sebagian jalan 02-12; tugas CLI, app, dan web v1.3 dibangun 02-12 dan 03-12, direview desainer 03-12 (sepuluh temuan, semuanya lulus cek ulang), dan digabung ke `main` 03-12; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, dan 1.3.2 pada 04-12 (T53 selesai); T56 selesai 03-12, T58 berjalan, sisa TRD T-35 terbuka; v1.3.3 (PRD K28, 04-12): T60 draft, T61–T68 belum mulai
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - Gerbang: T2–T9 selesai dan terkirim di v0.1.x. v1.0: T10 (revisi dokumen dan brief desain) jalan lebih dulu; T14
   mendapat cek pola privat yang sudah disetujui K9b; T16 dan T18 menunggu arah desainer untuk Papan dan halaman web.
@@ -272,7 +272,7 @@ ikut hilang. Sampai app v1.3 terpasang di host: jangan menyimpan Pengaturan dari
 | ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
 |---|---|---|---|---|---|---|
 | T40 | Revisi enam dokumen ke v1.3 | semua v1.3 | K18–K27 | maintainer | draft 01-12 (dokumen ini), direvisi sesudah K20, K21, K22, K23, K24, K25, K26, dan K27; usulan yang tidak ditanyakan belum ditinjau pemilik | enam dokumen memuat R64–R91 dan AC43–AC63 |
-| T41 | Uji kontrak dengan tangan: Claude sukses (T-24), Keychain (T-27), OpenRouter (T-28), Codex kedaluwarsa (T-30); di worker: lid (T-25), FileVault sesudah restart (T-26), salin bundel (T-29), aturan tidur worker (T-35); `pmset -g therm` (T-31) | R65–R67, R76, R77, R81, R89–R91 | T40; pemilik untuk T-25, T-28, T-35, dan sisa T-27 | maintainer | sebagian (02-12): T-24 dan T-26 selesai; T-27, T-29, T-30, dan T-31 sebagian; T-25 terganggu dan diulang; T-28 dan T-35 belum. T-35 tidak lagi menahan rilis v1.3 (K27) dan tetap terbuka: syarat sebelum bawaan tidur worker dinyalakan. T-33 (baca skrip CI pemanggil `claim`) selesai 01-12. Hasil di TRD §15.3 | catatan per butir di luar repo: nama dan tipe field saja, tanpa nilai id |
+| T41 | Uji kontrak dengan tangan: Claude sukses (T-24), Keychain (T-27), OpenRouter (T-28), Codex kedaluwarsa (T-30); di worker: lid (T-25), FileVault sesudah restart (T-26), salin bundel (T-29), aturan tidur worker (T-35); `pmset -g therm` (T-31) | R65–R67, R76, R77, R81, R89–R91 | T40; pemilik untuk T-25, T-28, T-35, dan sisa T-27 | maintainer | sebagian; 03-12: T-32 selesai dan T-35 sebagian (TRD §15.8). Keadaan 02-12: T-24 dan T-26 selesai; T-27, T-29, T-30, dan T-31 sebagian; T-25 terganggu dan diulang; T-28 dan T-35 belum. T-35 tidak lagi menahan rilis v1.3 (K27) dan tetap terbuka: syarat sebelum bawaan tidur worker dinyalakan. T-33 (baca skrip CI pemanggil `claim`) selesai 01-12. Hasil di TRD §15.3 | catatan per butir di luar repo: nama dan tipe field saja, tanpa nilai id |
 | T42 | Tiruan provider dan Keychain di tes; `quota [--json]` dengan adaptor `codex` dan `claude`; keadaan `login`, `permit`, `error`; cache dan interval; daftar izin field; kunci `quota.*` dan validasinya | R64–R66, R69, R71–R73, R83 | T40; Q45 dijawab pemilik (K26) | maintainer | selesai 02-12 (CLI): 28 cek baru di `cli/tests/cli.sh`, 281 lulus; tiruan `curl` menjawab `SIDEKICK_QUOTA_API_*` dan mencatat metode, jalur, nama header; tiruan `security` membaca `-s -a -w` menurut nama dan mencatat tiap panggilan; config dasar tes dipatok `quota.auto` false. `claude` hanya memetakan `five_hour`, `seven_day`, `seven_day_<model>`, `expiresAt` dibaca sebagai milidetik (dipastikan T-24, 02-12) | AC43–AC48 |
 | T43 | Adaptor `openrouter` dan `quota set openrouter` (masuk v1.3, K23) | R67 | T42; T-28 | maintainer | selesai 02-12 (CLI): 6 cek baru, 287 lulus; kunci dari stdin, diuji ke provider sebelum disimpan, Keychain `io.github.sidekick` akun `openrouter-api-key`; saldo dari `data.limit_remaining` menurut dokumen publik OpenRouter, belum dilihat dengan kunci sungguhan (T-28) | AC45 dengan tiga sumber; kunci uji tidak ada di argv (pola AC10) |
 | T44 | Pengumpulan: `~/.sidekick/quota.json` di worker, pengambilan lewat ssh, `machines[]`, `watch` mengisi `board.json.quota`, salinan publik tanpa `quota` | R70, R84 | T42 | maintainer | selesai 02-12 (CLI): 10 cek baru, 297 lulus; worker menulis `~/.sidekick/quota.json` (`{ts, sources}`, mode 600), host mengambilnya dengan satu `ssh cat` per worker per interval; `off` = isian terakhir, `none` = belum ada berkas; `watch` melepas `quota` ke latar tiap `quota.minutes` (`state/watch/quota-at`) dan menyalin `state/quota.json` ke `board.json.quota`; salinan publik tanpa `quota` | AC49, AC50 (bagian berkas); AC19 tetap ≤10 dtk |
@@ -284,12 +284,12 @@ ikut hilang. Sampai app v1.3 terpasang di host: jangan menyimpan Pengaturan dari
 | T50 | `stats [--json]` dari `jobs.jsonl` | R80 | T40 | maintainer | selesai 02-12 (CLI): 5 cek baru di `cli/tests/cli.sh` (340 → 345 lulus); per worker: job, berhasil, gagal, jumlah `durationMs`, job terlama, jam per hari; `since` = job tertua di berkas (mesin apa pun, perbaikan audit); job host dan job tanpa baris selesai tidak dihitung; label "durasi job di worker", kata dihemat tidak dipakai (Q39) | AC54 |
 | T51 | App: kartu kesehatan dan statistik di host; di worker `worker.keepAwake` dan tombol Aktifkan pembacaan suhu; `maxJobs` di Pengaturan; Periksa update. Sesudah K25, di app worker: setelan tidur worker, tombol pasang aturan (jendela sandi admin), panggilan `awake` tiap siklus, dan kait keluar yang memanggil `awake off`; di kartu host: butir tidur dimatikan | R75, R77, R79, R80, R82, R89–R91 | T45, T48–T50, T59; T-25; T-35; DBD D-36 untuk kata dan rupa | maintainer | selesai 02-12 (uji tombol suhu dan T-25 menunggu pemilik): butir sidebar Worker (host), kartu per worker urut B1 (terkunci, putus, gagal, ada butir, sehat, belum dibaca, dimatikan) dengan kepala simbol + kata, FixLine per butir `warn[]` (kata C-1, tanpa jam mulai), kisi 10 sel (lewat ambang `warn`, data lama `text2`), Terjaga menurut B2, Periksa update (`health updates`, daftar saja + tombol Buka Pengaturan Sistem = Berbagi Layar ke worker), mati dengan alasan teks saat worker sibuk/terkunci/putus/dimatikan; statistik `stats --json` (Durasi job di worker, 8 hari); Ringkasan baris worker bermasalah; Pengaturan host Job sekaligus 1–8; app worker: Tetap bangun saat dicolok (`caffeinate -s -w <pid app>`), Aktifkan pembacaan suhu (dialog admin macOS, aturan sudoers dicek `visudo -c` sebelum dipasang), Izinkan Keychain; `cores` (C-5) dipakai bila CLI membawanya; bagian K25 selesai 02-12 (batch E, nama kerja K25 sampai D-36): app worker Tahan tetap bangun saat jadi worker Otomatis/Mati, teks belum bekerja + tombol Pasang aturan tidur (dialog admin, pola tetap dicek root, `visudo -cf` di folder root, uji `sudo -n`, gagal = berkas dihapus), `awake` tiap siklus, `awake off` di kait keluar dan saat setelan dipindah ke mati; kartu host: butir tidur oleh Sidekick / di luar Sidekick; 03-12: cek U65 di kedua pemasang (`a2bd0dc`: jalur bukan milik root atau bisa ditulis selain root → exit 5, tidak ada yang dipasang) dan bawaan setelan tidur worker mati (`72e3c5a`, K27; app hanya menulis kunci itu saat `true`); syarat rilis T-35 diganti K27 | AC51 (tampilan), AC53, AC63 (bagian tangan); review desainer; uji tombol suhu dan tombol pasang aturan oleh pemilik |
 | T52 | `app push <worker>` dan tanda versi berbeda | R81 | T49; T-29 | maintainer | selesai 02-12 (batch E; memulai ulang app di sesi layar worker menunggu uji T-29): rsync ke `Sidekick.app.new`, lalu `Sidekick.app` → `Sidekick.app.old`, baru dipindah; semua slot diambil `claim --exclusive` selama salin (pola `clean`); app yang sedang jalan ditutup dengan perintah quit AppleScript lalu dibuka lagi; versi dibaca ulang lewat `health`; kartu S16: Perbarui app ke <versi>… hanya saat versi berbeda, konfirmasi dengan Batal sebagai bawaan. Ikut di sini: `health settings <worker>` membuka panel Software Update lewat ssh (T-29), mengganti jalan pintas vnc:// di tombol Buka Pengaturan Sistem; 12 cek baru; perbaikan 03-12 (`a2bd0dc`): penanda `~/.sidekick/push` supaya penutupan itu tidak melepas `disablesleep`, app yang tidak kembali dalam 10 dtk → `awake off`, 3 cek baru | bundel di worker tiruan berganti dan bundel lama tersimpan; worker terkunci → exit 4 |
-| T53 | Integrasi di mesin pemilik dan rilis v1.3: urutan U68; README, README bahasa Indonesia, `cli/README.md`, dan INSTALL-AGENT (janji jatuh ke host saat sibuk diganti antre); tag, dmg, app di host dan worker | semua | T41–T52, T54–T57, T59; izin pemilik per langkah yang mengubah worker | maintainer | berjalan (03-12, sesudah K27 "rilis sekarang"): dokumentasi pengguna ada (`8bfe413`; bawaan tidur worker mati di `72e3c5a`); cabang digabung ke `main` (`8c2cbad`); di host config U68 langkah 1 dan langkah 2 terpasang. Belum saat revisi K27 ditulis: `72e3c5a` di `main`, nomor versi 1.3.0, tag, dmg, app v1.3 di host dan worker, langkah 2 di worker, dan langkah 3–8 | G14–G19 di kedua Mac; angka kuota sama dengan yang ditampilkan CLI masing-masing |
+| T53 | Integrasi di mesin pemilik dan rilis v1.3: urutan U68; README, README bahasa Indonesia, `cli/README.md`, dan INSTALL-AGENT (janji jatuh ke host saat sibuk diganti antre); tag, dmg, app di host dan worker | semua | T41–T52, T54–T57, T59; izin pemilik per langkah yang mengubah worker | maintainer | selesai 03-12: v1.3.0 bertag pada `e43caa5`, lalu 1.3.1 dan 1.3.2 (bagian Susulan v1.3 di bawah). Keadaan saat revisi K27: berjalan (03-12, sesudah K27 "rilis sekarang"): dokumentasi pengguna ada (`8bfe413`; bawaan tidur worker mati di `72e3c5a`); cabang digabung ke `main` (`8c2cbad`); di host config U68 langkah 1 dan langkah 2 terpasang. Belum saat revisi K27 ditulis: `72e3c5a` di `main`, nomor versi 1.3.0, tag, dmg, app v1.3 di host dan worker, langkah 2 di worker, dan langkah 3–8 | G14–G19 di kedua Mac; angka kuota sama dengan yang ditampilkan CLI masing-masing |
 | T54 | Antre di CLI untuk `run`: tiket `state/queue/`, aturan giliran, batas tunggu dan status `expired`, worker hilang selagi antre, `queue[]` dan `waiting` di `status` dan `board.json`, `queuedAt` dan `waitMs`, `queue.waitMinutes`, teks `usage` dan deskripsi alat MCP `run`. `claim` bawaan tidak antre dan keluar 1 juga saat slot kosong menjadi giliran `run` (K21, K22); `claim --wait` sebagai pilihan; catatan penolakan `claim` di `state/claim-busy.log` (U75, K24) | R85, R86 | T48 | maintainer | selesai 02-12 (CLI): 29 cek baru di `cli/tests/cli.sh`, 253 lulus; config dasar tes dipatok `queue.waitMinutes` 0 | AC55–AC58; AC19 tetap ≤10 dtk |
 | T55 | Pesan Telegram kuota hampir habis: `quota.lowPct`, `state/watch/quota-low`, gabung dua mesin berakun sama | R88 | T44 | maintainer | selesai 02-12 (CLI): 13 cek baru, 310 lulus; kelas `fail` lewat kotak keluar; teks EN dan ID dari brief D-31 (termasuk gabungan dua mesin dan sisa berbeda per mesin); skala `utilization` Claude 0–100 (dipastikan T-24, 02-12) | AC60; AC11 tetap lulus (tidak ada pesan ganda) |
-| T56 | Ukur di worker pemilik: dua job bersamaan, satu job CI dan satu `run` (T-32) | R78 | T48; pemilik di depan worker | maintainer | terbuka: belum dijalankan; butuh `maxJobs` 2 (U68 langkah 7) dan pemilik di depan worker | catatan di luar repo: beban, memori bebas, tekanan suhu, lama tiap job |
+| T56 | Ukur di worker pemilik: dua job bersamaan, satu job CI dan satu `run` (T-32) | R78 | T48; pemilik di depan worker | maintainer | selesai 03-12 (T-32, TRD §15.8): yang dijalankan dua `run` dari satu folder, bukan satu job CI dan satu `run`; menemukan folder kerja yang dipakai bersama, diperbaiki di 1.3.1 dan diuji ulang | catatan di luar repo: beban, memori bebas, tekanan suhu, lama tiap job |
 | T57 | App dan web: antrean (S18), baris worker dengan n dari `maxJobs` dan jumlah menunggu, hasil kedaluwarsa di Riwayat, `queue.waitMinutes` di Pengaturan, dua bahasa, mode demo, selftest | R87 | T45, T54 | maintainer | selesai 02-12 (app + web): Ringkasan Berjalan n · maks per worker lalu Menunggu giliran (#, label, perintah, worker, sejak, lama; batas dari `queue.waitMinutes`), baris worker n dari maxJobs · penuh · n menunggu, terkunci = Tidak menerima job; menu n berjalan · m di antrean (ikon tetap job berjalan); Riwayat Kedaluwarsa `warn` + kolom Antre, ikut hitungan gagal (brief B4); kartu Macet Kedaluwarsa `warn`; Pengaturan Antrean (0 = Tanpa antre); web tab Kerja daftar antre + baris mesin; board.json menambah `waitMinutes` dan `workers[].reason` (1 cek baru); selftest app; tangkapan `-snapshot` mode demo `v13` | AC59; T16 dan AC41 tetap lulus; review desainer |
-| T58 | Ukur dua minggu di mesin pemilik: bagian job `claim` yang jatuh ke host karena worker penuh (T-34, K22) | R78, R85 | T53 (U68 langkah 7); sumber angka: `state/claim-busy.log` (U75, K24) | maintainer | terbuka: belum dimulai; jalan dua minggu sejak U68 langkah 7 | catatan di luar repo: `claim` diterima, ditolak, dan persennya per minggu; di atas 10% → ringkasan dan dua opsi K22 ke pemilik |
+| T58 | Ukur dua minggu di mesin pemilik: bagian job `claim` yang jatuh ke host karena worker penuh (T-34, K22) | R78, R85 | T53 (U68 langkah 7); sumber angka: `state/claim-busy.log` (U75, K24) | maintainer | berjalan sejak 03-12 23:43; bacaan dua minggunya 17-12 | catatan di luar repo: `claim` diterima, ditolak, dan persennya per minggu; di atas 10% → ringkasan dan dua opsi K22 ke pemilik |
 | T59 | Tidur worker di CLI (U77, K25): `awake`, `awake off`, `awake rule`; kunci `worker.disableSleep` dan validasinya; host menulis `switch.json` ke worker di siklus status dan saat `switch off`; `awake.json` dan field `awake` di `status --json`; batas 10 menit dan pengaman baterai | R89–R91 | T40; T-35 sebelum bawaan dinyalakan (K27) | maintainer | selesai 02-12 (batch E, CLI): 26 cek baru di `cli/tests/cli.sh`, tiruan `sudo` menjalankan dua argv R91 hanya saat berkas aturan tiruan ada; baris `SleepDisabled` yang tidak ada dibaca 0 sampai T-35 (a); 03-12 (`72e3c5a`, K27): kunci `worker.disableSleep` yang tidak ada dibaca `false`, 1 cek baru (nol panggilan sudo dengan aturan tiruan terpasang dan saklar menyala); syarat rilis T-35 diganti K27 | AC61, AC62 (bagian worker), AC63 (bagian baris aturan); AC19 tetap ≤10 dtk; tes tidak memanggil `pmset` atau `sudo` asli |
 
 T54–T57 ditambahkan sesudah K20, T58 sesudah K22, dan T59 sesudah K25; K26 dan K27 tidak menambah tugas. T53 tetap tugas terakhir sebelum rilis, T58 jalan sesudahnya.
@@ -388,7 +388,7 @@ T54–T57 ditambahkan sesudah K20, T58 sesudah K22, dan T59 sesudah K25; K26 dan
 - Pesan kuota: `quota.lowPct` 0. `state/watch/quota-low` boleh dihapus; akibatnya jendela yang masih di bawah ambang
   diberitahukan sekali lagi.
 - Terjaga: `worker.keepAwake` `false`, atau tutup app di worker. Cara ini tidak mengubah setelan daya.
-- Tidur worker (K25; mati secara bawaan sejak K27): setelan mati di app worker = `disablesleep 0` sekali, lalu
+- Tidur worker (K25; mati secara bawaan sejak K27; menyala lagi sejak 1.3.1, lihat Susulan v1.3 di bawah): setelan mati di app worker = `disablesleep 0` sekali, lalu
   Sidekick tidak menyentuhnya lagi. Di config: kunci `worker.disableSleep` tidak ada atau `false`; app menghapus
   kunci itu saat setelan dipindah ke mati. Mencabut aturan: `sudo rm /etc/sudoers.d/sidekick-awake` di worker; kalau
   nilainya masih 1 sesudah itu, `sudo pmset -a disablesleep 0`. Mencopot app tidak menghapus aturan dan tidak
@@ -475,3 +475,106 @@ sisa T41, sisa T53 (integrasi dan rilis), T56, T58, dan bagian T49 serta T51 yan
 review desainer 03-12 tidak punya baris sendiri di perkiraan ini.
 Keputusan tidak membangun sumber `9router` tidak mengurangi angka: sumber itu memang belum dihitung. Kuota sampai
 tampil di `board.json` dan Telegram (T42, T44, T55): ±15 jam. Bagian worker (T48–T52, T54, T56, T58, T59): ±54 jam.
+
+## Susulan v1.3 (03-12 dan 04-12): keadaan sesudah rilis 1.3.0, 1.3.1, dan 1.3.2
+Baris T41, T53, T56, dan T58 di tabel atas diberi keadaan baru; baris lain tidak diubah. Rincian uji: TRD §15.8.
+- Rilis: v1.3.0 bertag 03-12 (`e43caa5`, memuat `72e3c5a`), v1.3.1 pada 03-12 (`45da645`), v1.3.2 pada 04-12
+  (`d12986d`); ketiganya dengan zip, dmg, dan `SHA256SUMS`. Tidak ada tugas bernomor untuk 1.3.1 dan 1.3.2:
+  keduanya perbaikan dan tambahan kecil sesudah T53 (About; bawaan tidur worker; folder kerja per slot; `app push`
+  menunggu PID; `warn[]`; tabel `usage`).
+- Urutan U68 di mesin pemilik. Langkah 1 selesai. Langkah 2: host terpasang; worker tidak dibaca penyusun. Langkah
+  3 dan 4 jalan (uji semua fitur 03-12). Langkah 5: T-35 dijalankan 03-12, setelan menyala dan aturan terpasang di
+  worker; `worker.keepAwake` ikut dinyalakan pemilik pada uji itu, sebelum T-25 diulang (langkah 5 menulis
+  sesudahnya); T-25 ulang belum. Langkah 6 dan 7 selesai: config host sekarang `maxJobs` 2,
+  tanpa kunci `queue.waitMinutes` (bawaan 60), dan `claude` di `quota.exclude[]` (dibaca penyusun 04-12: kunci
+  `workers[].maxJobs`, `queue`, `quota.exclude`, dan `update` saja). Langkah 8 berjalan sejak 03-12 23:43.
+- Yang berubah dari jalan mundur v1.3: tidur worker sekarang menyala secara bawaan, jadi mematikannya = setelan
+  mati di app worker, yang menulis `worker.disableSleep` `false`; menghapus kunci itu tidak lagi mematikan.
+  Sesudah `pull-failed`, salinan job tertinggal di folder slotnya (BSD §10.1).
+- Tes: 381 baris berawalan `t "` di `cli/tests/cli.sh` pada `d12986d`; keluaran tes rilis 1.3.2 di luar repo memuat
+  399 baris lulus tanpa baris gagal. Tidak dijalankan penyusun. Laporan build 1.3.2 mencatat satu cek papan
+  berbasis waktu yang gagal sekali lalu lulus tiga kali berturut-turut.
+- Masih terbuka dari v1.3: T-25 ulang, sisa T-27, T-28, sisa T-30 dan T-31, sisa T-35 (TRD §15.8), DBD D-36, dan
+  bagian build yang belum dinilai desainer.
+
+## v1.3.3 (04-12): tugas T60–T68 (pembaruan app)
+Kebutuhan R93–R105 dan AC64–AC73: PRD §38. Gerbang: PRD K28 menyetujui pokoknya. T61 sampai T63 boleh mulai dengan
+bawaan aman PRD §38.8, tetapi dengan bawaan aman Q46 pemasangan tidak bisa mengunduh, jadi T62 baru bisa diuji
+nyata sesudah Q46 dijawab. T65 menunggu arah desainer (D-37) untuk layar; logika CLI boleh jalan lebih dulu (pola
+wewenang PRD §34). Yang mengubah mesin pemilik (mengganti app di host, `app push` ke worker) butuh izin pemilik per
+langkah.
+
+| ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
+|---|---|---|---|---|---|---|
+| T60 | Revisi enam dokumen ke v1.3.3, termasuk susulan 1.3.1 dan 1.3.2 | semua v1.3.3 | K28 | maintainer | draft 04-12 (dokumen ini); Q46–Q55 dan D-37 terbuka | enam dokumen memuat R92–R105 dan AC64–AC73 |
+| T61 | CLI `update --check [--json] [--auto]`: satu GET ke API rilis, validasi bentuk versi, banding versi angka per angka, `state/update.json`, kunci `update.auto` dan validasinya, jeda 24 jam; `watch` memanggilnya; tiruan GitHub di tes | R93, R95, R101 | T60 | maintainer | belum | AC64, AC65; AC19 tetap ≤10 dtk |
+| T62 | CLI `update` (pasang): cek tujuan lebih dulu, unduh dengan pengalihan terbatas, cocokkan sha256, periksa bundel, tukar satu langkah dengan `Sidekick.app.old` tersimpan (TRD U85, termasuk pemanggil tukarnya), buka ulang dengan pola PID, mundur otomatis, tolakan (repo git, tidak bisa ditulis, tidak ada app), mulai ulang `watch` yang menunjuk bundel | R96–R98, R101–R103 | T61; Q46, Q47, Q51, Q52, Q55 | maintainer | belum | AC66–AC68, AC70 |
+| T63 | CLI `update sync` dan pemanggilnya di `watch`: banding versi per worker, `app push` untuk yang lebih tua dan kosong, `state/update/sync.json`, pesan Telegram satu kali per versi | R99, R104 | T62; Q49, Q50 | maintainer | belum | AC69, AC71; cek `app push` yang ada tetap lulus |
+| T64 | Brief ke desainer dan arah tampilan pembaruan serta About | R92, R94, R105 | T60 | **desainer** | belum; pertanyaannya di DBD §16 | DBD §16 terisi (D-37a sampai D-37k) |
+| T65 | App: butir menu, S20, pengecekan berkala di worker dan di host tanpa `watch`, tahap pemasangan dan hasil sesudah buka ulang, isian Pengaturan, pembaruan tertunda di kartu worker, dua bahasa, mode demo, selftest | R93–R95, R99, R100, R105 | T61–T64; Q47, Q53, Q54 | maintainer | belum | AC72; review desainer |
+| T66 | Kontrak rilis dan dokumentasi: `tools/release.sh` memeriksa nama aset, bentuk `SHA256SUMS`, dan bentuk tag sebelum selesai; README, README bahasa Indonesia, `cli/README.md`, dan INSTALL-AGENT menulis pembaruan, satu permintaan sehari ke GitHub, cara mematikannya, dan cara mundur | R103 | T62 | maintainer | belum | rilis uji lulus pemeriksaan itu; `tools/check-private.sh` exit 0 |
+| T67 | Uji nyata: sisa T-36, pembaruan host dari 1.3.2 (T-37), sinkron worker (T-38), jalur gagal (T-39), pesan Telegram (T-40) | R96–R99, R104 | T62, T63, T65; Q48; pemilik untuk T-37 dan T-38 | maintainer | T-36 sebagian (04-12); sisanya belum | catatan per butir di luar repo; AC73 |
+| T68 | Rilis v1.3.3 dan pasang di mesin pemilik | semua | T61–T67; izin pemilik | maintainer | belum | host dan worker berversi 1.3.3; pengecekan berikutnya menjawab sudah terbaru |
+
+### Pengujian v1.3.3
+- Tiruan GitHub = tiruan `curl` yang ada (`cli/tests/fake-bin/curl`), diperluas seperti untuk kuota: alamat yang
+  cocok dengan `SIDEKICK_UPDATE_API` dan `SIDEKICK_UPDATE_DL` dijawab dari berkas di folder tiruan, dengan kode dan
+  header pengalihan yang bisa diatur, dan tiap permintaan dicatat (metode, alamat). Dari catatan itu dicek: satu
+  permintaan per 24 jam (AC64), nol permintaan saat mati (AC65), hanya `https` ke daftar izin (AC66), dan nol
+  unduhan saat ditolak (AC68, AC70). Tidak ada tes yang menghubungi GitHub.
+- Rilis tiruan dibuat di dalam skrip tes: bundel kecil berisi Info.plist dan CLI karangan, di-zip dengan `ditto`,
+  dengan `SHA256SUMS` yang dihitung saat itu. Varian: sha salah, baris zip tidak ada, zip terpotong, zip berisi
+  jalur `..`, versi di bundel tidak sama dengan tag, macOS minimum terlalu tinggi.
+- `codesign` ditiru sebagai fungsi yang diekspor (pola `pmset`), karena bundel karangan tidak bertanda tangan; satu
+  cek terpisah menjalankan `codesign` asli atas bundel hasil `app/build.sh` kalau bundel itu ada.
+- Tujuan pemasangan di tes = folder di bawah HOME tiruan (`SIDEKICK_APP`); tes tidak pernah menyentuh
+  `/Applications`. Folder yang tidak bisa ditulis dibuat dengan `chmod`. Tukar (TRD U85) diuji dengan
+  `/usr/bin/ruby` asli (isi `Sidekick.app` dan `Sidekick.app.old` dicek), dan dengan `ruby` tiruan yang gagal:
+  hasilnya menurut PRD Q55 (bawaan aman: keluar 4, tidak ada unduhan, bundel tidak berubah).
+- Buka ulang memakai tiruan `pgrep`, `open`, dan `osascript` yang sudah ada untuk `app push`
+  (`cli/tests/cli.sh:1159`–`1192`), termasuk kasus keluar lambat; mundur otomatis diuji dengan `open` tiruan yang
+  tidak pernah menghasilkan PID baru.
+- Repo git (AC70): CLI disalin ke folder tiruan yang memuat `.git`, lalu ke folder tanpa itu. Temuan penyusun: CLI
+  di dalam hasil `app/build.sh` berada di bawah pohon kerja repo, jadi menurut TRD U88 ia juga menolak; uji nyata
+  memakai app yang terpasang atau salinan di luar repo.
+- Sinkron (AC69): worker tiruan dengan `state/health/<worker>.json` berversi lebih tua, sama, dan lebih baru;
+  worker sibuk = slot yang di-`claim` (pola antre). Pesan (AC71) dibaca dari Telegram tiruan.
+- Jam 24 jam dan jeda sesudah gagal dipalsukan dengan `SIDEKICK_CLOCK`.
+- Uji nyata (T67), dengan tangan dan tidak di CI:
+  - T-36: sisa kontrak GitHub (TRD §16.4).
+  - T-37, pembaruan host dari 1.3.2. Cara yang diusulkan menunggu PRD Q48. Sebelum mulai: tidak ada job yang
+    berjalan atau antre, CI kosong, dan salinan `Sidekick.app` 1.3.2 disimpan di luar `/Applications`. Lulus kalau:
+    sha cocok, app terbuka lagi dengan versi baru, `Sidekick.app.old` berisi 1.3.2, `Sidekick.app` tidak pernah
+    hilang selama tukar (jalan satu langkah, TRD U85), config tidak berubah, `watch`
+    dan halaman web menjawab, dan `status` membaca worker.
+  - T-38, sinkron worker: empat keadaan di TRD §16.4. Lulus kalau worker kosong berversi sama dengan host dalam dua
+    pembacaan kesehatan, `disablesleep` tetap dipegang selama `app push`, dan worker sibuk tidak pernah kehilangan
+    job.
+  - T-39, jalur gagal, dengan folder tujuan pengganti. T-40, pesan Telegram.
+  - Tidak bisa diuji di mesin pemilik: macOS 14 dan 15, akun bukan admin, dan app yang menutup dirinya sendiri dari
+    tombol Pasang pada versi yang belum punya rilis lebih baru (PRD Q48).
+- `tools/check-private.sh` wajib exit 0 sebelum setiap push.
+
+### Rilis dan jalan mundur v1.3.3
+- Mematikan pengecekan: `update.auto` `false` di tiap mesin. Mematikan penyelarasan: `update.syncWorkers` `false`
+  di host (PRD Q50). `state/update.json` dan folder `state/update/` boleh dihapus kapan saja; akibatnya pengecekan
+  berikut mengirim satu permintaan dan versi yang sudah terpasang bisa diberitahukan sekali lagi.
+- Mundur sesudah pembaruan, di mesin itu: tutup app; hapus `Sidekick.app`; kembalikan `Sidekick.app.old` ke nama
+  itu; buka. Hanya satu generasi. Mundur lebih jauh = pasang dari rilis lama. Di host, sesudah mundur matikan
+  penyelarasan atau kembalikan worker dengan cara yang sama: worker yang lebih baru dari host tidak diturunkan.
+- Mundur ke 1.3.2: CLI 1.3.2 mengabaikan kunci `update` dan tidak membaca `state/update/`.
+- Rilis 1.3.3 sendiri dipasang dengan tangan, karena 1.3.2 belum punya pembaru; urutan uji sebelum pengguna lain
+  ditawari: PRD Q48.
+- Sejak 1.3.3 kesalahan rilis sampai ke pengguna lewat pembaru. Sebelum rilis dijadikan terbaru: `SHA256SUMS`
+  dicek terhadap aset yang sudah diunggah, bukan hanya terhadap berkas lokal, dan versi di bundel sama dengan tag.
+  Rilis yang salah ditarik dengan menjadikannya prarilis atau menghapusnya; mesin yang sudah memasangnya mundur
+  lewat `Sidekick.app.old`.
+- Catatan rilis menyebut: Sidekick sekarang menghubungi GitHub sekali sehari dan cara mematikannya; pembaruan
+  dipasang atas klik; worker diselaraskan dari host tanpa klik; unduhan tidak dinotarisasi dan pembaru memeriksa
+  sha256 dari rilis yang sama (PRD Q51).
+- Rilis menurut wewenang PRD §34: sesudah tes lulus dan saat CI kosong.
+
+### Perkiraan v1.3.3 (penyusun, belum dikunci)
+T60 4 · T61 4 · T62 9 · T63 4 · T65 8 · T66 2 · T67 4 · T68 2 = **±37 jam** kerja maintainer, di luar waktu
+desainer (T64). Angka T65 dibuat sebelum arah desainer ada. Jawaban Q46–Q55 selain bawaan aman bisa menambah T62
+dan T63: tanda tangan rilis (Q51) tidak dihitung, begitu juga pemasangan dari app worker (Q54).

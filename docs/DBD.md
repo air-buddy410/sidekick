@@ -1,6 +1,6 @@
 # DBD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya dijawab lewat tambahan brief pada hari yang sama (§14); review desainer atas build 03-12: sepuluh temuan (B-1 sampai B-10), semuanya diperbaiki dan lulus cek ulang, build digabung ke `main` 03-12; TERBUKA: D-36 (sesudah PRD K25; bawaan setelannya mati sejak PRD K27) dan bagian build yang belum dinilai desainer (§14)
+- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya dijawab lewat tambahan brief pada hari yang sama (§14); review desainer atas build 03-12: sepuluh temuan (B-1 sampai B-10), semuanya diperbaiki dan lulus cek ulang, build digabung ke `main` 03-12; TERBUKA: D-36 (sesudah PRD K25; bawaan setelannya mati di 1.3.0, menyala sejak 1.3.1) dan bagian build yang belum dinilai desainer (§14); D-37 (pembaruan app, PRD K28, dan panel About 1.3.1; §15–§16)
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - 2026-11-27: arah v1 "panel instrumen yang diam" (monokrom sistem, ikon grafit + kotak hijau) DITOLAK pemilik ("masih AI-SLOP",
   "icon aku kurang suka", "color palete terlalu basic"). §3–6 di bawah = v2 dan sesudahnya. Arsip v1 dan bahan desain
@@ -499,3 +499,61 @@ desainer, dengan fakta dari penyusun dan tanpa usulan rupa:
 - Dua pesan Telegram (BSD §9.7), menurut pola D-31.
 - Enam kondisi baru di AFD §17 (jadi 29, bukan 23 seperti di D-32); belum satu pun digambar.
 - Hubungan butir Terjaga (D-28) dengan butir baru: keduanya menjawab pertanyaan yang sama dari dua sumber berbeda.
+- Fakta baru sesudah rilis 1.3.1 dan 1.3.2 (04-12). Bawaan setelan itu otomatis lagi sejak 1.3.1, jadi keadaan
+  yang pertama dilihat pengguna kembali otomatis yang belum bekerja, bukan mati. Jalan itu teruji di satu MacBook
+  Air (TRD §15.8), jadi kalimat belum diuji di Mac sungguhan di atas tidak berlaku lagi. Sejak 1.3.2 tidur yang
+  dipegang Sidekick tidak masuk `warn[]`: kartu worker itu tidak lagi bersegitiga dan angka di butir sidebar Worker
+  tidak naik karenanya. Yang tersisa untuk diputuskan di butir kisi: rupa sel Terjaga untuk keadaan itu, dan rupa
+  butir saat dipasang di luar Sidekick.
+
+## 15. Batas teknis tampilan 1.3.1 sampai v1.3.3 (bukan selera, jangan diubah)
+Permukaan baru: panel About (S19, sudah dirilis di 1.3.1) dan pembaruan app (S20, PRD K28, belum dibangun). Acuan
+yang tetap berlaku: §3–§5, §7–§9, §11, §13. Yang sudah pasti secara teknis:
+- About memakai panel bawaan macOS: nama, ikon, versi dan nomor build, kredit, dan hak cipta. Letak dan rupa
+  panelnya milik sistem; yang bisa diatur hanya isi kredit (teks bertautan, rata tengah). Kreditnya disusun
+  maintainer mengikuti README, dan satu barisnya tetap berbahasa Inggris di tampilan Indonesia, seperti di README.
+  Menurut laporan build ada tangkapan terang dan gelap, EN dan ID, di luar repo. Belum dinilai desainer.
+- S2 sekarang punya empat butir di kaki: Buka Sidekick, Segarkan, About Sidekick, Keluar
+  (`app/Sources/App.swift:186`–`191` pada `d12986d`); butir About tanpa pintasan papan ketik. K28 menambah butir
+  kelima.
+- Nama butir menurut K28: Check for Updates… / Periksa Pembaruan…. Tombol di kartu worker sudah bernama Check for
+  updates / Periksa update (D-30) dan artinya lain: update macOS di worker, bukan update Sidekick. Keduanya bisa
+  terlihat di host pada saat yang sama.
+- Isi S20: AFD §19. Tujuh belas kondisi di AFD §21 punya tampilan, dan keadaan tidak hanya dibedakan warna.
+- Catatan rilis datang dari luar sebagai teks biasa, sampai 2000 karakter, dan hanya berbahasa Inggris. Tidak
+  diterjemahkan dan tidak dirender sebagai HTML atau Markdown; tautan di dalamnya tidak bisa diklik.
+- Memasang menutup app. Jendela yang menampilkan tahap pemasangan hilang di tengah jalan, dan hasilnya (berhasil,
+  atau dibatalkan dan app lama dibuka lagi) baru bisa ditulis sesudah app terbuka kembali.
+- Tidak ada jendela sandi di alur ini. Mesin yang tidak bisa menulis ke `/Applications` mendapat teks dan tautan,
+  bukan tombol pasang.
+- Tombol Pasang mengganti app yang sedang jalan: wajib bisa dibatalkan sebelum mulai, dan bukan tombol bawaan
+  Return (pola §9 dan konfirmasi Perbarui app, D-30).
+- Kartu worker (D-28): sel Sidekick app sudah menandai versi yang berbeda dari host, dan tombol Perbarui app ke
+  <versi>… tetap ada. Yang baru: pembaruan app tertunda dengan sebabnya (sibuk, terkunci, mati) dan sejak kapan
+  (BSD §10.4); worker yang lebih baru dari host; `app push` otomatis yang gagal.
+- R16 tidak diubah K28: ikon menu bar merah hanya untuk SSD dan tunnel, dan angkanya jumlah job.
+- Pesan Telegram mengikuti aturan §8 (teks biasa, paling banyak 4 baris, baris 1 = keadaan · subjek). Isi: BSD §10.5.
+- Pembaruan tidak tampil di halaman web.
+- Token tidak bertambah. Aksesibilitas seperti §13: kontras teks ≥ 4,5:1, satu elemen VoiceOver per keadaan,
+  perubahan ke ada pembaruan dan ke gagal diumumkan, Reduce Motion dihormati. Dua bahasa; tata letak muat teks
+  Indonesia yang ±30% lebih panjang.
+
+## 16. [DESAINER] Tampilan 1.3.1 sampai v1.3.3: TERBUKA (D-37)
+Belum ditanyakan ke desainer; brief belum memuatnya. Nama di AFD §19–§21 adalah isi, bukan kata final. Yang
+dibutuhkan, dengan fakta dari penyusun dan tanpa usulan rupa:
+| ID | Butir | Catatan fakta (bukan usulan) |
+|---|---|---|
+| D-37a | Letak dan bentuk S20: jendela sendiri, lembar di jendela utama, atau bagian di halaman yang ada | dibuka dari S2; app worker hanya punya Ringkasan, Kuota, Riwayat, Pengaturan (D-20) |
+| D-37b | Tanda ada pembaruan di S2, dan apakah ikon menu bar ikut menandainya | R16 tidak diubah K28; usul penyusun di AFD A44: tidak ada jendela yang muncul sendiri |
+| D-37c | Kata EN dan ID untuk butir menu, supaya terbedakan dari Check for updates / Periksa update di kartu worker | K28 menyebut Check for Updates… / Periksa Pembaruan…; apakah nama tombol lama perlu diubah = kata desainer |
+| D-37d | Rupa catatan rilis: tinggi, gulir, dan potongan untuk teks sampai 2000 karakter berbahasa Inggris | teks biasa dari luar |
+| D-37e | Rupa tahap pemasangan, dan tempat hasil ditulis sesudah app terbuka lagi | tahapnya di AFD A46; jendela hilang saat app ditutup |
+| D-37f | Kata dan simbol tiap kondisi AFD §21, EN dan ID | 17 kondisi; token yang ada: `warn`, `fail`, `text2` |
+| D-37g | Kartu worker: rupa pembaruan tertunda, worker lebih baru dari host, dan `app push` otomatis yang gagal | kisi 5 × 2 (D-28) sudah penuh; D-36 juga menunggu tempat di kartu yang sama |
+| D-37h | Label isian Pengaturan untuk pengecekan otomatis dan, di host, penyelarasan worker | kunci di BSD §10.2; yang kedua menunggu PRD Q50 |
+| D-37i | Teks pesan Telegram versi baru terpasang, termasuk bentuknya bila ada worker tertinggal | pola D-31; arti semua mesin menunggu PRD Q49 |
+| D-37j | Panel About (R92) yang sudah dirilis: isi dan urutan kredit, dan baris yang tetap berbahasa Inggris | disusun maintainer dari README |
+| D-37k | Mockup dan keadaan yang perlu digambar | S19, S20, butir S2, kartu worker tertunda |
+Yang menunggu pemilik dan memengaruhi butir di atas: PRD Q47 (teks di mesin yang CLI-nya dari repo), Q49, Q50, Q52
+(teks saat host sedang menjalankan job), Q54 (apa yang ditawarkan app worker), Q55 (teks di mesin yang tukar satu
+langkahnya tidak tersedia).

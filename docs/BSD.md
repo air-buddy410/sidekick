@@ -1,6 +1,6 @@
 # BSD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), bawaan `worker.disableSleep` mati lewat K27 (03-12); selisih dengan build v1.3 dicatat di butirnya (§9); usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), bawaan `worker.disableSleep` mati lewat K27 (03-12); selisih dengan build v1.3 dicatat di butirnya (§9); kontrak yang berubah di 1.3.1 dan 1.3.2 serta rancangan v1.3.3 (PRD K28, belum ada kode) di §10; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2).
 
 ## 0. Tanpa backend
@@ -379,7 +379,7 @@ Keychain (§6.9) tidak berubah: sandi Mac tidak pernah disimpan, jadi tidak ada 
 
 ## 9. Perubahan v1.3 (kuota model dan worker)
 Semua butir di bagian ini rancangan terhadap baseline `8967875`. Dibangun 02-12 dan 03-12 di cabang `v1.3`, yang
-digabung ke `main` 03-12 (keadaannya: TRD §15.7); belum dirilis. Tempat build berbeda dari teks di sini diberi
+digabung ke `main` 03-12 (keadaannya: TRD §15.7); dirilis 03-12 sebagai v1.3.0. Yang berubah di 1.3.1 dan 1.3.2: §10.1. Tempat build berbeda dari teks di sini diberi
 catatan build, daftar lengkapnya TRD §15.7.
 Tanda: PRD §30. §0 tetap berlaku: tidak
 ada database dan tidak ada akun buatan Sidekick. Contoh JSON di bagian ini contoh bentuk, bukan hasil ukur.
@@ -396,7 +396,7 @@ ada database dan tidak ada akun buatan Sidekick. Contoh JSON di bagian ini conto
 | `workers[].maxJobs` | int 1–8 | 2 | R78 | bawaan 2 = keputusan pemilik (PRD K20); bentuk kuncinya `[USUL]` U63. Hanya di config host |
 | `queue.waitMinutes` | int 0–1440 | 60 | R86 | U72, disetujui pemilik (PRD K21). 0 = tanpa antre, perilaku v1.2. Hanya di config host |
 | `worker.keepAwake` | bool | `false` | R77 | U62, disetujui pemilik (PRD K24); hanya dibaca di config berperan worker; hanya menahan tidur saat charger terpasang; tidak digabung dengan `worker.disableSleep` (`[USUL]` U78) |
-| `worker.disableSleep` | bool | `false` | R89 | U77, disetujui pemilik (PRD K25): `true` = otomatis, `false` = mati. Bawaan `false` sejak PRD K27 (03-12), yang mengganti bawaan `true` di K25; kunci yang tidak ada = `false`. App hanya menulis kunci ini saat `true` (TRD §15.7 butir 16). Hanya dibaca di config berperan worker; juga dengan `true` tidak berbuat apa-apa selama aturan sudo R91 belum dipasang (§9.8) |
+| `worker.disableSleep` | bool | `false` di 1.3.0; `true` sejak 1.3.1 (§10.1) | R89 | U77, disetujui pemilik (PRD K25): `true` = otomatis, `false` = mati. Bawaan `false` sejak PRD K27 (03-12), yang mengganti bawaan `true` di K25; kunci yang tidak ada = `false`. App hanya menulis kunci ini saat `true` (TRD §15.7 butir 16). Hanya dibaca di config berperan worker; juga dengan `true` tidak berbuat apa-apa selama aturan sudo R91 belum dipasang (§9.8) |
 Validasi di `load_conf` seperti `web.port` (`cli/sidekick:84`–`96`): nilai di luar tipe atau rentang → `config set`
 exit 2, berkas lama tidak disentuh. `quota.claudeConfigDir` hanya diperiksa bentuknya: bukan jalur mutlak dan bukan
 berawalan `~/` → exit 2. `quota.*` dibaca di tiap mesin dari config mesin itu sendiri. App v1.2
@@ -517,7 +517,7 @@ Catatan build: `expiresAt` login Claude dalam milidetik (TRD T-24); nilai di ata
   `clean.thresholdGB`), `thermal` (`level` Heavy, Trapping, atau Sleeping), `battery` (`pct` di bawah 20 dan `ac`
   false), `autoUpdate` (true), `rebooted` (`bootAt` lebih baru dari pembacaan sebelumnya). U76 (PRD K24): dengan
   `thermal.source` `pmset` tingkat Heavy tidak ada, jadi `thermal` masuk `warn[]` saat `level` `warning`.
-  Butir baru (PRD K25): `sleepDisabled` (true), selama aktif dan juga saat dipasang di luar Sidekick. `[USUL]` U79:
+  Butir baru (PRD K25): `sleepDisabled` (true), selama aktif dan juga saat dipasang di luar Sidekick (sejak 1.3.2 hanya kalau `sleepAuto` false, §10.1). `[USUL]` U79:
   butir ini hanya mengirim Telegram kalau `sleepAuto` false; semua butir lain mengirim seperti biasa.
 - `health --json` = `{"ts","workers":[…]}`. Berkas ditulis utuh lalu `mv`. App host membaca berkasnya.
 
@@ -574,8 +574,8 @@ Tidak ada berkas yang memuat token, kunci API, email, atau id akun.
 | `sidekick health settings <worker>` (catatan build; R75, PRD K23) | membuka panel Software Update di Pengaturan Sistem pada layar worker, lewat ssh (cara yang teruji di TRD T-29). Tidak mencetak apa pun dan tidak mengubah setelan. Worker yang sedang memegang job tidak ditolak | 0; 1 gagal membuka; 2 nama tak dikenal; 4 worker off atau terkunci |
 | `sidekick stats [<worker>] [--json]` | §9.5 | 0; 2 nama tak dikenal |
 | `sidekick app push <worker>` (U57, PRD K23) | menyalin bundel app yang terpasang di host ke worker; bundel lama disimpan di sampingnya sebagai `Sidekick.app.old`, satu generasi saja (ditimpa pada `app push` berikutnya). Catatan build (`[USUL]`, TRD U57): kalau app sedang jalan di worker, ia ditutup lalu dibuka lagi dengan bundel baru; semua slot worker dipegang selama menyalin. Catatan build 03-12: sebelum menutup app ia menaruh penanda `~/.sidekick/push` (§9.6), supaya penutupan itu tidak melepas `disablesleep`; app yang tidak kembali jalan dalam 10 dtk → `awake off` dari bundel baru | 0; 1 gagal, atau tidak ada app terpasang di host; 2 nama tak dikenal; 4 worker sibuk, terkunci, atau off |
-| `sidekick awake [--json]` (U77, PRD K25) | di worker: menentukan nilai `disablesleep` yang dimaui, menerapkannya sekali, dan mencetak isi `awake.json` (§9.6). Tanpa `worker.disableSleep` `true` di config (bawaan mati, PRD K27): `disabled`, tanpa sudo | 0, termasuk `no-rule`, `disabled`, `stale`, dan `battery`; 1 `failed`; 2 salah pakai atau peran host |
-| `sidekick awake off` | melepas: `disablesleep 0` kalau setelan otomatis dan aturan ada; `reason` `quit`. Dengan setelan mati (bawaan, PRD K27) tidak mengubah apa pun. Dengan penanda `app push` yang masih muda (§9.6): nilai tidak diubah, `reason` `push` | 0; 1 `failed` |
+| `sidekick awake [--json]` (U77, PRD K25) | di worker: menentukan nilai `disablesleep` yang dimaui, menerapkannya sekali, dan mencetak isi `awake.json` (§9.6). Tanpa `worker.disableSleep` `true` di config (bawaan mati, PRD K27; sejak 1.3.1 bawaannya menyala, §10.1): `disabled`, tanpa sudo | 0, termasuk `no-rule`, `disabled`, `stale`, dan `battery`; 1 `failed`; 2 salah pakai atau peran host |
+| `sidekick awake off` | melepas: `disablesleep 0` kalau setelan otomatis dan aturan ada; `reason` `quit`. Dengan setelan mati (bawaan di 1.3.0, PRD K27; sejak 1.3.1 pilihan pengguna, §10.1) tidak mengubah apa pun. Dengan penanda `app push` yang masih muda (§9.6): nilai tidak diubah, `reason` `push` | 0; 1 `failed` |
 | `sidekick awake rule` | mencetak satu baris aturan sudo untuk akun itu (§9.8); tidak memasang apa pun | 0; 2 id akun tidak terbaca |
 - Peran: `quota` untuk semua peran (seperti `usage`, `cli/sidekick:1676`). `health`, `stats`, `app push` hanya host.
   `awake` hanya worker; itu perintah pertama yang ditolak di host. Catatan build: `awake rule` jalan di peran apa
@@ -646,3 +646,94 @@ mode 440), berisi satu baris yang dicetak `sidekick awake rule`:
 `#<uid> ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1`. Tidak ada skrip
 dan tidak ada daemon. Akun ditulis sebagai id angka, bukan nama (TRD §15.4 butir 12). Mundur: `sudo rm` berkas itu,
 lalu `sudo pmset -a disablesleep 0` kalau nilainya masih 1.
+
+## 10. Perubahan 1.3.1, 1.3.2, dan v1.3.3
+§10.1 = kontrak yang sudah dirilis (kode pada `d12986d`) dan mengganti butir §9 yang disebut. §10.2 sampai §10.6 =
+rancangan untuk v1.3.3 (PRD K28; cara kerjanya TRD §16.3), belum ada kodenya. Contoh JSON = contoh bentuk.
+
+### 10.1 Yang berubah di 1.3.1 dan 1.3.2
+- `worker.disableSleep` (§9.1): bawaan `true` sejak 1.3.1; kunci yang tidak ada = `true`; hanya `false` tertulis
+  yang mematikan. App menulis nilai pilihan pengguna apa adanya, `true` maupun `false`. Ini mengganti bawaan
+  `false` (PRD K27) dan kalimat app hanya menulis kunci itu saat `true`.
+- `sidekick awake` (§9.7): `reason` `disabled` hanya saat kunci itu `false`. Tanpa kunci dan tanpa aturan R91:
+  `no-rule`, tanpa sudo.
+- `warn[]` (§9.4): `sleepDisabled` masuk hanya kalau `sleepDisabled` true dan `sleepAuto` false (1.3.2). Field
+  `sleepDisabled` dan `sleepAuto` sendiri tidak berubah. Ini mengganti kalimat selama aktif di §9.4.
+- `sidekick usage` (§6.6): tanpa `--json` mencetak tabel, satu baris per provider dan model, urut menurut jumlah
+  permintaan: `PROVIDER`, `MODEL`, `REQUESTS`, `INPUT`, `CACHED`, `OUTPUT` (token dalam k atau M), lalu satu baris
+  `total`. `--json` tidak berubah. Kode keluar tidak berubah.
+- `sidekick app push` (§9.7): menutup app worker, menunggu PID lama hilang (paling lama 15 dtk), membuka app, lalu
+  menunggu PID baru (paling lama 10 dtk). Ini mengganti jeda tetap 2 dtk. Keluaran dan kode keluar tidak berubah.
+- Folder kerja job di worker (TRD §3): `~/.sidekick/work/<nama>-<hash8>` untuk slot pertama dan
+  `~/.sidekick/work/<nama>-<hash8>-<k>` untuk slot ke-k. Bukan kontrak untuk pemanggil; dicatat karena menentukan
+  apa yang tertinggal di worker sesudah `pull-failed`.
+
+### 10.2 `config.json`, kunci baru v1.3.3 (semua opsional, `version` tetap 1)
+| Kunci | Tipe | Bawaan | Kebutuhan | Status |
+|---|---|---|---|---|
+| `update.auto` | bool | `true` | R93, R95 | pengecekan otomatis sekali sehari. Mati = `watch` dan app tidak memeriksa sendiri; butir menu dan `update --check` tetap jalan. Bawaannya: PRD Q53. Dibaca di tiap mesin dari config mesin itu |
+| `update.syncWorkers` | bool | `true` | R99 | `[USUL]`, PRD Q50. Mati = host tidak pernah menjalankan `app push` sendiri. Hanya di config host |
+App 1.3.2 mempertahankan kunci tingkat atas yang tidak ia kenal saat menyimpan Pengaturan
+(`app/Sources/Model.swift:403`–`411`, dibaca pada `d12986d`), jadi `update` tidak hilang di mesin yang app-nya
+belum diperbarui.
+
+### 10.3 Keluaran `sidekick update --check --json` dan `state/update.json`
+```json
+{"checkedAt":"2026-12-04T09:00:00+08:00","okAt":"2026-12-04T09:00:00+08:00","error":null,
+ "current":"1.3.2","cli":"1.3.2","latest":"1.3.3","available":true,
+ "publishedAt":"2026-12-05T02:00:00Z","url":"https://github.com/<pemilik>/<repo>/releases/tag/v1.3.3",
+ "notes":"…","blocked":null}
+```
+- `current`: versi bundel di `/Applications/Sidekick.app`, yaitu yang akan diganti; tanpa bundel itu, versi CLI
+  yang menjawab. `cli`: versi CLI yang menjawab. Keduanya bisa berbeda di mesin yang CLI-nya dari repo.
+- `latest`: `tag_name` tanpa awalan `v`, sesudah lulus validasi bentuk; null kalau belum pernah berhasil.
+- `available`: `latest` lebih baru dari `current`, dibandingkan angka per angka.
+- `notes`: `body` rilis sebagai teks, dipotong 2000 karakter. `url`: halaman rilis itu.
+- `error`: null, atau `timeout`, `network`, `http <kode>`, `shape`. Saat `error`, field lain tetap berisi nilai
+  `okAt` (pola §9.2).
+- `blocked`: null, atau sebab `sidekick update` akan menolak di mesin itu: `git` (CLI dari repo), `not-writable`,
+  `no-app`, dan `no-swap` (tukar satu langkah tidak tersedia; hanya selama bawaan aman PRD Q55 berlaku). Dengan itu app bisa menulis sebabnya tanpa mencoba memasang.
+- Berkas ditulis utuh lalu `mv`. Tidak memuat token: pengecekan tidak memakainya.
+
+### 10.4 Berkas state baru
+| Berkas | Isi |
+|---|---|
+| `state/update.json` | §10.3; di tiap mesin |
+| `state/update/<versi>/` | zip, `SHA256SUMS`, dan bundel yang dibuka selama pemasangan; mode 700; dihapus sesudah berhasil maupun gagal |
+| `state/update/sync.json` (host) | `{"ts","target":"1.3.3","workers":[{"name","app","state","reason","since"}]}`. `target` = versi bundel terpasang di host. `state`: `same`, `newer`, `pushed`, `pending`, `failed`. `reason` untuk `pending`: `busy`, `locked`, `off`; `since` = jam pertama tertunda. Dibaca kartu worker |
+| `state/update/told` (host) | versi terakhir yang sudah diberitahukan lewat Telegram (R104) |
+| `~/Library/Logs/Sidekick/update.log` | keluaran tahap tukar dan buka ulang, yang jalan terlepas dari app |
+| `/Applications/Sidekick.app.old` | bundel sebelum pembaruan terakhir, satu generasi; berkas yang sama yang ditulis `app push` di worker |
+Pembaruan tidak masuk `board.json` dan tidak disajikan di web. `app push` yang dijalankan penyelarasan tercatat di
+`jobs.jsonl` seperti `app push` biasa (label `sidekick: app push`).
+
+### 10.5 Kontrak CLI tambahan
+| Perintah | Keluaran | Kode keluar |
+|---|---|---|
+| `sidekick update --check [--json]` (R101) | satu baris versi sekarang dan terbaru, atau §10.3. Selalu mengirim satu permintaan | 0 sudah terbaru; 10 ada pembaruan; 1 gagal memeriksa; 2 salah pakai |
+| `sidekick update --check --auto` | sama, tetapi tidak mengirim permintaan kalau `update.auto` mati atau pengecekan terakhir lebih muda dari 24 jam (1 jam sesudah gagal): isi berkas. Dipakai `watch` dan app | sama |
+| `sidekick update` (R101) | memeriksa, lalu memasang rilis terbaru ke `/Applications/Sidekick.app`, lalu di host satu putaran `update sync`. Satu baris per tahap | 0 terpasang, atau sudah terbaru; 1 gagal (unduhan, sha256, periksa bundel, tukar, atau app tidak kembali jalan; app lama utuh atau dikembalikan); 2 salah pakai; 4 tidak dijalankan: CLI dari repo git, tujuan tidak bisa ditulis, tidak ada app terpasang, atau menurut PRD Q52 dan Q55 |
+| `sidekick update sync [--json]` (R99) | satu baris per worker, atau isi `sync.json` | 0, termasuk saat ada yang tertunda; 1 ada `app push` yang gagal; 2 salah pakai atau peran worker |
+- Peran: `update --check` untuk semua peran; `update sync` hanya host; `update` (pasang) di host, dan di worker
+  menurut PRD Q54 (bawaan aman: keluar 4).
+- Kode 10 dipilih K28; di `cli/sidekick` pada `d12986d` tidak ditemukan perintah yang keluar dengan kode itu (dicari
+  `die`, `exit`, dan `return` berangka 10; `run` tetap meneruskan kode perintahnya). Kode 4 memakai arti §7.6:
+  tidak dijalankan, bukan gagal.
+- Kontrak yang BERUBAH: `app push` sekarang juga dijalankan tanpa klik, oleh `update sync` (PRD K28 mengganti
+  bagian K23). Perintahnya sendiri tidak berubah.
+- Env hanya untuk tes: `SIDEKICK_UPDATE_API` (alamat dasar API pengganti), `SIDEKICK_UPDATE_DL` (alamat dasar
+  unduhan pengganti), dan `SIDEKICK_APP` yang sudah ada (bundel tujuan).
+
+Pesan Telegram baru, lewat kotak keluar yang ada (§6.10), kelas `info`:
+- Versi baru terpasang di semua mesin (R104): versi dan nama mesin. Satu pesan per versi. Worker yang tertinggal:
+  PRD Q49. Kata final: DBD D-37.
+
+### 10.6 Sumber luar (melengkapi §9.8)
+| Sumber | Akses | Dipakai untuk |
+|---|---|---|
+| `GET https://api.github.com/repos/<pemilik>/<repo>/releases/latest` | tanpa token; yang dibaca `tag_name`, `draft`, `prerelease`, `published_at`, `html_url`, `body`, dan `digest` aset zip | pengecekan |
+| `https://github.com/<pemilik>/<repo>/releases/download/v<versi>/Sidekick-<versi>.zip` dan `…/SHA256SUMS` | GET; dijawab 302 ke host aset (TRD §16.2 butir 3); daftar host yang diizinkan: PRD Q46 | pemasangan |
+Nama aset `Sidekick-<versi>.zip` dan `SHA256SUMS`, serta bentuk baris `<64 hex>  <nama>`, sekarang kontrak dengan
+versi yang sudah terpasang di mesin pengguna: `tools/release.sh` yang mengubahnya mematahkan pembaru di versi lama.
+Begitu juga tag berbentuk `v<angka>.<angka>.<angka>` dan pengenal bundel `io.github.sidekick`. Dmg tidak dipakai
+pembaru.

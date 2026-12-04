@@ -1,6 +1,6 @@
 # TRD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), cara rilis dan bawaan U77 lewat K27 (03-12); hasil uji 02-12 di §15.3, catatan build di §15.7; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), cara rilis dan bawaan U77 lewat K27 (03-12); hasil uji 02-12 di §15.3, catatan build di §15.7; susulan rilis 1.3.1 dan 1.3.2 dengan hasil uji 03-12 dan 04-12 di §15.8; bagian v1.3.3 (§16): pokoknya disetujui pemilik lewat PRD K28 (04-12), cara kerjanya rancangan penyusun, belum ada kode; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Kebutuhan: lihat PRD.md §4.
 
 ## 1. Arsitektur
@@ -46,7 +46,7 @@ Tanpa dependensi pihak ketiga di v0.1. v1.0 memakai yang sudah ada di macOS: `sq
   `run`, batas 3 dtk per worker) → host. Pilihan + alasan dicatat di riwayat.
 - **Kunci (R19):** `mkdir state/lock/<nama>` (atomik) berisi pid; dilepas lewat `trap` saat selesai; kunci dengan pid
   mati dibersihkan saat `run` berikutnya.
-- **Sinkron job:** `rsync -a --delete` ke `~/.sidekick/work/<nama>-<hash8>/`, jalankan dengan `caffeinate -i`,
+- **Sinkron job:** `rsync -a --delete` ke `~/.sidekick/work/<nama>-<hash8>/` (sejak 1.3.1 satu folder per slot, §15.8 butir 3), jalankan dengan `caffeinate -i`,
   tarik `rsync -a -u`, bersihkan kecuali `node_modules`. Gagal tarik → salinan dibiarkan (cegah hilang data).
 - **Port diteruskan:** LaunchAgent di worker menjalankan `ssh -N -L 127.0.0.1:<port>:127.0.0.1:<port>`; kunci
   terbatas di `authorized_keys` host: `restrict,port-forwarding,permitopen="127.0.0.1:<port>",command="/usr/bin/false"`.
@@ -599,7 +599,7 @@ Worker:
   hubungan keduanya = U78. Efek `caffeinate -s` saat lid tertutup belum terbukti (T-25).
 - U77 Tidur worker (R89–R91). Pokoknya disetujui pemilik (PRD K25): setelan otomatis atau mati, `disablesleep`
   mengikuti saklar, tiga pengaman, satu aturan sudo. Cara kerja di bawah tetap rancangan penyusun.
-  Bawaan (PRD K27, 03-12; mengganti bawaan K25): mati. Config tanpa kunci `worker.disableSleep` dibaca `false`;
+  Bawaan (PRD K27, 03-12; mengganti bawaan K25): mati; DIGANTI di 1.3.1: menyala (§15.8 butir 2). Config tanpa kunci `worker.disableSleep` dibaca `false`;
   hanya `true` yang ditulis pengguna, lewat setelan app worker atau lewat config, yang membuat `awake` bekerja.
   Syarat di bawah lainnya tidak berubah.
   Pelaku = CLI di worker: `sidekick awake` memutuskan dan menerapkan sekali jalan. App worker memanggilnya tiap
@@ -644,7 +644,7 @@ Worker:
   dari `pmset -g` di worker, jadi butir itu ada juga tanpa app worker, tanpa aturan, dan saat dipasang di luar
   Sidekick. `sleepAuto` = `awake.json` lebih muda dari 10 menit dan `reason`-nya `on`, atau `push` (catatan build
   03-12, U57). `sleepDisabled` true selalu
-  masuk `warn[]` (PRD K25). Telegram untuk butir ini hanya dikirim kalau `sleepAuto` false; tanpa itu tiap saklar
+  masuk `warn[]` (PRD K25; DIGANTI di 1.3.2: hanya kalau `sleepAuto` false, §15.8 butir 5). Telegram untuk butir ini hanya dikirim kalau `sleepAuto` false; tanpa itu tiap saklar
   menyala mengirim satu pesan. Itu juga satu-satunya tanda untuk app worker yang mati selagi memegang (§15.6).
   Pelepasan karena baterai memakai kunci butir `battery` yang sudah ada (U56): host membaca `reason` `battery` di
   siklus status dan tidak menunggu pembaca kesehatan 5 menit. Kuncinya sama, jadi satu kejadian = satu pesan.
@@ -745,7 +745,8 @@ Worker:
   dari bundel baru, jadi nilainya kembali 0. Penanda hanya berpengaruh kalau setelan menyala dan aturan terpasang.
   Menurut laporan build tiga cek tiruan lulus (nilai tertahan, app tidak kembali, `awake off` biasa). Belum diuji
   di worker sungguhan (T-29, T-35 butir (d)).
-  Bacaan penyusun atas kode itu, tidak diuji: jeda antara perintah tutup dan perintah buka tetap 2 dtk, dan tanda
+  Bacaan penyusun atas kode 1.3.0, tidak diuji saat ditulis; terjadi di worker 03-12 dan diganti di 1.3.2 (§15.8
+  butir 4): jeda antara perintah tutup dan perintah buka tetap 2 dtk, dan tanda
   app sudah kembali = ada proses bernama Sidekick. App lama yang belum selesai keluar dalam 2 dtk itu terhitung
   sebagai sudah kembali, dan penandanya dihapus di akhir. Kalau sesudah itu tidak ada app yang jalan, hasilnya
   menurut urutan kait keluar app lama: kait sudah jalan → nilai 1 tertinggal sampai app dibuka lagi (batas yang
@@ -833,7 +834,7 @@ Butir uji:
   diubah belum dilihat. Bacaan worker ini tidak sama dengan RENCANA 30-11, yang mencatat update otomatis menyala
   di worker (PRD §30.1); sebabnya belum dicari: setelannya diubah sesudah itu, atau RENCANA membaca tanda lain.
   Sampai jelas, peringatan R74 di worker pemilik tidak akan muncul.
-- TERBUKA T-32 (maintainer dan pemilik, ukur di worker): dua job bersamaan (`maxJobs` 2, K20), yaitu satu job CI
+- SELESAI T-32 (03-12; hasil di §15.8). Rancangan semula (maintainer dan pemilik, ukur di worker): dua job bersamaan (`maxJobs` 2, K20), yaitu satu job CI
   dan satu `run`; dua job CI bersamaan tidak terjadi dari pemanggil yang ada (T-33). Dicatat: beban,
   memori bebas, tekanan suhu dari pembaca yang terpasang, dan lama tiap job dibanding median 118 dtk (temuan 22).
   Belum pernah terjadi (temuan 25). Hasilnya tidak mengubah keputusan pemilik; ia menentukan apakah `maxJobs` 2
@@ -847,7 +848,7 @@ Butir uji:
   host, hanya 60 dtk lebih lambat; selama menunggu supervisor tidak mengambil job lain; tiket antrenya tertinggal
   tanpa pemilik sampai pembaca berikutnya membuangnya (U71). Hasil: U73 diganti, `claim` tidak antre (PRD K21). Job
   CI mendapat manfaat K20 lewat slot kedua: ia jalan di worker selagi worker memegang satu `run`.
-- TERBUKA T-34 (maintainer, ukur di mesin pemilik; PRD K22): dua minggu sejak `maxJobs` 2 menyala (IPD U68 langkah
+- BERJALAN T-34 sejak 03-12 23:43 (§15.8). Rancangan (maintainer, ukur di mesin pemilik; PRD K22): dua minggu sejak `maxJobs` 2 menyala (IPD U68 langkah
   7; titik mulai itu tafsiran penyusun), berapa bagian job `claim` yang jatuh ke host karena worker penuh. Ambang
   tinjau ulang: lebih dari 10%. Di atas ambang ada dua opsi untuk ditinjau, belum dipilih: `maxJobs` 3 bila memori
   worker cukup (angka T-32), lalu supervisor CI memakai `claim --wait` dengan batas di bawah 60 dtk. Temuan
@@ -862,7 +863,7 @@ Butir uji:
   sumber angka T-34 dan T58; log supervisor CI tidak dipakai. Bagian yang diukur = `claim` ditolak dibagi
   ditolak ditambah diterima, untuk label job CI. Dibaca tiap minggu: `jobs.jsonl` dipangkas ke 2000 baris terakhir
   saat melewati 1 MB (`cli/sidekick:230`), dan pada 01-12 ia bertambah 290 baris.
-- TERBUKA T-35 (maintainer dan pemilik, uji di worker; mengubah setelan worker = izin pemilik; PRD K25): (a) bentuk
+- SEBAGIAN T-35 (dijalankan 03-12; hasil dan sisanya di §15.8). Rancangan semula (maintainer dan pemilik, uji di worker; mengubah setelan worker = izin pemilik; PRD K25): (a) bentuk
   `pmset -g` saat `disablesleep` 0: baris `SleepDisabled` bernilai 0 atau tidak ada (temuan 29); (b) dengan aturan
   R91 terpasang (ditulis dengan `#<uid>`): dua argv itu jalan tanpa sandi lewat `sudo -n`, dan `pmset` dengan argumen lain, argumen tambahan,
   atau `-b` ditolak; (c) batal di jendela sandi → tidak ada berkas, dan baris yang diubah satu huruf ditolak pemasang; (d) lid ditutup 10 menit dengan nilai 1 lalu 0,
@@ -977,7 +978,8 @@ Butir uji:
   sepanjang waktu. Rumus
   nama butir Keychain diamati pada satu versi Claude Code (T-24) dan tidak terdokumentasi; kalau berubah, sumbernya
   tidak ditemukan dan tidak tampil. Kunci itu tidak punya isian di app: diubah lewat `config set`.
-- Tidur worker (U77). Bawaannya mati (PRD K27): di rilis v1.3 worker berlid tertutup tidur seperti di v1.2 sampai
+- Tidur worker (U77). Dua kalimat pertama butir ini DIGANTI di 1.3.1 (§15.8 butir 2: bawaan menyala, pilihan mati
+  tertulis `false`, dan jalannya sudah dijalankan di satu worker). Bawaannya mati (PRD K27): di rilis v1.3 worker berlid tertutup tidur seperti di v1.2 sampai
   pengguna menyalakan setelannya dan memasang aturan. Jalan itu baru lulus dengan tiruan (T-35 terbuka).
   Yang membedakan sengaja mati dari belum pernah disetel tidak ada: app hanya menulis kunci itu saat nilainya
   `true`, dan config yang memuat `false` tertulis kehilangan kunci itu pada simpan berikutnya dari app. Kalau
@@ -1095,7 +1097,7 @@ yang tidak mengubah janji, dicatat supaya dokumen dan kode tidak berselisih diam
     diukur ulang; semua uji di worker (§15.3). Sudah ada sesudah `3e327f2`: README, README bahasa Indonesia,
     `cli/README.md`, dan INSTALL-AGENT (bagian dokumentasi T53; menurut laporan build janji jatuh ke host saat sibuk
     sudah diganti antre). Review desainer atas tangkapan build jalan 03-12 (DBD §14).
-16. Bawaan tidur worker mati (PRD K27), dibangun maintainer 03-12 (`72e3c5a`; dicocokkan penyusun dengan
+16. Bawaan tidur worker mati (PRD K27; diganti di 1.3.1, §15.8 butir 2), dibangun maintainer 03-12 (`72e3c5a`; dicocokkan penyusun dengan
     selisihnya, tidak dijalankan). Di CLI: config tanpa kunci `worker.disableSleep` dibaca `false`, jadi `awake`
     menulis `reason` `disabled` dan tidak memanggil sudo; satu cek baru menguji itu dengan aturan tiruan terpasang
     dan saklar menyala. Di app: pilihan bawaan setelan itu mati; yang ditulis ke config hanya `true`; memindah
@@ -1107,3 +1109,246 @@ yang tidak mengubah janji, dicatat supaya dokumen dan kode tidak berselisih diam
     Di host pemilik saat itu (dibaca penyusun, tidak diubah): CLI yang terpasang dan proses `watch` menunjuk ke
     berkas CLI di pohon kerja repo ini, jadi sejak penggabungan `8c2cbad` kode v1.3 sudah dibaca di host walau
     nomor versinya 1.2.0; proses `watch` yang jalan dimulai sebelum penggabungan itu; app host masih bundel 1.2.0.
+
+### 15.8 Susulan rilis 1.3.1 dan 1.3.2, dan hasil uji 03-12 serta 04-12
+Dasar: kode pada `d12986d` (dibaca penyusun 04-12), catatan rilis, laporan build, dan catatan uji di luar repo.
+Rujukan `path:baris` di §15.8 dan §16 menunjuk `d12986d`, bukan `8967875`. Tes tidak dijalankan penyusun: keluaran
+tes rilis 1.3.2 di luar repo memuat 399 baris lulus tanpa baris gagal (1.3.1: 396), dan `cli/tests/cli.sh` pada
+`d12986d` berisi 381 baris berawalan `t "`.
+
+Yang berubah di kode:
+1. About (1.3.1, PRD R92): panel About bawaan macOS (`app/Sources/App.swift:563`), dibuka dari butir di menu bar
+   terbuka (`:190`) dan dari menu app (`:64`). Versi dan nomor build dibaca dari Info.plist, yang juga mendapat
+   baris hak cipta. Kredit disusun di kode mengikuti README dan memuat lima tautan keluar, dibuka hanya atas klik.
+   Belum dinilai desainer (DBD D-37).
+2. Bawaan tidur worker menyala (1.3.1; mengganti bagian bawaan U77 dan §15.7 butir 16): config tanpa kunci
+   `worker.disableSleep` dibaca `true` (`cli/sidekick:1701`); hanya `false` tertulis yang mematikannya. App memakai
+   bawaan yang sama (`app/Sources/Model.swift:396`) dan menulis pilihan pengguna apa adanya, `true` maupun `false`
+   (`:385`). Akibatnya batasan §15.6 tentang sengaja mati yang tidak terbedakan dari belum disetel gugur. Worker
+   yang aturan R91-nya sudah terpasang dan config-nya tanpa kunci itu mulai menahan tidur begitu diperbarui ke
+   1.3.1. Tanpa aturan: `no-rule`, nol sudo.
+3. Folder kerja per slot (1.3.1; mengubah §3): `~/.sidekick/work/<nama>-<hash8>` untuk slot pertama dan akhiran
+   `-<k>` untuk slot ke-k (`cli/sidekick:414`–`416`). Slot terkunci selama job jalan, jadi dua job tidak pernah
+   berbagi folder, dan `node_modules` di folder slot itu tetap dipakai job berikutnya. Perbaikan pertama (folder
+   per job, `b741d97`) membuang pemakaian ulang itu dan diganti pada hari yang sama (`769579a`). Akibatnya satu
+   folder sumber bisa punya sampai `maxJobs` salinan `node_modules` di worker.
+4. `app push` menunggu PID (1.3.2; mengganti bacaan penyusun di U57 tentang jeda 2 dtk): PID app lama dicatat,
+   perintah tutup dikirim, ditunggu sampai PID itu hilang (paling lama 15 dtk), baru app dibuka, lalu ditunggu PID
+   yang bukan PID lama (paling lama 10 dtk). Tidak muncul → penanda dihapus dan `awake off`
+   (`cli/sidekick:1660`–`1681`).
+5. `health` tidak memasukkan `sleepDisabled` ke `warn[]` selama `sleepAuto` true (1.3.2, `cli/sidekick:1604`;
+   mengganti kalimat selalu masuk `warn[]` di U79). `watch` dan app sudah membedakannya sejak 1.3.0; yang berubah
+   keluaran `health` dan hitungan butir di kartu. Selisihnya dengan kata PRD K25: PRD §37.
+6. `usage` tanpa `--json` mencetak tabel per provider dan model dengan satu baris jumlah (1.3.2,
+   `cli/sidekick:1320`–`1333`); butuh `jq`, seperti `--json`.
+
+Butir uji §15.3 yang berubah keadaannya:
+- SELESAI T-32 (03-12, pemilik di depan worker). Yang dijalankan dua `run` berbeban CPU 120 dtk dari folder yang
+  sama, bukan satu job CI dan satu `run` seperti rancangan butir itu. Worker memegang 2 dari 2 slot ±110 dtk; beban
+  1 menit naik dari 2,6 ke puncak 6,1; memori bebas 55–59%; tanpa peringatan suhu; lama job 121 dan 122 dtk, sama
+  dengan job tunggal. Temuan: kedua job berbagi folder kerja, job yang selesai lebih dulu menghapusnya, dan job
+  kedua berakhir `pull-failed` (butir 3). Diulang dengan 1.3.1: keduanya `ok`, hasil keduanya kembali ke host,
+  folder kerja bersih, puncak beban 3,7. `maxJobs` 2 menjadi keadaan akhir di host pemilik.
+- SELESAI SEBAGIAN T-35 (03-12, pemilik di depan worker; satu MacBook Air, macOS 27.2.1 menurut bacaan 02-12). (a) Dengan nilai 0 baris
+  `SleepDisabled` tetap ada dan bernilai 0 (dibaca penyusun dari log uji: 10 sampel), jadi andaian §15.7 butir 9
+  tidak terpakai di mesin itu. (b) Aturan dipasang lewat tombol di app: berkas milik root bermode 440 berisi persis
+  baris R91; dua argv itu jalan tanpa sandi (saklar mati → 0 dalam ±10 dtk, menyala → 1 dalam ±20 dtk);
+  `sudo -n pmset -g` dan `sudo -n true` ditolak. (e) Keluar biasa dari app (⌘Q) → 0 dengan `reason` `quit`; dibuka lagi → 1.
+  Belum: (c) batal di jendela sandi dan baris yang diubah; (d) lid ditutup 10 menit dengan nilai 1 lalu 0; (e)
+  logout, mematikan Mac, dan paksa keluar; `pmset` berargumen lain dan `-b` di (b); pengaman baterai di bawah 20%;
+  job yang sedang jalan saat tidur dilepas. Bawaan dinyalakan di 1.3.1 dengan sisa ini belum dijalankan: syarat di
+  §15.3 (T-35 seluruhnya sebelum bawaan menyala) diganti keputusan pemilik 03-12 (PRD §37).
+- BERJALAN T-34: pengukuran mulai 03-12 23:43; bacaan dua minggunya jatuh 17-12.
+- T-29, salin ke tempat terpasang dan buka ulang: teruji. Push 1.3.0 ke 1.3.1 (03-12): salinan, `Sidekick.app.old`,
+  dan tanda tangan lulus, tetapi app worker tidak terbuka lagi dan `disablesleep` kembali 0 dengan `reason`
+  `quit`. Itu yang dibaca penyusun dari kode pada revisi K27 (U57). Push 1.3.1 ke 1.3.2 dengan kode 1.3.2 (04-12):
+  5 dtk, PID lama hilang, PID baru muncul, `disablesleep` tetap 1 sepanjang jeda (`reason` `push` lalu `on`).
+  Catatan uji: sesudah push itu `Sidekick.app.old` di worker ternyata sudah 1.3.2 dan asalnya belum diketahui;
+  mundur ke 1.3.1 di worker itu = pasang dari rilis, bukan dari `.old`.
+- Uji semua fitur 1.3.1 di mesin pemilik (03-12): lulus untuk perintah baca, `run` ke worker dan tarik hasil,
+  antre, `claim` penuh, web, MCP, uji Telegram, dan saklar; menemukan butir 4 sampai 6. Tidak diuji karena mengubah
+  mesin: `clean run`, `tools sync`, `files sync`, `watch install`. Tetap belum: tombol izin Keychain di app (T-27),
+  T-25 ulang, T-28.
+
+## 16. v1.3.3: pembaruan app (R93–R105)
+Tanda seperti PRD §16. Pokoknya disetujui pemilik (PRD K28); cara kerja di bawah rancangan penyusun dan belum ada
+kodenya. Yang menunggu pemilik: PRD Q46–Q55. Sampai dijawab, yang dibangun adalah bawaan aman di PRD §38.8.
+
+### 16.1 Arsitektur
+```
+App (butir menu, tawaran) ──┐
+watch (sekali sehari) ──────┼─▶ sidekick update --check ── GET releases/latest ──▶ GitHub
+Terminal ───────────────────┘        └ state/update.json
+sidekick update ── unduh zip + SHA256SUMS ── cocokkan sha256 ── periksa bundel ── tukar ── buka ulang app
+      └ sidekick update sync ── worker menyala, kosong, lebih tua ──▶ app push (yang ada)
+watch ── sesudah tiap pembacaan kesehatan ──▶ update sync ──▶ worker yang tadi tertunda
+```
+- CLI tetap pusat (§1): satu perintah baru, `update`; app hanya memanggilnya (pola `app/Sources/Workers.swift:72`).
+- Tidak ada daemon dan tidak ada kerangka pembaru pihak ketiga (§2).
+
+### 16.2 Temuan penyusun (04-12; baca kode, GET baca-saja ke API dan halaman rilis GitHub, dan unduhan rilis 1.3.2 ke folder sementara yang lalu dihapus, dua kali; tidak ada yang dipasang)
+1. API: `GET` ke `releases/latest` repo itu di `api.github.com` tanpa token → 200. Field yang terlihat: `tag_name`
+   (`v1.3.2`), `draft` dan `prerelease` (keduanya false), `published_at`, `html_url`, `body` (866 karakter), dan
+   `assets[]` berisi `name`, `size`, `digest` (`sha256:` dan 64 hex), `browser_download_url`. Header jatah: 60
+   permintaan per jam. Saat dibaca 04-12 sekitar pukul 10:35 sudah 23 terpakai dalam jam itu, lebih banyak daripada
+   yang dikirim penyusun (paling banyak tiga), jadi jatah itu dipakai juga oleh alat lain di alamat IP yang sama.
+2. `digest` zip di jawaban API sama dengan baris zip di `SHA256SUMS`.
+3. Unduhan aset dari `github.com` dijawab 302 ke `release-assets.githubusercontent.com` dengan alamat bertanda
+   tangan sementara. `curl` yang dibatasi ke `https` untuk permintaan dan pengalihan: 200 sesudah satu pengalihan.
+   `objects.githubusercontent.com` (disebut PRD K28) tidak terlihat dipakai.
+4. `SHA256SUMS` berisi dua baris berbentuk `<64 hex>  <nama berkas>`, untuk zip dan dmg; `shasum -a 256 -c` atas
+   baris zip lulus.
+5. Zip 1.3.2: 4,9 MB, satu akar `Sidekick.app`, 18 entri, tanpa jalur mutlak, `..`, atau symlink. Dibuka dengan
+   `ditto -x -k`: `codesign --verify --deep --strict` lulus, tanda tangan ad-hoc tanpa tim, pengenal bundel
+   `io.github.sidekick`, versi di Info.plist dan di CLI di dalam bundel sama dengan tag. `spctl` menolaknya,
+   seperti bundel terpasang (T-29).
+6. Karantina: berkas hasil `curl` dan bundel hasil `ditto` hanya membawa `com.apple.provenance`, tanpa
+   `com.apple.quarantine` (macOS 27.2.1, dari sesi terminal); bundel terpasang di host juga begitu. Belum dicoba
+   dari proses anak app.
+7. `plutil -extract <kunci> raw` membaca `tag_name`, `prerelease`, dan `assets.<n>.digest` langsung dari jawaban
+   API (dicoba di macOS 27.2.1). Jadi pengecekan tidak butuh `jq` dan tidak menambah syarat macOS 15 (§15.6).
+   Belum dicoba di macOS 14.
+8. Host pemilik (dibaca, tidak diubah): folder `/Applications` bisa ditulis akun itu, `Sidekick.app` di dalamnya
+   miliknya dan berversi 1.3.2, dan tidak ada `Sidekick.app.old`. CLI di PATH dan LaunchAgent `watch` menunjuk
+   berkas CLI di pohon kerja repo ini.
+9. `watch install` menulis jalur CLI yang sedang dipakai ke LaunchAgent (`cli/sidekick:2105`), dan sebagian besar
+   dari 22 baris CLI yang memuat jalur itu memanggil CLI itu sendiri. bash membaca skrip dari berkas yang sudah ia
+   buka, dan pemindahan bundel tidak mengubah berkas itu. Jadi `watch` lama terus jalan dengan kode lama sambil
+   memanggil CLI baru di jalur yang sama, sampai ia dimulai ulang. Dicoba penyusun dengan dua skrip karangan di
+   folder sementara: skrip yang sedang jalan selesai dengan kode lamanya sesudah foldernya dipindah, dan panggilan
+   ke jalurnya sendiri mengenai skrip baru.
+10. App memanggil CLI di dalam bundelnya lebih dulu (`app/Sources/Model.swift:272`) dan membaca keluarannya lewat
+    pipa (`:282`). Proses anak yang menutup app induknya kehilangan pembaca pipa itu.
+11. Kartu worker menandai versi app worker yang berbeda dari host, bukan yang lebih tua
+    (`app/Sources/Workers.swift:366`), dan `app push` menyalin bundel terpasang di host apa pun versinya
+    (`cli/sidekick:1662`).
+12. Server web menyimpan sesi di memori (`cli/web/server.rb:21`): `watch` yang dimulai ulang mengeluarkan semua
+    sesi HP.
+13. `mv` tidak menukar dua folder dalam satu langkah. macOS punya panggilan sistem `renamex_np` dengan `RENAME_SWAP`,
+    yang menukar dua jalur secara atomik di volume yang mendukungnya. Dicoba penyusun di folder sementara, pada
+    volume APFS yang sama dengan `/Applications` di mesin ini (macOS 27.2.1), lewat `/usr/bin/ruby` bawaan (2.6,
+    pustaka Fiddle): dua folder bertukar isi dalam satu panggilan. `/usr/bin/ruby` sudah dipakai `watch` untuk
+    halaman web berlogin (`cli/sidekick:2135`). Belum dicoba pada `/Applications`, pada bundel yang sedang jalan,
+    dan di macOS 14 dan 15.
+14. Info.plist memuat `LSMinimumSystemVersion` (14.0), jadi bundel baru bisa diperiksa terhadap macOS mesin itu
+    sebelum dipasang.
+15. Alamat landing page (PRD K28) menjawab 404 pada percobaan pertama 04-12 dan 200 pada pukul 10:38 hari yang sama;
+    halaman itu memuat tautan ke halaman rilis repo. Isinya tidak dinilai penyusun.
+16. `GET` ke `releases/tags/v1.3.2` menjawab bentuk yang sama dengan `releases/latest` (20 kunci tingkat atas di
+    keduanya, daftar aset sama). Jadi alamat pengganti untuk tes bisa menunjuk satu rilis tertentu (PRD Q48). Belum
+    dicoba pada prarilis.
+
+### 16.3 Rancangan (usulan penyusun)
+- U81 Pengecekan (R93, R95). Alamat API dipatok di kode; `curl -sS -m 10`, tanpa token dan tanpa kuki. Jawabannya
+  tak tepercaya: `tag_name` harus berbentuk `v<angka>.<angka>.<angka>`, selain itu `error` `shape`; `draft` atau
+  `prerelease` true diabaikan (kalau usul PRD Q48 dipakai: tidak diabaikan selama alamat API diganti untuk tes). Versi dibandingkan angka per angka di bash, bukan sebagai teks. `body` dipotong
+  2000 karakter dan diperlakukan sebagai teks biasa. Hasil ke `state/update.json` (BSD §10.3).
+  Pemanggil otomatis (`watch` di host; app di worker dan di host tanpa `watch`) memakai `--auto`: tunduk pada
+  `update.auto`, dan tidak mengirim permintaan kalau pengecekan terakhir lebih muda dari 24 jam; sesudah gagal,
+  paling cepat 1 jam kemudian. Tanpa `--auto` (butir menu, Terminal) selalu bertanya. Dengan begitu, berapa pun
+  pemanggilnya, paling banyak satu permintaan otomatis per mesin per hari. Pengecekan tidak pernah mengunduh aset.
+- U82 Unduh (R96, R103). Alamat zip dan `SHA256SUMS` disusun dari versi yang sudah lulus validasi, bukan diambil
+  dari jawaban API. Pengalihan diikuti dengan tangan: permintaan pertama tanpa mengikuti; alamat tujuannya harus
+  `https` dan host-nya ada di daftar izin (PRD Q46); lalu diunduh tanpa pengalihan kedua. Batas ukuran 100 MB.
+  Tujuan: `state/update/<versi>/`, mode 700. Tanpa token, jadi tidak ada rahasia yang bisa terbawa ke host lain.
+- U83 Cocokkan (R96). Baris `SHA256SUMS` yang nama berkasnya persis nama zip dan berisi 64 hex dibandingkan dengan
+  `shasum -a 256` zip itu. `[USUL]` tambahan: kalau jawaban API terakhir membawa `digest` untuk zip itu, nilainya
+  juga harus sama; itu saluran kedua, bukan pihak kedua (§16.5 butir 1). Tidak cocok → folder unduhan dihapus,
+  keluar 1.
+- U84 `[USUL]` Periksa bundel sebelum dipasang, tanpa menjalankan apa pun darinya. Daftar isi zip punya satu akar
+  `Sidekick.app`, tanpa jalur mutlak, `..`, atau symlink; dibuka dengan `ditto -x -k`; `codesign --verify --deep
+  --strict` lulus; pengenal bundel `io.github.sidekick`; versi di Info.plist dan baris `VERSION=` CLI di dalamnya
+  (dibaca sebagai teks) sama dengan versi yang diminta; `LSMinimumSystemVersion` tidak di atas macOS mesin itu.
+- U85 Tukar dan buka ulang (R97, R98; pola `app push`). Syarat: folder `/Applications` bisa ditulis akun itu dan
+  bundel lama miliknya. Salah satunya tidak terpenuhi → keluar 4 sebelum mengunduh apa pun. K28 menyebut milik
+  pengguna saja; yang menentukan pemindahan adalah izin tulis folder induknya, jadi keduanya dicek.
+  Bundel baru disalin ke `Sidekick.app.new`; karantina dihapus dari salinan itu, hanya di titik ini, sesudah U83.
+  `[USUL]` Tukar satu langkah: `Sidekick.app.new` dan `Sidekick.app` ditukar dengan `renamex_np` (`RENAME_SWAP`)
+  lewat `/usr/bin/ruby` (temuan 13), jadi tidak ada saat tanpa `Sidekick.app`. Sesudah itu `Sidekick.app.old` yang
+  lama dihapus dan `.new`, yang kini berisi bundel lama, dipindah menjadi `Sidekick.app.old`. Ketersediaannya
+  dicek sebelum mengunduh, dengan menukar dua folder kosong di folder tujuan.
+  Kalau jalan itu tidak tersedia (panggilan gagal atau `ruby` tidak ada): PRD Q55. Bawaan amannya menolak dengan
+  keluar 4. Usulnya cadangan berupa urutan `app push` yang ada (`.old` lama dihapus;
+  `Sidekick.app` dipindah ke `.old`; `.new` dipindah ke `Sidekick.app`), dengan sekejap tanpa `Sidekick.app`, dan
+  `.old` dikembalikan kalau pemindahan kedua gagal. Di jalan cadangan itu kata atomik di K28 tidak terpenuhi persis.
+  `app push` di worker tidak diubah dan tetap memakai dua pemindahan.
+  Dipakai pemindahan, bukan penimpaan, supaya proses yang masih membaca bundel
+  lama, termasuk CLI yang sedang menjalankan pembaruan itu, tidak terganggu (temuan 9).
+  Buka ulang: PID app dicatat → tahap ini dilepas dari app, dengan keluaran ke berkas log (temuan 10) → app ditutup
+  → PID lama hilang (paling lama 15 dtk) → `open` → PID baru (paling lama 10 dtk). App yang tidak sedang jalan
+  tidak dibuka. Di worker penanda `~/.sidekick/push` dipakai seperti `app push`, supaya penutupan tidak melepas
+  `disablesleep`.
+  `watch` yang LaunchAgent-nya menunjuk CLI di dalam bundel itu dimulai ulang sesudah tukar (temuan 9); yang
+  menunjuk tempat lain tidak disentuh.
+- U86 `[USUL]` Mundur otomatis. PID baru tidak muncul dalam 10 dtk → bundel ditukar balik, app lama dibuka,
+  keluar 1. Tanpa itu host tertinggal tanpa app sampai ada yang melihatnya. Mundur dengan tangan: IPD.
+- U87 Selaraskan worker (R99). `sidekick update sync` = satu putaran. Per worker: versi app worker dari pembacaan
+  kesehatan terakhir dibandingkan dengan versi bundel terpasang di host (Info.plist, bukan `VERSION` CLI: yang
+  disalin `app push` adalah bundel itu). Lebih tua dan menyala → `app push`, yang memegang semua slot atau berhenti
+  kalau worker sibuk. Sibuk, terkunci, atau mati → dicatat tertunda dengan sebabnya (BSD §10.4). Sama atau lebih
+  baru → tidak disentuh: worker tidak pernah diturunkan. Dipanggil `sidekick update` sesudah host terpasang, dan
+  `watch` sesudah tiap pembacaan kesehatan (5 menit). Tanpa `watch` hanya putaran pertama yang jalan; worker yang
+  tertunda menunggu tombol Perbarui app atau putaran dengan tangan. Kapan putaran itu berlaku: PRD Q50. App worker
+  yang memeriksa sendiri (R100): PRD Q54.
+- U88 Repo git (R102). CLI yang jalurnya, sesudah symlink diikuti, berada di bawah folder yang memuat `.git`
+  menolak `update` (bagian pasang) dan menyarankan `git pull`. Dicari dengan menelusuri folder induk, tanpa
+  memanggil `git`: di Mac tanpa alat pengembang, memanggil `git` memunculkan dialog pemasangan. `update --check`
+  dan `update sync` tetap jalan di sana.
+- U89 Pesan Telegram (R104). Di host, sesudah putaran sync: versi bundel host sama dengan versi tiap worker menurut
+  aturan PRD Q49 → satu pesan kelas `info` lewat kotak keluar yang ada. `state/update/told` menyimpan versi yang
+  sudah diberitahukan, jadi satu pesan per versi. Tidak ada pesan untuk pembaruan yang gagal: yang terlihat tanda
+  di kartu worker dan teks di app.
+
+### 16.4 Butir uji
+- SEBAGIAN T-36 (04-12, penyusun, baca-saja ke GitHub dari host): temuan 1 sampai 7 dan 16. Belum: jawaban dan header saat
+  jatah habis; `plutil` atas jawaban itu di macOS 14 dan 15; ada tidaknya karantina kalau pengunduhnya proses anak
+  app; host pengalihan selain yang terlihat.
+- TERBUKA T-37 (maintainer dan pemilik; mengganti app di host = izin pemilik): pembaruan host dari 1.3.2, dengan
+  cara menurut PRD Q48 (kalau usulnya dipakai: alamat pengganti menunjuk `releases/tags/` rilis itu, temuan 16). Dicatat: lama, PID lama dan baru, versi sesudahnya, isi `Sidekick.app.old`, jalan tukar
+  yang dipakai (satu langkah atau cadangan, temuan 13) dan apakah `Sidekick.app` pernah tidak ada, `watch`
+  (dimulai ulang atau tidak, dan kode mana yang ia jalankan), sesi web, apakah macOS meminta izin saat app ditutup
+  dari proses anaknya dan dari Terminal, dan apakah tahap yang dilepas bertahan sesudah app tertutup.
+- TERBUKA T-38 (maintainer dan pemilik, di worker): sinkron worker. (a) worker kosong → `app push` dalam satu
+  putaran, `disablesleep` tetap dipegang; (b) worker memegang job → tertunda tampil di kartu → sesudah job selesai
+  putaran berikut mengirimnya; (c) worker mati lalu menyala; (d) worker lebih baru dari host → tidak disentuh.
+- TERBUKA T-39 (maintainer): jalur gagal di mesin sungguhan dengan folder tujuan pengganti, bukan `/Applications`:
+  sha256 tidak cocok, unduhan terputus, folder tidak bisa ditulis, dan bundel yang tidak mau jalan (U86).
+- TERBUKA T-40 (maintainer): satu pesan Telegram saat semua mesin selaras, dan worker yang tertinggal (PRD Q49).
+Tidak bisa diuji di mesin pemilik: macOS 14 dan 15, dan akun yang bukan admin.
+
+### 16.5 Keamanan
+1. Yang dipercaya: TLS ke GitHub dan akun pemilik repo. `SHA256SUMS` datang dari rilis yang sama dengan zip-nya,
+   jadi mencocokkannya menangkap unduhan rusak, bukan rilis yang diganti (PRD Q51). Siapa pun yang bisa
+   menerbitkan rilis di repo itu bisa memasang kode di tiap mesin yang menekan pasang, dengan hak akun pengguna
+   itu; di worker yang aturannya terpasang, hak itu memuat dua perintah `sudo` yang dipatok (§15.4 butir 7, 12).
+2. Tanpa notarisasi (PRD §8 Q1): macOS tidak memeriksa asal bundel yang dipasang pembaru, dan unduhan `curl` tidak
+   dikarantina (temuan 6), jadi Gatekeeper tidak ikut menilai. Pembaru adalah satu-satunya pemeriksa. Tanda tangan
+   ad-hoc yang lulus `codesign` membuktikan bundel utuh, bukan asalnya.
+3. Tidak ada yang dijalankan dari unduhan sebelum tukar selesai: tidak ada skrip pasang, dan versi CLI dibaca
+   sebagai teks. Sesudah tukar yang jalan adalah app baru itu sendiri.
+4. Masukan tak tepercaya: jawaban API (versi divalidasi sebelum dipakai di alamat dan nama berkas; catatan rilis
+   ditulis sebagai teks, §10 butir 1) dan daftar isi zip (jalur diperiksa sebelum dibuka).
+5. Permintaan tidak membawa token, data pengguna, isi config, atau id mesin. Yang terlihat GitHub: alamat IP,
+   waktu, dan nama serta versi Sidekick di `User-Agent`.
+6. Tanpa `sudo` dan tanpa jendela sandi. Tidak bisa ditulis → berhenti dengan teks unduh manual.
+7. Memasang di mesin itu selalu atas klik atau perintah. Yang otomatis hanya pengecekan, yang bisa dimatikan, dan
+   `app push` ke worker dari bundel yang sudah terpasang di host (PRD K28).
+8. Folder unduhan bermode 700 di bawah folder data Sidekick dan dihapus sesudah berhasil maupun gagal.
+   `Sidekick.app.new` yang tertinggal dari percobaan gagal dihapus pada percobaan berikutnya.
+9. Alamat pengganti `SIDEKICK_UPDATE_API` hanya untuk tes dan hanya bisa dipasang akun yang sama (pola §15.4
+   butir 2).
+
+### 16.6 Batasan v1.3.3
+- Versi 1.3.2 ke bawah tidak punya pembaru: pindah ke 1.3.3 dengan tangan.
+- Hanya rilis terbaru. Tidak bisa memilih versi dan tidak bisa menurunkan; mundur = `Sidekick.app.old`, satu
+  generasi, yang ditimpa pembaruan berikutnya.
+- Rilis yang macOS minimumnya di atas mesin itu ditolak dengan teks; mesin itu tinggal di versi lama.
+- Akun yang tidak bisa menulis `/Applications`, app yang dipasang di tempat lain, dan app yang dijalankan dari
+  folder unduhan hanya mendapat pemberitahuan dan tautan unduh.
+- Mesin yang CLI-nya dari repo: PRD Q47. Di sana `watch` tidak ikut diperbarui.
+- Tanpa `watch`, host hanya memeriksa selama app jalan, dan worker yang tertunda tidak diselaraskan sendiri (U87).
+- `watch` yang dimulai ulang mengeluarkan sesi web HP (temuan 12).
+- Jatah API dibagi per alamat IP (temuan 1): di jaringan yang jatahnya habis pengecekan gagal dan dicoba lagi.
+- Worker yang memperbarui dirinya lebih dulu menjadi lebih baru dari host; host tidak menurunkannya (PRD Q54).
+- Tukar satu langkah butuh `/usr/bin/ruby` dan volume yang mendukungnya (temuan 13); tanpa itu: PRD Q55.
+- Belum diuji di macOS 14 dan 15.

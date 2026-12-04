@@ -1,6 +1,6 @@
 # AFD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12), sumber `claude` di mesin pemilik lewat K26 (02-12), tidur worker mati secara bawaan lewat K27 (03-12); letak dan rupa: arah desainer 02-12 (DBD §14); usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12), sumber `claude` di mesin pemilik lewat K26 (02-12), tidur worker mati secara bawaan lewat K27 (03-12), menyala lagi sejak 1.3.1; letak dan rupa: arah desainer 02-12 (DBD §14); bagian 1.3.1 sampai v1.3.3 (§18–§21): pembaruan app lewat K28 (04-12), rupanya menunggu DBD D-37; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Desain visual: DBD.md.
 
 ## 1. Peran
@@ -230,7 +230,7 @@ menunggu induknya tidak ditampilkan: induknya sendiri tampil kalau diblokir atau
 Letak dan bentuk S15–S18: arah desainer 02-12 (DBD §14). Di app host S15 dan S16–S17 masing-masing butir sidebar
 sendiri, Kuota dan Worker (PRD K24); di app worker hanya Kuota; S18 ada di Ringkasan dan di tab Kerja halaman web.
 S6 Pengaturan menambah `quota.*`, `workers[].maxJobs`, dan
-`queue.waitMinutes` di host; di worker `worker.keepAwake`, setelan tidur worker (R89; mati secara bawaan, PRD K27)
+`queue.waitMinutes` di host; di worker `worker.keepAwake`, setelan tidur worker (R89; mati secara bawaan, PRD K27; otomatis lagi sejak 1.3.1, §18)
 dengan tombol pasang
 aturannya (R91), tombol izin Keychain, dan tombol Aktifkan pembacaan suhu.
 S9 menampilkan S15 hanya untuk sesi yang sudah masuk (U53, PRD K23); S18 tampil di S9 dengan atau tanpa
@@ -325,7 +325,7 @@ jendela, sisa, waktu reset → pembacaan berikut dengan keadaan sama: tidak ada 
 itu boleh memicu pesan lagi. Sumber gagal, perlu login, atau worker off: tidak ada pesan dari angka lama.
 
 **A41 Tidur worker mengikuti saklar (R89, K25).** Setelan otomatis dan aturan terpasang (A43). Sejak K27 setelan
-itu mati secara bawaan: alur ini baru berlaku sesudah pemilik worker memindahnya ke otomatis di Pengaturan app
+itu mati secara bawaan (sejak 1.3.1 otomatis lagi, §18): alur ini baru berlaku sesudah pemilik worker memindahnya ke otomatis di Pengaturan app
 worker (atau lewat config). Saklar worker
 menyala di host → host menulis keadaan saklar ke worker tiap siklus → app worker, tiap siklus: `sidekick awake` →
 `disablesleep` 1 → S16 menulis tidur dimatikan, oleh Sidekick. Saklar dimatikan (A2) → host menulis mati → siklus
@@ -381,8 +381,81 @@ Mencabut: satu perintah di Terminal worker (IPD, jalan mundur); tombol cabut tid
 | Versi app worker berbeda | Tanda di S16 dengan kedua versi | A36 |
 | Statistik kosong | Teks belum ada job di worker dalam rentang itu | (tidak perlu) |
 | Aturan tidur worker belum dipasang (K25) | Pengaturan app worker: setelan otomatis dengan teks belum bekerja dan tombol pasang; S16: worker akan tidur bila lid ditutup | A43 |
-| Tidur dimatikan oleh Sidekick (saklar menyala) | S16: butir tidur dimatikan bertanda dan berteks, dengan keterangan oleh Sidekick selama jadi worker; tanpa Telegram | otomatis saat saklar dimatikan atau app worker ditutup (A41) |
+| Tidur dimatikan oleh Sidekick (saklar menyala) | (sejak 1.3.2 tanpa tanda peringatan, §18) S16: butir tidur dimatikan bertanda dan berteks, dengan keterangan oleh Sidekick selama jadi worker; tanpa Telegram | otomatis saat saklar dimatikan atau app worker ditutup (A41) |
 | Tidur dimatikan di luar Sidekick | S16: butir yang sama dengan keterangan bukan oleh Sidekick; satu Telegram | pemilik mengembalikannya di worker; atau setelan otomatis dengan aturan terpasang (A42) |
 | Tidur dikembalikan karena baterai | S16: butir baterai bertanda; app worker menulis sebabnya; satu Telegram | pasang charger (A42) |
 | Perintah tidur ditolak atau nilainya tidak berubah (galat) | Pengaturan app worker: teks gagal dengan sebabnya; S16: keadaan terakhir yang terbaca | pasang ulang aturan (A43) |
-| Setelan tidur worker mati (bawaan sejak K27) | Pengaturan app worker: mati; tombol pasang tetap tampil selama aturan belum ada (catatan build); S16 seperti tanpa aturan | Pengaturan |
+| Setelan tidur worker mati (bawaan di 1.3.0; sejak 1.3.1 pilihan pengguna, §18) | Pengaturan app worker: mati; tombol pasang tetap tampil selama aturan belum ada (catatan build); S16 seperti tanpa aturan | Pengaturan |
+
+## 18. Susulan 1.3.1 dan 1.3.2
+Mengganti butir §15–§17 yang disebut; kode pada `d12986d`.
+- Layar baru S19 About (R92, 1.3.1), di app host dan worker: nama, ikon, versi dan nomor build, kredit bertautan,
+  hak cipta. Dibuka dari butir About Sidekick di S2 (di antara Segarkan dan Keluar) dan dari menu app. Panel
+  bawaan macOS, hanya-baca.
+- A41 sampai A43: setelan tidur worker sekarang otomatis secara bawaan (1.3.1). Sesudah aturan dipasang (A43) ia
+  langsung bekerja tanpa memindah setelan. Baris kondisi Setelan tidur worker mati di §17 kini pilihan pengguna,
+  bukan bawaan.
+- §17, Tidur dimatikan oleh Sidekick: sejak 1.3.2 butir itu tidak lagi bertanda peringatan dan tidak dihitung
+  sebagai butir yang perlu dilihat; sel Terjaga tetap menulis oleh Sidekick. Tidur dimatikan di luar Sidekick
+  tidak berubah.
+- A36: app worker ditutup → ditunggu sampai prosesnya keluar → dibuka → ditunggu proses baru (1.3.2). Teruji di
+  worker 04-12 (TRD §15.8).
+- A32: dua job dari folder yang sama di satu worker memakai folder kerja terpisah per slot (1.3.1).
+
+## 19. Layar tambahan v1.3.3 (pembaruan app)
+| ID | Layar | Isi | Kebutuhan |
+|---|---|---|---|
+| S20 | Pembaruan (app host dan app worker) | Versi terpasang, versi baru, tanggal rilis, catatan rilis singkat sebagai teks; Pasang, Nanti, tautan lihat semua rilis; selama memasang: tahap yang sedang jalan; sesudahnya: hasil atau sebab gagal | R93–R98, R103, R105 |
+
+Letak dan bentuk S20: DBD D-37. Tambahan di layar yang ada: S2 mendapat butir Periksa Pembaruan… (R93); S6
+Pengaturan mendapat pengecekan otomatis (R95), dan di host penyelarasan worker (PRD Q50); S16 kartu worker menulis
+pembaruan app yang tertunda dan sebabnya (R99). Pembaruan tidak tampil di web.
+
+## 20. Alur tambahan v1.3.3
+**A44 Periksa otomatis (R93, R95).** Host: `watch` sekali sehari → `sidekick update --check --auto` → satu GET ke
+GitHub → `state/update.json`. Tanpa `watch`, dan di worker: app yang memanggilnya. Ada versi lebih baru → tanda di
+S2 dan S20 siap dibuka; tidak ada jendela yang muncul sendiri (usul penyusun; D-37). `update.auto` mati → tidak ada
+permintaan.
+
+**A45 Periksa atas klik.** S2 → Periksa Pembaruan… → satu GET → sudah terbaru: teks dengan versi dan jam cek → ada
+yang baru: S20 → gagal memeriksa: teks sebab dan jam, dan nilai terakhir tetap tampil.
+
+**A46 Pasang (R94, R96–R98).** S20 → Pasang → cek tujuan bisa ditulis → unduh zip dan `SHA256SUMS` → cocokkan
+sha256 → periksa bundel → bundel baru ditukar ke tempatnya dalam satu langkah, bundel lama tersimpan → app ditutup →
+dibuka lagi dengan versi baru. Tiap tahap tampil sebagai teks. Gagal di tahap mana pun sebelum tukar: tidak ada yang berubah, S20 menulis
+sebabnya. App baru tidak mau jalan: bundel lama dikembalikan dan dibuka (TRD U86).
+
+**A47 Selaraskan worker (R99).** Host terbarui → tiap worker: menyala, kosong, dan app-nya lebih tua → `app push`
+(A36) tanpa klik → S16 menulis versi baru. Worker sibuk, terkunci, atau mati → S16 menulis pembaruan app tertunda
+dan sebabnya → `watch`, sesudah tiap pembacaan kesehatan: coba lagi → sesudah kosong: `app push`. Worker yang
+app-nya lebih baru dari host tidak disentuh. Semua mesin selaras → satu pesan Telegram (R104; PRD Q49).
+
+**A48 Worker memeriksa sendiri (R100).** App worker → A44 dan A45 seperti di host. Yang terjadi sesudah itu di
+worker: PRD Q54.
+
+**A49 Dari Terminal (R101, R102).** `sidekick update --check` → versi sekarang dan terbaru, kode keluar 0 atau 10.
+`sidekick update` → A46 tanpa layar, lalu di host A47. CLI dari repo git → menolak dengan saran `git pull`.
+
+**A50 Kembali ke versi sebelumnya.** Tidak ada tombol. Dengan tangan: tutup app → hapus `Sidekick.app` → kembalikan
+`Sidekick.app.old` ke nama itu → buka (IPD, jalan mundur). Hanya satu generasi.
+
+## 21. Kondisi tambahan v1.3.3
+| Kondisi | Tampilan | Pemulihan |
+|---|---|---|
+| Belum pernah memeriksa (kosong) | S20: teks belum pernah memeriksa, dan tombol periksa | A45, atau otomatis dalam sehari |
+| Sedang memeriksa (memuat) | Indikator berteks; nilai terakhir tetap tampil | otomatis |
+| Sudah terbaru | Teks versi terpasang adalah yang terbaru, dengan jam cek | (tidak perlu) |
+| Ada pembaruan | Tanda di S2; S20 dengan versi, catatan rilis, Pasang, Nanti | A46 |
+| Gagal memeriksa (galat) | Teks gagal, sebab, jam; versi terakhir yang diketahui tetap tampil | otomatis pada pengecekan berikut; A45 |
+| Pengecekan otomatis mati | Pengaturan menulis mati; butir menu tetap bekerja | Pengaturan |
+| Sedang memasang (memuat) | Tahap yang sedang jalan sebagai teks; Pasang mati | menunggu |
+| Unduhan gagal atau sha256 tidak cocok (galat) | Teks sebab; app lama tetap jalan | coba lagi; tautan unduh manual |
+| Bundel unduhan ditolak pemeriksaan (galat) | Teks sebab (tanda tangan, versi, atau macOS terlalu lama) | tautan semua rilis |
+| Tujuan tidak bisa ditulis, atau tukar satu langkah tidak tersedia (PRD Q55) | Teks: Sidekick tidak bisa mengganti app di mesin ini, dan tautan unduh manual; tanpa jendela sandi | pasang dengan tangan |
+| CLI dari repo git | Di Terminal: menolak dengan saran `git pull`. Di app: PRD Q47 | `git pull` |
+| App baru tidak mau jalan (galat) | App lama dibuka lagi; S20 menulis pembaruan dibatalkan dengan sebabnya | A46 lagi, atau menunggu rilis berikut |
+| Host sedang menjalankan job | PRD Q52 | menunggu job selesai |
+| Worker tertunda | S16: pembaruan app tertunda, sebab (sibuk, terkunci, mati), sejak kapan | otomatis saat worker kosong (A47); tombol Perbarui app |
+| `app push` otomatis gagal (galat) | S16: tanda versi berbeda tetap ada, dengan teks gagal | putaran berikut mencoba lagi; tombol Perbarui app |
+| Worker lebih baru dari host | S16: kedua versi; tidak ada aksi otomatis | perbarui host (A46) |
+| Semua mesin selaras | Satu pesan Telegram; S16 tanpa tanda versi | (tidak perlu) |
