@@ -142,6 +142,17 @@ cocokkan dengan `SHA256SUMS`, lalu seret Sidekick.app ke Applications. App memba
 `ln -sf /Applications/Sidekick.app/Contents/Resources/sidekick ~/.local/bin/sidekick`.
 Unduhan ini tidak dinotarisasi, jadi baca [Membuka app yang tidak dinotarisasi](#membuka-app-yang-tidak-dinotarisasi).
 
+### Pembaruan
+
+Sejak 1.3.3 Sidekick memeriksa rilis baru di GitHub sekali sehari (satu permintaan ke API GitHub, tanpa data Anda)
+dan menampilkannya di panel menu bar; tidak ada yang dipasang sebelum Anda mengeklik Pasang… di Periksa Pembaruan…
+atau menjalankan `sidekick update`. Pemasangan mencocokkan zip dengan `SHA256SUMS` dari rilis yang sama dan tanda
+tangan bundel, menunggu job yang berjalan, lalu menutup dan membuka ulang app. Host kemudian menyalin app baru ke
+tiap worker yang sedang tidak punya job; app di worker hanya memberi tahu. Matikan pemeriksaan di Pengaturan atau
+dengan `"update": {"auto": false}`, dan salinan ke worker dengan `"update": {"syncWorkers": false}`. Untuk kembali:
+tutup Sidekick, hapus Sidekick.app, lalu ganti nama `Sidekick.app.old` di Applications menjadi `Sidekick.app`. CLI
+yang dijalankan dari checkout git tidak diganti: `git pull`.
+
 ### Dari sumber
 
 ```sh

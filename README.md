@@ -139,6 +139,16 @@ check it against `SHA256SUMS`, and drag Sidekick.app to Applications. The app ca
 `ln -sf /Applications/Sidekick.app/Contents/Resources/sidekick ~/.local/bin/sidekick`.
 The download is not notarized, so see [Opening an app that is not notarized](#opening-an-app-that-is-not-notarized).
 
+### Updates
+
+From 1.3.3 Sidekick checks GitHub for a new release once a day (one request to the GitHub API, none of your data)
+and shows it in the menu bar panel; nothing is installed until you click Install… in Check for Updates… or run
+`sidekick update`. Installing checks the zip against `SHA256SUMS` of the same release and the bundle's signature,
+waits for running jobs, quits and reopens the app. The host then copies the new app to each worker that has no
+job; a worker app only tells you. Turn the check off in Settings or with `"update": {"auto": false}`, and the copy
+to workers with `"update": {"syncWorkers": false}`. To go back: quit Sidekick, delete Sidekick.app and rename
+`Sidekick.app.old` in Applications to `Sidekick.app`. A CLI run from a git checkout is not replaced: `git pull`.
+
 ### From source
 
 ```sh
