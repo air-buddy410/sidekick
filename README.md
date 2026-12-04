@@ -52,7 +52,7 @@ The Thunderbolt link measured 18.9 Gbit/s with iperf3 and 0.4 ms ping. Over Tail
 
 ## Status
 
-Version 1.3.2. The CLI and the app are in daily use on a two-Mac setup. The app has the menu bar, overview, history,
+Version 1.3.3. The CLI and the app are in daily use on a two-Mac setup. The app has the menu bar, overview, history,
 tools, board, quota, worker health, settings, first-run setup, open at login and an About panel (version, build,
 credits; in the menu bar panel). Download it from
 [Releases](https://github.com/air-buddy410/sidekick/releases/latest) (zip or dmg, Apple silicon) or build it from
