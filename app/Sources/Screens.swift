@@ -880,12 +880,13 @@ struct SetupView: View {
           ForEach(rows) { c in
             VStack(alignment: .leading, spacing: 4) {
               HStack(spacing: 6) {
-                Image(systemName: c.ok ? "checkmark.circle.fill" : "xmark.octagon.fill").foregroundStyle(c.ok ? t.text2 : t.fail).accessibilityHidden(true)
+                let w = c.warn == true   // passes, but has a fix (no VPN path yet)
+                Image(systemName: w ? "exclamationmark.triangle.fill" : c.ok ? "checkmark.circle.fill" : "xmark.octagon.fill").foregroundStyle(w ? t.caution : c.ok ? t.text2 : t.fail).accessibilityHidden(true)
                 // check names are CLI ids, so mono; a long path stays on one line, cut in the middle (review T6 B-11)
                 Text(verbatim: c.target == "host" ? c.check : "\(c.target): \(c.check)").font(mono(12)).foregroundStyle(t.text)
                   .lineLimit(1).truncationMode(.middle).help(c.check)
                 Spacer()
-                Text(c.ok ? "OK" : "Failed").font(.system(size: 12, weight: .medium)).foregroundStyle(c.ok ? t.text2 : t.fail)
+                Text(w ? "Warning" : c.ok ? "OK" : "Failed").font(.system(size: 12, weight: .medium)).foregroundStyle(w ? t.caution : c.ok ? t.text2 : t.fail)
               }
               if let f = c.fix { FixLine(fix: f, t: t) }
             }

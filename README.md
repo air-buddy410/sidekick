@@ -183,7 +183,9 @@ Host macbook-vpn
   IdentityFile ~/.ssh/id_ed25519
 ```
 
-Run `ssh-copy-id macbook-lan` once, then check the alias with `sidekick ssh-test macbook-lan`.
+Run `ssh-copy-id macbook-lan` once, then check the alias with `sidekick ssh-test macbook-lan`. If the worker runs
+Tailscale, `sidekick find-vpn macbook` reads its address, adds `macbook-vpn` and sets `vpn`; `doctor` warns while a
+worker has no VPN path.
 
 ### Opening an app that is not notarized
 

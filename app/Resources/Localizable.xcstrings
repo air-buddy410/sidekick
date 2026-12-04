@@ -5624,6 +5624,16 @@
         }
       }
     },
+    "Warning": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peringatan"
+          }
+        }
+      }
+    },
     "Web page port": {
       "localizations": {
         "id": {

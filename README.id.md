@@ -187,7 +187,9 @@ Host macbook-vpn
   IdentityFile ~/.ssh/id_ed25519
 ```
 
-Jalankan `ssh-copy-id macbook-lan` sekali, lalu cek aliasnya dengan `sidekick ssh-test macbook-lan`.
+Jalankan `ssh-copy-id macbook-lan` sekali, lalu cek aliasnya dengan `sidekick ssh-test macbook-lan`. Kalau worker
+memakai Tailscale, `sidekick find-vpn macbook` membaca alamatnya, menambah `macbook-vpn` dan mengisi `vpn`; `doctor`
+memberi peringatan selama worker belum punya jalur VPN.
 
 ### Membuka app yang tidak dinotarisasi
 

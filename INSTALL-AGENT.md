@@ -41,7 +41,8 @@ EOF
 🔒 USER: `ssh-copy-id macbook` (asks for the worker account password once), then `ssh macbook true` to accept the
 host key.
 
-Agent checks: `ssh -o BatchMode=yes macbook true` exits 0.
+Agent checks: `ssh -o BatchMode=yes macbook true` exits 0. After step 5, if the worker runs Tailscale:
+`sidekick find-vpn <worker>` adds the VPN alias and sets `vpn`, so the worker stays on when cable and LAN drop.
 
 ## 5. Config (agent)
 ```sh
