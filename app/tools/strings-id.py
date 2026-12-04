@@ -223,7 +223,7 @@ ID |= {"Stay awake while a worker": "Tahan tetap bangun saat jadi worker", "Auto
 ID |= {"5-hour": "5 jam", "7-day": "7 hari", "%lld-hour": "%lld jam", "list.and3": ", dan "}
 # v1.3.1 About panel (README §Credits/§Built with)
 ID |= {"About Sidekick": "Tentang Sidekick", "Made by Bruno + @Air_Buddy": "Dibuat oleh Bruno + @Air_Buddy",
-       "Built with Hermes Agent, 9router": "Dibangun dengan Hermes Agent, 9router"}
+       "Built with Hermes Agent": "Dibangun dengan Hermes Agent"}
 # v1.3.3 S20 update (AFD §19-§21; maintainer's words until D-37, K29). "Periksa Pembaruan…" = K28; the worker card's
 # macOS button stays "Periksa update".
 ID |= {"Check for Updates…": "Periksa Pembaruan…", "%@ available": "%@ tersedia", "Check for Updates, Sidekick %@ available": "Periksa Pembaruan, Sidekick %@ tersedia",

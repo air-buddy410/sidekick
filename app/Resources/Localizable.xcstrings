@@ -1353,12 +1353,12 @@
         }
       }
     },
-    "Built with Hermes Agent, 9router": {
+    "Built with Hermes Agent": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dibangun dengan Hermes Agent, 9router"
+            "value": "Dibangun dengan Hermes Agent"
           }
         }
       }

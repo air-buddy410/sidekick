@@ -238,10 +238,7 @@ Requirements, design and plan are in [docs/](docs/), written in Indonesian: PRD,
 
 - [Hermes Agent](https://github.com/NousResearch/hermes-agent) by Nous Research: the agents that built Sidekick and
   use it every day.
-- [9router](https://github.com/decolua/9router): the local proxy that gives those agents their models.
-- Agent skills: [antislop](https://github.com/miqdadbadjuber/anti-slop) for the UI, copy and accessibility reviews,
-  and [ponytail](https://github.com/DietrichGebert/ponytail) to keep the code small.
-- [Hyperframes](https://github.com/heygen-com/hyperframes): the video renders Sidekick was first built to move.
+- Bash for the CLI, Swift (SwiftUI + AppKit) for the app, with rsync, OpenSSH, jq and launchd from macOS.
 
 ## Credits
 

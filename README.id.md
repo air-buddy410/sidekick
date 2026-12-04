@@ -242,10 +242,7 @@ Kebutuhan, desain, dan rencana ada di [docs/](docs/): PRD, TRD, AFD, DBD, BSD, I
 
 - [Hermes Agent](https://github.com/NousResearch/hermes-agent) dari Nous Research: agen yang membangun Sidekick dan
   memakainya setiap hari.
-- [9router](https://github.com/decolua/9router): proxy lokal yang memberi agen-agen itu model.
-- Skill agen: [antislop](https://github.com/miqdadbadjuber/anti-slop) untuk review UI, teks, dan aksesibilitas,
-  serta [ponytail](https://github.com/DietrichGebert/ponytail) agar kodenya tetap ringkas.
-- [Hyperframes](https://github.com/heygen-com/hyperframes): render video yang pertama kali ingin dipindahkan Sidekick.
+- Bash untuk CLI, Swift (SwiftUI + AppKit) untuk app, dengan rsync, OpenSSH, jq, dan launchd dari macOS.
 
 ## Kredit
 

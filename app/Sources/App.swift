@@ -577,7 +577,7 @@ struct MenuRow: View {
 /// macOS's own About panel: name, icon, "Version 1.3.1 (6)" and NSHumanReadableCopyright come from Info.plist;
 /// the credits follow README §Credits/§Built with. LSUIElement app, so activate first or the panel opens behind.
 @MainActor func showAbout() {
-  let lines = [String(localized: "Made by Bruno + @Air_Buddy"), String(localized: "Built with Hermes Agent, 9router"),
+  let lines = [String(localized: "Made by Bruno + @Air_Buddy"), String(localized: "Built with Hermes Agent"),
                "Powered by PerumNet\u{00A0}Labs by PerumNet\u{00A0}Enterprise"]   // README keeps this line in English in both languages; U+00A0 keeps each name on one line
   let p = NSMutableParagraphStyle(); p.alignment = .center
   let s = NSMutableAttributedString(string: lines.joined(separator: "\n"),
