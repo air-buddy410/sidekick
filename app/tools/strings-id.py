@@ -255,6 +255,16 @@ ID |= {"Check for Updates…": "Periksa Pembaruan…", "%@ available": "%@ terse
        "Update cancelled. Nothing was changed.": "Pembaruan dibatalkan. Tidak ada yang diubah.",
        "Downloading Sidekick %@…": "Mengunduh Sidekick %@…", "Download is intact.": "Unduhan utuh.", "App checked.": "App sudah diperiksa.",
        "Waiting for %lld jobs to finish. Installing starts by itself after that.": "Menunggu %lld job selesai. Sesudah itu pemasangan mulai sendiri."}
+# v1.3.5 T75 (AFD §23, working words; final words DBD D-39)
+ID.update({
+ "Automatic: while the host has this Mac switched on as a worker and it is plugged in, macOS does not sleep, even with the lid closed. On battery it sleeps as usual, except while a job is running here. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.":
+   "Otomatis: selama host menyalakan Mac ini sebagai worker dan Mac ini dicolok, macOS tidak tidur, juga saat lid ditutup. Di baterai ia tidur seperti biasa, kecuali selama ada job yang jalan di sini. Kembali normal saat dimatikan, saat Sidekick ditutup, atau baterai di bawah 20%.",
+ "by Sidekick, plugged in": "oleh Sidekick, dicolok", "by Sidekick, job running on battery": "oleh Sidekick, ada job di baterai",
+ "Sleeps as usual": "Tidur seperti biasa", "on battery, no job": "pakai baterai, tanpa job",
+ "Awake while the job runs": "Bangun selama ada job", "on battery; a closed lid may still sleep it": "pakai baterai; lid tertutup mungkin tetap menidurkannya",
+ "Last seen on battery with no job, so it may be asleep.": "Terakhir terlihat pakai baterai tanpa job, mungkin sedang tidur.",
+ "Not mounted on %@ (vpn path)": "Tidak di-mount di %@ (jalur vpn)", "Not mounted (vpn path)": "Tidak di-mount (jalur vpn)",
+})
 # English plurals: "1 job running", not "1 jobs running".
 PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs"),
              "Waiting for %lld jobs to finish. Installing starts by itself after that.": ("Waiting for %lld job to finish. Installing starts by itself after that.", "Waiting for %lld jobs to finish. Installing starts by itself after that.")}

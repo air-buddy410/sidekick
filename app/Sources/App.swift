@@ -465,7 +465,9 @@ struct Stats: View {
 struct Services: View {
   @Environment(Store.self) private var store
   let s: Status, t: T, compact: Bool
-  var lost: [Worker] { s.workers.filter { $0.up == .up && $0.ssd == false } }
+  var lost: [Worker] { s.workers.filter { $0.up == .up && $0.ssd == false && $0.path != "vpn" } }
+  /// K32 U108: no mount on the vpn path is not a problem; said in text2 only when no cable/LAN worker lost it.
+  var unmounted: [Worker] { s.workers.filter { $0.up == .up && $0.ssd == false && $0.path == "vpn" } }
   var port: String? { s.host?.ports?.keys.sorted().first ?? s.workers.compactMap { $0.ports?.keys.sorted().first }.first }
   var proxyTo: String {
     let up = s.workers.filter { $0.up == .up && ($0.ports ?? [:]).values.allSatisfy { $0 } }
@@ -482,6 +484,9 @@ struct Services: View {
           let when = hm(store.ssdSince(w))
           Text(s.workers.count > 1 ? String(localized: "Disconnected on \(w.title) \(when)") : String(localized: "Disconnected \(when)"))
             .font(.system(size: 13, weight: .medium)).foregroundStyle(t.fail)
+        } else if let w = unmounted.first {
+          Text(s.workers.count > 1 ? String(localized: "Not mounted on \(w.title) (vpn path)") : String(localized: "Not mounted (vpn path)"))
+            .font(.system(size: 13)).foregroundStyle(t.text2)
         } else {
           let free = fmtBytes(s.dataFreeBytes) ?? "–"
           if compact { Text("Mounted · \(free) free").font(.system(size: 13)).foregroundStyle(t.text2) }

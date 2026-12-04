@@ -653,7 +653,7 @@ struct WorkerSelf: View {
         .labelsHidden().pickerStyle(.segmented).fixedSize()
       } label: {
         Text("Stay awake while a worker")
-        Text("Automatic: macOS does not sleep, even with the lid closed or on battery, while the host has this Mac switched on as a worker. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.")
+        Text("Automatic: while the host has this Mac switched on as a worker and it is plugged in, macOS does not sleep, even with the lid closed. On battery it sleeps as usual, except while a job is running here. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.")
         if auto.wrappedValue, store.awake?.rule != true {
           Text("Not working yet: the sudo rule is not installed. Until then this Mac sleeps when the lid closes.").foregroundStyle(t.warn)
         }
