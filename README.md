@@ -80,8 +80,11 @@ New in 1.3:
   `worker.disableSleep`). On by default since 1.3.1 once the sleep rule below is installed; without the rule it only
   warns. Tested on one MacBook Air (macOS 27.2): switch off/on and quitting/reopening the app. The below-20% battery
   guard is not tested yet. Turn it off in the worker app's Settings or with `worker.disableSleep: false`; the app
-  always writes your choice, so a later change of the default keeps it. Below 20% battery and off power it lets go. `awake off` releases it, and the app does that when it quits. `worker.keepAwake` (off by default) keeps
-  the worker awake on power while the app runs.
+  always writes your choice, so a later change of the default keeps it. From 1.3.5 the lid-closed hold is only on
+  power: on battery with no job the worker sleeps as usual (`on-battery`), and on battery with a job it stays awake
+  only while the job runs, lid open (`job`). Below 20% battery and off power it lets go. `awake off` releases it, and
+  the app does that when it quits. `worker.keepAwake` (off by default) keeps the worker awake on power while the app
+  runs.
 - Two optional sudo rules, each allowing one command only, installed from the worker app's Settings after a click
   and one macOS admin prompt: a temperature reader (`/usr/local/sbin/sidekick-suhu`, one `powermetrics` sample) and
   `pmset -a disablesleep 0|1`. Without them nothing uses sudo. To remove them:
@@ -185,7 +188,14 @@ Host macbook-vpn
 
 Run `ssh-copy-id macbook-lan` once, then check the alias with `sidekick ssh-test macbook-lan`. If the worker runs
 Tailscale, `sidekick find-vpn macbook` reads its address, adds `macbook-vpn` and sets `vpn`; `doctor` warns while a
-worker has no VPN path.
+worker has no VPN path. If the worker's name does not resolve away from home, `ssh-test` and `doctor` point to
+`find-vpn`. A worker on its VPN path is tried once more before it counts as off.
+
+`run` over the VPN path sends the project only when it is under `run.vpnMaxMB` (default 50 MB, measured after
+`syncExclude`) and the send finishes within 120 s; otherwise another worker on cable or LAN takes it, or the job runs
+on the host (`vpn-large`, `vpn-slow`). `run.vpnMaxMB: 0` turns off both limits. A run that is cut off stops its job on
+the worker, pulls what is there, and empties the work folder except the `syncExclude` names; a worker that is away
+then is cleaned the next time it answers. On the VPN path the share is not mounted, so `doctor` only warns about it.
 
 ### Opening an app that is not notarized
 

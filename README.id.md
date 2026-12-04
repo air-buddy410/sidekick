@@ -82,8 +82,11 @@ Baru di 1.3:
   `worker.disableSleep`). Bawaan menyala sejak 1.3.1 bila aturan tidur di bawah terpasang; tanpa aturan itu hanya
   peringatan. Diuji di satu MacBook Air (macOS 27.2): saklar off/on dan tutup/buka app. Pengaman baterai di bawah 20%
   belum diuji. Matikan di Pengaturan app worker atau dengan `worker.disableSleep: false`; app selalu menulis
-  pilihanmu, jadi pilihan itu tetap walau bawaan berganti lagi. Di bawah 20% baterai tanpa charger, ia dilepas. `awake off` melepasnya, dan app melakukannya saat keluar. `worker.keepAwake` (bawaan mati)
-  menjaga worker terjaga selama app jalan dan charger terpasang.
+  pilihanmu, jadi pilihan itu tetap walau bawaan berganti lagi. Sejak 1.3.5 penahan tutup laptop hanya saat
+  tersambung listrik: di baterai tanpa job worker tidur seperti biasa (`on-battery`), dan di baterai dengan job ia
+  terjaga hanya selama job jalan, dengan tutup terbuka (`job`). Di bawah 20% baterai tanpa charger, ia dilepas.
+  `awake off` melepasnya, dan app melakukannya saat keluar. `worker.keepAwake` (bawaan mati) menjaga worker terjaga
+  selama app jalan dan charger terpasang.
 - Dua aturan sudo opsional, masing-masing hanya untuk satu perintah, dipasang dari Pengaturan app worker sesudah satu
   klik dan satu permintaan sandi admin macOS: pembaca suhu (`/usr/local/sbin/sidekick-suhu`, satu sampel
   `powermetrics`) dan `pmset -a disablesleep 0|1`. Tanpa keduanya tidak ada yang memakai sudo. Untuk mencabutnya:
@@ -189,7 +192,15 @@ Host macbook-vpn
 
 Jalankan `ssh-copy-id macbook-lan` sekali, lalu cek aliasnya dengan `sidekick ssh-test macbook-lan`. Kalau worker
 memakai Tailscale, `sidekick find-vpn macbook` membaca alamatnya, menambah `macbook-vpn` dan mengisi `vpn`; `doctor`
-memberi peringatan selama worker belum punya jalur VPN.
+memberi peringatan selama worker belum punya jalur VPN. Kalau nama worker tidak ter-resolve di luar rumah,
+`ssh-test` dan `doctor` menyarankan `find-vpn`. Worker di jalur VPN dicoba sekali lagi sebelum dianggap mati.
+
+`run` lewat jalur VPN hanya mengirim proyek kalau ukurannya di bawah `run.vpnMaxMB` (bawaan 50 MB, diukur sesudah
+`syncExclude`) dan kirimannya selesai dalam 120 dtk; selain itu worker lain di kabel atau LAN yang mengambil, atau job
+jalan di host (`vpn-large`, `vpn-slow`). `run.vpnMaxMB: 0` mematikan kedua batas. Run yang terputus menghentikan
+job-nya di worker, menarik yang sudah ada, lalu mengosongkan folder kerja kecuali nama di `syncExclude`; worker yang
+sedang tidak terjangkau dibersihkan begitu menjawab lagi. Di jalur VPN share tidak di-mount, jadi `doctor` hanya
+memberi peringatan.
 
 ### Membuka app yang tidak dinotarisasi
 

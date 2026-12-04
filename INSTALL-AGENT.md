@@ -101,6 +101,9 @@ quota read every 5 minutes. Check with `sidekick quota` and `sidekick health`.
   macOS 27.2: switch off/on, quit/reopen the app; the below-20% battery guard is not tested yet). Without the rule
   `sidekick awake` says `no-rule` and never calls sudo. Only if the user asks, 🔒 USER: set "Stay awake while a
   worker" to Off in the worker app's Settings (or `worker.disableSleep: false`); then it says `disabled`.
+  From 1.3.5 the hold is only on power: on battery `awake` says `on-battery`, or `job` while a job runs.
+- From 1.3.5 `run` over a vpn path sends only projects under `run.vpnMaxMB` (50 MB) within 120 s, else another
+  worker or the host. Do not raise it unless the user asks; 0 turns both limits off.
 - The app's About panel (menu bar panel → About Sidekick) shows the installed version and build.
 - After updating the app on the host, `sidekick app push <worker>` copies it to an idle worker.
 - From 1.3.3 the app and `watch` check GitHub once a day and only tell; installing is the user's click or
