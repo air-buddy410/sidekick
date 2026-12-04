@@ -28,6 +28,12 @@ struct WorkerStats: Decodable, Equatable {
 enum HCardState: Int, Comparable { case locked, lost, failed, problems, healthy, none, off
   static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 }
+/// v1.3.5 B-10 (DBD §19): items to look at = health warns + a failed app update; a pending one resolves by itself.
+func lookCount(_ warns: Int, _ s: SyncW?) -> Int { warns + (s?.state == "failed" ? 1 : 0) }
+/// B-10: pending update text2, unreachable/failed fail, the rest warn.
+func fixTint(_ sym: String, _ t: T) -> Color {
+  sym == "clock.arrow.circlepath" ? t.text2 : sym == "network.slash" || sym == "exclamationmark.circle" ? t.fail : t.warn
+}
 extension Store {
   func cardState(_ w: Worker) -> HCardState {
     if w.locked { return .locked }
@@ -35,7 +41,7 @@ extension Store {
     if w.up == .off { return .off }
     guard let h = health[w.name] else { return .none }
     if h.state == "failed" { return .failed }
-    return h.warns.isEmpty ? .healthy : .problems
+    return lookCount(h.warns.count, sync[w.name]) == 0 ? .healthy : .problems
   }
   /// Cards that count in the sidebar and the page head (B1: locked, lost, failed, over a limit).
   var workerProblems: Int { workers.filter { cardState($0) < .healthy }.count }
@@ -259,7 +265,7 @@ struct HealthCard: View {
         let fx = fixes(st, h) + syncLine()
         if !fx.isEmpty {
           Hair(t: t)
-          VStack(alignment: .leading, spacing: 10) { ForEach(fx) { LookAtRow(l: $0, t: t, tint: $0.sym == "network.slash" || $0.sym == "exclamationmark.circle" ? t.fail : t.warn) } }
+          VStack(alignment: .leading, spacing: 10) { ForEach(fx) { LookAtRow(l: $0, t: t, tint: fixTint($0.sym, t)) } }
             .padding(.horizontal, 20).padding(.vertical, 12)
         }
         Hair(t: t)
@@ -284,7 +290,7 @@ struct HealthCard: View {
   @ViewBuilder private func head(_ st: HCardState, _ h: Health?) -> some View {
     let v: (String, String, Color)? = switch st {
       case .healthy: ("checkmark.circle", String(localized: "Healthy"), t.text2)
-      case .problems: ("exclamationmark.triangle", h!.warns.count == 1 ? String(localized: "1 item to look at") : String(localized: "\(h!.warns.count) items to look at"), t.warn)
+      case .problems: ("exclamationmark.triangle", { let n = lookCount(h!.warns.count, store.sync[w.name]); return n == 1 ? String(localized: "1 item to look at") : String(localized: "\(n) items to look at") }(), t.warn)
       case .locked: ("lock", String(localized: "Waiting for its password"), t.warn)
       case .lost: ("network.slash", String(localized: "Lost \(w.since.map(hm) ?? "?")"), t.fail)
       case .failed: ("exclamationmark.circle", String(localized: "Read failed \(h?.checkedAt.map(hm) ?? "?")"), t.fail)

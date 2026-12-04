@@ -135,7 +135,7 @@ struct UpdateSheet: View {
               .frame(maxHeight: 160).background(RoundedRectangle(cornerRadius: 8).fill(t.raised))
               .accessibilityLabel(Text("Release notes"))
           }
-          if worker { Text("The host copies this version to this Mac by itself. To install it here now: sidekick update in Terminal.").font(.system(size: 13)).foregroundStyle(t.text).fixedSize(horizontal: false, vertical: true) }
+          if worker { Text("The host copies this version to this Mac by itself. To install it here now: `sidekick update` in Terminal.").font(.system(size: 13)).foregroundStyle(t.text).fixedSize(horizontal: false, vertical: true) }
           else if let b = u.blocked, b != "git" {
             Text(b == "no-app" ? "Sidekick is not in Applications on this Mac, so it cannot replace itself. Download the new version yourself."
                  : "Sidekick cannot replace the app on this Mac (no write access to Applications). Download the new version yourself.")
@@ -161,14 +161,15 @@ struct UpdateSheet: View {
         if store.updateStage != nil {
           Button("Cancel") { store.cancelInstall() }.keyboardShortcut(.cancelAction)
         } else {
-          Button("Check now") { Task { await store.loadUpdate(check: true) } }.disabled(store.updateChecking)
+          // v1.3.5 B-6: hidden once a newer version is found without an error
+          if u?.newer != true || u?.error != nil { Button("Check now") { Task { await store.loadUpdate(check: true) } }.disabled(store.updateChecking) }
           Button(u?.newer == true ? "Later" : "Close") { if let l = u?.latest, u?.newer == true { UserDefaults.standard.set(l, forKey: "updateLater") }; dismiss() }
             .keyboardShortcut(.cancelAction)
           if u?.newer == true, !worker, u?.blocked == nil || u?.blocked == "git" {
             // DBD §15: replaces the running app, so it asks first and is never the Return default
             Button("Install…") { confirm = true }.buttonStyle(.borderedProminent)
           } else if u?.newer == true, !worker, let url = u?.url.flatMap(URL.init(string:)) {
-            SwiftUI.Link(destination: url) { Text("Download") }
+            Button("Download") { NSWorkspace.shared.open(url) }.buttonStyle(.borderedProminent)   // v1.3.5 B-9 (D-39e: AFD §23)
           }
         }
       }

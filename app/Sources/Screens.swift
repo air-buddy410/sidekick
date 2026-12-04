@@ -403,7 +403,7 @@ struct SettingsPage: View {
           .accessibilityRepresentation { Toggle("Copy new versions to workers", isOn: sync) }
       }
     } header: { Text("Sidekick updates").foregroundStyle(t.text) } footer: {
-      Text(draft.role == "host" ? "One request a day to GitHub, without any of your data. Installing always waits for your click or sidekick update. Workers with an older app get this Mac's app once they have no job."
+      Text(draft.role == "host" ? "One request a day to GitHub, without any of your data. Installing always waits for your click or `sidekick update`. Workers with an older app get this Mac's app once they have no job."
            : "One request a day to GitHub, without any of your data. The host copies new versions to this Mac.").foregroundStyle(t.text2)
     }
   }

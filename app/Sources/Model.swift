@@ -783,14 +783,14 @@ struct Problem: Equatable {
       }
     }
     for w in workers where !w.locked && w.up == .up {
-      guard let h = health[w.name], !h.warns.isEmpty else { continue }
+      guard let h = health[w.name], lookCount(h.warns.count, sync[w.name]) > 0 else { continue }   // B-10
       let names: [String: String] = ["thermal": String(localized: "heat"), "disk": String(localized: "disk"), "autoUpdate": String(localized: "automatic macOS updates"),
                                      "app": String(localized: "an older app"), "battery": String(localized: "battery"), "rebooted": String(localized: "a restart"),
                                      "sleepDisabled": String(localized: "a sleep setting")]
-      let list = h.warns.map { names[$0] ?? $0 }
+      let list = h.warns.map { names[$0] ?? $0 } + (sync[w.name]?.state == "failed" ? [String(localized: "an app update")] : [])
       let joined = Store.andList(list)
       out.append(LookAt(sym: "exclamationmark.triangle",
-                        title: h.warns.count == 1 ? String(localized: "\(w.title): 1 item to look at") : String(localized: "\(w.title): \(h.warns.count) items to look at"),
+                        title: list.count == 1 ? String(localized: "\(w.title): 1 item to look at") : String(localized: "\(w.title): \(list.count) items to look at"),
                         hint: String(localized: "\(joined.prefix(1).uppercased() + joined.dropFirst()). See Workers.")))
     }
     for w in workers where w.locked {
@@ -1069,6 +1069,14 @@ enum SelfCheck {
     var vs = s; vs.workers[2].path = "vpn"
     precondition(Services(s: vs, t: T(.light), compact: false).lost.isEmpty && Services(s: vs, t: T(.light), compact: false).unmounted.map(\.name) == ["c"]
                  && Services(s: s, t: T(.light), compact: false).lost.map(\.name) == ["c"] && Services(s: s, t: T(.light), compact: false).unmounted.isEmpty)
+    // v1.3.5 T79 (AC90, TRD U103): the Quota head sentence explains the colours; the icon part follows quota.lowPct
+    precondition(quotaHead(10) == String(localized: "Left of each provider window. Above 70% green, 30 to 70% yellow, below 30% red.") + " " + String(localized: "Warning icon below \(10)%."))
+    precondition(quotaHead(0).hasSuffix(String(localized: "No warning icon: the threshold is off.")) && !quotaHead(0).contains("10%"))
+    // v1.3.5 T80 B-10: a pending app update is not counted and is text2; a failed one is fail and counted
+    precondition(lookCount(4, SyncW(name: "s", app: nil, state: "pending", reason: "busy", since: nil)) == 4)
+    precondition(lookCount(4, SyncW(name: "s", app: nil, state: "failed", reason: nil, since: nil)) == 5 && lookCount(0, nil) == 0)
+    precondition(fixTint("clock.arrow.circlepath", T(.light)) == T(.light).text2 && fixTint("network.slash", T(.light)) == T(.light).fail
+                 && fixTint("internaldrive", T(.light)) == T(.light).warn)
     print("selftest ok")
   }
 }

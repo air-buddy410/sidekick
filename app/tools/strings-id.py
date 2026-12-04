@@ -123,8 +123,8 @@ ID |= {" · it waits here when every worker is full": " · antre di sini kalau s
        "not run after %lld min": "tidak dijalankan sesudah %lld mnt", "oldest first": "yang paling lama di atas",
        "up to %lld per worker": "maks %lld per worker", "waited %@ for %@": "menunggu %@ untuk %@"}
 # v1.3 T46 quota (BRIEF-DESAIN-v1.3 D-20..D-30, B3)
-ID |= {"Quota": "Kuota", "Model quota": "Kuota model", "left of each provider window": "sisa jatah tiap jendela provider",
-       "flagged below %lld%%": "ditandai di bawah %lld%%", "flags off": "tanda mati", "Read every %lld min": "Dibaca tiap %lld mnt",
+ID |= {"Quota": "Kuota", "Model quota": "Kuota model",
+       "Read every %lld min": "Dibaca tiap %lld mnt",
        "5 hours": "5 jam", "7 days": "7 hari", "%lld hours": "%lld jam", "%lld d": "%lld hari", "%lld d %lld h": "%lld hari %lld j",
        "%lld%% left": "sisa %lld%%", "%lld percent left": "sisa %lld persen", "Used up": "Habis", "Almost used up": "Hampir habis",
        "Needs login": "Perlu login", "Needs Keychain access": "Perlu izin Keychain", "Read failed %@": "Gagal dibaca %@",
@@ -234,9 +234,9 @@ ID |= {"Check for Updates…": "Periksa Pembaruan…", "%@ available": "%@ terse
        "Check failed at %@: %@": "Gagal memeriksa pukul %@: %@", "Check for updates automatically": "Periksa pembaruan otomatis", "Check now": "Periksa sekarang",
        "Copied by itself once the worker has no job.": "Disalin sendiri begitu worker tidak punya job.", "Copied by itself when it is back.": "Disalin sendiri saat worker kembali.",
        "Copy new versions to workers": "Salin versi baru ke worker", "Download": "Unduh", "Install": "Pasang", "Install Sidekick %@?": "Pasang Sidekick %@?",
-       "Installed: %@": "Terpasang: %@", "Install…": "Pasang…", "Later": "Nanti", "Not checked yet.": "Belum pernah diperiksa.", "Release notes": "Catatan rilis",
-       "One request a day to GitHub, without any of your data. Installing always waits for your click or sidekick update. Workers with an older app get this Mac's app once they have no job.":
-         "Satu permintaan sehari ke GitHub, tanpa data Anda. Pemasangan selalu menunggu klik Anda atau sidekick update. Worker yang app-nya lebih lama mendapat app Mac ini begitu tidak punya job.",
+       "Installed: %@": "Terpasang: %@", "Install…": "Pasang…", "an app update": "pembaruan app", "Later": "Nanti", "Not checked yet.": "Belum pernah diperiksa.", "Release notes": "Catatan rilis",
+       "One request a day to GitHub, without any of your data. Installing always waits for your click or `sidekick update`. Workers with an older app get this Mac's app once they have no job.":
+         "Satu permintaan sehari ke GitHub, tanpa data Anda. Pemasangan selalu menunggu klik Anda atau `sidekick update`. Worker yang app-nya lebih lama mendapat app Mac ini begitu tidak punya job.",
        "One request a day to GitHub, without any of your data. The host copies new versions to this Mac.": "Satu permintaan sehari ke GitHub, tanpa data Anda. Host yang menyalin versi baru ke Mac ini.",
        "Sidekick %@ is available": "Sidekick %@ tersedia", "Sidekick %@ is the latest version. Checked %@.": "Sidekick %@ sudah versi terbaru. Dicek %@.",
        "Sidekick cannot replace the app on this Mac (no write access to Applications). Download the new version yourself.":
@@ -246,8 +246,8 @@ ID |= {"Check for Updates…": "Periksa Pembaruan…", "%@ available": "%@ terse
        "Sidekick quits and opens again with the new version. The current app is kept as Sidekick.app.old, so you can go back.":
          "Sidekick ditutup lalu dibuka lagi dengan versi baru. App sekarang disimpan sebagai Sidekick.app.old, jadi bisa kembali.",
        "Sidekick was updated to %@.": "Sidekick diperbarui ke %@.", "Starting…": "Memulai…",
-       "The host copies this version to this Mac by itself. To install it here now: sidekick update in Terminal.":
-         "Host menyalin versi ini ke Mac ini sendiri. Untuk memasangnya sekarang: sidekick update di Terminal.",
+       "The host copies this version to this Mac by itself. To install it here now: `sidekick update` in Terminal.":
+         "Host menyalin versi ini ke Mac ini sendiri. Untuk memasangnya sekarang: `sidekick update` di Terminal.",
        "The sidekick CLI in your PATH runs from a git checkout and is not updated by this; run git pull there.":
          "CLI sidekick di PATH Anda jalan dari checkout git dan tidak ikut diperbarui; jalankan git pull di sana.",
        "The update was cancelled: the new app did not start. The old app is back.": "Pembaruan dibatalkan: app baru tidak mau jalan. App lama dipasang kembali.",
@@ -264,6 +264,8 @@ ID.update({
  "Awake while the job runs": "Bangun selama ada job", "on battery; a closed lid may still sleep it": "pakai baterai; lid tertutup mungkin tetap menidurkannya",
  "Last seen on battery with no job, so it may be asleep.": "Terakhir terlihat pakai baterai tanpa job, mungkin sedang tidur.",
  "Not mounted on %@ (vpn path)": "Tidak di-mount di %@ (jalur vpn)", "Not mounted (vpn path)": "Tidak di-mount (jalur vpn)",
+ "Left of each provider window. Above 70% green, 30 to 70% yellow, below 30% red.": "Sisa jatah tiap jendela provider. Di atas 70% hijau, 30 sampai 70% kuning, di bawah 30% merah.",
+ "Warning icon below %lld%%.": "Ikon peringatan di bawah %lld%%.", "No warning icon: the threshold is off.": "Tanpa ikon peringatan: ambangnya mati.",
 })
 # English plurals: "1 job running", not "1 jobs running".
 PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs"),

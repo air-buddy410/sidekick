@@ -1422,8 +1422,9 @@ cmd_usage() {
   local u; u=$(usage_json) || return 1
   [ $json = 1 ] && { printf '%s\n' "$u"; return 0; }
   # rows are already sorted by requests (usage_json); " " keeps column from collapsing the empty model cell
+  # R119 U102: the title is printed apart, so only the table sets the column widths
+  jq -r '"9router usage since \(.since)"' <<< "$u"
   jq -r 'def k: if . >= 1e6 then "\(. / 1e5 | round / 10)M" elif . >= 1e3 then "\(. / 1e2 | round / 10)k" else tostring end;
-    "9router usage since \(.since)",
     (["PROVIDER", "MODEL", "REQUESTS", "INPUT", "CACHED", "OUTPUT"] | @tsv),
     (.rows[] | [(.provider // "-"), (.model // "-"), .requests, (.input | k), (.cached | k), (.output | k)] | @tsv),
     (["total", " ", (.rows | map(.requests) | add // 0), (.rows | map(.input) | add // 0 | k),

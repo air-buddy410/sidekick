@@ -562,6 +562,12 @@ t "1.3.2 usage table: header, rows by requests, k/M, total" eval '[ $rc = 0 ] &&
 p2 m2 3 1.3M 1.2M 1.5k
 p1 m1 2 110 40 15
 total 5 1.3M 1.2M 1.5k" ] && ! jq -e . <<< "$u" >/dev/null 2>&1'
+# v1.3.5 T79 (AC89, TRD U102): the title is not part of the table, so the widest provider (11 letters) sets column 1
+sqlite3 "$UD" "insert into usageHistory (timestamp, provider, model, promptTokens, completionTokens, tokens) values ('$(iso $((d0 + 5)))', 'provider-11', 'mx', 1, 1, null)"
+u=$(HOME="$B" "$SK" usage 2>/dev/null); uj=$(HOME="$B" "$SK" usage --json 2>/dev/null)
+mc=$(sed -n 2p <<< "$u"); mc=${mc%%MODEL*}
+t "AC89 usage: MODEL starts at column 14 at most (provider 11 letters), title on its own line" eval '[ ${#mc} -le 13 ] && sed -n 1p <<< "$u" | grep -q "^9router usage since "'
+t "AC89 usage --json unchanged" [ "$(jq -c '.rows | map(.provider)' <<< "$uj")" = '["p2","p1","provider-11"]' ]
 sqlite3 "$UD" "alter table usageHistory rename column promptTokens to prompt"
 HOME="$B" "$SK" usage --json >/dev/null 2>&1; rc=$?
 rm -f "$bj"; HOME="$B" "$SK" watch --once >/dev/null 2>&1
@@ -1500,6 +1506,9 @@ done
 t "B-1 web caution bar = --caution-fill" grep -q 'b-caution .bar i{background:var(--caution-fill)}' "$WEB"
 t "B-2 web cell icon follows the number" eval '! grep -q "lw ? sym(.s-stuck., .c-warn., 11, 11)" "$WEB"'
 t "U92 web: band classes on the window cell, failed source dimmed" eval 'grep -q "band(left)" "$WEB" && grep -q "wcell.dim" "$WEB"'
+# v1.3.5 T80 B-5 (DBD §19): a source folds only when every window has 30% or more left; the sentence names max(lowPct, 30)
+t "B-5 web fold: only sources with every window at 30 or more" grep -q "allAbove(s, 30)" "$WEB"
+t "B-5 web fold sentence: the larger of quota.lowPct and 30" grep -q "S.fold(andList(groups), Math.max(low, 30))" "$WEB"
 
 # find-vpn (04-12, MacBook unreachable while on Tailscale): doctor warns without vpn, find-vpn adds alias + config
 VH=$(cd "$(mktemp -d "$T/vh.XXXX")" && pwd); VC="$T/vpnhome"; mkdir -p "$VC"
