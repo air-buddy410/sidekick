@@ -228,7 +228,7 @@ struct HealthCard: View {
         }
         .padding(.horizontal, 20).frame(height: 48)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-        let fx = fixes(st, h)
+        let fx = fixes(st, h) + syncLine()
         if !fx.isEmpty {
           Hair(t: t)
           VStack(alignment: .leading, spacing: 10) { ForEach(fx) { LookAtRow(l: $0, t: t, tint: $0.sym == "network.slash" || $0.sym == "exclamationmark.circle" ? t.fail : t.warn) } }
@@ -287,6 +287,17 @@ struct HealthCard: View {
       return [.init(sym: "exclamationmark.circle", title: String(localized: "Health check failed"), hint: String(localized: "Tried again within 5 min."))]
     case .problems:
       return h!.warns.map { k in warnLine(k, h!, n) }
+    default: return []
+    }
+  }
+  /// v1.3.3 R99 (AFD §21): app update pending or failed, from state/update/sync.json
+  private func syncLine() -> [Store.LookAt] {
+    guard let s = store.sync[w.name] else { return [] }
+    let since = s.since.map(hm) ?? "?"
+    switch (s.state, s.reason) {
+    case ("pending", "busy"): return [.init(sym: "clock.arrow.circlepath", title: String(localized: "App update to \(appVersion) waiting since \(since): worker busy"), hint: String(localized: "Copied by itself once the worker has no job."))]
+    case ("pending", _): return [.init(sym: "clock.arrow.circlepath", title: String(localized: "App update to \(appVersion) waiting since \(since): worker off or locked"), hint: String(localized: "Copied by itself when it is back."))]
+    case ("failed", _): return [.init(sym: "exclamationmark.circle", title: String(localized: "Automatic app update to \(appVersion) failed"), hint: String(localized: "Tried again on the next round, or use Update app."))]
     default: return []
     }
   }

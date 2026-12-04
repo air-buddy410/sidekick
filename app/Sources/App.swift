@@ -33,7 +33,7 @@ struct SidekickApp: App {
         let p = UserDefaults.standard.string(forKey: "open")
         if p == "setup" || (p == nil && store.demo == nil && !store.hasConfig) { openSetup() }  // AFD §4: no config = S7 at once
         else if p == "about" { showAbout() }
-        else if let p, p != "menu" { openWindow(id: "main", value: p); NSApp.activate() }
+        else if let p, p != "menu", p != "update" { openWindow(id: "main", value: p); NSApp.activate() }
         // review without Screen Recording: `-demo <scene> -snapshot <file.png>` draws the window (or S2 with -open menu) itself, then quits
         if store.demo != nil, let f = UserDefaults.standard.string(forKey: "snapshot") {
           try? await Task.sleep(for: .seconds(3))
@@ -45,6 +45,9 @@ struct SidekickApp: App {
             w.contentView = NSHostingView(rootView: MainWindow(initial: p).environment(store)); w.orderBack(nil)
             try? await Task.sleep(for: .seconds(2.5))
             snapshot(view: w.contentView!, to: f); NSApp.terminate(nil)
+          }
+          if p == "update" {   // S20 review shot: the sheet's own view, like the menu
+            let h = NSHostingView(rootView: UpdateSheet().environment(store)); h.frame.size = h.fittingSize; snapshot(view: h, to: f); NSApp.terminate(nil)
           }
           if p == "about", let v = NSApp.windows.first(where: { $0.isVisible && $0 is NSPanel })?.contentView?.superview { snapshot(view: v, to: f) }
           else { snapshot(menu: p == "menu", to: f) }
@@ -61,7 +64,13 @@ struct SidekickApp: App {
     .defaultSize(width: 1220, height: windowHeight)
     .windowResizability(.contentMinSize)
     .commands {
-      CommandGroup(replacing: .appInfo) { Button("About Sidekick") { showAbout() } }
+      CommandGroup(replacing: .appInfo) {
+        Button("About Sidekick") { showAbout() }
+        Button("Check for Updates…") {
+          if !NSApp.windows.contains(where: { $0.isVisible && $0.identifier?.rawValue.hasPrefix("main") == true }) { openWindow(id: "main", value: "ringkasan") }
+          NSApp.activate(); store.showUpdate = true; Task { await store.loadUpdate(check: true) }
+        }
+      }
       CommandGroup(replacing: .appSettings) {
         Button("Settings…") {   // an open main window switches page; a new value would open a second window
           if NSApp.windows.contains(where: { $0.isVisible && $0.identifier?.rawValue.hasPrefix("main") == true }) { store.openSettings += 1 }
@@ -141,7 +150,7 @@ struct MenuPanel: View {
   /// Keyboard order: problem button, one row per worker, then the four menu items (review #8).
   /// While the release confirm is open, Cancel (201) and Release (200) join the arrow order in screen order (review v3 S2-b).
   private var entries: [Int] {
-    (store.top != nil ? [0] : []) + (store.status?.isWorker == true ? [] : store.workers.indices.map { 10 + $0 }) + (releasing != nil ? [201, 200] : []) + [100, 101, 103, 102]
+    (store.top != nil ? [0] : []) + (store.status?.isWorker == true ? [] : store.workers.indices.map { 10 + $0 }) + (releasing != nil ? [201, 200] : []) + [100, 101, 104, 103, 102]
   }
   private var width: CGFloat { locale.language.languageCode == .indonesian ? 360 : 340 }
 
@@ -187,6 +196,10 @@ struct MenuPanel: View {
           .keyboardShortcut("o")
         MenuRow(title: Text("Refresh"), key: "⌘R", t: t, focused: focus == 101) { Task { await store.refresh() } }.focusable().focused($focus, equals: 101)
           .keyboardShortcut("r")
+        // v1.3.3 R93: Sidekick's own update (not the worker card's macOS "Check for updates"); a newer version shows its number
+        MenuRow(title: Text("Check for Updates…"), key: store.update?.newer == true ? String(localized: "\(store.update?.latest ?? "") available") : "", t: t, focused: focus == 104) { checkUpdates() }
+          .focusable().focused($focus, equals: 104)
+          .accessibilityLabel(store.update?.newer == true ? Text("Check for Updates, Sidekick \(store.update?.latest ?? "") available") : Text("Check for Updates…"))
         MenuRow(title: Text("About Sidekick"), key: "", t: t, focused: focus == 103) { showAbout() }.focusable().focused($focus, equals: 103)
         MenuRow(title: Text("Quit"), key: "⌘Q", t: t, focused: focus == 102) { NSApp.terminate(nil) }.focusable().focused($focus, equals: 102)
           .keyboardShortcut("q")
@@ -218,6 +231,7 @@ struct MenuPanel: View {
     case 101: Task { await store.refresh() }
     case 102: NSApp.terminate(nil)
     case 103: showAbout()
+    case 104: checkUpdates()
     default: break
     }
   }
@@ -226,6 +240,8 @@ struct MenuPanel: View {
   private func release(_ w: Worker) { store.setWorker(w, on: false); releasing = nil; focus = row(w) }
   private func cancelRelease() { let w = releasing; releasing = nil; focus = w.flatMap(row) }
   private func open() { openWindow(id: "main", value: "ringkasan"); NSApp.activate() }
+  /// A45: S20 over the main window, then one check (always a request: no --auto)
+  private func checkUpdates() { openWindow(id: "main", value: "ringkasan"); NSApp.activate(); store.showUpdate = true; Task { await store.loadUpdate(check: true) } }
 }
 
 struct Hair: View { let t: T; var body: some View { Rectangle().fill(t.line).frame(height: 1).padding(.horizontal, 12) } }

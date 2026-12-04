@@ -353,6 +353,7 @@ struct Config: Codable, Equatable {
   /// v1.3 BSD 9.1; nil = default (auto true, 5 min, 10 %). quota.keychain belongs to `quota --keychain`, kept by encoded(keeping:).
   struct WorkerOpts: Codable, Equatable { var keepAwake: Bool?, disableSleep: Bool? }   // v1.3 U62, U77; read only in a worker config
   struct QuotaOpts: Codable, Equatable { var auto: Bool?, minutes: Int?, lowPct: Int?, exclude: [String]? }
+  struct UpdateOpts: Codable, Equatable { var auto: Bool?, syncWorkers: Bool? }   // v1.3.3 BSD 10.2; nil = true
   var version = 1, role = "host", dataRoot = ""
   var share: Share?, forwardPorts: [Int]?
   var pollSeconds = 30, notify = Notify()
@@ -361,6 +362,7 @@ struct Config: Codable, Equatable {
   var queue: Queue?
   var quota: QuotaOpts?
   var worker: WorkerOpts?
+  var update: UpdateOpts?
 
   /// Trimmed, empty optionals dropped, so the file only holds what the user filled in.
   func cleaned() -> Config {
@@ -384,6 +386,8 @@ struct Config: Codable, Equatable {
     c.quota = qo == QuotaOpts() ? nil : qo
     let wo = WorkerOpts(keepAwake: worker?.keepAwake == true ? true : nil, disableSleep: worker?.disableSleep)   // K25: the user's choice is always written, so a later default change keeps it
     c.worker = wo == WorkerOpts() ? nil : wo
+    let uo = UpdateOpts(auto: update?.auto == false ? false : nil, syncWorkers: update?.syncWorkers == false ? false : nil)   // defaults not written
+    c.update = uo == UpdateOpts() ? nil : uo
     c.workers = workers?.map { w in
       var w = w
       w.name = t(w.name) ?? ""; w.lan = t(w.lan) ?? ""; w.kind = t(w.kind); w.tags = l(w.tags); w.cable = t(w.cable); w.vpn = t(w.vpn)
@@ -406,7 +410,7 @@ struct Config: Codable, Equatable {
     let own: [String: Set<String>?] = ["version": nil, "role": nil, "dataRoot": nil, "share": nil, "forwardPorts": nil,
       "pollSeconds": nil, "syncExclude": nil, "workers": nil, "notify": ["longJobSeconds"], "tools": ["exclude"],
       "telegram": ["summaryTime", "lang"], "board": ["exclude", "bots", "staleDays"], "web": ["port", "login"], "queue": ["waitMinutes"],
-      "quota": ["auto", "minutes", "lowPct", "exclude"], "worker": ["keepAwake", "disableSleep"]]
+      "quota": ["auto", "minutes", "lowPct", "exclude"], "worker": ["keepAwake", "disableSleep"], "update": ["auto", "syncWorkers"]]
     for (k, v) in o {
       guard let sub = own[k] else { n[k] = v; continue }
       guard let sub, let ov = v as? [String: Any] else { continue }
@@ -479,6 +483,15 @@ struct Problem: Equatable {
   var keepAwake = false                  // worker.keepAwake of this Mac (worker app, U62)
   var awake: Awake?                      // worker app: last `awake --json` (U77, BSD 9.6)
   var pushNote: Note?                    // S16: result of the last app push (T52)
+  var update: UpdateInfo?                // v1.3.3 S20: state/update.json (BSD 10.3)
+  var updateChecking = false
+  var updateStage: String?               // A46: the install stage the CLI is in
+  var updateNote: Note?                  // S20: result of the last check or install
+  var updateAuto = true                  // update.auto of this Mac (BSD 10.2, on by default: PRD Q53)
+  var showUpdate = false                 // S20 sheet over the main window
+  var sync: [String: SyncW] = [:]        // state/update/sync.json per worker (S16 pending line)
+  @ObservationIgnored var installer: Process?
+  @ObservationIgnored var updateTriedAt = Date.distantPast
   @ObservationIgnored private var demoActed: Set<String> = []
   let demo = UserDefaults.standard.string(forKey: "demo")
   @ObservationIgnored private var lastLink: [String: Link] = [:]
@@ -497,6 +510,7 @@ struct Problem: Equatable {
         MainActor.assumeIsolated { if self?.role == "worker" { _ = try? runCLI(["awake", "off"], ok: [0, 1]) } }
       }
     }
+    readInstallResult()   // A46: the CLI reopened this app after an install; say how it went
     loop = Task { [weak self] in
       while let self, !Task.isCancelled {
         await self.refresh()
@@ -517,7 +531,7 @@ struct Problem: Equatable {
   var hostTitle: String { status?.host?.kind ?? String(localized: "Host") }
 
   func refresh() async {
-    if let demo { if status == nil { status = Demo.status(demo) }; role = status?.role ?? "host"; history = Demo.history(demo); checkedAt = Demo.now; if quota == nil { await loadQuota() }; if health.isEmpty { await loadHealth() }; return }
+    if let demo { if status == nil { status = Demo.status(demo) }; role = status?.role ?? "host"; history = Demo.history(demo); checkedAt = Demo.now; if quota == nil { await loadQuota() }; if health.isEmpty { await loadHealth() }; if update == nil { await loadUpdate() }; return }
     if let d = try? Data(contentsOf: Paths.config),
        let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
       if let s = o["pollSeconds"] as? Int { pollSeconds = min(max(s, 10), 300) }
@@ -528,6 +542,7 @@ struct Problem: Equatable {
       keepAwake = (o["worker"] as? [String: Any])?["keepAwake"] as? Bool ?? false
       let q = o["quota"] as? [String: Any]
       quotaAuto = q?["auto"] as? Bool ?? true; quotaMinutes = q?["minutes"] as? Int ?? 5; quotaLow = q?["lowPct"] as? Int ?? 10
+      updateAuto = (o["update"] as? [String: Any])?["auto"] as? Bool ?? true
     }
     do { status = try Status.decode(try await cli(["status", "--json"])); cliError = nil }
     catch { cliError = error.localizedDescription }
@@ -544,6 +559,7 @@ struct Problem: Equatable {
     if role == "worker" ? now.timeIntervalSince(quotaAt) >= Double(quotaMinutes * 60) : board?.quota != nil {
       quotaAt = now; await loadQuota()
     }
+    await loadUpdate()   // A44: the file every poll; the app's own check at most hourly, the CLI's gate once a day
   }
 
   /// board.json from `watch` when it runs; otherwise (R34) the CLI directly, but only when the Board tab asks (`direct`).
@@ -1003,6 +1019,14 @@ enum SelfCheck {
     precondition(wrapAtLastDot("2 of 2 jobs · full · 3 waiting") == "2 of 2 jobs · full\n3 waiting" && wrapAtLastDot("No jobs") == "No jobs")
     precondition(Store.andList(["a"]) == "a" && Store.andList(["a", "b"]) == "a" + String(localized: " and ") + "b"
                  && Store.andList(["a", "b", "c"]) == "a, b" + String(localized: "list.and3", defaultValue: " and ") + "c")
+    // v1.3.3 T65: BSD 10.3 decodes, the demo states, update.* round trip (defaults not written, other keys kept)
+    let ui = try! UpdateInfo.decode(Data(#"{"checkedAt":"2026-12-04T09:00:00+08:00","okAt":null,"error":null,"current":"1.3.2","cli":"1.3.2","latest":"1.3.3","available":true,"publishedAt":"2026-12-05T02:00:00Z","url":"https://x","notes":"a","digest":null,"blocked":null,"devCli":true}"#.utf8))
+    precondition(ui.newer && ui.devCli == true && ui.latest == "1.3.3" && ui.publishedAt != nil)
+    precondition(Demo.update("available", worker: false)?.newer == true && Demo.update("latest", worker: false)?.newer == false && Demo.update("failed", worker: false)?.error == "timeout")
+    var c9 = Config(); c9.update = .init(auto: false, syncWorkers: true)
+    let m9 = try! JSONSerialization.jsonObject(with: try! c9.encoded(keeping: Data(#"{"update":{"auto":true,"future":1}}"#.utf8))) as! [String: Any]
+    precondition((m9["update"] as? [String: Int]) == ["auto": 0, "future": 1], "\(m9)")
+    c9.update = .init(auto: true, syncWorkers: nil); precondition((try! JSONSerialization.jsonObject(with: try! c9.encoded()) as! [String: Any])["update"] == nil)
     print("selftest ok")
   }
 }

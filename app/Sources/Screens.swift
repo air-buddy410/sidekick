@@ -390,6 +390,24 @@ struct SettingsPage: View {
     .onChange(of: draft) { if saved != nil { store.settingsDraft = draft == saved ? nil : draft } }
   }
 
+  /// v1.3.3 R95, R99 (BSD 10.2): both on by default (PRD Q53, Q50); copying to workers is the host's.
+  @ViewBuilder func updateSection(_ t: T) -> some View {
+    let u = draft.update ?? .init()
+    let auto = Binding(get: { u.auto ?? true }, set: { v in var x = draft.update ?? .init(); x.auto = v; draft.update = x })
+    let sync = Binding(get: { u.syncWorkers ?? true }, set: { v in var x = draft.update ?? .init(); x.syncWorkers = v; draft.update = x })
+    Section {
+      LabeledContent("Check for updates automatically") { Toggle("Check for updates automatically", isOn: auto).toggleStyle(Switch(t: t, big: true)).labelsHidden() }
+        .accessibilityRepresentation { Toggle("Check for updates automatically", isOn: auto) }
+      if draft.role == "host" {
+        LabeledContent("Copy new versions to workers") { Toggle("Copy new versions to workers", isOn: sync).toggleStyle(Switch(t: t, big: true)).labelsHidden() }
+          .accessibilityRepresentation { Toggle("Copy new versions to workers", isOn: sync) }
+      }
+    } header: { Text("Sidekick updates").foregroundStyle(t.text) } footer: {
+      Text(draft.role == "host" ? "One request a day to GitHub, without any of your data. Installing always waits for your click or sidekick update. Workers with an older app get this Mac's app once they have no job."
+           : "One request a day to GitHub, without any of your data. The host copies new versions to this Mac.").foregroundStyle(t.text2)
+    }
+  }
+
   /// v1.3 B3: Model quota, after Checks and notifications (BSD 9.1 ranges).
   @ViewBuilder func quotaSection(_ t: T) -> some View {
     let q = draft.quota ?? .init()
@@ -512,6 +530,7 @@ struct SettingsPage: View {
         Text("Lost workers, a lost shared drive and failed jobs always notify once.").foregroundStyle(t.text2)
       }
 
+      updateSection(t)
       if draft.role == "host" { quotaSection(t); TelegramSection(draft: $draft, t: t); boardWeb(t) }
     }
     .formStyle(.grouped)

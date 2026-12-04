@@ -51,6 +51,16 @@
         }
       }
     },
+    "%@ available": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tersedia"
+          }
+        }
+      }
+    },
     "%@ cannot be used until %@.": {
       "localizations": {
         "en": {
@@ -911,6 +921,16 @@
         }
       }
     },
+    "A Sidekick update is available": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada pembaruan Sidekick"
+          }
+        }
+      }
+    },
     "A job that waits longer does not run and is listed as Expired. With no queue, a job runs on this Mac when every worker is full.": {
       "localizations": {
         "id": {
@@ -1021,6 +1041,16 @@
         }
       }
     },
+    "All releases": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semua rilis"
+          }
+        }
+      }
+    },
     "Allow Keychain…": {
       "localizations": {
         "id": {
@@ -1111,6 +1141,38 @@
         }
       }
     },
+    "App update to %@ waiting since %@: worker busy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "App update to %1$@ waiting since %2$@: worker busy"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pembaruan app ke %@ tertunda sejak %@: worker sibuk"
+          }
+        }
+      }
+    },
+    "App update to %@ waiting since %@: worker off or locked": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "App update to %1$@ waiting since %2$@: worker off or locked"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pembaruan app ke %@ tertunda sejak %@: worker mati atau terkunci"
+          }
+        }
+      }
+    },
     "Asking Telegram…": {
       "localizations": {
         "id": {
@@ -1127,6 +1189,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Otomatis"
+          }
+        }
+      }
+    },
+    "Automatic app update to %@ failed": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pembaruan app otomatis ke %@ gagal"
+          }
+        }
+      }
+    },
+    "Automatic checks are off in Settings.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pemeriksaan otomatis dimatikan di Pengaturan."
           }
         }
       }
@@ -1381,6 +1463,42 @@
         }
       }
     },
+    "Check failed at %@: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Check failed at %1$@: %2$@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gagal memeriksa pukul %@: %@"
+          }
+        }
+      }
+    },
+    "Check for Updates, Sidekick %@ available": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periksa Pembaruan, Sidekick %@ tersedia"
+          }
+        }
+      }
+    },
+    "Check for Updates…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periksa Pembaruan…"
+          }
+        }
+      }
+    },
     "Check for updates": {
       "localizations": {
         "id": {
@@ -1391,12 +1509,32 @@
         }
       }
     },
+    "Check for updates automatically": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periksa pembaruan otomatis"
+          }
+        }
+      }
+    },
     "Check for updates on %@": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Periksa update di %@"
+          }
+        }
+      }
+    },
+    "Check now": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periksa sekarang"
           }
         }
       }
@@ -1571,6 +1709,26 @@
         }
       }
     },
+    "Copied by itself once the worker has no job.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disalin sendiri begitu worker tidak punya job."
+          }
+        }
+      }
+    },
+    "Copied by itself when it is back.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disalin sendiri saat worker kembali."
+          }
+        }
+      }
+    },
     "Copies the Sidekick app from this Mac to %@. The old app is kept next to it.": {
       "localizations": {
         "id": {
@@ -1597,6 +1755,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Salin perbaikan"
+          }
+        }
+      }
+    },
+    "Copy new versions to workers": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salin versi baru ke worker"
           }
         }
       }
@@ -1739,6 +1907,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Selesai hari ini"
+          }
+        }
+      }
+    },
+    "Download": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unduh"
           }
         }
       }
@@ -2053,6 +2231,16 @@
         }
       }
     },
+    "Install": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasang"
+          }
+        }
+      }
+    },
     "Install %lld on %@": {
       "localizations": {
         "en": {
@@ -2065,6 +2253,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pasang %lld di %@"
+          }
+        }
+      }
+    },
+    "Install Sidekick %@?": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasang Sidekick %@?"
           }
         }
       }
@@ -2135,6 +2333,16 @@
         }
       }
     },
+    "Installed: %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terpasang: %@"
+          }
+        }
+      }
+    },
     "Installing on %@…": {
       "localizations": {
         "id": {
@@ -2151,6 +2359,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Memasang satu aturan sudo yang hanya mengizinkan Sidekick menjalankan “pmset -a disablesleep 0” dan “… 1” tanpa sandi. macOS meminta sandi admin sekali. Mencabutnya: sudo rm /etc/sudoers.d/sidekick-awake"
+          }
+        }
+      }
+    },
+    "Install…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasang…"
           }
         }
       }
@@ -2341,6 +2559,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restart terakhir"
+          }
+        }
+      }
+    },
+    "Later": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nanti"
           }
         }
       }
@@ -2965,6 +3193,16 @@
         }
       }
     },
+    "Not checked yet.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum pernah diperiksa."
+          }
+        }
+      }
+    },
     "Not installed": {
       "localizations": {
         "id": {
@@ -3201,6 +3439,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Satu blok per worker. Tiap alias adalah Host di ~/.ssh/config dengan login kunci. Alias LAN wajib dan harus lulus Uji."
+          }
+        }
+      }
+    },
+    "One request a day to GitHub, without any of your data. Installing always waits for your click or sidekick update. Workers with an older app get this Mac's app once they have no job.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Satu permintaan sehari ke GitHub, tanpa data Anda. Pemasangan selalu menunggu klik Anda atau sidekick update. Worker yang app-nya lebih lama mendapat app Mac ini begitu tidak punya job."
+          }
+        }
+      }
+    },
+    "One request a day to GitHub, without any of your data. The host copies new versions to this Mac.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Satu permintaan sehari ke GitHub, tanpa data Anda. Host yang menyalin versi baru ke Mac ini."
           }
         }
       }
@@ -3624,6 +3882,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lepas %@?"
+          }
+        }
+      }
+    },
+    "Release notes": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Catatan rilis"
           }
         }
       }
@@ -4059,6 +4327,32 @@
         }
       }
     },
+    "Sidekick %@ is available": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick %@ tersedia"
+          }
+        }
+      }
+    },
+    "Sidekick %@ is the latest version. Checked %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Sidekick %1$@ is the latest version. Checked %2$@."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick %@ sudah versi terbaru. Dicek %@."
+          }
+        }
+      }
+    },
     "Sidekick app": {
       "localizations": {
         "id": {
@@ -4097,6 +4391,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "App Sidekick di %@ diperbarui ke %@."
+          }
+        }
+      }
+    },
+    "Sidekick cannot replace the app on this Mac (no write access to Applications). Download the new version yourself.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick tidak bisa mengganti app di Mac ini (tidak ada izin tulis ke Applications). Unduh versi baru sendiri."
           }
         }
       }
@@ -4141,6 +4445,16 @@
         }
       }
     },
+    "Sidekick is not in Applications on this Mac, so it cannot replace itself. Download the new version yourself.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick tidak ada di Applications di Mac ini, jadi tidak bisa mengganti dirinya. Unduh versi baru sendiri."
+          }
+        }
+      }
+    },
     "Sidekick is not set up yet": {
       "localizations": {
         "id": {
@@ -4161,12 +4475,42 @@
         }
       }
     },
+    "Sidekick quits and opens again with the new version. The current app is kept as Sidekick.app.old, so you can go back.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick ditutup lalu dibuka lagi dengan versi baru. App sekarang disimpan sebagai Sidekick.app.old, jadi bisa kembali."
+          }
+        }
+      }
+    },
     "Sidekick saves the config, then runs `sidekick doctor`. Anything that fails comes with one fix.": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Sidekick menyimpan config, lalu menjalankan `sidekick doctor`. Tiap yang gagal disertai satu perbaikan."
+          }
+        }
+      }
+    },
+    "Sidekick updates": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pembaruan Sidekick"
+          }
+        }
+      }
+    },
+    "Sidekick was updated to %@.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick diperbarui ke %@."
           }
         }
       }
@@ -4315,6 +4659,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mulai"
+          }
+        }
+      }
+    },
+    "Starting…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memulai…"
           }
         }
       }
@@ -4595,6 +4949,16 @@
         }
       }
     },
+    "The host copies this version to this Mac by itself. To install it here now: sidekick update in Terminal.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host menyalin versi ini ke Mac ini sendiri. Untuk memasangnya sekarang: sidekick update di Terminal."
+          }
+        }
+      }
+    },
     "The host is the Mac you work on. It sends heavy jobs to the workers and takes them back when a worker leaves.": {
       "localizations": {
         "id": {
@@ -4625,6 +4989,16 @@
         }
       }
     },
+    "The sidekick CLI in your PATH runs from a git checkout and is not updated by this; run git pull there.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLI sidekick di PATH Anda jalan dari checkout git dan tidak ikut diperbarui; jalankan git pull di sana."
+          }
+        }
+      }
+    },
     "The sidekick CLI is not answering": {
       "localizations": {
         "id": {
@@ -4641,6 +5015,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "CLI sidekick tidak ditemukan."
+          }
+        }
+      }
+    },
+    "The update was cancelled: the new app did not start. The old app is back.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pembaruan dibatalkan: app baru tidak mau jalan. App lama dipasang kembali."
           }
         }
       }
@@ -4792,6 +5176,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Total"
+          }
+        }
+      }
+    },
+    "Tried again on the next round, or use Update app.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicoba lagi di putaran berikut, atau pakai Perbarui app."
           }
         }
       }
@@ -4952,6 +5346,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Perbarui app ke %@…"
+          }
+        }
+      }
+    },
+    "Update cancelled. Nothing was changed.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pembaruan dibatalkan. Tidak ada yang diubah."
           }
         }
       }

@@ -48,6 +48,7 @@ struct MainWindow: View {
     .frame(minWidth: 1180, minHeight: 560)  // topology rows need about 480 pt next to the host column; height follows content (DBD §5)
     .modifier(HideToolbarTitle())
     .onChange(of: store.openSettings) { page = .pengaturan }   // ⌘, while this window is open
+    .sheet(isPresented: Binding(get: { store.showUpdate }, set: { store.showUpdate = $0 })) { UpdateSheet().environment(store) }   // S20
   }
 }
 

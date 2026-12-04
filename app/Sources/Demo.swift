@@ -139,6 +139,14 @@ enum Demo {
             JobRecord(id: "e3", cmd: "npm test", dir: "\(root)/Dev/checkout", machine: "macbook", start: d13("12:05:00"), exit: 1, durationMs: 48_000, status: "failed", label: "checkout tests"),
             JobRecord(id: "e4", cmd: "blender -b scene.blend -a", dir: "\(root)/3D/2026-11-26-villa-uluwatu", machine: "studio", start: d13("11:30:00"), exit: 0, durationMs: 8_040_000, status: "ok", label: "render villa")]
   }()
+  /// v1.3.3 S20 (`-demoUpdate available|latest|failed|devcli|blocked`); BSD 10.3 shape through the real decoder.
+  static func update(_ k: String, worker: Bool) -> UpdateInfo? {
+    let latest = k == "latest" ? "1.3.0" : "1.3.3"
+    let notes = "Check for Updates: Sidekick checks GitHub once a day and installs a new version on your click.\nWorkers get the host's version by themselves once they have no job.\nQuota numbers are green, yellow or red by what is left.\n\nFull notes: https://github.com/air-buddy410/sidekick/releases"
+    let j = #"{"checkedAt":"2026-12-02T14:10:00+08:00","okAt":"2026-12-02T14:10:00+08:00","error":\#(k == "failed" ? #""timeout""# : "null"),"current":"1.3.0","cli":"1.3.0","latest":"\#(latest)","available":\#(k != "latest"),"publishedAt":"2026-12-02T02:00:00Z","url":"https://github.com/air-buddy410/sidekick/releases/tag/v1.3.3","notes":\#(String(decoding: try! JSONEncoder().encode(notes), as: UTF8.self)),"blocked":\#(k == "blocked" ? #""not-writable""# : "null"),"devCli":\#(k == "devcli")}"#
+    return try? UpdateInfo.decode(Data(j.utf8))
+  }
+  static let sync: [String: SyncW] = ["studio": SyncW(name: "studio", app: "1.2.0", state: "pending", reason: "busy", since: d13("14:05:00"))]
   // MARK: v1.3 quota (mockup v1.3-part-1 quotaA); BSD 9.2 shape, so it goes through the same decoder as real data
   nonisolated(unsafe) static var keychainAllowed = false
   nonisolated(unsafe) static var suhuOn = false
