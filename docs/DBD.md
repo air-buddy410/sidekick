@@ -1,6 +1,6 @@
 # DBD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya dijawab lewat tambahan brief pada hari yang sama (§14); review desainer atas build 03-12: sepuluh temuan (B-1 sampai B-10), semuanya diperbaiki dan lulus cek ulang, build digabung ke `main` 03-12; TERBUKA: D-36 (sesudah PRD K25; bawaan setelannya mati di 1.3.0, menyala sejak 1.3.1) dan bagian build yang belum dinilai desainer (§14); D-37 (pembaruan app, PRD K28, dan panel About 1.3.1; §15–§16; terbuka, dan menurut PRD K29 kode boleh jalan lebih dulu lalu desainer meninjau build); D-38 (warna kuota menurut sisa, PRD K30; §17–§18; terbuka, build boleh jalan dengan token usulan maintainer). Sesudah review desainer atas build 1.3.3 (04-12, §19): D-38 dijawab; D-37 dijawab sebagian; enam temuan ditunda ke v1.3.5 (B-5 sampai B-10 milik review itu); D-39 (kata baru PRD K31) terbuka
+- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya dijawab lewat tambahan brief pada hari yang sama (§14); review desainer atas build 03-12: sepuluh temuan (B-1 sampai B-10), semuanya diperbaiki dan lulus cek ulang, build digabung ke `main` 03-12; TERBUKA: D-36 (sesudah PRD K25; bawaan setelannya mati di 1.3.0, menyala sejak 1.3.1) dan bagian build yang belum dinilai desainer (§14); D-37 (pembaruan app, PRD K28, dan panel About 1.3.1; §15–§16; terbuka, dan menurut PRD K29 kode boleh jalan lebih dulu lalu desainer meninjau build); D-38 (warna kuota menurut sisa, PRD K30; §17–§18; terbuka, build boleh jalan dengan token usulan maintainer). Sesudah review desainer atas build 1.3.3 (04-12, §19): D-38 dijawab; D-37 dijawab sebagian; enam temuan ditunda ke v1.3.5 (B-5 sampai B-10 milik review itu); D-39 (kata baru PRD K31) terbuka; PRD K32 (05-12) menambah dua butir kata ke D-39 (g dan i), D-39 tetap terbuka
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - 2026-11-27: arah v1 "panel instrumen yang diam" (monokrom sistem, ikon grafit + kotak hijau) DITOLAK pemilik ("masih AI-SLOP",
   "icon aku kurang suka", "color palete terlalu basic"). §3–6 di bawah = v2 dan sesudahnya. Arsip v1 dan bahan desain
@@ -708,6 +708,9 @@ berbahasa Inggris sesuai §15; label mono dan nilai stepper di S6 = pola lama v1
 
 TERBUKA D-39 (PRD K31; belum ditanyakan ke desainer). Urutan kerja seperti D-37: kode boleh jalan dengan kata
 kerja di AFD §23, lalu desainer meninjau build (TRD T-47). Fakta dari penyusun, tanpa usulan rupa:
+K32 (05-12): PRD Q58 sampai Q65 dijawab dengan usulnya, sebagai keputusan maintainer atas izin umum pemilik,
+bukan jawaban pemilik per butir. D-39 tidak ikut dijawab dan tetap terbuka dengan urutan kerja yang sama. Dua
+jawaban membawa kata baru: Q59 (butir g, sekarang berlaku) dan Q63 (butir i, baru).
 | ID | Butir | Catatan fakta |
 |---|---|---|
 | D-39a | Keterangan setelan tidur worker di S6 worker, EN dan ID | kalimat 1.3.4 menyebut juga saat memakai baterai, yang tidak lagi benar sesudah K31; kata kerja di AFD §23. Nama setelan dan pilihannya tetap D-36, yang masih terbuka |
@@ -716,5 +719,6 @@ kerja di AFD §23, lalu desainer meninjau build (TRD T-47). Fakta dari penyusun,
 | D-39d | B-8: tepi kiri pita perangkat di web | review memberi ukuran, bukan nilai perbaikan |
 | D-39e | B-9: tombol prominent atau warna `accent` | review menyebut keduanya; kata kerja di AFD §23 memakai yang pertama |
 | D-39f | Baris peringatan `doctor` di S7 (1.3.4): kata Warning / Peringatan, ikon segitiga, warna `caution` | dibangun maintainer di 1.3.4 tanpa arah desainer. `caution` di sini dipakai di luar kuota, di samping `warn` yang juga berikon segitiga |
-| D-39g | Teks tambahan kalau PRD Q59 dijawab dengan usulnya: worker tak terjangkau yang keadaan terakhirnya memakai baterai tanpa job | di pesan Telegram dan di kartu S16 |
+| D-39g | Teks tambahan kalau PRD Q59 dijawab dengan usulnya: worker tak terjangkau yang keadaan terakhirnya memakai baterai tanpa job | di pesan Telegram dan di kartu S16. K32: Q59 dijawab dengan usulnya, jadi teks ini dibangun; kata kerjanya di AFD §23 (satu kalimat, dipakai di kedua tempat). Di kartu ia berada di baris petunjuk masalah, bukan di sel Terjaga |
 | D-39h | Tangkapan yang dinilai | TRD T-47 |
+| D-39i | K32 (PRD Q63): teks baris SSD bersama di S2 dan S3 untuk worker berjalur `vpn` yang share-nya tidak ter-mount | sekarang baris itu menulis terputus dengan jam, berwarna `fail`. Kata kerja di AFD §23 memakai `text2` tanpa jam, karena sejak K32 keadaan itu bukan masalah; warna dan kata itu pilihan penyusun, belum dilihat desainer |

@@ -1,6 +1,6 @@
 # IPD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12, 02-12, dan 03-12 (PRD K20–K27); T45 selesai 02-12 (sisa: DBD D-36); uji T41 sebagian jalan 02-12; tugas CLI, app, dan web v1.3 dibangun 02-12 dan 03-12, direview desainer 03-12 (sepuluh temuan, semuanya lulus cek ulang), dan digabung ke `main` 03-12; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, dan 1.3.2 pada 04-12 (T53 selesai); T56 selesai 03-12, T58 berjalan, sisa TRD T-35 terbuka; v1.3.3 (PRD K28 dan K29, 04-12): Q46–Q55 dijawab, T60 draft, T61–T68 belum mulai, T65 tidak lagi menunggu desainer; warna kuota (PRD K30, 04-12): T69 draft, T70–T72 belum mulai; sesudah itu, 04-12: 1.3.3 dan 1.3.4 dirilis, dan status T60–T72 yang berlaku ada di bagian v1.3.5; v1.3.5 (PRD K31, 04-12): T73 draft, T74–T84 belum mulai
+- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12, 02-12, dan 03-12 (PRD K20–K27); T45 selesai 02-12 (sisa: DBD D-36); uji T41 sebagian jalan 02-12; tugas CLI, app, dan web v1.3 dibangun 02-12 dan 03-12, direview desainer 03-12 (sepuluh temuan, semuanya lulus cek ulang), dan digabung ke `main` 03-12; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, dan 1.3.2 pada 04-12 (T53 selesai); T56 selesai 03-12, T58 berjalan, sisa TRD T-35 terbuka; v1.3.3 (PRD K28 dan K29, 04-12): Q46–Q55 dijawab, T60 draft, T61–T68 belum mulai, T65 tidak lagi menunggu desainer; warna kuota (PRD K30, 04-12): T69 draft, T70–T72 belum mulai; sesudah itu, 04-12: 1.3.3 dan 1.3.4 dirilis, dan status T60–T72 yang berlaku ada di bagian v1.3.5; v1.3.5 (PRD K31, 04-12): T73 draft, T74–T84 belum mulai; PRD K32 (05-12): Q58–Q65 dijawab dengan usulnya, tugas T74–T78 dan uji disesuaikan, Q66 dan DBD D-39 terbuka
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - Gerbang: T2–T9 selesai dan terkirim di v0.1.x. v1.0: T10 (revisi dokumen dan brief desain) jalan lebih dulu; T14
   mendapat cek pola privat yang sudah disetujui K9b; T16 dan T18 menunggu arah desainer untuk Papan dan halaman web.
@@ -684,15 +684,20 @@ penyusun. Q58 sampai Q65 punya bawaan aman, jadi tidak menahan kode. DBD D-39 te
 K29): app dibangun dengan kata kerja AFD §23, lalu desainer meninjau build. Yang mengubah mesin pemilik (daya,
 lid, dan setelan worker di T82; memasang build uji) butuh izin pemilik per langkah: K31 dibaca penyusun sebagai
 persetujuan atas rancangan, bukan izin untuk langkah itu.
+K32 (05-12) mengganti kalimat tentang bawaan aman di atas: Q58 sampai Q65 DIJAWAB dengan usulnya masing-masing
+(PRD §41.2 dan §41.7), sebagai keputusan maintainer atas izin umum pemilik, bukan jawaban pemilik per butir. Yang
+dibangun usul itu (TRD U105 sampai U108 dan butir bertanda K32), bukan bawaan amannya. Kebutuhan bertambah AC92
+dan AC93. Q66 (batas 120 dtk bisa dimatikan atau tidak) terbuka dan punya bawaan aman, jadi tidak menahan kode.
+D-39 tetap terbuka dengan urutan yang sama. K32 juga bukan izin untuk langkah di mesin pemilik.
 
 | ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
 |---|---|---|---|---|---|---|
-| T73 | Revisi enam dokumen ke v1.3.5, termasuk susulan 1.3.3 dan 1.3.4 | R109–R121 | K31 | maintainer | draft 04-12 (dokumen ini); Q58–Q65 dan D-39 terbuka | enam dokumen memuat R109–R121, AC79–AC91, dan D-39 |
-| T74 | CLI, tidur menurut daya (TRD U94, U96): cabang `on`, `job`, dan `on-battery` di `awake`; `ac` dan `jobs` di `awake.json`; host menulis ulang `running.json` worker tiap siklus status; `sleepReason` dan `sleepAuto` di pembaca kesehatan; baris `sidekick health` | R111, R113 | T73 | maintainer | belum | AC81, AC83; AC61 dan AC62 lulus tanpa diubah |
-| T75 | App: penahan kedua `worker.keepAwake` selama job di baterai (TRD U95); teks sel Terjaga per alasan di kartu worker; keterangan setelan tidur di app worker (AFD §23) | R112, R113 | T74 | maintainer | belum | AC82; selftest di `app/build.sh` lulus |
-| T76 | CLI, jalur (TRD U99–U101): `state/path/`, satu percobaan ulang sebelum `off unreachable`; perbaikan `ssh-test` dan baris `ssh` `doctor`; di jalur `vpn` baris `mount` jadi peringatan dan perbaikan tanpa `.local` | R116–R118 | T73 | maintainer | belum | AC86–AC88 |
-| T77 | CLI, `run` lewat `vpn` (TRD U97): kunci `run.vpnMaxMB` dan validasinya, ukur kiriman, `pick` `vpn-large`, satu baris pesan, lewati antre kalau semua kandidat berjalur `vpn` | R114 | T76 (`state/path/`) | maintainer | belum | AC84 |
-| T78 | CLI, folder kerja (TRD U98): berkas PID, hentikan proses job, tarik hasil sebagian, hapus folder, `state/cleanup/` | R115 | T77 (kode yang sama di `run`) | maintainer | belum | AC85 |
+| T73 | Revisi enam dokumen ke v1.3.5, termasuk susulan 1.3.3 dan 1.3.4 | R109–R121 | K31 | maintainer | draft 04-12 (dokumen ini); Q58–Q65 dan D-39 terbuka. K32 (05-12): Q58–Q65 dijawab; Q66 dan D-39 terbuka | enam dokumen memuat R109–R121, AC79–AC91, dan D-39; sejak K32 juga AC92, AC93, TRD U105–U108, dan Q66 |
+| T74 | CLI, tidur menurut daya (TRD U94, U96): cabang `on`, `job`, dan `on-battery` di `awake`; `ac` dan `jobs` di `awake.json`; host menulis ulang `running.json` worker tiap siklus status; `sleepReason` dan `sleepAuto` di pembaca kesehatan; baris `sidekick health` | R111, R113 | T73 | maintainer | belum | AC81, AC83; AC61 dan AC62 lulus tanpa diubah. K32 (Q59): tugas ini juga memuat baris kedua pesan tak terjangkau di `watch` (TRD U107); bukti AC92 |
+| T75 | App: penahan kedua `worker.keepAwake` selama job di baterai (TRD U95); teks sel Terjaga per alasan di kartu worker; keterangan setelan tidur di app worker (AFD §23) | R112, R113 | T74 | maintainer | belum | AC82; selftest di `app/build.sh` lulus. K32: tugas ini juga memuat petunjuk kemungkinan tidur di kartu worker tak terjangkau (Q59, TRD U107) dan baris SSD bersama serta masalah SSD untuk worker berjalur `vpn` (Q63, R117, TRD U108); selftest memuat keduanya |
+| T76 | CLI, jalur (TRD U99–U101): `state/path/`, satu percobaan ulang sebelum `off unreachable`; perbaikan `ssh-test` dan baris `ssh` `doctor`; di jalur `vpn` baris `mount` jadi peringatan dan perbaikan tanpa `.local` | R116–R118 | T73 | maintainer | belum | AC86–AC88. K32 (Q63): tugas ini juga memuat kunci `ssd` di `watch` yang tidak dipasang di jalur `vpn` (TRD U108); bukti tambahan K32 di AC87 |
+| T77 | CLI, `run` lewat `vpn` (TRD U97): kunci `run.vpnMaxMB` dan validasinya, ukur kiriman, `pick` `vpn-large`, satu baris pesan, lewati antre kalau semua kandidat berjalur `vpn` | R114 | T76 (`state/path/`) | maintainer | belum | AC84. K32: tugas ini juga memuat kandidat lain yang bukan `vpn` sebelum host (Q60, Q64; TRD U106), sedangkan lewati antre di kolom Tugas tetap berlaku kalau semua kandidat berjalur `vpn`, dan batas waktu kirim 120 dtk dengan `pick` `vpn-slow` (Q62; TRD U105); bukti tambahan K32 di AC84, dan AC93 |
+| T78 | CLI, folder kerja (TRD U98): berkas PID, hentikan proses job, tarik hasil sebagian, hapus folder, `state/cleanup/` | R115 | T77 (kode yang sama di `run`) | maintainer | belum | AC85. K32 (Q61): hapus folder di kolom Tugas dibaca pembersihan yang sama dengan akhir job sukses, nama di `syncExclude` ditinggal, juga untuk `state/cleanup/`; bukti AC85 butir (e) versi K32 |
 | T79 | `usage`: judul di luar perataan tabel (TRD U102). Kalimat kepala Kuota di app, EN dan ID (TRD U103) | R119, R120 | T73 | maintainer | belum | AC89, AC90 |
 | T80 | Enam temuan desainer B-5 sampai B-10 (TRD U104, DBD §19): lipatan web, tombol di S20, perintah sebagai kode, pita perangkat web, tombol Unduh, baris tertunda di kartu worker | R121 | T73; B-8 menunggu nilai dari desainer (D-39d) | maintainer | belum | AC91 |
 | T81 | Dokumentasi pengguna: tidur di baterai, ambang vpn dan `run.vpnMaxMB`, perbaikan `doctor` yang baru, di README (EN dan ID), `cli/README.md`, `INSTALL-AGENT.md`, dan `cli/config.example.json` | R111, R114 | T74–T78 | maintainer | belum | `tools/check-private.sh` exit 0 |
@@ -717,6 +722,18 @@ persetujuan atas rancangan, bukan izin untuk langkah itu.
     AC89 butuh satu baris tambahan bernama 11 huruf.
 - Selftest app (`app/build.sh`): teks sel Terjaga per alasan, penahan kedua, kalimat Kuota (AC82, AC90).
 - Tidak ada tes yang memakai jaringan atau mengubah `pmset` sungguhan.
+- K32, tambahan otomatis di berkas yang sama:
+  - AC92 (Q59): dokumen kesehatan tiruan ber-`sleepReason` `on-battery`, worker dibuat tak terjangkau, satu putaran
+    `watch`; pesan dibaca dari berkas kiriman tiruan Telegram yang sudah ada (`cli/tests/cli.sh:268`). Dicek: satu
+    pesan, dua baris; dengan `sleepReason` `on` satu baris.
+  - AC93 (Q62): `SIDEKICK_TIMEOUT` menunjuk tiruan yang keluar 124 tanpa menjalankan kiriman. Dicek: `pick`
+    `vpn-slow`, `fallback` true, slot kosong, satu baris stderr; di jalur `lan` tiruan itu tidak dipanggil.
+  - AC84 tambahan (Q60, Q64): dua worker tiruan, satu `vpn` dan satu `lan`; `--on` ke worker `vpn`.
+  - AC85 butir (e) (Q61): folder kerja tiruan berisi satu nama `syncExclude`; nama itu masih ada sesudah run
+    diputus.
+  - AC87 tambahan (Q63): worker tiruan di `vpn` dengan `ssd` false; `state/watch/problems` tanpa kunci `ssd`.
+  Selftest app: petunjuk kemungkinan tidur di kartu worker tak terjangkau, dan teks baris SSD bersama untuk worker
+  berjalur `vpn`.
 - Uji nyata (T82), dengan tangan dan tidak di CI; rinciannya TRD §18.4:
   1. Izin. T-42 di depan worker: dicolok, dicabut tanpa job, lid ditutup 2 menit, job 5 menit di baterai dengan
      lid ditutup, job selesai, dicolok lagi. Ini uji tidur di baterai yang diminta K31.
@@ -730,6 +747,11 @@ persetujuan atas rancangan, bukan izin untuk langkah itu.
   tidak ada pesan Telegram selain yang sudah ada. Lulus T-44: (a), (b), (d), dan (e) dikirim, (c) mulai di host
   dalam 5 dtk. Lulus T-45: nol folder tertinggal kecuali butir (d). T-43 dan T-46 tidak punya syarat lulus:
   hasilnya menentukan teks kartu dan angka di TRD U100.
+  K32 mengubah syarat lulus ini. T-42: pesan tak terjangkau boleh membawa baris kemungkinan tidur (Q59), selain
+  itu tetap tanpa pesan baru. T-44: (a), (b), dan (d) lulus kalau dikirim, atau kalau sesudah sekitar 120 dtk job
+  mulai di host dengan `pick` `vpn-slow` tanpa kiriman tertinggal di worker (Q62); (c) dan (e) tidak berubah.
+  T-45: nol kiriman atau hasil tertinggal kecuali butir (d); nama di `syncExclude` boleh tersisa (Q61). Q64 tanpa
+  uji nyata selama host hanya punya satu worker.
 - Uji visual (T83, TRD T-47): tangkapan mode demo, terang dan gelap, EN dan ID; data demo ditambah satu worker
   di baterai tanpa job dan satu di baterai dengan job.
 - `tools/check-private.sh` wajib exit 0 sebelum setiap push.
@@ -739,7 +761,12 @@ persetujuan atas rancangan, bukan izin untuk langkah itu.
   dimatikan di luar Sidekick selama job di baterai (TRD §18.6).
 - Yang berubah bagi pengguna begitu diperbarui, tanpa menyetel apa pun: worker di baterai tanpa job tidur seperti
   biasa, dan `run` lewat `vpn` dengan kiriman 50 MB ke atas jalan di host.
+  K32 menambah: kiriman lewat `vpn` yang belum selesai dalam 120 dtk pindah ke host (pada sambungan seperti 04-12
+  itu berarti hampir semua kiriman, sesudah menunggu 120 dtk); pesan SSD terputus tidak lagi terkirim untuk worker
+  berjalur `vpn`; dengan lebih dari satu worker, kiriman besar pindah ke worker `cable` atau `lan` lebih dulu.
 - Mematikan batas ukuran: `run.vpnMaxMB` 0 di config host (perilaku 1.3.4).
+  K32: itu tidak mematikan batas waktu 120 dtk; dengan bawaan aman PRD Q66 tidak ada kunci untuk itu, dan jalan
+  mundurnya app sebelumnya di host. Kalau Q66 dijawab dengan usulnya, 0 mematikan keduanya.
 - Tidak ada kunci untuk kembali menahan tidur di baterai tanpa job (di luar lingkup, PRD §41.4). Yang ada: colok
   worker itu, atau mundur ke app sebelumnya di worker.
 - `state/path/` dan `state/cleanup/` boleh dihapus kapan saja. Akibat menghapus `state/cleanup/`: folder kerja
@@ -749,10 +776,13 @@ persetujuan atas rancangan, bukan izin untuk langkah itu.
   dan dokumen kesehatan (bacaan kode, tidak dijalankan).
 - Catatan rilis menyebut: tidur worker sekarang hanya ditahan saat dicolok atau selama ada job; batas 50 MB di
   jalur `vpn` dan cara mengubahnya; run yang terputus tidak lagi meninggalkan folder di worker; perbaikan
-  `doctor`, `ssh-test`, `tools`, dan `usage`; kalimat Kuota yang baru.
+  `doctor`, `ssh-test`, `tools`, dan `usage`; kalimat Kuota yang baru. K32: juga batas waktu kirim 120 dtk di
+  jalur `vpn`, dan SSD yang tidak ter-mount di jalur `vpn` tidak lagi dilaporkan sebagai masalah.
 - Rilis menurut wewenang PRD §34: sesudah tes lulus dan saat CI kosong.
 
 ### Perkiraan v1.3.5 (penyusun, belum dikunci)
 T73 4 · T74 4 · T75 3 · T76 4 · T77 3 · T78 4 · T79 1 · T80 3 · T81 1 · T82 4 · T83 1 · T84 1 = **±33 jam** kerja
 maintainer, di luar waktu desainer dan perbaikan temuan review. T82 butuh pemilik hadir di depan worker untuk T-42
 dan T-43, dan worker di luar LAN untuk T-44.
+K32 menambah kira-kira 4 jam (perkiraan penyusun, belum dikunci): T74 +0,5 · T75 +1 · T76 +0,5 · T77 +2, jadi
+**±37 jam**. T78 tidak bertambah: pembersihannya memakai cara yang sudah ada di akhir job sukses.

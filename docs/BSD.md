@@ -1,6 +1,6 @@
 # BSD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), bawaan `worker.disableSleep` mati lewat K27 (03-12); selisih dengan build v1.3 dicatat di butirnya (§9); kontrak yang berubah di 1.3.1 dan 1.3.2 serta rancangan v1.3.3 (PRD K28; Q46–Q55 dijawab lewat PRD K29; dibangun di 1.3.3) di §10; warna kuota (PRD K30) tidak mengubah kontrak (§10.7); kontrak 1.3.4 dan rancangan v1.3.5 (PRD K31; belum ada kode) di §11; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), bawaan `worker.disableSleep` mati lewat K27 (03-12); selisih dengan build v1.3 dicatat di butirnya (§9); kontrak yang berubah di 1.3.1 dan 1.3.2 serta rancangan v1.3.3 (PRD K28; Q46–Q55 dijawab lewat PRD K29; dibangun di 1.3.3) di §10; warna kuota (PRD K30) tidak mengubah kontrak (§10.7); kontrak 1.3.4 dan rancangan v1.3.5 (PRD K31; Q58–Q65 dijawab lewat PRD K32, 05-12; belum ada kode) di §11; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2).
 
 ## 0. Tanpa backend
@@ -49,7 +49,7 @@ Satu objek per baris; dua baris per job (mulai, selesai) dengan `id` sama — ap
 | `cmd` | string | apa adanya; README memperingatkan rahasia di argumen |
 | `dir` | path | folder sumber |
 | `machine` | nama worker \| `"host"` | tempat jalan |
-| `pick` | string | alasan pilihan: `on`, `tag:<t>`, `idle-load`, `all-busy`, `all-off` (daftar ini tidak lengkap: nilai yang juga ditulis kode, dan `vpn-large` untuk v1.3.5, ada di §11.1 dan §11.4) |
+| `pick` | string | alasan pilihan: `on`, `tag:<t>`, `idle-load`, `all-busy`, `all-off` (daftar ini tidak lengkap: nilai yang juga ditulis kode, dan `vpn-large` untuk v1.3.5, ada di §11.1 dan §11.4; sejak K32 juga `vpn-slow`, §11.4) |
 | `fallback` | bool | `true` bila seharusnya worker tapi jalan di host |
 | `exit` | int\|null | hanya di `end` |
 | `durationMs` | int\|null | hanya di `end` |
@@ -765,6 +765,8 @@ pembaru.
 ## 11. Perubahan 1.3.3, 1.3.4, dan v1.3.5
 §11.1 = kontrak yang sudah dirilis (kode pada `a4b5500`). §11.2 sampai §11.6 = rancangan v1.3.5 (PRD K31; cara
 kerjanya TRD §18.3), belum ada kodenya. Nama field dan kunci baru rancangan penyusun, kecuali yang disebut K31.
+PRD K32 (05-12) menjawab Q58 sampai Q65 dengan usulnya (keputusan maintainer atas izin umum pemilik, bukan
+jawaban pemilik per butir); kontrak yang berubah karenanya bertanda K32.
 
 ### 11.1 Yang dirilis di 1.3.3 dan 1.3.4
 - §10.2 sampai §10.6 dibangun di 1.3.3. Selisihnya dengan rancangan tidak dibandingkan penyusun butir demi butir.
@@ -788,7 +790,7 @@ kerjanya TRD §18.3), belum ada kodenya. Nama field dan kunci baru rancangan pen
 ### 11.2 `config.json`, kunci baru v1.3.5 (opsional, `version` tetap 1)
 | Kunci | Tipe | Bawaan | Kebutuhan | Status |
 |---|---|---|---|---|
-| `run.vpnMaxMB` | int 0–102400 | 50 | R114 | ambang K31; nama kunci usulan penyusun (diminta K31). `run` lewat jalur `vpn` hanya dikirim kalau ukuran kiriman di bawah nilai ini. 1 MB = 1 048 576 byte. 0 = tanpa batas (perilaku 1.3.4). Hanya di config host. Nilai lain ditolak `config set` dengan kode 2 |
+| `run.vpnMaxMB` | int 0–102400 | 50 | R114 | ambang K31; nama kunci usulan penyusun (diminta K31). `run` lewat jalur `vpn` hanya dikirim kalau ukuran kiriman di bawah nilai ini. 1 MB = 1 048 576 byte. 0 = tanpa batas (perilaku 1.3.4). K32: 0 hanya mematikan batas ukuran; batas waktu kirim 120 dtk (§11.4) tetap berlaku, kecuali PRD Q66 dijawab dengan usulnya. Hanya di config host. Nilai lain ditolak `config set` dengan kode 2 |
 App 1.3.4 mempertahankan kunci tingkat atas yang tidak ia kenal saat menyimpan Pengaturan (§10.2), jadi `run`
 tidak hilang di mesin yang app-nya belum diperbarui.
 
@@ -810,15 +812,27 @@ tidak hilang di mesin yang app-nya belum diperbarui.
   nilainya nilai pembacaan terakhir, seperti field lain. `warn[]` tidak mendapat butir baru.
 - `status --json` → `workers[].awake` (§9.3) tidak berubah bentuk; `reason` membawa nilai baru.
 - Telegram: tidak ada pesan baru. Kunci `<worker>:health:battery` tetap hanya untuk `reason` `battery`.
+  K32 (PRD Q59): tetap tidak ada pesan atau kunci baru, tetapi pesan kunci `<worker>:off` mendapat baris kedua
+  kalau `sleepReason` worker itu `on-battery`. Kata kerja penyusun (kata final DBD D-39g). EN:
+  `Last seen on battery with no job, so it may be asleep.` ID:
+  `Terakhir terlihat pakai baterai tanpa job, mungkin sedang tidur.` Baris pertama tidak berubah.
+  K32 (PRD Q63): kunci `<worker>:ssd` tidak dipasang selama `path` worker itu `vpn`, jadi pesan SSD terputus
+  tidak terkirim di jalur itu. Field `ssd` di `status --json` tidak berubah.
 - Campuran versi: host 1.3.4 tidak mengenal `job` dan menulis `sleepAuto` false untuknya.
 
 ### 11.4 `run` lewat jalur `vpn` dan folder kerja
 - `jobs.jsonl` `pick` (§3) menambah `vpn-large`: kandidat yang terpilih berjalur `vpn` dan ukuran kiriman tidak di
   bawah `run.vpnMaxMB`; job jalan di host dengan `fallback` true. Kandidat lain yang bukan `vpn` tidak dicoba
   (bawaan aman PRD Q64; dengan usulnya: dicoba dulu). Kalau PRD Q62 dijawab dengan usulnya: juga `vpn-slow`.
+  K32 MENGGANTI dua kalimat terakhir ini. Kandidat lain yang bukan `vpn` dicoba dulu dengan aturan pilih yang
+  ada, dan `vpn-large` baru ditulis kalau tidak ada yang tersisa (Q64; TRD U106); dengan `--on` kandidatnya satu
+  (Q60). `pick` juga menambah `vpn-slow`: kiriman lewat `vpn` dihentikan batas waktu 120 dtk, job jalan di host
+  dengan `fallback` true (Q62; TRD U105).
 - Pesan satu baris di stderr, kata kerja penyusun:
   `sidekick: <n> MB to send over vpn (limit <m> MB, run.vpnMaxMB), running on this Mac`. Ukuran tidak terbaca:
   `sidekick: cannot measure the folder for vpn, running on this Mac`, dengan `pick` yang sama.
+  K32, untuk `vpn-slow`, kata kerja penyusun:
+  `sidekick: sending over vpn took more than 120 s, running on this Mac`.
 - Kode keluar `run` tidak berubah: kode perintahnya sendiri, 2 salah pakai, 3 di luar `dataRoot`, 4 batas antre
   lewat, 130 diputus. `vpn-large` bukan kegagalan.
 - Folder kerja (§10.1), sesudah K31:
@@ -833,13 +847,16 @@ tidak hilang di mesin yang app-nya belum diperbarui.
   | worker tak terjangkau saat folder tanpa hasil harus dihapus | dihapus pada kontak berikut (§11.5) | menurut baris di atas |
 
   Dihapus seluruhnya = bawaan aman PRD Q61 (kata K31 apa adanya); dengan usul Q61 nama di `syncExclude`
-  ditinggal, seperti sesudah job selesai.
+  ditinggal, seperti sesudah job selesai. K32 (Q61): usul itu yang berlaku. Di tabel ini dihapus seluruhnya
+  dibaca: dihapus seperti baris pertama, nama di `syncExclude` ditinggal; folder yang hanya berisi nama itu tetap
+  ada. K32 (Q62) menambah satu akhir run: kiriman lewat `vpn` dihentikan batas waktu → dihapus dengan cara yang
+  sama; job host, `pick` `vpn-slow`.
 
 ### 11.5 Berkas state baru (host)
 | Berkas | Isi |
 |---|---|
 | `state/path/<worker>` | jalur terakhir yang menjawab (`cable`, `lan`, atau `vpn`) dan jamnya. Ditulis tiap pencarian jalur yang berhasil; dibaca perintah yang tidak mengukur sendiri (TRD U100) |
-| `state/cleanup/<worker>` | satu baris per folder kerja yang belum sempat dihapus. Hanya baris berbentuk `.sidekick/work/<nama>` dengan huruf, angka, titik, garis bawah, dan tanda hubung yang dijalankan; baris lain dibuang. Dikosongkan sesudah berhasil |
+| `state/cleanup/<worker>` | satu baris per folder kerja yang belum sempat dihapus. Hanya baris berbentuk `.sidekick/work/<nama>` dengan huruf, angka, titik, garis bawah, dan tanda hubung yang dijalankan; baris lain dibuang. Dikosongkan sesudah berhasil. K32 (Q61): yang dijalankan atas tiap baris adalah pembersihan §11.4 (nama di `syncExclude` ditinggal), bukan penghapusan seluruh folder |
 Keduanya boleh dihapus kapan saja. Tidak masuk `board.json`.
 
 ### 11.6 Kontrak CLI yang berubah
@@ -847,7 +864,7 @@ Keduanya boleh dihapus kapan saja. Tidak masuk `board.json`.
 |---|---|---|
 | `sidekick awake [--json]` | `reason` baru `job` dan `on-battery`; field baru `ac` dan `jobs` (§11.3) | tidak berubah: 0 termasuk dua nilai itu; 1 `failed`; 2 salah pakai atau peran host |
 | `sidekick health --json` | field `sleepReason` (§11.3) | tidak berubah |
-| `sidekick run …` | lewat `vpn`: ukur dulu, lalu worker atau host (§11.4); pembersihan folder kerja | tidak berubah |
+| `sidekick run …` | lewat `vpn`: ukur dulu, lalu worker atau host (§11.4); pembersihan folder kerja. K32: kandidat lain yang bukan `vpn` dicoba sebelum host, dan kiriman lewat `vpn` dibatasi 120 dtk (`vpn-slow`) | tidak berubah; `vpn-slow` bukan kegagalan |
 | `sidekick ssh-test <alias>` | `fix` saat nama tidak ter-resolve, kata kerja penyusun. Host ada → `(user) <hostname> does not resolve from this network; away from the LAN use the worker's Tailscale path: sidekick find-vpn <worker>`. `ssh-test` tidak membaca config, jadi `<worker>` tertulis apa adanya; `find-vpn` sendiri yang meminta alamat kalau semua jalur mati. Host tidak ada → saran menambah Host seperti sekarang. Bentuk `{"alias","ok","error","fix"}` tetap | tidak berubah: 0 tersambung, 1 gagal |
 | `sidekick doctor [--json]` | baris `ssh` worker memakai aturan yang sama, dengan nama worker terisi; worker yang sudah punya `workers[].vpn` dan tetap tidak menjawab di semua jalur → `fix` menyebut worker itu mati, tidur, atau Tailscale-nya putus, tanpa saran Host. Di jalur `vpn`: baris `mount` jadi `warn`, dan alamat di `fix` baris `mount` serta `port` memakai nama atau alamat Tailscale host, bukan `.local`; tidak terbaca → `fix` menyebut mount saat worker kembali ke LAN | 0 kalau tidak ada `FAIL` (worker jauh tanpa mount tidak lagi membuat 1); 1 ada `FAIL` |
 | `sidekick tools`, `health`, `quota`, `files`, `clean`, `app push`, `update sync`, `remount`, `release` | memakai `state/path/<worker>` yang masih muda; satu kegagalan sesaat diulang sekali sebelum worker dilewati | tidak berubah |

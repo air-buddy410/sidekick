@@ -1,6 +1,6 @@
 # AFD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12), sumber `claude` di mesin pemilik lewat K26 (02-12), tidur worker mati secara bawaan lewat K27 (03-12), menyala lagi sejak 1.3.1; letak dan rupa: arah desainer 02-12 (DBD §14); bagian 1.3.1 sampai v1.3.3 (§18–§21): pembaruan app lewat K28 (04-12), sepuluh pertanyaannya dijawab lewat K29 (04-12); rupa menunggu DBD D-37, kode boleh jalan lebih dulu (K29); warna kuota menurut sisa lewat K30 (04-12, §22), rupa akhirnya DBD D-38 (dijawab desainer 04-12, DBD §19); susulan 1.3.4 dan v1.3.5 lewat K31 (04-12, §23), kata barunya menunggu DBD D-39; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12), sumber `claude` di mesin pemilik lewat K26 (02-12), tidur worker mati secara bawaan lewat K27 (03-12), menyala lagi sejak 1.3.1; letak dan rupa: arah desainer 02-12 (DBD §14); bagian 1.3.1 sampai v1.3.3 (§18–§21): pembaruan app lewat K28 (04-12), sepuluh pertanyaannya dijawab lewat K29 (04-12); rupa menunggu DBD D-37, kode boleh jalan lebih dulu (K29); warna kuota menurut sisa lewat K30 (04-12, §22), rupa akhirnya DBD D-38 (dijawab desainer 04-12, DBD §19); susulan 1.3.4 dan v1.3.5 lewat K31 (04-12, §23), kata barunya menunggu DBD D-39; PRD Q58–Q65 dijawab lewat PRD K32 (05-12), alur dan teks tambahannya di §23, D-39 tetap terbuka; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Desain visual: DBD.md.
 
 ## 1. Peran
@@ -502,7 +502,9 @@ Kondisi tambahan:
 
 ## 23. v1.3.4 dan v1.3.5 (PRD §40 dan §41, K31)
 Tidak ada layar baru. Teks di bawah isi dan kata kerja penyusun, EN lalu ID; kata final DBD D-39, kecuali butir
-B-5 sampai B-10 yang katanya sudah dari desainer (DBD §19).
+B-5 sampai B-10 yang katanya sudah dari desainer (DBD §19). PRD K32 (05-12) menjawab Q58 sampai Q65 dengan
+usulnya (keputusan maintainer atas izin umum pemilik, bukan jawaban pemilik per butir); alur dan teks yang berubah
+karenanya bertanda K32. D-39 tetap terbuka: kode memakai kata kerja di bawah, lalu desainer meninjau build.
 
 **Susulan 1.3.4.** S7 (Penyiapan), hasil `doctor`: baris peringatan tampil sebagai Warning / Peringatan berwarna
 `caution`, dengan perbaikannya; baris itu lulus, jadi tidak menahan tombol Buka Sidekick. Worker tanpa jalur vpn
@@ -518,11 +520,18 @@ tanpa charger → A42 butir pertama, juga selagi ada job. Charger dipasang → `
 tanpa jaringan → di bawah ambang: kirim, jalan di worker, tarik hasil (seperti A3) → tidak di bawah ambang, atau
 ukuran tidak terbaca: satu baris pesan, job jalan di host, Riwayat bertanda fallback. Kandidat lain yang bukan
 `vpn` tidak dicoba dulu (bawaan aman PRD Q64). Jalur `cable` dan `lan`: tidak ada pengukuran.
+K32 (Q64) MENGGANTI kalimat tentang kandidat lain: tidak di bawah ambang → worker itu dilewati → kandidat lain
+yang bukan `vpn` dipilih dengan aturan yang ada, tanpa pesan → tidak ada yang tersisa: satu baris pesan, job jalan
+di host. Dengan `--on` kandidatnya satu, jadi langsung host (Q60). K32 (Q62): di bawah ambang → kirim → belum
+selesai dalam 120 dtk: kiriman dihentikan → folder kerja dibersihkan → satu baris pesan → job jalan di host,
+Riwayat bertanda fallback.
 
 **A53 Run terputus (R115).** Kirim gagal → folder kerja dihapus, job jalan di host. `run` diputus selagi job
 jalan → proses job di worker dihentikan → hasil sebagian ditarik (PRD Q65) → folder dihapus. Worker tak
 terjangkau saat folder tanpa hasil harus dihapus → dicatat di host, dihapus pada kontak berikut. Hasil belum
-tertarik → folder disimpan dan pesan menyebut letaknya (seperti sekarang).
+tertarik → folder disimpan dan pesan menyebut letaknya (seperti sekarang). K32 (Q61): dihapus di alur ini berarti
+dibersihkan seperti sesudah job sukses; nama di `syncExclude` ditinggal, jadi folder yang hanya berisi nama itu
+boleh tetap ada. K32 (Q65): penarikan hasil sebagian berlaku; tarik gagal → folder disimpan dengan pesan.
 
 **A54 Jalur hilang sesaat (R118).** Perintah apa pun → jalur yang baru saja hidup tidak menjawab → dicoba sekali
 lagi dengan batas waktu lebih panjang → menjawab: perintah lanjut, worker tetap `on` → tidak menjawab: worker
@@ -538,10 +547,14 @@ Teks yang berubah:
 | S16, sel Terjaga, `reason` `on-battery` | (tidak ada) | "Sleeps as usual" / "Tidur seperti biasa"; keterangan "on battery, no job" / "pakai baterai, tanpa job" |
 | S16, sel Terjaga, hanya `worker.keepAwake` (tanpa aturan R91), di baterai dengan job | "Sleeps when the lid closes" · "on battery" / "Tidur bila lid ditutup" · "pakai baterai" | "Awake while the job runs" / "Bangun selama ada job"; keterangan "on battery; a closed lid may still sleep it" / "pakai baterai; lid tertutup mungkin tetap menidurkannya". Berstatus dugaan sampai TRD T-43 |
 | S16, sel Terjaga, hanya `worker.keepAwake`, dicolok atau di baterai tanpa job | "Stays awake on power" / "Tetap bangun saat dicolok"; "Sleeps when the lid closes" · "on battery" | tidak berubah |
-| S16, worker `off` yang pembacaan terakhirnya `on-battery` | sel Terjaga berisi nilai terakhir | sama; dengan PRD Q59: kartu menambah kemungkinan tidur |
+| S16, worker `off` yang pembacaan terakhirnya `on-battery` | sel Terjaga berisi nilai terakhir | sama; dengan PRD Q59: kartu menambah kemungkinan tidur. K32: Q59 dijawab dengan usulnya; teksnya di baris K32 di bawah |
 | S15, kalimat kepala Kuota (R120) | "left of each provider window · flagged below 10%" / "sisa jatah tiap jendela provider · ditandai di bawah 10%" (dengan `quota.lowPct` 0 bagian kedua menjadi "flags off" / "tanda mati") | EN: "Left of each provider window. Above 70% green, 30 to 70% yellow, below 30% red. Warning icon below 10%." ID: "Sisa jatah tiap jendela provider. Di atas 70% hijau, 30 sampai 70% kuning, di bawah 30% merah. Ikon peringatan di bawah 10%." Angka 10 = `quota.lowPct`. Dengan `quota.lowPct` 0 kalimat terakhir menjadi "No warning icon: the threshold is off." / "Tanpa ikon peringatan: ambangnya mati." |
 | Terminal, `run` lewat vpn dengan folder besar | (tidak ada; kiriman berjalan tanpa pesan) | satu baris, BSD §11.4 (CLI berbahasa Inggris) |
 | `ssh-test` dan `doctor`, nama tidak ter-resolve | "(user) add Host <alias> to ~/.ssh/config", juga saat Host ada | Host ada: nama tujuan tidak ter-resolve dari jaringan ini, pakai jalur vpn; kata di BSD §11.6. Host tidak ada: seperti sekarang |
+| K32 (Q59). S16, baris masalah worker tak terjangkau yang `sleepReason` terakhirnya `on-battery` | "Not reachable since <jam>" · "New jobs go to the other workers." / "Tak terjangkau sejak <jam>" · "Job baru dikirim ke worker lain." | judul tetap; petunjuknya didahului "Last seen on battery with no job, so it may be asleep." / "Terakhir terlihat pakai baterai tanpa job, mungkin sedang tidur." Sel Terjaga tetap berisi nilai terakhir. Ringkasan (S1, S3) tidak berubah (bacaan penyusun atas kata kartu) |
+| K32 (Q59). Telegram, worker tak terjangkau, keadaan yang sama | satu baris: "<nama> is unreachable since <jam>" / "<nama> tidak terjangkau sejak <jam>" | baris itu tetap; baris kedua berisi kalimat yang sama (BSD §11.3) |
+| K32 (Q63). S2 dan S3, baris SSD bersama, worker berjalur `vpn` yang share-nya tidak ter-mount | "Disconnected on <worker> <jam>" / "Terputus di <worker> <jam>", berwarna `fail`; dengan satu worker nama worker tidak ditulis | "Not mounted on <worker> (vpn path)" / "Tidak di-mount di <worker> (jalur vpn)", berwarna `text2`, tanpa jam; dengan satu worker "Not mounted (vpn path)" / "Tidak di-mount (jalur vpn)". Hanya kalau tidak ada worker di `cable` atau `lan` yang share-nya putus; kalau ada, baris itu seperti sekarang untuk worker tersebut. Masalah "Shared SSD disconnected" di Ringkasan dan tombol Reconnect SSD tidak dibuat untuk worker berjalur `vpn` |
+| K32 (Q62). Terminal, kiriman lewat vpn melewati 120 dtk | (tidak ada; kiriman berjalan sampai selesai) | satu baris, BSD §11.4 |
 
 Temuan desainer yang masuk 1.3.5 (R121); kata dan nilainya di DBD §19, ringkasnya: S9 web melipat sumber hanya
 kalau semua jendelanya 30 ke atas, dengan kalimat "…: all above 30%." / "…: semua di atas 30%." (B-5); S20 tanpa
@@ -555,12 +568,15 @@ Kondisi tambahan:
 |---|---|---|
 | Worker di baterai, tanpa job | S16: Tidur seperti biasa, pakai baterai, tanpa job; tanpa tanda peringatan dan tanpa pesan | (tidak perlu); colok charger untuk tetap bangun |
 | Worker di baterai, ada job | S16: tetap bangun, oleh Sidekick, ada job di baterai | otomatis saat job selesai |
-| Worker tidur di baterai lalu tak terjangkau | S1 dan S16 seperti worker tak terjangkau; satu pesan (R25); tambahan teks menurut PRD Q59 | buka lid atau colok; job baru ke worker lain atau host |
+| Worker tidur di baterai lalu tak terjangkau | S1 dan S16 seperti worker tak terjangkau; satu pesan (R25); tambahan teks menurut PRD Q59 (K32: berlaku; hanya kalau host sempat membaca kesehatan worker sesudah charger dicabut, TRD §18.6) | buka lid atau colok; job baru ke worker lain atau host |
 | Job tiba sesaat sebelum lid ditutup di baterai | job terputus (`interrupted`) kalau lid ditutup sebelum siklus berikut di worker | ulangi job; batasan TRD §18.6 |
 | Folder terlalu besar untuk vpn | Terminal: satu baris dengan ukuran dan ambang; job jalan di host; Riwayat bertanda fallback | naikkan `run.vpnMaxMB`, kecilkan kiriman lewat `syncExclude`, atau tunggu worker kembali ke LAN |
 | Ukuran kiriman tidak terbaca | Terminal: satu baris; job jalan di host | periksa folder dan `syncExclude` |
-| Run terputus selagi job jalan, worker terjangkau | hasil sebagian kembali ke host (PRD Q65); tidak ada folder tertinggal; Riwayat `interrupted` | ulangi job |
+| Run terputus selagi job jalan, worker terjangkau | hasil sebagian kembali ke host (PRD Q65); tidak ada folder tertinggal (K32, Q61: nama di `syncExclude` boleh tersisa); Riwayat `interrupted` | ulangi job |
 | Kirim gagal, worker tak terjangkau | folder dihapus pada kontak berikut, tanpa pesan; job jalan di host | otomatis |
 | Hasil belum tertarik | seperti sekarang: pesan menyebut letak folder di worker | tarik dengan tangan; run berikut dari folder yang sama di slot itu menimpanya |
 | Share tidak ter-mount, worker di jalur vpn | `doctor`: peringatan, bukan gagal; perbaikan beralamat Tailscale | mount saat kembali ke LAN, atau jalankan perbaikannya |
 | Satu kegagalan sesaat di jalur vpn | tidak tampil; perintah lanjut | otomatis (A54) |
+| K32 (Q64). Folder terlalu besar untuk vpn, ada worker lain di `cable` atau `lan` | tanpa pesan; job jalan di worker itu, menunggu slotnya kalau penuh (R85) | (tidak perlu) |
+| K32 (Q62). Kiriman lewat vpn belum selesai dalam 120 dtk | Terminal: satu baris; job jalan di host; Riwayat bertanda fallback; tidak ada kiriman tertinggal di worker | tunggu worker kembali ke LAN, atau kecilkan kiriman lewat `syncExclude`. Batas 120 dtk belum bisa diubah (PRD Q66) |
+| K32 (Q63). Share tidak ter-mount, worker di jalur vpn | S2 dan S3: baris SSD bersama menulis tidak di-mount di jalur vpn; tanpa masalah di Ringkasan dan tanpa pesan | mount saat kembali ke LAN |

@@ -1,7 +1,7 @@
 # PRD — Sidekick
 
 - Pemilik: pemilik proyek · Penyusun: maintainer
-- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); cara rilis v1.3 diputuskan pemilik 03-12 (K27: dirilis dengan tidur worker mati secara bawaan); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, 1.3.2 pada 04-12 (susulan di §37); bagian v1.3.3 (§38): pembaruan app disetujui pemilik 04-12 (K28), Q46–Q55 dijawab pemilik 04-12 (K29), DBD D-37 dijawab sebagian oleh desainer 04-12 (DBD §19); warna kuota (§39) disetujui pemilik 04-12 (K30), Q56 dan Q57 belum dijawab pemilik, DBD D-38 dijawab desainer 04-12; v1.3.3 dan 1.3.4 dirilis 04-12 (susulan di §40); bagian v1.3.5 (§41): dua usulan disetujui pemilik 04-12 (K31), butir lainnya usul penyusun, Q58 sampai Q65 dan DBD D-39 terbuka, belum ada kode
+- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); cara rilis v1.3 diputuskan pemilik 03-12 (K27: dirilis dengan tidur worker mati secara bawaan); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, 1.3.2 pada 04-12 (susulan di §37); bagian v1.3.3 (§38): pembaruan app disetujui pemilik 04-12 (K28), Q46–Q55 dijawab pemilik 04-12 (K29), DBD D-37 dijawab sebagian oleh desainer 04-12 (DBD §19); warna kuota (§39) disetujui pemilik 04-12 (K30), Q56 dan Q57 belum dijawab pemilik, DBD D-38 dijawab desainer 04-12; v1.3.3 dan 1.3.4 dirilis 04-12 (susulan di §40); bagian v1.3.5 (§41): dua usulan disetujui pemilik 04-12 (K31), butir lainnya usul penyusun, Q58 sampai Q65 dijawab maintainer atas izin umum pemilik (K32, 05-12), Q66 dan DBD D-39 terbuka, belum ada kode
 - Disusun bersama agen LLM (Claude Fable 5.2); keputusan tetap dari pemilik.
 
 ## 1. Masalah
@@ -1181,7 +1181,7 @@ Bukti uji nyata 04-12 (catatan uji di luar repo; worker dibawa keluar, jalur `vp
 ### 41.2 Tujuan terukur dan keputusan pemilik
 | ID | Tujuan | Ukuran |
 |---|---|---|
-| G21 | Worker yang dibawa pergi tidak terjaga di tas, dan job lewat `vpn` tidak menggantung | di baterai tanpa job `disablesleep` 0 dalam dua siklus (T-42); job besar lewat `vpn` mulai di host dalam hitungan detik (T-44); nol folder kerja tertinggal sesudah run terputus (T-45) |
+| G21 | Worker yang dibawa pergi tidak terjaga di tas, dan job lewat `vpn` tidak menggantung | di baterai tanpa job `disablesleep` 0 dalam dua siklus (T-42); job besar lewat `vpn` mulai di host dalam hitungan detik (T-44); nol folder kerja tertinggal sesudah run terputus (T-45; sejak K32 nama di `syncExclude` boleh tersisa, Q61) |
 
 - K31 (04-12) Atas dua usulan di bawah pemilik menjawab: "ikuti saran gas".
   Isi usulan yang disetujui, bukan kata pemilik:
@@ -1206,17 +1206,38 @@ Bukti uji nyata 04-12 (catatan uji di luar repo; worker dibawa keluar, jalur `vp
   - Butir 3 sampai 7 di §41.1 tidak membawa keputusan pemilik; isinya usul penyusun. Butir 8: kata dan nilainya
     dari review desainer; pesan tugas memasukkannya ke 1.3.5 dan menyebutnya final.
   - Pesan tugas menomori revisi ini v1.3.5 dan menyebut `a4b5500` sebagai rilis v1.3.4; keduanya cocok dengan tag.
+- K32 (05-12) Keputusan maintainer atas izin umum pemilik, bukan jawaban pemilik per butir: Q58 sampai Q65 dijawab
+  dengan kolom usulnya masing-masing di §41.7, apa adanya. Bawaan aman di kolom itu tidak lagi dipakai.
+  Dasarnya dua kata pemilik yang sudah tercatat: "ikuti saran gas" (K31) dan "gas semua aku izinkan" (K29); yang
+  kedua untuk pertanyaan desain, kecuali yang menyangkut keamanan atau biaya.
+  Catatan penyusun, bukan kata pemilik:
+  - Pemilik tidak menjawab Q58 sampai Q65 satu per satu. Kedua kata itu tercatat sebelum delapan pertanyaan ini
+    ditulis: K29 pada 04-12 pagi, K31 atas dua usulan sebelum §41.7 disusun. Apakah pemilik melihat kedelapannya
+    sebelum K32 tidak terlihat di bahan penyusun; isi K32 disalin dari pesan tugas.
+  - Keamanan dan biaya: pesan tugas menyebut kedelapannya tidak menyangkut keduanya. Penyusun tidak menemukan
+    sudo, tujuan jaringan, token, izin, atau layanan berbayar baru di dalamnya (TRD §18.5).
+  - Tiga jawaban menyimpang dari kata K31 apa adanya, yang tadinya menjadi bawaan amannya: Q61 (folder kerja tidak
+    dihapus seluruhnya, nama di `syncExclude` ditinggal), Q62 (ada batas waktu kirim 120 dtk yang tidak disebut
+    K31), dan Q64 (worker lain yang bukan `vpn` dicoba sebelum host). Q63 menghilangkan satu pesan yang ada di
+    1.3.4. Q59 menambah teks. Q58, Q60, dan Q65 sama dengan bawaan amannya.
+  - Isinya: Q58 `caffeinate -i` selama ada job di baterai; Q59 pesan tak terjangkau ditambah keterangan
+    kemungkinan tidur; Q60 `--on` dan `--tag` dengan folder besar lewat `vpn` → host; Q61 nama di `syncExclude`
+    ditinggal; Q62 kiriman `vpn` lebih dari 120 dtk → host dengan `vpn-slow`; Q63 share tidak ter-mount di jalur
+    `vpn` bukan masalah; Q64 kandidat yang bukan `vpn` dicoba dulu; Q65 hasil ditarik dulu lalu folder dihapus,
+    gagal → disimpan seperti `pull-failed`.
+  - DBD D-39 tetap terbuka: kode memakai kata kerja AFD §23, lalu desainer meninjau build.
+  - Satu hal yang tidak dijawab usul Q62 ditulis sebagai Q66 (§41.7).
 
 ### 41.3 Kebutuhan (lanjutan §39.2 dan §40)
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
 | R111 | Tidur worker menurut daya (K31; mengubah R89): `disablesleep` 1 hanya selama saklar worker menyala DAN worker tersambung listrik. Memakai baterai → `disablesleep` 0, kecuali selama ada job berjalan di worker itu; job terakhir selesai di baterai → kembali 0. Syarat R89 lainnya tetap: setelan, aturan R91, app worker jalan, host terdengar dalam 10 menit | wajib |
-| R112 | `worker.keepAwake` mengikuti aturan yang sama (K31): saat tersambung listrik menahan seperti sekarang; di baterai tidak menahan, kecuali selama ada job berjalan di worker itu. Setelan ini memakai `caffeinate` dan tidak mengubah `disablesleep`; apa yang ditahannya saat lid ditutup belum terukur (T-43, Q58) | wajib |
-| R113 | Pengaman dan alasan (K31; R90 tetap): baterai di bawah 20% tanpa charger tetap melepas `disablesleep` dan mengirim satu Telegram, juga selagi ada job. Kartu worker di host dan `sidekick health` menunjukkan alasan keadaan tidur: ditahan karena dicolok, ditahan karena ada job, tidur biasa karena memakai baterai, dilepas karena baterai rendah | wajib |
-| R114 | `run` lewat jalur `vpn` (K31): dikirim ke worker hanya kalau ukuran folder kirim sesudah `syncExclude` di bawah ambang; selain itu jalan di host dengan alasan tercatat `vpn-large` dan satu baris pesan. Ambang `run.vpnMaxMB`, bawaan 50. Jalur `cable` dan `lan` tidak berubah | wajib |
-| R115 | Folder kerja di worker (K31): `run` yang gagal kirim, diputus, atau terhenti, di jalur mana pun, tidak meninggalkan folder kerjanya di worker. Yang disimpan hanya folder yang hasilnya belum tertarik (`pull-failed`), dengan pesan seperti sekarang | wajib |
+| R112 | `worker.keepAwake` mengikuti aturan yang sama (K31): saat tersambung listrik menahan seperti sekarang; di baterai tidak menahan, kecuali selama ada job berjalan di worker itu. Setelan ini memakai `caffeinate` dan tidak mengubah `disablesleep`; apa yang ditahannya saat lid ditutup belum terukur (T-43, Q58). K32 (Q58): caranya satu penahan `caffeinate -i` selama ada job di baterai | wajib |
+| R113 | Pengaman dan alasan (K31; R90 tetap): baterai di bawah 20% tanpa charger tetap melepas `disablesleep` dan mengirim satu Telegram, juga selagi ada job. Kartu worker di host dan `sidekick health` menunjukkan alasan keadaan tidur: ditahan karena dicolok, ditahan karena ada job, tidur biasa karena memakai baterai, dilepas karena baterai rendah. K32 (Q59): worker yang tak terjangkau dan pembacaan terakhirnya memakai baterai tanpa job mendapat keterangan kemungkinan tidur, di pesan dan di app; pesannya tetap satu per kejadian | wajib |
+| R114 | `run` lewat jalur `vpn` (K31): dikirim ke worker hanya kalau ukuran folder kirim sesudah `syncExclude` di bawah ambang; selain itu jalan di host dengan alasan tercatat `vpn-large` dan satu baris pesan. Ambang `run.vpnMaxMB`, bawaan 50. Jalur `cable` dan `lan` tidak berubah. K32: berlaku juga dengan `--on` dan `--tag` (Q60); kandidat lain yang bukan `vpn` dicoba dulu, host hanya kalau tidak ada (Q64); kiriman lewat `vpn` yang belum selesai dalam 120 dtk dihentikan dan job jalan di host dengan alasan `vpn-slow` (Q62) | wajib |
+| R115 | Folder kerja di worker (K31): `run` yang gagal kirim, diputus, atau terhenti, di jalur mana pun, tidak meninggalkan folder kerjanya di worker. Yang disimpan hanya folder yang hasilnya belum tertarik (`pull-failed`), dengan pesan seperti sekarang. K32: hasil sebagian job yang diputus ditarik dulu, baru folder dibersihkan (Q65); dibersihkan berarti seperti sesudah job sukses, nama di `syncExclude` ditinggal, jadi folder yang hanya berisi nama itu boleh tetap ada (Q61) | wajib |
 | R116 | `ssh-test <alias>` dan baris `ssh` di `doctor`: kalau nama tujuan tidak ter-resolve padahal Host untuk alias itu ada, perbaikannya memakai jalur vpn (`sidekick find-vpn <nama>`), bukan menambah Host; menambah Host hanya disarankan kalau Host memang tidak ada | wajib |
-| R117 | `doctor` di jalur `vpn`: share yang tidak ter-mount di worker menjadi peringatan, bukan gagal, karena `run` memakai rsync dan bukan mount; perbaikannya tidak memakai alamat `.local` | wajib |
+| R117 | `doctor` di jalur `vpn`: share yang tidak ter-mount di worker menjadi peringatan, bukan gagal, karena `run` memakai rsync dan bukan mount; perbaikannya tidak memakai alamat `.local`. K32 (Q63): di jalur `vpn` share yang tidak ter-mount juga bukan masalah `ssd`: tanpa pesan, dan app menulis tidak di-mount di jalur vpn | wajib |
 | R118 | Satu sumber status jalur: semua perintah membaca keadaan jalur worker dari satu tempat, dan satu kegagalan sesaat di jalur yang baru saja hidup tidak membuat worker dicatat tak terjangkau atau dilewati | wajib |
 | R119 | `sidekick usage`: lebar tiap kolom tabel mengikuti isinya | sebaiknya |
 | R120 | Kalimat kepala Kuota menjelaskan arti warna (R106) dan bahwa ikon peringatan muncul di bawah `quota.lowPct`; menggantikan "ditandai di bawah n%" | wajib |
@@ -1225,13 +1246,13 @@ Bukti uji nyata 04-12 (catatan uji di luar repo; worker dibawa keluar, jalur `vp
 ### 41.4 Lingkup
 - Masuk: R111 sampai R121, di rilis v1.3.5. Satu kunci config baru (`run.vpnMaxMB`), dua nilai `reason` dan dua
   field baru di `awake.json`, satu field baru di dokumen kesehatan, satu nilai `pick` baru, dan dua berkas state
-  baru di host (BSD §11). Tidak ada perintah baru.
+  baru di host (BSD §11). Tidak ada perintah baru. K32 menambah nilai `pick` kedua, `vpn-slow` (Q62).
 - Di luar: setelan untuk tetap menahan tidur di baterai tanpa job; isian `run.vpnMaxMB` di Pengaturan app (kunci
   config saja); teks alasan `pick` di Riwayat (app 1.3.4 tidak membacanya; yang tampil tanda fallback); batas
   ukuran untuk hasil yang ditarik kembali, untuk `app push`, `tools sync`, dan `files sync` lewat `vpn`; memilih
   ambang menurut sambungan langsung atau relay; `claim` (tidak mengirim folder); tanda tangan rilis (Q51: K29
   menulisnya dirancang untuk rilis sesudah 1.3.3; 1.3.4 tidak memuatnya dan K31 tidak menyebutnya).
-- TERBUKA: Q58 sampai Q65 (§41.7); DBD D-39 (kata baru K31, desainer). Menurut pola K29 kode boleh jalan dengan
+- DIJAWAB lewat K32 (05-12): Q58 sampai Q65 (§41.7). TERBUKA: Q66 (§41.7); DBD D-39 (kata baru K31 dan K32, desainer). Menurut pola K29 kode boleh jalan dengan
   kata di AFD §23, lalu desainer meninjau build.
 
 ### 41.5 Kriteria penerimaan
@@ -1253,18 +1274,24 @@ Bukti uji nyata 04-12 (catatan uji di luar repo; worker dibawa keluar, jalur `vp
   stderr yang memuat ukuran dan ambang, nol panggilan rsync ke worker, slot dilepas. Folder 60 MB yang 20 MB-nya
   di `node_modules` → dikirim. Jalur `lan` dengan 500 MB → dikirim. `run.vpnMaxMB` 200 → 100 MB dikirim; 0 →
   tanpa batas. Nilai di luar 0 sampai 102400 → `config set` menolak.
+  K32: `--on <worker>` dengan 60 MB lewat `vpn` → host dengan pesan yang sama (Q60). Dua worker, yang terpilih
+  berjalur `vpn` dan yang lain `lan` dengan slot kosong, 60 MB → dikirim ke worker `lan` tanpa pesan, dan `pick`
+  bukan `vpn-large`; worker `lan` itu mati → host, `vpn-large` (Q64).
 - AC85 (R115): (a) kirim gagal sesudah sebagian tertulis → folder kerja dihapus di worker dan job jalan di host
   (`sync-failed`); (b) `run` diberi TERM selagi job jalan → proses job di worker dihentikan, hasil sebagian
   ditarik (Q65), folder dihapus, status `interrupted`; (c) worker tak terjangkau saat folder yang tidak punya
   hasil harus dihapus → jalurnya tercatat di host dan dihapus pada kontak berikut; (d) tarik gagal → folder TIDAK
   dihapus, status `pull-failed`, pesan menyebut letaknya; (e) sesudah (a) dan (b) nama di `syncExclude` yang sudah
-  ada di folder itu ikut terhapus (bawaan aman Q61).
+  ada di folder itu ikut terhapus (kalimat sebelum K32; bawaan aman Q61). K32 (Q61) menggantinya: sesudah (a) dan
+  (b) nama itu masih ada, dan selain nama itu folder kosong.
 - AC86 (R116): `ssh-test` dengan Host yang ada dan nama tujuan tak ter-resolve → `fix` memuat `find-vpn` dan tidak
   memuat saran menambah Host; alias tanpa Host → `fix` tetap menyarankan menambah Host. Bentuk JSON dan kode
   keluar (0, 1) tidak berubah. Baris `ssh` di `doctor` memakai aturan yang sama.
 - AC87 (R117): `doctor` dengan worker di jalur `vpn` dan share tidak ter-mount → baris `mount` berupa `warn`,
   `fix`-nya tidak memuat `.local`, dan `doctor` keluar 0 kalau tidak ada yang gagal; worker yang sama di jalur
-  `lan` → tetap gagal dengan perbaikan lama.
+  `lan` → tetap gagal dengan perbaikan lama. K32 (Q63): status dengan worker berjalur `vpn` dan `ssd` false →
+  `state/watch/problems` tidak memuat `<nama>:ssd` dan tidak ada pesan; worker yang sama di jalur `lan` → kunci dan
+  pesan seperti sekarang.
 - AC88 (R118): tiruan ssh yang gagal sekali lalu berhasil → `tools`, `check`, dan `status` melaporkan worker `on`
   dan `state/switch/<nama>` tidak pernah berisi `unreachable`; gagal dua kali berturut → `off unreachable`
   seperti sekarang; penolakan kunci tidak diulang. Di mesin nyata: T-46.
@@ -1273,6 +1300,13 @@ Bukti uji nyata 04-12 (catatan uji di luar repo; worker dibawa keluar, jalur `vp
 - AC90 (R120): app EN dan ID memuat kalimat baru (AFD §23); dengan `quota.lowPct` 0 bagian ikon berganti menjadi
   ambang mati; teks lama tidak ada lagi di sumber.
 - AC91 (R121): enam butir B-5 sampai B-10 terpenuhi (rincian DBD §19), dicek dari tangkapan (T-47).
+- AC92 (R113; K32, Q59): dokumen kesehatan worker tiruan ber-`sleepReason` `on-battery`, lalu worker itu tak
+  terjangkau → tepat satu pesan untuk kunci `<nama>:off`, dengan baris kedua kemungkinan tidur (BSD §11.3);
+  `sleepReason` `on` → pesan 1.3.4 apa adanya. `state/switch/<nama>` berisi `unreachable` di kedua kasus.
+- AC93 (R114; K32, Q62): worker di jalur `vpn`, kiriman di bawah ambang, `timeout` tiruan yang menghentikan
+  kiriman → folder kerja dibersihkan, slot dilepas, job jalan di host, `pick` `vpn-slow` dan `fallback` true, satu
+  baris di stderr yang memuat 120. Kiriman yang gagal sendiri sebelum batas itu → `sync-failed` seperti sekarang.
+  Jalur `lan` → kiriman tidak dibungkus batas waktu.
 
 ### 41.6 Temuan penyusun (04-12; baca kode pada `a4b5500`, log uji, dan spike lokal; rincian TRD §18.2)
 1. `caffeinate -s` hanya berlaku saat tersambung listrik (halaman manual macOS). Jadi `worker.keepAwake` sudah
@@ -1295,14 +1329,16 @@ Bukti uji nyata 04-12 (catatan uji di luar repo; worker dibawa keluar, jalur `vp
    Sidekick selama job di baterai. Urutan pembaruan biasa (host dulu, K28) menghindarinya.
 
 ### 41.7 Pertanyaan terbuka K31
-Bawaan aman dipakai sampai dijawab. Kode tidak tertahan.
+Bawaan aman dipakai sampai dijawab. Kode tidak tertahan. K32 (05-12): Q58 sampai Q65 DIJAWAB dengan kolom usulnya
+apa adanya; itu keputusan maintainer atas izin umum pemilik, bukan jawaban pemilik per butir (§41.2). Q66 baru.
 | ID | Hal | Usul penyusun dan bawaan aman | Pemutus |
 |---|---|---|---|
-| Q58 | Cara `worker.keepAwake` menahan selama ada job di baterai; K31 tidak menyebut caranya. Yang terbaca: `caffeinate -s` tidak berlaku di baterai dan `caffeinate -i` menahan tidur menganggur (halaman manual); `run` sudah membungkus jobnya dengan `-i`, job `claim` tidak. Apakah salah satunya menahan tidur karena lid ditutup belum pernah terukur (T-25) | Usul dan bawaan aman: penahan `-s` yang ada tidak diubah; selama daftar job tidak kosong dan worker memakai baterai, app worker menambah satu penahan `caffeinate -i`. Kalau T-43 menunjukkan lid tertutup tetap menidurkan worker, itu ditulis di kartu sebagai batasan; menahan lid tertutup di baterai tetap hanya lewat R111 | pemilik |
-| Q59 | Worker yang tertidur di baterai menjadi tak terjangkau, jadi pesan tak terjangkau terkirim tiap lid ditutup di baterai | Usul: alasan saklar tetap `unreachable` dan pesan tetap satu per kejadian, tetapi pesan dan kartu menambah bahwa keadaan terakhirnya memakai baterai tanpa job (kemungkinan tidur). Bawaan aman: pesan 1.3.4 apa adanya | pemilik |
-| Q60 | `run --on <worker>` atau `--tag` dengan folder besar lewat `vpn`: K31 tidak menyebut pengecualian | Usul: sama, jalan di host; pesannya menyebut `run.vpnMaxMB`. Bawaan aman: sama dengan usul | pemilik |
-| Q61 | Sesudah run terputus, nama di `syncExclude` yang sudah ada di folder kerja (misalnya `node_modules` buatan job sebelumnya): dihapus atau ditinggal | Usul: sama dengan sesudah job sukses: kiriman dan hasil dihapus, nama itu ditinggal untuk dipakai ulang, jadi folder yang hanya berisi nama itu tetap ada. Bawaan aman: kata K31 apa adanya, seluruh folder kerja dihapus dan job berikut membuatnya lagi | pemilik |
-| Q62 | Kiriman kecil lewat `vpn` yang lambat tetap bisa menggantung beberapa menit (temuan 4) | Usul: kiriman lewat `vpn` yang belum selesai dalam 120 dtk dihentikan, folder dibersihkan (R115), dan job jalan di host dengan alasan `vpn-slow`. Bawaan aman: tanpa batas waktu, K31 apa adanya | pemilik |
-| Q63 | Share tidak ter-mount di worker berjalur `vpn` juga dilaporkan sebagai masalah `ssd` (dibaca dari kode, belum diamati) | Usul: di jalur `vpn` itu bukan masalah: tanpa pesan, dan kartu menulis tidak di-mount di jalur vpn. Bawaan aman: seperti 1.3.4 | pemilik |
-| Q64 | Lebih dari satu worker: kandidat terpilih berjalur `vpn` dan foldernya besar, sedangkan kandidat lain berjalur `cable` atau `lan` dan punya slot kosong. K31 hanya menyebut jalan di host | Usul: kandidat yang bukan `vpn` dicoba dulu; host hanya kalau tidak ada. Bawaan aman: K31 apa adanya, langsung ke host | pemilik |
-| Q65 | Job yang diputus selagi jalan sudah menulis hasil sebagian di worker. K31: folder kerjanya tidak ditinggal. Menghapusnya tanpa menarik berarti hasil sebagian itu hilang; hari ini folder itu tertinggal dan bisa diambil dengan tangan | Usul dan bawaan aman: sesudah proses job dihentikan, hasil ditarik dulu seperti di akhir job biasa (tidak menimpa berkas host yang lebih baru), baru folder dihapus; tarik gagal atau diputus lagi → folder disimpan dengan pesan, seperti `pull-failed`. Pilihan lain: dihapus tanpa ditarik, keluar lebih cepat dan hasil sebagian hilang | pemilik |
+| Q58 | Cara `worker.keepAwake` menahan selama ada job di baterai; K31 tidak menyebut caranya. Yang terbaca: `caffeinate -s` tidak berlaku di baterai dan `caffeinate -i` menahan tidur menganggur (halaman manual); `run` sudah membungkus jobnya dengan `-i`, job `claim` tidak. Apakah salah satunya menahan tidur karena lid ditutup belum pernah terukur (T-25) | DIJAWAB (K32): usul ini berlaku, dan sama dengan bawaan amannya. Usul dan bawaan aman: penahan `-s` yang ada tidak diubah; selama daftar job tidak kosong dan worker memakai baterai, app worker menambah satu penahan `caffeinate -i`. Kalau T-43 menunjukkan lid tertutup tetap menidurkan worker, itu ditulis di kartu sebagai batasan; menahan lid tertutup di baterai tetap hanya lewat R111 | maintainer atas izin umum pemilik (K32) |
+| Q59 | Worker yang tertidur di baterai menjadi tak terjangkau, jadi pesan tak terjangkau terkirim tiap lid ditutup di baterai | DIJAWAB (K32): usul ini berlaku. Usul: alasan saklar tetap `unreachable` dan pesan tetap satu per kejadian, tetapi pesan dan kartu menambah bahwa keadaan terakhirnya memakai baterai tanpa job (kemungkinan tidur). Bawaan aman sebelum K32: pesan 1.3.4 apa adanya | maintainer atas izin umum pemilik (K32) |
+| Q60 | `run --on <worker>` atau `--tag` dengan folder besar lewat `vpn`: K31 tidak menyebut pengecualian | DIJAWAB (K32): usul ini berlaku, dan sama dengan bawaan amannya. Usul: sama, jalan di host; pesannya menyebut `run.vpnMaxMB`. Bawaan aman: sama dengan usul | maintainer atas izin umum pemilik (K32) |
+| Q61 | Sesudah run terputus, nama di `syncExclude` yang sudah ada di folder kerja (misalnya `node_modules` buatan job sebelumnya): dihapus atau ditinggal | DIJAWAB (K32): usul ini berlaku. Usul: sama dengan sesudah job sukses: kiriman dan hasil dihapus, nama itu ditinggal untuk dipakai ulang, jadi folder yang hanya berisi nama itu tetap ada. Bawaan aman sebelum K32: kata K31 apa adanya, seluruh folder kerja dihapus dan job berikut membuatnya lagi | maintainer atas izin umum pemilik (K32) |
+| Q62 | Kiriman kecil lewat `vpn` yang lambat tetap bisa menggantung beberapa menit (temuan 4) | DIJAWAB (K32): usul ini berlaku. Usul: kiriman lewat `vpn` yang belum selesai dalam 120 dtk dihentikan, folder dibersihkan (R115), dan job jalan di host dengan alasan `vpn-slow`. Bawaan aman sebelum K32: tanpa batas waktu, K31 apa adanya. Yang tidak dijawab usul ini: Q66 | maintainer atas izin umum pemilik (K32) |
+| Q63 | Share tidak ter-mount di worker berjalur `vpn` juga dilaporkan sebagai masalah `ssd` (dibaca dari kode, belum diamati) | DIJAWAB (K32): usul ini berlaku. Usul: di jalur `vpn` itu bukan masalah: tanpa pesan, dan kartu menulis tidak di-mount di jalur vpn. Bawaan aman sebelum K32: seperti 1.3.4. Bacaan penyusun atas kata kartu: baris SSD bersama di S2 dan S3, karena kartu worker S16 tidak punya sel SSD (TRD U108) | maintainer atas izin umum pemilik (K32) |
+| Q64 | Lebih dari satu worker: kandidat terpilih berjalur `vpn` dan foldernya besar, sedangkan kandidat lain berjalur `cable` atau `lan` dan punya slot kosong. K31 hanya menyebut jalan di host | DIJAWAB (K32): usul ini berlaku. Usul: kandidat yang bukan `vpn` dicoba dulu; host hanya kalau tidak ada. Bawaan aman sebelum K32: K31 apa adanya, langsung ke host | maintainer atas izin umum pemilik (K32) |
+| Q65 | Job yang diputus selagi jalan sudah menulis hasil sebagian di worker. K31: folder kerjanya tidak ditinggal. Menghapusnya tanpa menarik berarti hasil sebagian itu hilang; hari ini folder itu tertinggal dan bisa diambil dengan tangan | DIJAWAB (K32): usul ini berlaku, dan sama dengan bawaan amannya. Usul dan bawaan aman: sesudah proses job dihentikan, hasil ditarik dulu seperti di akhir job biasa (tidak menimpa berkas host yang lebih baru), baru folder dihapus; tarik gagal atau diputus lagi → folder disimpan dengan pesan, seperti `pull-failed`. Pilihan lain: dihapus tanpa ditarik, keluar lebih cepat dan hasil sebagian hilang | maintainer atas izin umum pemilik (K32) |
+| Q66 | Batas waktu kirim 120 dtk (Q62, K32): usul Q62 tidak menyebut apakah batas itu bisa diubah atau dimatikan. Tanpa itu `run.vpnMaxMB` 0 tidak lagi mengembalikan perilaku 1.3.4, dan pada sambungan selambat 04-12 tidak ada cara mengirim job lewat `vpn` yang kirimannya butuh lebih dari 120 dtk | Usul: `run.vpnMaxMB` 0 mematikan keduanya, batas ukuran dan batas waktu; satu kunci, tanpa kunci baru. Bawaan aman: kata usul Q62 apa adanya, batas 120 dtk selalu berlaku di jalur `vpn` | pemilik |

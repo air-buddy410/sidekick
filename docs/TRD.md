@@ -1,6 +1,6 @@
 # TRD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), cara rilis dan bawaan U77 lewat K27 (03-12); hasil uji 02-12 di §15.3, catatan build di §15.7; susulan rilis 1.3.1 dan 1.3.2 dengan hasil uji 03-12 dan 04-12 di §15.8; bagian v1.3.3 (§16): pokoknya disetujui pemilik lewat PRD K28 (04-12), Q46–Q55 dijawab lewat PRD K29 (04-12), cara kerjanya rancangan penyusun; warna kuota (§17) lewat PRD K30 (04-12), hanya tampilan; keduanya dibangun dan dirilis di 1.3.3 pada 04-12; susulan 1.3.3 dan 1.3.4, hasil uji 04-12, dan rancangan v1.3.5 (PRD K31; belum ada kode) di §18; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), cara rilis dan bawaan U77 lewat K27 (03-12); hasil uji 02-12 di §15.3, catatan build di §15.7; susulan rilis 1.3.1 dan 1.3.2 dengan hasil uji 03-12 dan 04-12 di §15.8; bagian v1.3.3 (§16): pokoknya disetujui pemilik lewat PRD K28 (04-12), Q46–Q55 dijawab lewat PRD K29 (04-12), cara kerjanya rancangan penyusun; warna kuota (§17) lewat PRD K30 (04-12), hanya tampilan; keduanya dibangun dan dirilis di 1.3.3 pada 04-12; susulan 1.3.3 dan 1.3.4, hasil uji 04-12, dan rancangan v1.3.5 (PRD K31; Q58–Q65 dijawab lewat PRD K32, 05-12; belum ada kode) di §18; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Kebutuhan: lihat PRD.md §4.
 
 ## 1. Arsitektur
@@ -1481,7 +1481,9 @@ berubah. Rancangan di bawah usulan penyusun; belum ada kode. Dibangun dan dirili
 ## 18. Susulan 1.3.3 dan 1.3.4, dan v1.3.5 (R109–R121)
 §18.1 = yang sudah dirilis dan hasil uji 04-12. §18.2 sampai §18.6 = v1.3.5 (PRD K31): pokok butir 1 dan 2 PRD
 §41.2 disetujui pemilik, cara kerjanya rancangan penyusun, belum ada kode. Rujukan baris = `cli/sidekick` pada
-`a4b5500`.
+`a4b5500`. PRD K32 (05-12): Q58 sampai Q65 dijawab dengan usulnya (keputusan maintainer atas izin umum pemilik,
+bukan jawaban pemilik per butir). Yang dibangun usul itu, bukan bawaan amannya; butir yang berubah karena itu
+bertanda K32, dan rancangan barunya U105 sampai U108.
 
 ### 18.1 Yang dirilis sesudah §16 dan §17 ditulis
 - 1.3.3 (tag pada `fecfbc1`): §16 dan §17 dibangun (T61–T63, T65, T66, T70, T71), lalu empat temuan wajib desainer
@@ -1567,7 +1569,7 @@ berubah. Rancangan di bawah usulan penyusun; belum ada kode. Dibangun dan dirili
   status, di ssh yang sama dengan `switch.json` (`:610`). `awake.json` menambah `ac` dan `jobs`, diisi di semua
   cabang (BSD §11.3). Akibat: pengaman 20% kini hanya berpengaruh selama ada job di baterai, karena tanpa job
   nilainya sudah 0.
-- U95 `worker.keepAwake` (R112; cara pasti PRD Q58). `caffeinate -s -w <pid>` tetap dipegang seperti sekarang
+- U95 `worker.keepAwake` (R112; cara pasti PRD Q58; K32: Q58 dijawab, cara di bawah berlaku). `caffeinate -s -w <pid>` tetap dipegang seperti sekarang
   selama setelan menyala; di baterai ia memang tidak berlaku (temuan 4), jadi bagian hanya saat dicolok sudah
   terpenuhi tanpa perubahan. Tambahannya: app worker membaca `ac` dan `jobs` dari `awake --json` yang sudah ia
   panggil tiap siklus, dan selama `ac` false dan `jobs` di atas 0 ia memegang penahan kedua,
@@ -1578,7 +1580,7 @@ berubah. Rancangan di bawah usulan penyusun; belum ada kode. Dibangun dan dirili
 - U96 Alasan di host (R113). Pembaca kesehatan menambah `reason` dari `awake.json` yang muda; dokumen kesehatan
   membawanya sebagai `sleepReason`, dan `sleepAuto` true untuk `on`, `push`, dan `job`. Baris teks
   `sidekick health` menambah `sleep <alasan>`. Kartu memetakan alasan ke teks (AFD §23). Kunci Telegram tidak
-  berubah.
+  berubah. K32 (Q59): kuncinya tetap, tetapi isi pesan `<nama>:off` dan petunjuk kartu bertambah (U107).
 - U97 Ukur kiriman (R114). Di `cmd_run`, sesudah worker terpilih dan hanya kalau jalurnya `vpn` dan
   `run.vpnMaxMB` bukan 0: ukur menurut temuan 9 ke folder kosong sementara di `state/`, ambil angka di baris
   `Total file size` dengan membuang semua yang bukan angka. Di bawah `run.vpnMaxMB` × 1 048 576 → lanjut seperti
@@ -1586,7 +1588,7 @@ berubah. Rancangan di bawah usulan penyusun; belum ada kode. Dibangun dan dirili
   host dengan `pick` `vpn-large`; baris umum `no worker available` tidak dicetak. Tepat di ambang = tidak dikirim
   (bacaan penyusun atas kata di bawah 50 MB). Sebelum antre: kalau semua kandidat yang ditunggu berjalur `vpn`
   menurut `state/path/` (U100) dan kiriman tidak di bawah ambang → langsung host, tanpa menunggu slot. Kandidat
-  lain yang bukan `vpn` tidak dicoba (bawaan aman PRD Q64).
+  lain yang bukan `vpn` tidak dicoba (bawaan aman PRD Q64). K32 (Q64) MENGGANTI kalimat terakhir ini: U106.
 - U98 Folder kerja (R115). Perintah ssh job mencatat PID shell-nya di `~/.sidekick/work/<nama>.pid`, di samping
   folder kerja dan bukan di dalamnya, supaya tidak ikut ditarik ke host. Kirim, ssh job, dan tarik dijalankan di
   latar lalu ditunggu, supaya sinyal ke `run` langsung ditangani (temuan 18). Menurut tahap saat run berakhir:
@@ -1598,7 +1600,11 @@ berubah. Rancangan di bawah usulan penyusun; belum ada kode. Dibangun dan dirili
     dan dihapus di siklus status berikut yang menemukan worker itu menyala tanpa job dari host ini. Run baru ke
     folder yang sama mencabut barisnya dulu.
   Berkas PID dihapus bersama foldernya. Sesudah run terputus folder dihapus seluruhnya, termasuk nama di
-  `syncExclude` (bawaan aman PRD Q61).
+  `syncExclude` (bawaan aman PRD Q61). K32 (Q61) MENGGANTI kalimat terakhir ini: di tiap butir di atas dihapus
+  berarti pembersihan yang sama dengan akhir job sukses (`:451`), yang meninggalkan nama di `syncExclude`; folder
+  yang sesudah itu kosong ikut hilang, yang masih berisi nama itu tetap ada. Baris di `state/cleanup/` dijalankan
+  dengan pembersihan yang sama, bukan `rm -rf` atas seluruh folder. K32 (Q65): penarikan hasil sebagian di butir
+  kedua berlaku.
 - U99 Perbaikan ssh (R116). `sshfix`, untuk `Could not resolve`: kalau `ssh -G <alias>` memberi `hostname` yang
   bukan alias itu sendiri, Host ada dan yang gagal nama tujuannya → perbaikan menyebut nama itu dan
   `sidekick find-vpn <worker>` (BSD §11.6). `find-vpn` sendiri yang memakai alias vpn yang sudah ada, mencarinya,
@@ -1620,15 +1626,45 @@ berubah. Rancangan di bawah usulan penyusun; belum ada kode. Dibangun dan dirili
   (dicoba di host, baca-saja: `tailscale ip -4` memberi alamat di stdout dan satu baris peringatan versi di
   stderr, yang harus dibuang; `tailscale status --json` memuat `Self.DNSName`, terbaca dengan `plutil`);
   tidak terbaca → perbaikan tanpa alamat. Di jalur `cable` dan `lan` tidak ada yang berubah. Masalah `ssd` di
-  `watch`: PRD Q63.
+  `watch`: PRD Q63 (K32: dijawab, U108).
 - U102 `usage` (R119). Baris judul dicetak sendiri; hanya tabel yang masuk `column -t`.
 - U103 Kalimat Kuota (R120). Satu kalimat di `Quota.swift` (AFD §23) dengan angka `quota.lowPct`; halaman web
   tidak punya kalimat itu dan tidak ditambah.
 - U104 Temuan desainer (R121): B-5 sampai B-10 menurut DBD §19. B-5 mengubah syarat lipat dan angka kalimat
   lipatan di halaman web; yang lain hanya app, kecuali B-8 (web).
+- U105 Batas waktu kirim lewat `vpn` (R114; K32, Q62). Kiriman (`:421`) dibungkus `cap 120`, pembungkus yang sudah
+  ada (`:9`), hanya kalau jalur worker `vpn`. Dihentikan oleh batas itu → folder dibersihkan (U98), slot dilepas,
+  satu baris pesan (BSD §11.4), job jalan di host dengan `pick` `vpn-slow`; baris umum `no worker available` tidak
+  dicetak dan kandidat lain tidak dicoba (kata usul Q62 apa adanya). Tanda dihentikan = kode keluar `cap`. Spike
+  di host: kiriman yang dihentikan `/usr/bin/timeout` keluar 124, dengan openrsync maupun rsync 3.5.1; jalur
+  cadangan `cap` (alarm perl) keluar 142. Kode lain = `sync-failed` seperti sekarang. Spike kedua, dengan shell
+  jarak jauh tiruan: kedua rsync meneruskan kode keluar shell itu (124 → 124, 255 → 255), jadi 124 tanpa batas
+  waktu hanya muncul kalau ssh sendiri keluar 124. Akibat terburuknya label `vpn-slow` untuk kiriman yang gagal
+  karena hal lain, dan job tetap jalan di host. Tes memakai `SIDEKICK_TIMEOUT` yang sudah dibaca `cap`. Penarikan
+  hasil tidak dibatasi. Bisa tidaknya batas ini diubah atau dimatikan: PRD Q66; bawaan amannya selalu berlaku di
+  jalur `vpn`, juga dengan `run.vpnMaxMB` 0.
+- U106 Kandidat lain (R114; K32, Q60 dan Q64). Worker terpilih berjalur `vpn` dan kiriman tidak di bawah ambang →
+  slotnya dilepas, worker itu dikeluarkan dari kandidat run ini, dan pemilihan diulang dengan aturan yang ada
+  (`pick`, `:292`, lalu antre R85 kalau sisanya penuh). Ukuran diukur sekali per run. Tidak ada kandidat tersisa
+  yang menyala → host dengan `pick` `vpn-large` dan satu baris pesan, juga kalau `pick` sendiri akan menulis
+  `all-off`. Dengan `--on` kandidatnya satu, jadi langsung host (Q60); dengan `--tag` aturan yang sama atas worker
+  bertag itu. Bacaan penyusun atas kata hanya kalau tidak ada: kandidat bukan `vpn` yang penuh ditunggu seperti
+  biasa, tidak dilewati. Aturan sebelum antre di U97 tetap: kalau semua kandidat berjalur `vpn`, langsung host.
+- U107 Tak terjangkau sesudah baterai tanpa job (R113; K32, Q59). Sumber keadaan terakhir = `sleepReason` di
+  `state/health/<nama>.json`, yang untuk worker `off` menyimpan pembacaan terakhir (U96; `hjson`, `:1585`). Di
+  `watch`, pesan kunci `<nama>:off` (`:2218`) mendapat baris kedua kalau `sleepReason` worker itu `on-battery`.
+  Kuncinya tidak berubah, jadi tetap satu pesan per kejadian (R25). App host: baris masalah worker di S16
+  (`app/Sources/Workers.swift:285`) membaca field yang sama dan menaruh kalimat itu di depan petunjuknya (AFD
+  §23). `state/switch/<nama>`, `status --json`, dan halaman web tidak berubah.
+- U108 `ssd` di jalur `vpn` (R117; K32, Q63). Di `watch`, kunci `<nama>:ssd` (`:2219`) hanya dipasang kalau `path`
+  worker itu bukan `vpn`. App host: masalah SSD di Ringkasan (`app/Sources/Model.swift:736`) dan baris SSD bersama
+  (`app/Sources/App.swift:468`) melewati worker berjalur `vpn`; baris itu menulis tidak di-mount di jalur vpn (AFD
+  §23). Field `ssd` di `status --json` tidak berubah. Worker yang pulang ke `cable` atau `lan` dengan share masih
+  belum ter-mount → kunci dan pesan seperti sekarang.
 
 ### 18.4 Butir uji
-Otomatis (`cli/tests/cli.sh`, pola yang ada): AC81, AC83 sampai AC89. Tiruan `rsync` diperluas supaya menjawab
+Otomatis (`cli/tests/cli.sh`, pola yang ada): AC81, AC83 sampai AC89; sejak K32 juga AC92, AC93, dan tambahan di
+AC84, AC85, dan AC87. Tiruan `rsync` diperluas supaya menjawab
 `--dry-run --stats` dalam kedua bentuk baris (temuan 9) dan bisa dibuat gagal di tengah kirim; tiruan `ssh` bisa
 dibuat gagal sekali lalu berhasil. Selftest app: teks sel Terjaga per alasan, penahan kedua, dan kalimat Kuota
 (AC82, AC90).
@@ -1638,32 +1674,46 @@ Uji nyata, dengan tangan, tidak di CI. Mengubah daya, lid, atau setelan worker =
   siklus; lid ditutup 2 menit → worker tak terjangkau; lid dibuka → kembali `on`; (c) di baterai, job 5 menit
   dikirim → 1 dan `job` dalam satu siklus; lid ditutup selagi job → job selesai dan hasilnya kembali; (d) job
   selesai → 0 dalam dua siklus; (e) dicolok lagi → 1. Dicatat: jam tiap perubahan, persen baterai awal dan akhir,
-  teks kartu di host, dan pesan Telegram yang terkirim.
+  teks kartu di host, dan pesan Telegram yang terkirim. K32 (Q59): di (b), sebelum lid ditutup, `sidekick health`
+  dijalankan di host (atau ditunggu 5 menit) supaya dokumen kesehatan memuat `on-battery`; pesan tak terjangkau
+  diharapkan membawa baris kemungkinan tidur. Diulang sekali dengan lid ditutup langsung sesudah charger dicabut:
+  pesan diharapkan tanpa baris itu (batasan §18.6).
 - TERBUKA T-43 (maintainer dan pemilik; melengkapi T-25): `caffeinate` dan lid. Setelan tidur worker mati,
   `worker.keepAwake` menyala. Dengan lid ditutup 2 menit: dicolok; di baterai tanpa job; di baterai dengan job.
-  Dicatat tidur atau tidak di tiap keadaan. Hasilnya menentukan teks kartu dan jawaban Q58.
+  Dicatat tidur atau tidak di tiap keadaan. Hasilnya menentukan teks kartu dan jawaban Q58. K32: Q58 sudah
+  dijawab; hasil T-43 sekarang hanya menentukan teks kartu dan batasan yang ditulis di sana.
 - TERBUKA T-44 (maintainer; worker di luar, jalur `vpn`): (a) folder sekitar 5 MB → dikirim, hasil kembali;
   (b) sekitar 49 MB → dikirim; (c) sekitar 60 MB → job mulai di host dalam 5 dtk, `pick` `vpn-large`, satu baris
   pesan, slot kosong; (d) `run.vpnMaxMB` 100 → 60 MB dikirim; (e) worker di LAN, 60 MB → dikirim. Dicatat: lama
   kirim (a), (b), dan (d), dan keluaran `tailscale ping` (langsung atau relay), supaya laju punya konteks. Lama
-  (b) adalah bahan Q62.
+  (b) adalah bahan Q62. K32 (Q62) mengubah harapan (a), (b), dan (d): dikirim kalau selesai dalam 120 dtk; kalau
+  tidak, job mulai di host sekitar 120 dtk sesudah kiriman mulai, dengan `pick` `vpn-slow`, satu baris pesan, dan
+  tanpa kiriman tertinggal di worker. Pada laju 04-12 (10 MB tidak selesai dalam 120 dtk) itulah yang terjadi
+  untuk (b) dan (d), dan mungkin untuk (a). K32 (Q63): selama worker di jalur `vpn` tanpa mount, tidak ada pesan
+  SSD terputus dan app menulis tidak di-mount di jalur vpn. Q64 tidak punya uji nyata selama config host berisi
+  satu worker (dibaca 05-12: satu); hanya tes otomatis.
 - TERBUKA T-45 (maintainer): (a) kiriman besar dengan ambang 0 diputus selagi kirim → tidak ada folder kerja di
   worker; (b) job `sleep 300` diputus selagi jalan, sekali dengan Ctrl-C dan sekali dengan TERM ke proses `run`
   saja (temuan 18) → prosesnya hilang di worker, tidak ada folder; (c) jaringan
   worker diputus selagi kirim → satu baris di `state/cleanup/`; worker kembali → terhapus dalam satu siklus;
   (d) jaringan diputus sesudah job selesai → folder ada dan pesan menyebutnya. Dicatat juga: apakah cucu proses
-  job ikut berhenti.
+  job ikut berhenti. K32 (Q61): tidak ada folder dibaca tidak ada kiriman atau hasil yang tertinggal; nama di
+  `syncExclude` boleh tersisa. Karena batas 120 dtk (U105), butir (a) dan (c) diputus sebelum 120 dtk.
 - TERBUKA T-46 (maintainer; jalur `vpn`): 200 kali `ssh <alias vpn> true` dengan batas 3 dtk lalu 8 dtk; dicatat
   lama tiap kali dan jumlah gagal. Lalu 50 kali `tools` berturut selagi `watch` jalan: nol baris `skipped`. Kalau
   3 dtk tidak pernah gagal, dugaan temuan 11 gugur dan sebabnya dicari lagi.
 - TERBUKA T-47 (maintainer, lalu desainer): tangkapan mode demo, terang dan gelap, EN dan ID: kartu worker dengan
-  tiga alasan tidur, setelan worker, kalimat Kuota, dan enam butir B-5 sampai B-10 (DBD §19, D-39).
+  tiga alasan tidur, setelan worker, kalimat Kuota, dan enam butir B-5 sampai B-10 (DBD §19, D-39). K32: juga
+  kartu worker tak terjangkau dengan keterangan kemungkinan tidur (D-39g) dan baris SSD bersama untuk worker
+  berjalur `vpn` (D-39i).
 
 ### 18.5 Keamanan
 1. Tidak ada sudo, tujuan jaringan, token, atau izin baru. `rsync --dry-run` jalan lokal.
 2. `state/cleanup/`: baris dijalankan sebagai `rm -rf` di worker hanya kalau berbentuk `.sidekick/work/<nama>`
    dengan huruf, angka, titik, garis bawah, dan tanda hubung. Nama itu dibuat host dari nama folder yang sudah
-   disaring dan hash; tidak ada bagiannya yang datang dari worker.
+   disaring dan hash; tidak ada bagiannya yang datang dari worker. K32 (Q61): yang dijalankan atas baris itu
+   pembersihan U98 (isi folder kecuali nama di `syncExclude`), bukan `rm -rf` atas foldernya; syarat bentuk
+   barisnya tetap.
 3. Berkas PID ada di worker dan bisa diubah akun worker itu. Akibat terburuk: host menghentikan proses lain milik
    akun yang sama, yang memang bisa dihentikan pemilik akun itu. Tidak ada hak baru.
 4. Perbaikan R116 dan R117 hanya dicetak; tidak ada yang dijalankan. `find-vpn` sendiri tidak berubah (alamat
@@ -1675,7 +1725,9 @@ Uji nyata, dengan tangan, tidak di CI. Mengubah daya, lid, atau setelan worker =
 - Jeda satu siklus app worker (bawaan 30 dtk) antara job tiba dan `disablesleep` 1, dan antara job selesai dan 0.
   Lid yang ditutup dalam jeda pertama memutus job.
 - Worker yang tertidur di baterai tidak dibangunkan oleh job; ia tak terjangkau sampai lid dibuka atau dicolok
-  (PRD Q59).
+  (PRD Q59). K32 (Q59): keterangan kemungkinan tidur hanya muncul kalau host sempat membaca kesehatan worker
+  sesudah charger dicabut (tiap 5 menit). Charger dicabut lalu lid langsung ditutup → pesan 1.3.4 tanpa
+  keterangan. Sebaliknya, keterangan itu bisa tampil untuk worker yang sebenarnya putus karena sebab lain.
 - Alasan di kartu berumur sampai 5 menit, seperti field kesehatan lain.
 - Host 1.3.4 dengan worker 1.3.5: `reason` `job` terbaca sebagai tidur dimatikan di luar Sidekick, dan worker di
   baterai tanpa job tampil dengan teks lama setelan mati atau app ditutup (kartu 1.3.4 tidak membaca alasan). Host
@@ -1683,7 +1735,14 @@ Uji nyata, dengan tangan, tidak di CI. Mengubah daya, lid, atau setelan worker =
 - Host 1.3.5 dengan worker 1.3.4: worker itu masih menahan di baterai dan melapor `on`, jadi kartu host menulis
   dicolok. Hilang begitu worker diselaraskan (R99).
 - Ambang ukuran bukan batas waktu: pada laju terukur 04-12 kiriman 49 MB butuh lebih dari 8 menit (PRD Q62).
-  Hasil yang ditarik kembali tidak dibatasi.
+  Hasil yang ditarik kembali tidak dibatasi. K32 (Q62) menambah batas waktu 120 dtk untuk kiriman. Pada
+  sambungan seperti 04-12 batas itulah yang menentukan, bukan 50 MB: kiriman 10 MB pun pindah ke host, sesudah
+  menunggu 120 dtk. Tiap run membayar tunggu itu lagi; hasil run sebelumnya tidak diingat. Dengan bawaan aman PRD
+  Q66 batas itu tidak bisa dimatikan, jadi `run.vpnMaxMB` 0 tidak lagi sama dengan perilaku 1.3.4.
+- K32 (Q63): share yang putus di worker berjalur `vpn` tidak lagi diberitakan lewat Telegram atau Ringkasan; yang
+  tersisa baris peringatan di `doctor` dan teks di baris SSD bersama.
+- K32 (Q64): job bisa menunggu slot worker `cable` atau `lan` yang penuh (R85) padahal host kosong; itu aturan
+  antre yang sudah ada, sekarang juga tercapai dari jalur ini.
 - Pengukuran menambah waktu mulai job di jalur `vpn`; untuk pohon berkas besar lamanya tidak diukur.
 - Sebab kegagalan sesaat belum terbukti (temuan 11). Percobaan ulang menambah paling lama 8 dtk saat worker yang
   baru saja menyala benar-benar mati.
