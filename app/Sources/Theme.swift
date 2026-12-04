@@ -16,8 +16,9 @@ struct T {
   var onAccent: Color { dark ? hex(0x0F1A19) : hex(0xFFFFFF) }
   var warn: Color     { dark ? hex(0xF0A04B) : hex(0xA34A00) }
   var fail: Color     { dark ? hex(0xFF7A6B) : hex(0xC2261B) }
-  var ok: Color       { dark ? hex(0x7FD08A) : hex(0x1E6B34) }   // K30 quota bands; values = DBD §17 proposal until D-38
-  var caution: Color  { dark ? hex(0xE5C453) : hex(0x7A5E00) }
+  var ok: Color       { dark ? hex(0x7FD08A) : hex(0x1E6B34) }   // K30 quota bands; values = D-38
+  var caution: Color  { dark ? hex(0xE5C453) : hex(0x876000) }   // D-38 final (design review B-1)
+  var cautionFill: Color { dark ? hex(0xE5C453) : hex(0xA27A00) }   // bar fill only; non-text, >= 3:1
   var failBg: Color   { dark ? hex(0x3A2121) : hex(0xF8E8E3) }
 }
 /// K30 (TRD U91): colour band of one quota window from what is left, as shown (rounded), like 9router: >70 ok, 30-70 caution, <30 fail.

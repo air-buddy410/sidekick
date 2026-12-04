@@ -1141,6 +1141,16 @@
         }
       }
     },
+    "App checked.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App sudah diperiksa."
+          }
+        }
+      }
+    },
     "App update to %@ waiting since %@: worker busy": {
       "localizations": {
         "en": {
@@ -1499,16 +1509,6 @@
         }
       }
     },
-    "Check for updates": {
-      "localizations": {
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Periksa update"
-          }
-        }
-      }
-    },
     "Check for updates automatically": {
       "localizations": {
         "id": {
@@ -1519,12 +1519,22 @@
         }
       }
     },
-    "Check for updates on %@": {
+    "Check macOS updates": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Periksa update di %@"
+            "value": "Periksa update macOS"
+          }
+        }
+      }
+    },
+    "Check macOS updates on %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periksa update macOS di %@"
           }
         }
       }
@@ -1917,6 +1927,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unduh"
+          }
+        }
+      }
+    },
+    "Download is intact.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unduhan utuh."
+          }
+        }
+      }
+    },
+    "Downloading Sidekick %@…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mengunduh Sidekick %@…"
           }
         }
       }
@@ -5532,6 +5562,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "Menunggu worker"
+          }
+        }
+      }
+    },
+    "Waiting for %lld jobs to finish. Installing starts by itself after that.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Waiting for %lld job to finish. Installing starts by itself after that."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Waiting for %lld jobs to finish. Installing starts by itself after that."
+                }
+              }
+            }
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menunggu %lld job selesai. Sesudah itu pemasangan mulai sendiri."
           }
         }
       }

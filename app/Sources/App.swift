@@ -196,7 +196,7 @@ struct MenuPanel: View {
           .keyboardShortcut("o")
         MenuRow(title: Text("Refresh"), key: "⌘R", t: t, focused: focus == 101) { Task { await store.refresh() } }.focusable().focused($focus, equals: 101)
           .keyboardShortcut("r")
-        // v1.3.3 R93: Sidekick's own update (not the worker card's macOS "Check for updates"); a newer version shows its number
+        // v1.3.3 R93: Sidekick's own update (not the worker card's "Check macOS updates"); a newer version shows its number
         MenuRow(title: Text("Check for Updates…"), key: store.update?.newer == true ? String(localized: "\(store.update?.latest ?? "") available") : "", t: t, focused: focus == 104) { checkUpdates() }
           .focusable().focused($focus, equals: 104)
           .accessibilityLabel(store.update?.newer == true ? Text("Check for Updates, Sidekick \(store.update?.latest ?? "") available") : Text("Check for Updates…"))

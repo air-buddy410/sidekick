@@ -3,7 +3,7 @@ import AppKit
 
 // MARK: v1.3 S16 health cards + S17 statistics (R74-R80, BRIEF-DESAIN-v1.3 D-28, B1, B2, C-1..C-7).
 // Data: state/health/<worker>.json (BSD 9.4, written by `watch` every 5 min) and `stats --json` (BSD 9.5). Read only;
-// the buttons are Check for updates (list only, Q33), Update app (T52, on click after a confirmation) and Try again.
+// the buttons are Check macOS updates (list only, Q33), Update app (T52, on click after a confirmation) and Try again.
 
 struct Health: Decodable, Equatable {
   struct Thermal: Decodable, Equatable { var source: String?, level: String?, cpuW: Double? }
@@ -388,10 +388,10 @@ struct HealthCard: View {
           .accessibilityLabel(Text("Try again to reach \(w.title)"))
       }
       Button { Task { await store.checkUpdates(w) } } label: {
-        if store.updatesPending == w.name { ProgressView().controlSize(.small) } else { Text("Check for updates") }
+        if store.updatesPending == w.name { ProgressView().controlSize(.small) } else { Text("Check macOS updates") }
       }
       .disabled(why != nil || store.updatesPending != nil)
-      .accessibilityLabel(Text("Check for updates on \(w.title)"))
+      .accessibilityLabel(Text("Check macOS updates on \(w.title)"))
       .accessibilityHint(why.map { Text(verbatim: $0) } ?? Text("Lists macOS updates. Sidekick installs nothing."))
       if older {
         Button("Update app to \(appVersion)…") { confirmPush = true }

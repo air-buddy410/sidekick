@@ -162,7 +162,7 @@ ID |= {"stats.ok": "Berhasil", "setting.off": "Mati", " and ": " dan ", "%@ · h
        "A macOS setting keeps this Mac awake (SleepDisabled 1)": "Setelan macOS menahan tidur (SleepDisabled 1)", "Allowed": "Diizinkan",
        "Automatic macOS updates are on": "Update otomatis macOS menyala", "Automatic updates": "Update otomatis", "Awake": "Terjaga", "Battery": "Baterai",
        "Battery: %lld%%, not plugged in": "Baterai: %lld%%, tidak dicolok", "Check History for cut-off jobs.": "Cek Riwayat untuk job yang terputus.",
-       "Check for updates": "Periksa update", "Check for updates on %@": "Periksa update di %@", "Claude Code login in the Keychain": "Login Claude Code di Keychain",
+       "Check macOS updates": "Periksa update macOS", "Check macOS updates on %@": "Periksa update macOS di %@", "Claude Code login in the Keychain": "Login Claude Code di Keychain",
        "Clean runs by itself once the worker has no job.": "Clean jalan sendiri begitu worker tanpa job.", "Close the update list": "Tutup daftar update",
        "Disk: %@ free, limit %lld GB": "Disk: sisa %@, batas %lld GB", "Health check failed": "Pemeriksaan kesehatan gagal", "Healthy": "Sehat", "Heat": "Suhu",
        "Heat: macOS is slowing the CPU": "Suhu: macOS memperlambat CPU", "Hours per day": "Jam per hari", "Job time on worker": "Durasi job di worker",
@@ -252,9 +252,12 @@ ID |= {"Check for Updates…": "Periksa Pembaruan…", "%@ available": "%@ terse
          "CLI sidekick di PATH Anda jalan dari checkout git dan tidak ikut diperbarui; jalankan git pull di sana.",
        "The update was cancelled: the new app did not start. The old app is back.": "Pembaruan dibatalkan: app baru tidak mau jalan. App lama dipasang kembali.",
        "Tried again on the next round, or use Update app.": "Dicoba lagi di putaran berikut, atau pakai Perbarui app.",
-       "Update cancelled. Nothing was changed.": "Pembaruan dibatalkan. Tidak ada yang diubah."}
+       "Update cancelled. Nothing was changed.": "Pembaruan dibatalkan. Tidak ada yang diubah.",
+       "Downloading Sidekick %@…": "Mengunduh Sidekick %@…", "Download is intact.": "Unduhan utuh.", "App checked.": "App sudah diperiksa.",
+       "Waiting for %lld jobs to finish. Installing starts by itself after that.": "Menunggu %lld job selesai. Sesudah itu pemasangan mulai sendiri."}
 # English plurals: "1 job running", not "1 jobs running".
-PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs")}
+PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs"),
+             "Waiting for %lld jobs to finish. Installing starts by itself after that.": ("Waiting for %lld job to finish. Installing starts by itself after that.", "Waiting for %lld jobs to finish. Installing starts by itself after that.")}
 d = json.loads(P.read_text())
 missing = []
 for k, v in d["strings"].items():

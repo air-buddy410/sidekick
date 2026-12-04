@@ -1456,10 +1456,14 @@ unset -f defaults pgrep codesign uappver
 # v1.3.3 T71 (AC76; TRD U92): --ok and --caution in the light and dark blocks of the web page, same values as Theme.swift
 TH="$HERE/../../app/Sources/Theme.swift" WEB="$HERE/../web/index.html"
 tok() { sed -n "s/.*var $1: Color *{ dark ? hex(0x\([0-9A-F]*\)) : hex(0x\([0-9A-F]*\)) }.*/\\$2/p" "$TH"; }   # $2: 1 dark, 2 light
-for k in ok caution; do
-  t "AC76 web --$k light = Theme.swift" grep -q -- "--$k:#$(tok $k 2)" "$WEB"
-  t "AC76 web --$k dark = Theme.swift" eval 'sed -n "/prefers-color-scheme:dark){:root/,/}}/p" "$WEB" | grep -q -- "--$k:#$(tok $k 1)"'
+for k in ok caution caution-fill; do
+  [ $k = caution-fill ] && k2=cautionFill || k2=$k
+  t "AC76 web --$k light = Theme.swift" eval '[ -n "$(tok $k2 2)" ] && grep -q -- "--$k:#$(tok $k2 2);" "$WEB"'
+  t "AC76 web --$k dark = Theme.swift" eval 'sed -n "/prefers-color-scheme:dark){:root/,/}}/p" "$WEB" | grep -qE -- "--$k:#$(tok $k2 1)(;|})"'
 done
+# design review B-1/B-2 (1.3.3): bar fill uses --caution-fill; the icon inside a window cell takes the number's colour
+t "B-1 web caution bar = --caution-fill" grep -q 'b-caution .bar i{background:var(--caution-fill)}' "$WEB"
+t "B-2 web cell icon follows the number" eval '! grep -q "lw ? sym(.s-stuck., .c-warn., 11, 11)" "$WEB"'
 t "U92 web: band classes on the window cell, failed source dimmed" eval 'grep -q "band(left)" "$WEB" && grep -q "wcell.dim" "$WEB"'
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"

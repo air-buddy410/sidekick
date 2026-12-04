@@ -607,7 +607,10 @@ struct Problem: Equatable {
   func loadQuota(keychain: Bool = false) async {
     if demo != nil {
       if keychain { quotaReading = true; try? await Task.sleep(for: .milliseconds(900)); quotaReading = false; Demo.keychainAllowed = true }
-      quota = Demo.quota(worker: role == "worker"); quotaAuto = UserDefaults.standard.string(forKey: "demoQuota") != "off"; return
+      quota = Demo.quota(worker: role == "worker"); quotaAuto = UserDefaults.standard.string(forKey: "demoQuota") != "off"
+      // review shot `-demoQuota out`: one window used up (0% left) on the MacBook
+      if UserDefaults.standard.string(forKey: "demoQuota") == "out", role != "worker" { quota?.machines[1].sources[0].windows?[0].usedPct = 100 }
+      return
     }
     if !keychain, role != "worker", reportRunning, let q = board?.quota { quota = q; quotaError = nil; return }
     guard quotaAuto || keychain else { return }
@@ -1027,13 +1030,20 @@ enum SelfCheck {
     let m9 = try! JSONSerialization.jsonObject(with: try! c9.encoded(keeping: Data(#"{"update":{"auto":true,"future":1}}"#.utf8))) as! [String: Any]
     precondition((m9["update"] as? [String: Int]) == ["auto": 0, "future": 1], "\(m9)")
     c9.update = .init(auto: true, syncWorkers: nil); precondition((try! JSONSerialization.jsonObject(with: try! c9.encoded()) as! [String: Any])["update"] == nil)
-    // K30 T70 (AC75, AC78): band from the shown (rounded) left; every band token >= 4.5:1 on surface, canvas, raised
+    // design review B-3: known install stages are mapped (no "job(s)", no --force); unknown lines pass through
+    precondition(Store.stageText("downloading Sidekick 1.3.3") == String(localized: "Downloading Sidekick \("1.3.3")…"))
+    precondition(Store.stageText("waiting for 2 running or queued job(s) to finish (sidekick update --force skips this)") == String(localized: "Waiting for \(2) jobs to finish. Installing starts by itself after that."))
+    precondition(!Store.stageText("waiting for 1 running or queued job(s) to finish (sidekick update --force skips this)").contains("--force"))
+    precondition(Store.stageText("sha256 matches") == String(localized: "Download is intact.") && Store.stageText("bundle checked") == String(localized: "App checked.") && Store.stageText("x y") == "x y")
+    // K30 T70 (AC75, AC78): band from the shown (rounded) left; every band token >= 4.5:1 on surface, canvas, raised; bar fill cautionFill >= 3:1
     precondition([100, 71].allSatisfy { band(Double($0)) == .ok } && [70, 30].allSatisfy { band(Double($0)) == .caution } && [29, 1, 0].allSatisfy { band(Double($0)) == .fail })
     precondition(band(70.4) == .caution && band(29.5) == .caution && band(70.6) == .ok)
     for dark in [false, true] {
       let t = T(dark ? .dark : .light)
       for (n, c) in [("ok", t.ok), ("caution", t.caution), ("fail", t.fail)] { for (b, bg) in [("surface", t.surface), ("canvas", t.canvas), ("raised", t.raised)] {
         precondition(contrast(c, bg) >= 4.5, "\(n) on \(b) dark=\(dark): \(contrast(c, bg))") } }
+      for (b, bg) in [("surface", t.surface), ("canvas", t.canvas), ("raised", t.raised)] {
+        precondition(contrast(t.cautionFill, bg) >= 3, "cautionFill on \(b) dark=\(dark): \(contrast(t.cautionFill, bg))") }
     }
     print("selftest ok")
   }

@@ -26,7 +26,7 @@ extension Store {
     if demo != nil {
       if check { updateChecking = true; try? await Task.sleep(for: .milliseconds(700)); updateChecking = false }
       update = Demo.update(UserDefaults.standard.string(forKey: "demoUpdate") ?? "available", worker: role == "worker"); sync = Demo.v13 ? Demo.sync : [:]
-      if UserDefaults.standard.string(forKey: "demoUpdate") == "installing" { updateStage = "waiting for 1 running or queued job(s) to finish (sidekick update --force skips this)" }
+      if UserDefaults.standard.string(forKey: "demoUpdate") == "installing" { updateStage = Self.stageText("waiting for 1 running or queued job(s) to finish (sidekick update --force skips this)") }
       return
     }
     let f = Paths.home.appending(path: "state/update.json")
@@ -52,7 +52,7 @@ extension Store {
     if demo != nil {
       Task {
         for s in ["downloading Sidekick 1.3.3", "sha256 matches", "bundle checked", "waiting for 1 running or queued job(s) to finish"] {
-          try? await Task.sleep(for: .milliseconds(700)); updateStage = s
+          try? await Task.sleep(for: .milliseconds(700)); updateStage = Self.stageText(s)
         }
       }
       return
@@ -73,7 +73,18 @@ extension Store {
   }
   private func stageFromLog() {
     guard let l = (try? String(contentsOf: updateRunLog, encoding: .utf8))?.split(separator: "\n").last else { return }
-    updateStage = String(l).replacingOccurrences(of: "sidekick: ", with: "")
+    updateStage = Self.stageText(String(l).replacingOccurrences(of: "sidekick: ", with: ""))
+  }
+  /// Design review B-3: the CLI's install stages in the user's words; a line not known here is shown as it is.
+  /// The `--force` hint stays in Terminal.
+  nonisolated static func stageText(_ l: String) -> String {
+    if l.hasPrefix("downloading Sidekick ") { return String(localized: "Downloading Sidekick \(String(l.dropFirst(21)))…") }
+    if l == "sha256 matches" { return String(localized: "Download is intact.") }
+    if l == "bundle checked" { return String(localized: "App checked.") }
+    if l.hasPrefix("waiting for "), let n = Int(l.dropFirst(12).prefix { $0.isNumber }) {
+      return String(localized: "Waiting for \(n) jobs to finish. Installing starts by itself after that.")
+    }
+    return l
   }
   private func installDone(_ rc: Int32) {
     stageFromLog(); installer = nil
