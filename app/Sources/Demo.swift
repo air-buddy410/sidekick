@@ -92,7 +92,7 @@ enum Demo {
     func w13(_ x: Worker, run: Int, wait: Int, cpu: Double, mem: Int64, disk: Int64) -> Worker {
       var x = x; x.running = run; x.maxJobs = 2; x.waiting = wait; x.busy = run > 0; x.cpuPct = cpu; x.memFreeBytes = mem; x.diskFreeBytes = disk; return x
     }
-    var a = off(air, "locked", "27T00:00:00"); a.since = d13("13:58:00"); a.maxJobs = 2; a.running = 0; a.waiting = 0
+    var a = off(air, UserDefaults.standard.bool(forKey: "demo135") ? "unreachable" : "locked", "27T00:00:00"); a.since = d13("13:58:00"); a.maxJobs = 2; a.running = 0; a.waiting = 0
     func j(_ id: String, _ cmd: String, _ dir: String, _ start: String, _ on: String, _ label: String, kind: String = "run") -> RunningJob {
       RunningJob(id: id, cmd: cmd, dir: "\(root)/\(dir)", startedAt: d13(start), machine: on, label: label, kind: kind)
     }
@@ -116,6 +116,12 @@ enum Demo {
     let m = #"{"name":"macbook","state":"ok","checkedAt":"2026-12-02T14:30:00+08:00","thermal":{"source":"script","level":"Nominal","cpuW":6.1},"battery":{"pct":84,"ac":true},"diskFreeBytes":398000000000,"load":3.2,"cores":10,"bootAt":"2026-11-30T08:12:00+08:00","macos":"27.2.1","app":"1.3.0","autoUpdate":false,"fileVault":true,"keepAwake":true,"warn":[]}"#
     let s = #"{"name":"studio","state":"ok","checkedAt":"2026-12-02T14:30:00+08:00","thermal":{"source":"pmset","level":"warning","cpuW":null},"battery":null,"diskFreeBytes":18000000000,"load":14.8,"cores":20,"bootAt":"2026-11-25T21:40:00+08:00","macos":"27.2.1","app":"1.2.0","autoUpdate":true,"fileVault":true,"keepAwake":false,"warn":["thermal","disk","autoUpdate","app"]}"#
     let a = #"{"name":"air","state":"locked","checkedAt":"2026-12-02T13:55:00+08:00","thermal":{"source":"pmset","level":"Nominal","cpuW":null},"battery":{"pct":62,"ac":true},"diskFreeBytes":96000000000,"load":0.4,"cores":8,"bootAt":null,"macos":"27.2.1","app":"1.3.0","autoUpdate":false,"fileVault":true,"keepAwake":true,"warn":[]}"#
+    // v1.3.5 review shots (`-demo135 YES`): macbook on battery with a job, air last seen on battery with no job
+    if UserDefaults.standard.bool(forKey: "demo135") {
+      let m5 = m.replacingOccurrences(of: #""battery":{"pct":84,"ac":true}"#, with: #""battery":{"pct":71,"ac":false}"#).replacingOccurrences(of: #""warn":[]"#, with: #""warn":[],"sleepDisabled":true,"sleepAuto":true,"sleepReason":"job""#)
+      let a5 = a.replacingOccurrences(of: #""warn":[]"#, with: #""warn":[],"sleepDisabled":false,"sleepReason":"on-battery""#)
+      return Dictionary(uniqueKeysWithValues: [m5, s, a5].compactMap { try? Health.decode(Data($0.utf8)) }.map { ($0.name, $0) })
+    }
     return Dictionary(uniqueKeysWithValues: [m, s, a].compactMap { try? Health.decode(Data($0.utf8)) }.map { ($0.name, $0) })
   }
   static var stats: WorkerStats? {
@@ -146,7 +152,7 @@ enum Demo {
     let j = #"{"checkedAt":"2026-12-02T14:10:00+08:00","okAt":"2026-12-02T14:10:00+08:00","error":\#(k == "failed" ? #""timeout""# : "null"),"current":"1.3.0","cli":"1.3.0","latest":"\#(latest)","available":\#(k != "latest"),"publishedAt":"2026-12-02T02:00:00Z","url":"https://github.com/air-buddy410/sidekick/releases/tag/v1.3.3","notes":\#(String(decoding: try! JSONEncoder().encode(notes), as: UTF8.self)),"blocked":\#(k == "blocked" ? #""not-writable""# : "null"),"devCli":\#(k == "devcli")}"#
     return try? UpdateInfo.decode(Data(j.utf8))
   }
-  static let sync: [String: SyncW] = ["studio": SyncW(name: "studio", app: "1.2.0", state: "pending", reason: "busy", since: d13("14:05:00"))]
+  static let sync: [String: SyncW] = ["studio": SyncW(name: "studio", app: "1.2.0", state: "pending", reason: "busy", since: d13("14:05:00"))]   // B-10 shot: 4 to look at, update row text2
   // MARK: v1.3 quota (mockup v1.3-part-1 quotaA); BSD 9.2 shape, so it goes through the same decoder as real data
   nonisolated(unsafe) static var keychainAllowed = false
   nonisolated(unsafe) static var suhuOn = false
