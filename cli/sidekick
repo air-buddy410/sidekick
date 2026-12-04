@@ -34,6 +34,7 @@ sidekick — run heavy jobs on a worker Mac; when every slot is taken they wait 
   sidekick health updates <worker>                           'softwareupdate -l' on the worker, installs nothing
   sidekick health settings <worker>                          open Software Update in System Settings on the worker
   sidekick app push <worker>                                 copy this Mac's Sidekick.app to an idle worker, keep the old one
+  sidekick update --check [--json] [--auto] | update [--force] | update sync [--json]   new Sidekick release: check (exit 10 = newer), install, copy to workers
   sidekick awake [--json] | awake off | awake rule           worker: hold disablesleep while the switch is on (on unless worker.disableSleep false; needs the sudo rule)
   sidekick stats [<worker>] [--json]                         job time spent in each worker, from jobs.jsonl
   sidekick clean check|run [host|<worker>] [--json]          disk cleanup with Mole: rebuildable caches only
@@ -106,6 +107,7 @@ load_conf() {
   x=$(cfg quota.lowPct) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -le 99 ]; } && die 2 "config: quota.lowPct must be 0-99"
   while IFS= read -r x; do case $x in codex | claude | openrouter) ;; *) die 2 "config: quota.exclude entries must be codex, claude or openrouter" ;; esac; done < <(cfglist quota.exclude)
   x=$(cfg quota.claudeConfigDir) && { case $x in '~/'* | /*) ;; *) die 2 "config: quota.claudeConfigDir must be an absolute path" ;; esac; }
+  for x in auto syncWorkers; do a=$(cfg update.$x) && [ "$a" != true ] && [ "$a" != false ] && die 2 "config: update.$x must be true or false"; done
   x=$(cfg web.login) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: web.login must be true or false"
   x=$(cfg worker.disableSleep) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: worker.disableSleep must be true or false"
   x=$(cfg web.sessionMinutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 5 ] && [ "$x" -le 720 ]; } && die 2 "config: web.sessionMinutes must be 5-720"
@@ -1680,6 +1682,124 @@ cmd_app() {
   echo "$m: app $v, old app kept as Sidekick.app.old"
 }
 
+# --- v1.3.3 update (R93-R105, TRD U81-U90; BSD 10.2-10.6). GitHub answers are untrusted; nothing from a download
+# runs before the swap. No token, no sudo. Test-only env: SIDEKICK_UPDATE_API, SIDEKICK_UPDATE_DL, SIDEKICK_APP,
+# SIDEKICK_RUBY (a failing one forces the two-move path), SIDEKICK_UPDATE_POLL. ---
+UREPO=air-buddy410/sidekick
+UAPI=${SIDEKICK_UPDATE_API:-https://api.github.com/repos/$UREPO/releases/latest}
+UDL=${SIDEKICK_UPDATE_DL:-https://github.com/$UREPO/releases/download}
+UAPP=${SIDEKICK_APP:-/Applications/Sidekick.app}
+UMANUAL="https://github.com/$UREPO/releases/latest"
+# R103 (K29 Q46): https only, and only these hosts; a user@ or :port in the authority is refused too.
+uallowed() {
+  local h=${1#https://}
+  [ "${1#https://}" != "$1" ] || return 1
+  h=${h%%/*}
+  case " api.github.com github.com release-assets.githubusercontent.com objects.githubusercontent.com " in *" $h "*) return 0 ;; esac
+  return 1
+}
+uvalid() { [[ ${1:-} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
+# unewer <a> <b>: a is newer than b, number by number (1.3.10 > 1.3.9). Not a version = 0.0.0.
+unewer() {
+  local a b i x y
+  uvalid "$1" && IFS=. read -ra a <<< "$1" || a=(0 0 0)
+  uvalid "$2" && IFS=. read -ra b <<< "$2" || b=(0 0 0)
+  for i in 0 1 2; do x=$((10#${a[i]})) y=$((10#${b[i]})); [ $x -gt $y ] && return 0; [ $x -lt $y ] && return 1; done
+  return 1
+}
+uappver() { plutil -extract CFBundleShortVersionString raw -o - "${1:-$UAPP}/Contents/Info.plist" 2>/dev/null; }
+# U88: under a folder that holds .git, found by walking up (no `git`: without developer tools it opens an installer).
+ingit() { local d; d=$(dirname "$(readlink -f "$1" 2>/dev/null || echo "$1")"); while [ "$d" != / ] && [ -n "$d" ]; do [ -e "$d/.git" ] && return 0; d=$(dirname "$d"); done; return 1; }
+# Q47 devCli: this CLI, a CLI the app knows in PATH, or the one the watch LaunchAgent runs, comes from a git tree.
+udevcli() {
+  local p
+  for p in "$SELF" "$HOME/.local/bin/sidekick" /opt/homebrew/bin/sidekick /usr/local/bin/sidekick \
+    "$(plutil -extract ProgramArguments.0 raw -o - "$HOME/Library/LaunchAgents/$WATCH_ID.plist" 2>/dev/null)"; do
+    [ -n "$p" ] && [ -e "$p" ] && ingit "$p" && return 0
+  done
+  return 1
+}
+# BSD 10.3 blocked: why `sidekick update` would refuse here (exit 4) before downloading anything.
+ublocked() {
+  if ingit "$SELF"; then echo git
+  elif [ ! -f "$UAPP/Contents/Info.plist" ]; then echo no-app
+  elif [ ! -w "$(dirname "$UAPP")" ] || [ ! -O "$UAPP" ]; then echo not-writable
+  fi
+}
+# Previous answer's field (raw), for keeping the last values on an error (pattern BSD 9.2).
+uprev() { plutil -extract "$1" raw -o - "$ST/update.json" 2>/dev/null; }
+# uwrite: writes state/update.json from the U* variables, whole then renamed; prints it.
+uwrite() {
+  local cur dev=false b
+  cur=$(uappver) || cur=$VERSION
+  udevcli && dev=true
+  b=$(ublocked)
+  UAVAIL=false; uvalid "$ULATEST" && unewer "$ULATEST" "$cur" && UAVAIL=true
+  printf '{"checkedAt":%s,"okAt":%s,"error":%s,"current":%s,"cli":%s,"latest":%s,"available":%s,"publishedAt":%s,"url":%s,"notes":%s,"digest":%s,"blocked":%s,"devCli":%s}\n' \
+    "$(jsn "$UCHK")" "$(jsn "$UOK")" "$(jsn "$UERR")" "$(js "$cur")" "$(js "$VERSION")" "$(jsn "$ULATEST")" "$UAVAIL" \
+    "$(jsn "$UPUB")" "$(jsn "$UURL")" "$(jsn "$UNOTES")" "$(jsn "$UDIG")" "$(jsn "$b")" "$dev" > "$ST/update.json.tmp" && mv -f "$ST/update.json.tmp" "$ST/update.json"
+  UCUR=$cur
+}
+uload() { UCHK=$(uprev checkedAt) UOK=$(uprev okAt) UERR=$(uprev error) ULATEST=$(uprev latest) UPUB=$(uprev publishedAt) UURL=$(uprev url) UNOTES=$(uprev notes) UDIG=$(uprev digest); }
+# ucheck [auto]: U81. One GET (or none, with auto, inside 24 h / 1 h after a failure); 0 = answered, 1 = failed.
+ucheck() {
+  local t last st i n p tag
+  mkdir -p "$ST/update"
+  uload
+  if [ "${1:-}" = auto ]; then
+    [ "$(cfg update.auto)" = false ] && return 0
+    t=$(qnow); read -r last st 2>/dev/null < "$ST/update/at" || last=0
+    [ $((t - ${last:-0})) -lt $([ "${st:-}" = fail ] && echo 3600 || echo 86400) ] && { [ -z "$UERR" ]; return; }
+  fi
+  uallowed "$UAPI" || die 2 "SIDEKICK_UPDATE_API must be https on api.github.com, github.com or a githubusercontent.com host"
+  qget "$UAPI" "Accept: application/vnd.github+json" "User-Agent: sidekick/$VERSION"
+  UCHK=$(now) UERR=""
+  if [ $QRC = 28 ] || [ $QRC = 124 ] || [ $QRC = 142 ]; then UERR=timeout
+  elif [ $QRC != 0 ]; then UERR=network
+  elif [ "$QCODE" != 200 ]; then UERR="http $QCODE"
+  else
+    tag=$(plutil -extract tag_name raw -o - - <<< "$QBODY" 2>/dev/null)
+    if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then UERR=shape
+    elif [ "$(plutil -extract draft raw -o - - <<< "$QBODY" 2>/dev/null)" = true ] \
+      || { [ "$(plutil -extract prerelease raw -o - - <<< "$QBODY" 2>/dev/null)" = true ] && [ -z "${SIDEKICK_UPDATE_API:-}" ]; }; then
+      :   # draft, or a prerelease outside a test address (Q48): ignored, the last values stay
+    else
+      ULATEST=${tag#v} UOK=$UCHK UURL="https://github.com/$UREPO/releases/tag/$tag" UDIG=""
+      UPUB=$(plutil -extract published_at raw -o - - <<< "$QBODY" 2>/dev/null)
+      [[ $UPUB =~ ^[0-9T:.Z+-]{10,32}$ ]] || UPUB=""
+      # plain text, at most 2000 characters, control characters other than newline and tab dropped
+      UNOTES=$(plutil -extract body raw -o - - <<< "$QBODY" 2>/dev/null | tr -d '\000-\010\013-\037\177'); UNOTES=${UNOTES:0:2000}
+      n=$(plutil -extract assets raw -o - - <<< "$QBODY" 2>/dev/null); [[ $n =~ ^[0-9]+$ ]] || n=0
+      for ((i = 0; i < n; i++)); do
+        [ "$(plutil -extract "assets.$i.name" raw -o - - <<< "$QBODY" 2>/dev/null)" = "Sidekick-$ULATEST.zip" ] || continue
+        p=$(plutil -extract "assets.$i.digest" raw -o - - <<< "$QBODY" 2>/dev/null)
+        [[ $p =~ ^sha256:[0-9a-f]{64}$ ]] && UDIG=${p#sha256:}
+      done
+    fi
+  fi
+  echo "$(qnow) $([ -z "$UERR" ] && echo ok || echo fail)" > "$ST/update/at"
+  [ -z "$UERR" ]
+}
+cmd_update() {
+  case ${1:-} in
+    --check) shift; update_check "$@" ;;
+    *) usage ;;
+  esac
+}
+update_check() {
+  local json=0 auto="" a rc=0
+  for a in "$@"; do case $a in --json) json=1 ;; --auto) auto=auto ;; *) usage ;; esac; done
+  ucheck $auto || rc=1
+  uwrite > /dev/null
+  if [ $json = 1 ]; then cat "$ST/update.json"
+  elif [ $rc = 0 ] && [ "$UAVAIL" = true ]; then echo "Sidekick $ULATEST is available (installed $UCUR): sidekick update"
+  elif [ $rc = 0 ]; then echo "Sidekick $UCUR is up to date (latest ${ULATEST:-?})"
+  fi
+  [ $rc = 0 ] || { echo "sidekick: update check failed: $UERR" >&2; return 1; }
+  [ "$UAVAIL" = true ] && return 10
+  return 0
+}
+
 # --- v1.3 T59 worker sleep (R89-R91, TRD U77; BSD 9.6-9.8). Runs on the worker only. ---
 AWAKE_RULE=${SIDEKICK_AWAKE_RULE:-/etc/sudoers.d/sidekick-awake}
 awake_line() { printf '#%s ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1\n' "$1"; }
@@ -2079,6 +2199,8 @@ watch_once() {
   if [ $(($(date +%s) - $(cat "$ST/health/at" 2>/dev/null || echo 0))) -ge 300 ]; then
     ("$SELF" health > /dev/null 2>> "$ST/watch/health.err" &)
   fi
+  # A44 U81: the daily update check, detached like quota (AC19); --auto keeps it to one GET a day and obeys update.auto
+  ("$SELF" update --check --auto > /dev/null 2>> "$ST/watch/update.err" &)
   # R32: board.json every 60 s, written whole then renamed so the app and the web page never read half a file.
   if [ $(($(date +%s) - $(stat -f %m "$ST/board.json" 2>/dev/null || echo 0))) -ge 60 ]; then
     # usage: null without 9router; a failed read keeps the board and marks the panel unavailable (AC17).
@@ -2419,12 +2541,14 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | quota | health | stats | clean | app | awake) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | quota | health | stats | clean | app | awake | update) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
 # awake: the first command a host refuses (BSD 9.7); `awake rule` needs no worker setting, so it runs anywhere
 if [ "$CMD" = awake ]; then [ "$ROLE" = worker ] || [ "${1:-}" = rule ] || die 2 "'awake' needs role worker"
+# update: --check and install on every role; `update sync` is the host's (BSD 10.5)
+elif [ "$CMD" = update ]; then [ "${1:-}" != sync ] || [ "$ROLE" = host ] || die 2 "'update sync' needs role host"
 else [ "$CMD" = status ] || [ "$CMD" = run ] || [ "$CMD" = board ] || [ "$CMD" = usage ] || [ "$CMD" = quota ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"; fi
 case $CMD in
   run) cmd_run "$@" ;;
@@ -2447,4 +2571,5 @@ case $CMD in
   clean) cmd_clean "$@" ;;
   app) cmd_app "$@" ;;
   awake) cmd_awake "$@" ;;
+  update) cmd_update "$@" ;;
 esac

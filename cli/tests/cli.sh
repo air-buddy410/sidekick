@@ -1248,5 +1248,71 @@ unset SIDEKICK_CLOCK
 unset -f pmset fdesetup sw_vers defaults softwareupdate
 kill $PHPID 2> /dev/null; wait $PHPID 2> /dev/null
 
+# v1.3.3 T61 update --check (AC64, AC65; TRD U81). Fake GitHub = fake-bin/curl, answers from $FAKE_ROOT/update and
+# logs every request; the installed app is a made-up bundle under $T/apps (SIDEKICK_APP), never /Applications.
+UD="$FAKE_ROOT/update"; UPH="$T/uph"; UH="$T/uhome"; mkdir -p "$UD/dl" "$UPH" "$UH" "$T/nogit"
+jq '.quota.auto = false | del(.telegram)' "$SIDEKICK_HOME/config.json" > "$UPH/config.json"
+mkdir -p "$UPH/state/health"; date -v+10y +%s > "$UPH/state/health/at"
+cp "$SK" "$T/nogit/sidekick"   # a copy outside the git tree: the installed CLI (TRD U88)
+mkapp() { rm -rf "$1"; mkdir -p "$1/Contents/MacOS" "$1/Contents/Resources"; plutil -create xml1 "$1/Contents/Info.plist"
+  plutil -insert CFBundleIdentifier -string "${4:-io.github.sidekick}" "$1/Contents/Info.plist"
+  plutil -insert CFBundleShortVersionString -string "$2" "$1/Contents/Info.plist"; plutil -insert LSMinimumSystemVersion -string "${5:-14.0}" "$1/Contents/Info.plist"
+  printf '#!/bin/bash\nVERSION=%s\necho ran >> %q\n' "${3:-$2}" "$T/ran" > "$1/Contents/Resources/sidekick"; chmod +x "$1/Contents/Resources/sidekick"; echo "app $2" > "$1/Contents/MacOS/Sidekick"; }
+APPT="$T/apps/Sidekick.app"; mkapp "$APPT" 1.3.2
+# rel <version> [plist version] [cli version] [bundle id] [min macOS] [prerelease]: zip + SHA256SUMS + API answer
+rel() { local v=$1 r="$T/rel"; rm -rf "$r"; mkapp "$r/Sidekick.app" "${2:-$v}" "${3:-$v}" "${4:-}" "${5:-}"
+  rm -f "$UD/dl"/*; (cd "$r" && ditto -c -k --keepParent Sidekick.app "$UD/dl/Sidekick-$v.zip"); (cd "$UD/dl" && shasum -a 256 "Sidekick-$v.zip" > SHA256SUMS)
+  jq -n --arg v "$v" --arg d "sha256:$(cut -c1-64 "$UD/dl/SHA256SUMS")" --argjson p "${6:-false}" '{tag_name: "v\($v)", draft: false, prerelease: $p,
+    published_at: "2026-12-05T02:00:00Z", html_url: "https://example.invalid/x", body: "Fixes \($v)\n<a href=\"https://x\">link</a>",
+    assets: [{name: "Sidekick-\($v).dmg", digest: "sha256:00"}, {name: "Sidekick-\($v).zip", digest: $d}]}' > "$UD/api.json"; }
+ureq() { grep -c 'api.github.com' "$UD/requests" 2>/dev/null || echo 0; }
+up() { HOME="$UH" SIDEKICK_HOME="$UPH" SIDEKICK_APP="$APPT" "$T/nogit/sidekick" "$@"; }
+upr() { HOME="$UH" SIDEKICK_HOME="$UPH" SIDEKICK_APP="$APPT" "$SK" "$@"; }   # the repo CLI (developer symlink)
+rel 1.3.3; rm -f "$UD/requests"
+up update --check --json > "$T/u1.json"; rc=$?
+t "AC64 newer release: available true, exit 10, current = installed bundle" eval '[ $rc = 10 ] && [ "$(jq -c "[.current, .latest, .available, .error, .blocked, .devCli]" "$T/u1.json")" = "[\"1.3.2\",\"1.3.3\",true,null,null,false]" ]'
+t "BSD 10.3 notes are text, url built from the version, not taken from the answer" eval 'jq -e ".notes | startswith(\"Fixes 1.3.3\")" "$T/u1.json" > /dev/null && [ "$(jq -r .url "$T/u1.json")" = https://github.com/air-buddy410/sidekick/releases/tag/v1.3.3 ]'
+t "AC64 state/update.json = the --json answer" cmp -s "$T/u1.json" "$UPH/state/update.json"
+t "U81 one GET to releases/latest, nothing downloaded" eval '[ "$(cat "$UD/requests")" = "GET https://api.github.com/repos/air-buddy410/sidekick/releases/latest" ]'
+rel 1.3.2; up update --check > "$T/u2.txt"; rc=$?
+t "AC64 same version: exit 0, says up to date" eval '[ $rc = 0 ] && grep -q "up to date" "$T/u2.txt"'
+mkapp "$APPT" 1.3.9; rel 1.3.10; up update --check --json > /dev/null; rc=$?
+t "AC64 1.3.10 is newer than 1.3.9 (number by number)" [ $rc = 10 ]
+mkapp "$APPT" 1.4.0; up update --check --json > /dev/null; rc=$?
+t "AC64 older release than installed: exit 0" [ $rc = 0 ]
+mkapp "$APPT" 1.3.2; rel 1.3.3
+rm -f "$UPH/state/update.json" "$UPH/state/update/at" "$UD/requests"; export SIDEKICK_CLOCK="2026-12-04 09:00"
+up update --check --auto > /dev/null; up update --check --auto > /dev/null; rc=$?
+t "AC64 two automatic checks in 24 h: one request, the second answers from the file" eval '[ "$(ureq)" = 1 ] && [ $rc = 10 ]'
+SIDEKICK_CLOCK="2026-12-05 09:01" up update --check --auto > /dev/null
+t "U81 automatic check again after 24 h" [ "$(ureq)" = 2 ]
+echo 500 > "$UD/api.code"; SIDEKICK_CLOCK="2026-12-06 10:00" up update --check --auto --json > "$T/u3.json" 2> "$T/u3.err"; rc=$?
+t "AC64 API error: exit 1 with the cause, last values kept with their time" eval '[ $rc = 1 ] && grep -q "http 500" "$T/u3.err" && [ "$(jq -c "[.error, .latest, (.okAt != null)]" "$T/u3.json")" = "[\"http 500\",\"1.3.3\",true]" ]'
+SIDEKICK_CLOCK="2026-12-06 10:30" up update --check --auto > /dev/null 2>&1; n=$(ureq)
+SIDEKICK_CLOCK="2026-12-06 11:01" up update --check --auto > /dev/null 2>&1
+t "U81 after a failure: no retry within the hour, one after it" [ "$n" = 3 -a "$(ureq)" = 4 ]
+echo timeout > "$UD/api.code"; up update --check --json > "$T/u4.json" 2>/dev/null; rc=$?
+t "AC64 timeout: exit 1, error timeout" eval '[ $rc = 1 ] && [ "$(jq -r .error "$T/u4.json")" = timeout ]'
+rm -f "$UD/api.code"; jq '.tag_name = "latest"' "$UD/api.json" > "$UD/a2" && mv "$UD/a2" "$UD/api.json"
+up update --check --json > "$T/u5.json" 2>/dev/null; rc=$?
+t "AC64 another shape: exit 1, error shape" eval '[ $rc = 1 ] && [ "$(jq -r .error "$T/u5.json")" = shape ]'
+jq '.quota.auto = false | .update.auto = false' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"; rm -f "$UD/requests"
+SIDEKICK_CLOCK="2026-12-20 09:00" up update --check --auto > /dev/null 2>&1; n=$(ureq); up update --check > /dev/null 2>&1
+t "AC65 update.auto false: no automatic request, the manual check still sends one" [ "$n" = 0 -a "$(ureq)" = 1 ]
+jq '.update.auto = true' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"; unset SIDEKICK_CLOCK
+rel 1.3.3 "" "" "" "" true; rm -f "$UPH/state/update.json"; up update --check --json > "$T/u6.json"; rc=$?
+t "Q48 a prerelease from releases/latest is ignored" [ $rc = 0 ]
+SIDEKICK_UPDATE_API=https://api.github.com/repos/air-buddy410/sidekick/releases/tags/v1.3.3 up update --check --json > "$T/u6.json"; rc=$?
+t "Q48 SIDEKICK_UPDATE_API reads that prerelease" eval '[ $rc = 10 ] && [ "$(tail -1 "$UD/requests")" = "GET https://api.github.com/repos/air-buddy410/sidekick/releases/tags/v1.3.3" ]'
+rm -f "$UD/requests"; SIDEKICK_UPDATE_API=https://evil.example/x up update --check > /dev/null 2>&1; rc=$?
+t "R103 SIDEKICK_UPDATE_API outside the allow list: refused, no request" eval '[ $rc = 2 ] && [ ! -s "$UD/requests" ]'
+rel 1.3.3; upr update --check --json > "$T/u7.json"; rc=$?
+t "Q47 devCli: true from the repo CLI, false from the installed copy" eval '[ $rc = 10 ] && [ "$(jq -c "[.devCli, .blocked]" "$T/u7.json")" = "[true,\"git\"]" ] && [ "$(jq .devCli "$T/u1.json")" = false ]'
+for x in '.update.auto = "x"' '.update.syncWorkers = 1'; do jq "$x" "$UPH/config.json" | up config set > /dev/null 2>&1; [ $? = 2 ] || echo "accepted: $x"; done > "$T/ubad"
+t "BSD 10.2 update.auto and update.syncWorkers must be true or false" [ ! -s "$T/ubad" ]
+rm -f "$UD/requests" "$UPH/state/update/at" "$UPH/state/watch/update-at"; HOME="$UH" SIDEKICK_HOME="$UPH" SIDEKICK_APP="$APPT" "$SK" watch --once > /dev/null 2>&1
+for _ in $(seq 50); do [ "$(ureq)" = 1 ] && break; sleep 0.1; done
+t "A44 watch runs the automatic check (detached)" [ "$(ureq)" = 1 ]
+
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail

@@ -11,9 +11,25 @@ while IFS= read -r l; do
   v=${l#*= \"}; v=${v%\"}
   case $l in
     url*) url=$v ;; data-urlencode*) txt=${v#text@}; m=POST ;; data*) chat=${v#chat_id=}; m=POST ;;
-    header*) hn="$hn ${v%%:*}" ;; write-out*) wo=1 ;; request*) m=$v ;;
+    header*) hn="$hn ${v%%:*}" ;; write-out*) wo=1 ;; request*) m=$v ;; output*) out=$v ;;
   esac
 done
+# Fake GitHub (IPD v1.3.3): any GitHub host, any http:// and evil.example are answered here and logged to
+# $FAKE_ROOT/update/requests as "<method> <url>"; nothing reaches the network. api.github.com = update/api.json (code in
+# api.code, "timeout" = exit 28); github.com = 302 to $(update/redirect)/<file> (default release-assets); other hosts
+# = update/dl/<file> into the curl output file. update/cut = truncated (exit 18); update/redirect2 = a second 302.
+case $url in https://api.github.com/* | https://github.com/* | https://*.githubusercontent.com/* | *evil.example* | http://*)
+  d=$FAKE_ROOT/update; mkdir -p "$d"; echo "$m $url" >> "$d/requests"
+  case $url in
+    https://api.github.com/*) c=$(cat "$d/api.code" 2>/dev/null || echo 200); [ "$c" = timeout ] && exit 28
+      cat "$d/api.json" 2>/dev/null; [ -n "$wo" ] && printf '\n%s' "$c"; exit 0 ;;
+    https://github.com/*) printf '302 %s/%s' "$(cat "$d/redirect" 2>/dev/null || echo https://release-assets.githubusercontent.com/x)" "${url##*/}"; exit 0 ;;
+  esac
+  [ -f "$d/redirect2" ] && { printf '302 https://objects.githubusercontent.com/y/%s' "${url##*/}"; exit 0; }
+  f=$d/dl/${url##*/}; [ -f "$f" ] || { printf '404 '; exit 0; }
+  [ -f "$d/cut" ] && { head -c 100 "$f" > "$out"; exit 18; }
+  cp "$f" "$out"; printf '200 '; exit 0 ;;
+esac
 for s in codex claude openrouter; do
   b=$(eval echo "\${SIDEKICK_QUOTA_API_$(echo $s | tr a-z A-Z):-}")
   [ -n "$b" ] && [ "${url#"$b"}" != "$url" ] || continue
