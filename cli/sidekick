@@ -138,7 +138,7 @@ excludes() { local x; x=$(cfglist syncExclude); printf '%s\n' "${x:-$(printf 'no
 reach() {
   local i=$1 p rp="" ra="" ps
   REACH_ERR=""
-  read -r rp ra < "$ST/path/$(wname "$i")" 2>/dev/null
+  read -r rp ra 2>/dev/null < "$ST/path/$(wname "$i")"   # 2> first: a missing record (first run) is not an error
   ps=$(cfg pollSeconds); [[ $ps =~ ^[0-9]+$ ]] || ps=30
   [[ $ra =~ ^[0-9]+$ ]] && [ $(($(date +%s) - ra)) -le $((2 * ps)) ] || rp=""
   case ${CMD:-doctor} in check | status | doctor | run | claim) ;; *) [ -n "$rp" ] && ptry "$i" "$rp" && return 0 ;; esac
