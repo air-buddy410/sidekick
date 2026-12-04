@@ -1784,6 +1784,7 @@ ucheck() {
 cmd_update() {
   case ${1:-} in
     --check) shift; update_check "$@" ;;
+    sync) shift; update_sync "$@" ;;
     '' | --force) update_install "$@" ;;
     *) usage ;;
   esac
@@ -1916,7 +1917,51 @@ update_install() {
   case $a in "$UAPP"/*) launchctl kickstart -k "gui/$(id -u)/$WATCH_ID" > /dev/null 2>&1 && usay "watch restarted" ;; esac
   rm -rf "$d"; trap - EXIT
   uwrite > /dev/null
+  [ "$ROLE" = host ] && [ "$(cfg update.syncWorkers)" != false ] && { update_sync || true; }
   return 0
+}
+# U87 (R99, K29 Q50): one round. Every worker whose app (last health reading) is older than the host's installed
+# bundle and that is on and idle gets `app push`; busy, locked or off = pending with the first time seen. Same or
+# newer is never touched. Then U89 (R104, K29 Q49): one Telegram per version once every worker that is on matches.
+update_sync() {
+  local json=0 a i n wv hv st r since out="" prev hold=0 moved=0 names="" behind="" newer="" rc=0
+  for a in "$@"; do case $a in --json) json=1 ;; *) usage ;; esac; done
+  hv=$(uappver) || die 1 "no Sidekick app at $UAPP on this Mac"
+  mkdir -p "$ST/update"
+  ln -s $$ "$ST/update/sync.pid" 2>/dev/null || { kill -0 "$(readlink "$ST/update/sync.pid")" 2>/dev/null && die 1 "update sync is already running"; ln -sf $$ "$ST/update/sync.pid"; }
+  trap 'rm -f "$ST/update/sync.pid"' EXIT
+  prev=$(cat "$ST/update/sync.json" 2>/dev/null)
+  for ((i = 0; i < NW; i++)); do
+    n=$(wname $i) since=null r=null
+    wv=$(plutil -extract app raw -o - "$ST/health/$n.json" 2>/dev/null)
+    # shortcut: a worker whose app version was never read (no health file, or no app) is left alone; health reads it.
+    if ! uvalid "$wv"; then st=unknown
+    elif ! unewer "$hv" "$wv"; then st=same; unewer "$wv" "$hv" && { st=newer; newer="$newer${newer:+, }$n $wv"; }
+    elif ! wstate $i; then st=pending; case $W_STATE in "off locked"*) r=locked ;; *) r=off ;; esac
+    elif [ "$(used "$n")" != 0 ] || [ "$(qwaiting "$n")" != 0 ]; then st=pending r=busy
+    else
+      "$SELF" app push "$n" > /dev/null 2>&1; a=$?
+      case $a in 0) st=pushed wv=$hv ;; 4) st=pending r=busy ;; *) st=failed rc=1 ;; esac
+    fi
+    [ "$r" = null ] || { r="\"$r\""; since=$(jq -c --arg n "$n" '.workers[]? | select(.name == $n and .state == "pending") | .since' <<< "$prev" 2>/dev/null); [ -n "$since" ] || since=$(js "$(now)"); }
+    out="$out${out:+,}{\"name\":$(js "$n"),\"app\":$(jsn "$wv"),\"state\":\"$st\",\"reason\":$r,\"since\":$since}"
+    case $st:$r in pending:\"busy\" | failed:* | unknown:*) hold=1 ;; pending:*) behind="$behind${behind:+, }$n" ;; *) names="$names, $n" ;; esac
+    case $st in pushed | pending | failed) moved=1 ;; esac
+    [ $json = 1 ] || echo "$n: $st${r#null}${wv:+ (app $wv)}" | tr -d '"'
+  done
+  printf '{"ts":%s,"target":%s,"workers":[%s]}\n' "$(js "$(now)")" "$(js "$hv")" "$out" > "$ST/update/sync.json.tmp" && mv -f "$ST/update/sync.json.tmp" "$ST/update/sync.json"
+  # first round ever: a fleet that already matches is the starting point, not news (like the first watch cycle)
+  [ -f "$ST/update/told" ] || { [ $moved = 0 ] && echo "$hv" > "$ST/update/told" || : > "$ST/update/told"; }
+  if [ $hold = 0 ] && [ "$(cat "$ST/update/told")" != "$hv" ]; then
+    if [ "$(lang)" = id ]; then
+      a="Sidekick $hv terpasang di semua mesin"$'\036'"Host${names}"${behind:+$'\036'"Tertinggal (mati atau terkunci): $behind"}${newer:+$'\036'"Lebih baru dari host: $newer"}
+    else
+      a="Sidekick $hv installed on every machine"$'\036'"Host${names}"${behind:+$'\036'"Behind (off or locked): $behind"}${newer:+$'\036'"Newer than the host: $newer"}
+    fi
+    queue info "$a" && echo "$hv" > "$ST/update/told"
+  fi
+  [ $json = 0 ] || cat "$ST/update/sync.json"
+  return $rc
 }
 
 # --- v1.3 T59 worker sleep (R89-R91, TRD U77; BSD 9.6-9.8). Runs on the worker only. ---
@@ -2328,6 +2373,11 @@ watch_once() {
     # BSD 9.3: quota = state/quota.json, null when quota.auto is off or nothing was read yet.
     q=null; [ "$(cfg quota.auto)" != false ] && q=$(jq -c 'objects' "$ST/quota.json" 2>/dev/null) && [ -n "$q" ] || q=null
     board_json "$st" | jq -c --argjson u "$u" --argjson q "$q" '.usage = $u | .quota = $q' > "$ST/board.json.tmp" && mv -f "$ST/board.json.tmp" "$ST/board.json" || rm -f "$ST/board.json.tmp"
+  fi
+  # A47 U87: after each health reading one detached sync round (K29 Q50: whenever a worker is older; off = syncWorkers false)
+  if [ "$(cfg update.syncWorkers)" != false ] && [ "$ST/health/at" -nt "$ST/update/sync.json" ]; then
+    mkdir -p "$ST/update"; touch "$ST/update/sync.json"
+    ("$SELF" update sync > /dev/null 2>> "$ST/watch/update.err" &)
   fi
   [ -z "$WEB_PORT" ] || web_serve
   watch_jobs

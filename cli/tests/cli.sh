@@ -7,6 +7,8 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export SIDEKICK_HOME="$T/home" FAKE_ROOT="$T/remote" FAKE_TG="$T/tg" PATH="$HERE/fake-bin:$PATH"
 # IPD v1.3: provider addresses are always made up, so even a real curl reached by mistake never calls a provider.
 export SIDEKICK_QUOTA_API_CODEX=https://codex.invalid SIDEKICK_QUOTA_API_CLAUDE=https://claude.invalid SIDEKICK_QUOTA_API_OPENROUTER=https://openrouter.invalid
+# v1.3.3: watch now runs `update sync`; no test may read or write the real /Applications (here or on a fake worker).
+export SIDEKICK_APP="$T/noapp/Sidekick.app" SIDEKICK_APP_REMOTE=Applications
 mkdir -p "$SIDEKICK_HOME" "$FAKE_ROOT" "$FAKE_TG" "$T/data/proj"
 D=$(cd "$T/data" && pwd -P)
 J="$SIDEKICK_HOME/state/jobs.jsonl"
@@ -1402,7 +1404,54 @@ WKH="$T/wkh"; mkdir -p "$WKH"; printf '{"version":1,"role":"worker","dataRoot":"
 mkapp "$APPT" 1.3.2
 HOME="$UH" SIDEKICK_HOME="$WKH" SIDEKICK_APP="$APPT" "$T/nogit/sidekick" update > "$T/i10.out" 2>&1; rc=$?
 t "Q54 worker: update installs, no sync" eval '[ $rc = 0 ] && [ "$(uappver "$APPT")" = 1.3.3 ] && ! grep -qi "sync\|app push" "$T/i10.out"'
+HOME="$UH" SIDEKICK_HOME="$WKH" "$T/nogit/sidekick" update sync > /dev/null 2>&1; t "BSD 10.5 update sync on a worker: exit 2" [ $? = 2 ]
 unset -f codesign pgrep osascript open uappver
+
+# v1.3.3 T63 update sync (AC69, AC71; TRD U87, U89; K29 Q49, Q50). Workers w1, w2 = fake ssh folders; their app is
+# Applications/Sidekick.app under the fake home, read by an exported `defaults`. Telegram = the outbox files.
+defaults() { [ "$1 $2" = "read /Applications/Sidekick.app/Contents/Info.plist" ] && plutil -extract CFBundleShortVersionString raw -o - "$HOME/Applications/Sidekick.app/Contents/Info.plist"; }
+pgrep() { return 1; }; codesign() { :; }; export -f defaults pgrep codesign
+uappver() { plutil -extract CFBundleShortVersionString raw -o - "$1/Contents/Info.plist" 2>/dev/null; }
+wapp() { uappver "$FAKE_ROOT/$1/Applications/Sidekick.app"; }
+hset() { mkdir -p "$UPH/state/health"; printf '{"name":"%s","state":"ok","app":"%s"}' "$1" "$2" > "$UPH/state/health/$1.json"; }
+pushes() { grep '"event":"start"' "$UPH/state/jobs.jsonl" 2>/dev/null | grep -c '"label":"sidekick: app push"'; }
+msgs() { ls "$UPH/state/watch/outbox" 2>/dev/null | grep -c '\.info$'; }
+lastmsg() { cat "$(ls -d "$UPH/state/watch/outbox"/*.info | tail -1)"; }
+us() { HOME="$UH" SIDEKICK_HOME="$UPH" SIDEKICK_APP="$APPT" "$T/nogit/sidekick" "$@"; }
+jq '.update.syncWorkers = true' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"
+mkapp "$APPT" 1.3.3; for w in w1 w2; do mkapp "$FAKE_ROOT/$w/Applications/Sidekick.app" 1.3.2; done; mkapp "$FAKE_ROOT/w2/Applications/Sidekick.app" 1.3.3
+hset w1 1.3.2; hset w2 1.3.3; rm -rf "$UPH/state/update" "$UPH/state/watch/outbox"; mkdir -p "$UPH/state/watch/outbox"; p0=$(pushes)
+us update sync --json > "$T/s1.json"; rc=$?
+t "AC69 older, on, idle worker: one app push; same version untouched" eval '[ $rc = 0 ] && [ "$(wapp w1)" = 1.3.3 ] && [ $(pushes) = $((p0 + 1)) ] && [ "$(jq -c "[.target, [.workers[].state]]" "$T/s1.json")" = "[\"1.3.3\",[\"pushed\",\"same\"]]" ]'
+t "AC71 every machine matches: one Telegram with the version and the machines" eval '[ $(msgs) = 1 ] && lastmsg | grep -q "Sidekick 1.3.3 installed on every machine" && lastmsg | grep -q "Host, w1, w2"'
+us update sync > /dev/null; t "AC71 next round: no second message, no push" eval '[ $(msgs) = 1 ] && [ $(pushes) = $((p0 + 1)) ]'
+hset w2 1.4.0; us update sync --json > "$T/s2.json"
+t "AC69 a newer worker is never touched (never downgraded)" eval '[ "$(wapp w2)" = 1.3.3 ] && [ "$(jq -r ".workers[1].state" "$T/s2.json")" = newer ]'
+hset w2 1.3.3
+# Q50: the host bundle replaced by hand (1.3.4) -> sync; w1 busy -> pending busy, w2 off -> pending off; message held
+mkapp "$APPT" 1.3.4; sleep 300 & JP=$!; c=$(us claim w1 --label busy --pid $JP); touch "$FAKE_ROOT/w2.down"
+us update sync --json > "$T/s3.json"; s0=$(jq -c '[.workers[].since]' "$T/s3.json"); sleep 1; us update sync --json > "$T/s3.json"
+t "AC69 busy worker: pending busy, no push; off worker: pending off; since kept across rounds" eval '[ "$(wapp w1)" = 1.3.3 ] && [ "$(jq -c "[.workers[] | [.state, .reason]]" "$T/s3.json")" = "[[\"pending\",\"busy\"],[\"pending\",\"off\"]]" ] && [ "$(jq -c "[.workers[].since]" "$T/s3.json")" = "$s0" ] && [ "$s0" != "[null,null]" ]'
+t "Q49 a busy worker that is on holds the message" [ $(msgs) = 1 ]
+us release "$c" > /dev/null; kill $JP; wait $JP 2>/dev/null; us update sync > /dev/null
+t "AC69 once idle the next round pushes it" [ "$(wapp w1)" = 1.3.4 ]
+t "Q49 message once the workers that are on match, naming the one behind" eval '[ $(msgs) = 2 ] && lastmsg | grep -q "1.3.4" && lastmsg | grep -q "Behind (off or locked): w2"'
+rm -f "$FAKE_ROOT/w2.down"; us check w2 > /dev/null; us update sync > /dev/null
+t "Q49 the worker comes back: synced, no second message" eval '[ "$(wapp w2)" = 1.3.4 ] && [ $(msgs) = 2 ]'
+# watch: one detached round after a health reading; update.syncWorkers false = none (Q50)
+mkapp "$APPT" 1.3.5; hset w1 1.3.4; hset w2 1.3.4; p1=$(pushes)
+jq '.update.syncWorkers = false' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"
+touch -t 203001010000 "$UPH/state/health/at"; us watch --once > /dev/null 2>&1; sleep 2
+t "AC69 update.syncWorkers false: watch sends no app push" eval '[ $(pushes) = $p1 ] && [ "$(wapp w1)" = 1.3.4 ]'
+jq '.update.syncWorkers = true' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"; us watch --once > /dev/null 2>&1
+for _ in $(seq 100); do [ "$(wapp w2)" = 1.3.5 ] && break; sleep 0.2; done
+t "A47 watch runs a sync round after a health reading (host bundle installed by hand, Q50)" eval '[ "$(wapp w1)" = 1.3.5 ] && [ "$(wapp w2)" = 1.3.5 ]'
+for _ in $(seq 50); do [ -e "$UPH/state/update/sync.pid" ] || break; sleep 0.2; done
+hset w1 1.3.5; hset w2 1.3.5; rel 1.3.6; us update > "$T/s4.out" 2>&1; rc=$?
+t "R99 sidekick update on the host: installs, then one sync round" eval '[ $rc = 0 ] && [ "$(wapp w1)" = 1.3.6 ] && grep -q "w1: pushed" "$T/s4.out"'
+jq '.update.syncWorkers = false' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"; hset w1 1.3.6; hset w2 1.3.6; rel 1.3.7; p1=$(pushes)
+us update > /dev/null 2>&1; t "Q50 syncWorkers false: sidekick update installs, no app push" eval '[ "$(uappver "$APPT")" = 1.3.7 ] && [ $(pushes) = $p1 ]'
+unset -f defaults pgrep codesign uappver
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail
