@@ -1453,5 +1453,14 @@ jq '.update.syncWorkers = false' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UP
 us update > /dev/null 2>&1; t "Q50 syncWorkers false: sidekick update installs, no app push" eval '[ "$(uappver "$APPT")" = 1.3.7 ] && [ $(pushes) = $p1 ]'
 unset -f defaults pgrep codesign uappver
 
+# v1.3.3 T71 (AC76; TRD U92): --ok and --caution in the light and dark blocks of the web page, same values as Theme.swift
+TH="$HERE/../../app/Sources/Theme.swift" WEB="$HERE/../web/index.html"
+tok() { sed -n "s/.*var $1: Color *{ dark ? hex(0x\([0-9A-F]*\)) : hex(0x\([0-9A-F]*\)) }.*/\\$2/p" "$TH"; }   # $2: 1 dark, 2 light
+for k in ok caution; do
+  t "AC76 web --$k light = Theme.swift" grep -q -- "--$k:#$(tok $k 2)" "$WEB"
+  t "AC76 web --$k dark = Theme.swift" eval 'sed -n "/prefers-color-scheme:dark){:root/,/}}/p" "$WEB" | grep -q -- "--$k:#$(tok $k 1)"'
+done
+t "U92 web: band classes on the window cell, failed source dimmed" eval 'grep -q "band(left)" "$WEB" && grep -q "wcell.dim" "$WEB"'
+
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail

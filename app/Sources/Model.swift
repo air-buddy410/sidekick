@@ -1027,6 +1027,14 @@ enum SelfCheck {
     let m9 = try! JSONSerialization.jsonObject(with: try! c9.encoded(keeping: Data(#"{"update":{"auto":true,"future":1}}"#.utf8))) as! [String: Any]
     precondition((m9["update"] as? [String: Int]) == ["auto": 0, "future": 1], "\(m9)")
     c9.update = .init(auto: true, syncWorkers: nil); precondition((try! JSONSerialization.jsonObject(with: try! c9.encoded()) as! [String: Any])["update"] == nil)
+    // K30 T70 (AC75, AC78): band from the shown (rounded) left; every band token >= 4.5:1 on surface, canvas, raised
+    precondition([100, 71].allSatisfy { band(Double($0)) == .ok } && [70, 30].allSatisfy { band(Double($0)) == .caution } && [29, 1, 0].allSatisfy { band(Double($0)) == .fail })
+    precondition(band(70.4) == .caution && band(29.5) == .caution && band(70.6) == .ok)
+    for dark in [false, true] {
+      let t = T(dark ? .dark : .light)
+      for (n, c) in [("ok", t.ok), ("caution", t.caution), ("fail", t.fail)] { for (b, bg) in [("surface", t.surface), ("canvas", t.canvas), ("raised", t.raised)] {
+        precondition(contrast(c, bg) >= 4.5, "\(n) on \(b) dark=\(dark): \(contrast(c, bg))") } }
+    }
     print("selftest ok")
   }
 }

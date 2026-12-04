@@ -16,7 +16,23 @@ struct T {
   var onAccent: Color { dark ? hex(0x0F1A19) : hex(0xFFFFFF) }
   var warn: Color     { dark ? hex(0xF0A04B) : hex(0xA34A00) }
   var fail: Color     { dark ? hex(0xFF7A6B) : hex(0xC2261B) }
+  var ok: Color       { dark ? hex(0x7FD08A) : hex(0x1E6B34) }   // K30 quota bands; values = DBD §17 proposal until D-38
+  var caution: Color  { dark ? hex(0xE5C453) : hex(0x7A5E00) }
   var failBg: Color   { dark ? hex(0x3A2121) : hex(0xF8E8E3) }
+}
+/// K30 (TRD U91): colour band of one quota window from what is left, as shown (rounded), like 9router: >70 ok, 30-70 caution, <30 fail.
+enum Band { case ok, caution, fail }
+func band(_ left: Double) -> Band { let n = max(0, Int(left.rounded())); return n > 70 ? .ok : n >= 30 ? .caution : .fail }
+extension T { func color(_ b: Band) -> Color { switch b { case .ok: ok; case .caution: caution; case .fail: fail } } }
+/// WCAG 2.x contrast of two opaque sRGB tokens (selftest AC78).
+func contrast(_ a: Color, _ b: Color) -> Double {
+  func lum(_ c: Color) -> Double {
+    let n = NSColor(c).usingColorSpace(.sRGB)!
+    func ch(_ v: CGFloat) -> Double { let v = Double(v); return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+    return 0.2126 * ch(n.redComponent) + 0.7152 * ch(n.greenComponent) + 0.0722 * ch(n.blueComponent)
+  }
+  let x = lum(a), y = lum(b)
+  return (max(x, y) + 0.05) / (min(x, y) + 0.05)
 }
 // Native controls (Table selection, borderedProminent) use AccentColor from Assets: light #2B6B66, dark #2F7772.
 // Dark is darker than the token #79B7B2 because the system draws white text on it (white on #79B7B2 = 2.28:1, on #2F7772 = 5.25:1).
