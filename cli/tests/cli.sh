@@ -1616,5 +1616,30 @@ rm -f "$FAKE_ROOT/w1.down"; mb 1; (cd "$VD" && SIDEKICK_CONFIG="$C77" SIDEKICK_T
 t "AC93 lan path: send not capped" eval '[ "$(field "$(starts)" path)" = lan ] && [ ! -e "$FAKE_ROOT/to.log" ]'
 rm -rf "$VD" "$FAKE_ROOT/w1vpn" "$FAKE_ROOT/rsync.log"; "$SK" check w1 > /dev/null
 
+# v1.3.5 T78 (AC85; TRD U98, K32 Q61 Q65): the worker's run folder after a run that did not end normally.
+# C78: one worker w1 on lan; the run folder of $D/wk on w1 is $FAKE_ROOT/w1/.sidekick/work/wk-<hash>.
+WD="$D/wk"; mkdir -p "$WD"; C78="$T/c78.json"
+jq '.queue.waitMinutes = 0 | del(.forwardPorts) | .workers = [{name: "w1", lan: "w1", maxJobs: 1}]' "$SIDEKICK_HOME/config.json" > "$C78"
+k8() { (cd "$WD" && SIDEKICK_CONFIG="$C78" "$SK" "$@"); }
+wf() { echo "$FAKE_ROOT/w1/.sidekick/work/wk-$(md5 -q -s "$WD" | cut -c1-8)"; }
+reset8() { rm -rf "$WD"/* "$(wf)" "$FAKE_ROOT/w1/.sidekick/work/wk-"*.pid; echo in > "$WD/in.txt"; mkdir -p "$(wf)/node_modules"; touch "$(wf)/node_modules/kept"; }
+reset8; touch "$FAKE_ROOT/rsync.partial"; k8 run true 2> /dev/null; rm -f "$FAKE_ROOT/rsync.partial"
+t "AC85 (a) send fails after a partial copy: copy removed, job on the host (sync-failed)" eval '[ "$(field "$(starts)" pick)" = sync-failed ] && [ ! -e "$(wf)/in.txt" ]'
+t "AC85 (e) K32 Q61 after (a): the syncExclude name is still there, nothing else" [ "$(ls -A "$(wf)" 2>/dev/null)" = node_modules ]
+reset8; cd "$WD"; SIDEKICK_CONFIG="$C78" "$SK" run sh -c 'echo part > part.txt; sleep 30; echo late > late.txt' > /dev/null 2>&1 & RP=$!; cd "$D/proj"
+for _ in $(seq 100); do [ -e "$(wf)/part.txt" ] && break; sleep 0.1; done; kill -TERM $RP; wait $RP; rc=$?
+t "AC85 (b) TERM while the job runs: exit 130, status interrupted" eval '[ $rc = 130 ] && [ "$(field "$(last)" status)" = interrupted ]'
+sleep 1; t "AC85 (b) the job's process on the worker is stopped" eval '! pgrep -f "echo late > late.txt" > /dev/null && [ ! -e "$(wf)/late.txt" ]'
+t "AC85 (b) K32 Q65 partial result pulled back to the host" [ "$(cat "$WD/part.txt" 2>/dev/null)" = part ]
+t "AC85 (b)(e) folder cleaned: only the syncExclude name, no pid file" eval '[ "$(ls -A "$(wf)")" = node_modules ] && ! ls "$FAKE_ROOT"/w1/.sidekick/work/*.pid > /dev/null 2>&1'
+reset8; touch "$FAKE_ROOT/rsync.down-after"; k8 run true 2> /dev/null; rm -f "$FAKE_ROOT/rsync.down-after"
+t "AC85 (c) worker gone while the folder must go: line in state/cleanup/w1" eval 'grep -qx ".sidekick/work/$(basename "$(wf)")" "$SIDEKICK_HOME/state/cleanup/w1" && [ -e "$(wf)/in.txt" ]'
+echo '../../etc' >> "$SIDEKICK_HOME/state/cleanup/w1"; rm -f "$FAKE_ROOT/w1.down"; SIDEKICK_CONFIG="$C78" "$SK" status --json > /dev/null
+t "AC85 (c) next contact: cleaned the same way (name kept), bad lines dropped, file emptied" eval '[ "$(ls -A "$(wf)")" = node_modules ] && [ ! -s "$SIDEKICK_HOME/state/cleanup/w1" ]'
+reset8; mkdir -p "$WD/sub"; k8 run sh -c 'echo r > r.txt; chmod 000 sub 2>/dev/null; rm -rf sub; mkdir sub; echo x > sub/x; chmod 000 sub' > /dev/null 2> "$T/pf.err"
+chmod -R 755 "$(wf)/sub" "$WD/sub" 2>/dev/null
+t "AC85 (d) pull fails: folder kept, status pull-failed, message names where" eval '[ "$(field "$(last)" status)" = pull-failed ] && [ -e "$(wf)/r.txt" ] && grep -q "still on w1:~/.sidekick/work/" "$T/pf.err"'
+rm -rf "$WD" "$(wf)"
+
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail
