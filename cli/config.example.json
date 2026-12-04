@@ -7,6 +7,7 @@
   "pollSeconds": 30,
   "notify": { "longJobSeconds": 60 },
   "syncExclude": ["node_modules", ".DS_Store"],
+  "run": { "vpnMaxMB": 50 },
   "tools": { "exclude": ["docker", "nginx", "postgresql@16"] },
   "workers": [
     { "name": "macbook", "kind": "MacBook Pro", "tags": ["render"],

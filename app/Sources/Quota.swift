@@ -4,6 +4,11 @@ import AppKit
 // MARK: S15 Quota (R84, BRIEF-DESAIN-v1.3 D-20..D-27). Data = BSD 9.2; read only, the one button is Allow Keychain (A28).
 
 func sourceTitle(_ n: String) -> String { ["codex": "Codex", "claude": "Claude", "openrouter": "OpenRouter"][n] ?? n }
+/// R120 (AFD §23): the colour bands of R106, then the icon threshold quota.lowPct; 0 = no icon.
+func quotaHead(_ low: Int) -> String {
+  String(localized: "Left of each window: green above 70%, yellow 30 to 70%, red below 30%.") + " "
+    + (low > 0 ? String(localized: "Warning icon below \(low)%.") : String(localized: "Warning icon off."))
+}
 /// "5h" → 5 hours, "7d" → 7 days, "7d opus" → 7 days · Opus (D-30).
 func windowTitle(_ n: String) -> String {
   if n == "5h" { return String(localized: "5 hours") }
@@ -73,8 +78,7 @@ struct QuotaPanel: View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(alignment: .firstTextBaseline, spacing: 8) {
         Text("Model quota").font(.system(size: 15, weight: .semibold)).foregroundStyle(t.text)
-        // C-6: the threshold comes from quota.lowPct; 0 = flags off
-        Text(verbatim: String(localized: "left of each provider window") + " · " + (low > 0 ? String(localized: "flagged below \(low)%") : String(localized: "flags off")))
+        Text(verbatim: quotaHead(low))
           .font(.system(size: 13)).foregroundStyle(t.text2)
         Spacer()
         Text("Read every \(mins) min").font(.system(size: 12)).foregroundStyle(t.text2)

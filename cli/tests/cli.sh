@@ -562,6 +562,12 @@ t "1.3.2 usage table: header, rows by requests, k/M, total" eval '[ $rc = 0 ] &&
 p2 m2 3 1.3M 1.2M 1.5k
 p1 m1 2 110 40 15
 total 5 1.3M 1.2M 1.5k" ] && ! jq -e . <<< "$u" >/dev/null 2>&1'
+# v1.3.5 T79 (AC89, TRD U102): the title is not part of the table, so the widest provider (11 letters) sets column 1
+sqlite3 "$UD" "insert into usageHistory (timestamp, provider, model, promptTokens, completionTokens, tokens) values ('$(iso $((d0 + 5)))', 'provider-11', 'mx', 1, 1, null)"
+u=$(HOME="$B" "$SK" usage 2>/dev/null); uj=$(HOME="$B" "$SK" usage --json 2>/dev/null)
+mc=$(sed -n 2p <<< "$u"); mc=${mc%%MODEL*}
+t "AC89 usage: MODEL starts at column 14 at most (provider 11 letters), title on its own line" eval '[ ${#mc} -le 13 ] && sed -n 1p <<< "$u" | grep -q "^9router usage since "'
+t "AC89 usage --json unchanged" [ "$(jq -c '.rows | map(.provider)' <<< "$uj")" = '["p2","p1","provider-11"]' ]
 sqlite3 "$UD" "alter table usageHistory rename column promptTokens to prompt"
 HOME="$B" "$SK" usage --json >/dev/null 2>&1; rc=$?
 rm -f "$bj"; HOME="$B" "$SK" watch --once >/dev/null 2>&1
@@ -1155,6 +1161,41 @@ n=$(sent); skh watch --once > /dev/null 2>&1; aw > /dev/null; skh health --json 
 t "R90 battery release: one message, health battery the next cycle adds none" eval '[ "$(sent)" = $((n + 1)) ] && grep -rlq "sleep is back on" "$FAKE_TG"/sent-*'
 rm -f "$WH/.batt" "$WH/.sleep" "$AWR" "$WH/.sidekick/awake.json" "$WH/.sidekick/switch.json"; skh health --json w1 > /dev/null; skh watch --once > /dev/null 2>&1
 
+# v1.3.5 T74 (AC81-AC83, AC92; TRD U94, U96, U107): sleep by power. ~/.batt = pmset -g batt; running.json = host's job list.
+b80() { printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t80%%; discharging\n" > "$WH/.batt"; }
+rj() { mkdir -p "$WH/.sidekick"; printf '{"ts":"x","jobs":[%s]}' "$1" > "$WH/.sidekick/running.json"; }
+aj() { jq -c "$1" "$WH/.sidekick/awake.json"; }
+touch "$AWR"; swj on; rm -f "$WH/.sidekick/running.json"; aw > /dev/null
+t "AC81 plugged in: want 1, reason on, ac true, jobs 0" [ "$(aj '[.want, .reason, .ac, .jobs]')" = '[1,"on",true,0]' ]
+b80; : > "$FAKE_TG/sudo.log"; aw > /dev/null
+t "AC81 80% on battery, no job: want 0, on-battery, disablesleep 0 called" eval '[ "$(aj "[.want, .reason, .ac, .jobs]")" = "[0,\"on-battery\",false,0]" ] && [ "$(cat "$WH/.sleep")" = 0 ] && grep -qx -- "-n /usr/bin/pmset -a disablesleep 0" "$FAKE_TG/sudo.log"'
+rj '{"id":"a"}'; aw > /dev/null
+t "AC81 80% on battery, one job in a fresh running.json: want 1, reason job" eval '[ "$(aj "[.want, .reason, .jobs]")" = "[1,\"job\",1]" ] && [ "$(cat "$WH/.sleep")" = 1 ]'
+rj ''; aw > /dev/null; t "AC81 job list empty again: 0, on-battery" eval '[ "$(areason)" = on-battery ] && [ "$(cat "$WH/.sleep")" = 0 ]'
+rj '{"id":"a"}'; touch -t "$(date -v-11M +%Y%m%d%H%M)" "$WH/.sidekick/running.json"; aw > /dev/null
+t "AC81 running.json older than 10 min: no job, 0" eval '[ "$(aj "[.reason, .jobs]")" = "[\"on-battery\",0]" ] && [ "$(cat "$WH/.sleep")" = 0 ]'
+printf "Now drawing from 'AC Power'\n" > "$WH/.batt"; aw > /dev/null; t "AC81 Mac without a battery: on" [ "$(areason)" = on ]
+rm -f "$AWR"; b80; rj '{"id":"a"}'; aw > /dev/null
+t "AC82 no rule: awake.json still carries ac and jobs" [ "$(aj '[.reason, .ac, .jobs]')" = '["no-rule",false,1]' ]
+touch "$AWR"; printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t19%%; discharging\n" > "$WH/.batt"; echo 1 > "$WH/.sleep"; rm -f "$WH/.sidekick/awake.json"
+aw > /dev/null; t "AC83 19% with a job: first cycle reason battery, value unchanged" eval '[ "$(areason)" = battery ] && [ "$(cat "$WH/.sleep")" = 1 ]'
+aw > /dev/null; t "AC83 next cycle: disablesleep 0" [ "$(cat "$WH/.sleep")" = 0 ]
+rm -f "$WH/.sidekick/running.json"; skh status --json > /dev/null
+t "U94 host status rewrites the worker's running.json" jq -e '.jobs | arrays' "$WH/.sidekick/running.json"
+b80; rj '{"id":"a"}'; aw > /dev/null; skh health --json w1 > "$T/h14.json"
+t "AC83 health: sleepReason job, sleepAuto true" [ "$(jq -c '.workers[0] | [.sleepReason, .sleepAuto]' "$T/h14.json")" = '["job",true]' ]
+t "U96 health text: sleep <reason>" eval 'skh health w1 | grep -q "  sleep job  "'
+rj ''; aw > /dev/null; skh health --json w1 > "$T/h15.json"; n=$(sent); skh watch --once > /dev/null 2>&1
+t "AC83 on-battery: sleepAuto false, no warn[] item, no message" eval '[ "$(jq -c ".workers[0] | [.sleepReason, .sleepAuto, .warn]" "$T/h15.json")" = "[\"on-battery\",false,[]]" ] && [ "$(sent)" = "$n" ]'
+touch "$FAKE_ROOT/w1.down"; n=$(sent); skh watch --once > /dev/null 2>&1
+t "AC92 unreachable after on-battery: one message, second line may be asleep" eval '[ "$(sent)" = $((n + 1)) ] && [ "$(lastsent | grep -vc "^chat ")" = 2 ] && lastsent | grep -qx "Last seen on battery with no job, so it may be asleep." && grep -q unreachable "$SIDEKICK_HOME/state/switch/w1"'
+rm -f "$FAKE_ROOT/w1.down"; skh check w1 > /dev/null; skh watch --once > /dev/null 2>&1
+rm -f "$WH/.batt"; aw > /dev/null; skh health --json w1 > /dev/null
+touch "$FAKE_ROOT/w1.down"; n=$(sent); skh watch --once > /dev/null 2>&1
+t "AC92 sleepReason on: the 1.3.4 message, one line" eval '[ "$(sent)" = $((n + 1)) ] && [ "$(lastsent | grep -vc "^chat ")" = 1 ] && grep -q unreachable "$SIDEKICK_HOME/state/switch/w1"'
+rm -f "$FAKE_ROOT/w1.down" "$WH/.batt" "$WH/.sleep" "$AWR" "$WH/.sidekick/awake.json" "$WH/.sidekick/switch.json" "$WH/.sidekick/running.json"
+skh check w1 > /dev/null; skh health --json w1 > /dev/null; skh watch --once > /dev/null 2>&1
+
 # v1.3 T52 app push (R81, U57) and `health settings` (R75, T-29). The worker's /Applications is the relative
 # "Applications" under its fake home (SIDEKICK_APP_REMOTE), and open, pgrep and osascript are exported fakes that log
 # to ~/.gui, so nothing reaches the real /Applications, the owner's running app or System Settings.
@@ -1465,6 +1506,12 @@ done
 t "B-1 web caution bar = --caution-fill" grep -q 'b-caution .bar i{background:var(--caution-fill)}' "$WEB"
 t "B-2 web cell icon follows the number" eval '! grep -q "lw ? sym(.s-stuck., .c-warn., 11, 11)" "$WEB"'
 t "U92 web: band classes on the window cell, failed source dimmed" eval 'grep -q "band(left)" "$WEB" && grep -q "wcell.dim" "$WEB"'
+# v1.3.5 T80 B-5 (DBD §19): a source folds only when every window has 30% or more left; the sentence names max(lowPct, 30)
+t "B-5 web fold: only sources with every window at 30 or more" grep -q "allAbove(s, 30)" "$WEB"
+t "B-5 web fold sentence: the larger of quota.lowPct and 30" grep -q "S.fold(grouped(folded), Math.max(low, 30))" "$WEB"
+# design review B-15 (1.3.5): stale sources get their own sentence without a number, never the ok one
+t "B-15 web stale sources fold into their own sentence" eval 'grep -q "if (st === .stale.) { old.push(" "$WEB" && grep -q "S.oldFold(grouped(old))" "$WEB"'
+t "B-15 web stale sentence words EN + ID" eval 'grep -qF "oldFold: list => \`\${list}: old data.\`" "$WEB" && grep -qF "oldFold: list => \`\${list}: data lama.\`" "$WEB"'
 
 # find-vpn (04-12, MacBook unreachable while on Tailscale): doctor warns without vpn, find-vpn adds alias + config
 VH=$(cd "$(mktemp -d "$T/vh.XXXX")" && pwd); VC="$T/vpnhome"; mkdir -p "$VC"
@@ -1489,6 +1536,122 @@ out=$(vs find-vpn w1 192.0.2.9 2>&1); rc=$?
 t "find-vpn <ip> with LAN down: alias added, saved, worker on over vpn" eval '[ $rc = 0 ] && [ "$out" = w1-vpn ] && [ "$(vs check w1)" = "w1 on vpn" ]'
 rm -f "$FAKE_ROOT/w1.down"
 unset -f tailscale
+
+# v1.3.5 T76 (AC86-AC88; TRD U99-U101, U108): one path record, one retry, ssh fixes, doctor and watch on the vpn path.
+PH="$T/pathhome"; mkdir -p "$PH/.ssh"; printf 'Host w1\n  HostName w1.local\n' > "$PH/.ssh/config"
+touch "$FAKE_ROOT/w1.noresolve"; HOME="$PH" "$SK" ssh-test w1 > "$T/sr.json"; rc=$?
+t "AC86 Host exists, name does not resolve: fix = find-vpn, no add Host, shape and exit kept" eval '[ $rc = 1 ] && [ "$(jq -c "keys" "$T/sr.json")" = "[\"alias\",\"error\",\"fix\",\"ok\"]" ] && jq -r .fix "$T/sr.json" | grep -q "w1.local does not resolve.*sidekick find-vpn" && ! jq -r .fix "$T/sr.json" | grep -q "add Host"'
+HOME="$T/nohost" "$SK" ssh-test w1 > "$T/sr2.json"; rc=$?
+t "AC86 no Host for the alias: fix still adds Host" eval '[ $rc = 1 ] && jq -r .fix "$T/sr2.json" | grep -q "add Host w1"'
+nc() { return 0; }; export -f nc
+HOME="$PH" "$SK" doctor --json > "$T/dp.json"
+t "AC86 doctor ssh row: same rule, worker name filled" eval 'jq -r ".checks[] | select(.target == \"w1\" and .check == \"ssh\") | .fix" "$T/dp.json" | grep -q "sidekick find-vpn w1$"'
+jq '.workers[0].vpn = "w1vpn"' "$SIDEKICK_HOME/config.json" > "$T/cp1.json"; touch "$FAKE_ROOT/w1vpn.down"
+SIDEKICK_CONFIG="$T/cp1.json" HOME="$PH" "$SK" doctor --json > "$T/dp2.json"
+t "U99 doctor: a worker with a vpn path down everywhere = off, asleep or Tailscale" eval 'jq -r ".checks[] | select(.target == \"w1\" and .check == \"ssh\") | .fix" "$T/dp2.json" | grep -q "asleep" && ! grep -q "add Host" "$T/dp2.json"'
+rm -f "$FAKE_ROOT/w1.noresolve" "$FAKE_ROOT/w1vpn.down"
+# AC87: w1 on vpn (LAN down), share not mounted (the test dataRoot is never a mount)
+jq '.workers = [.workers[0] + {vpn: "w1vpn"}] | .share.url = "smb://my-host.local/Work"' "$SIDEKICK_HOME/config.json" > "$T/cp2.json"
+tailscale() { case "$*" in "status --json") echo '{"Self":{"DNSName":"my-host.tail0.ts.net."}}' ;; "ip -4") echo 192.0.2.9 ;; *) return 1 ;; esac; }; export -f tailscale
+touch "$FAKE_ROOT/w1.down"; SIDEKICK_CONFIG="$T/cp2.json" "$SK" doctor --json > "$T/dp3.json"; rc=$?
+t "AC87 vpn path, share not mounted: mount = warn, no .local, doctor exits 0" eval '[ $rc = 0 ] && [ "$(jq -c "[.checks[] | select(.target == \"w1\" and (.check | startswith(\"mount\"))) | [.ok, .warn]]" "$T/dp3.json")" = "[[true,true]]" ] && ! jq -r ".checks[] | select(.target == \"w1\") | .fix // empty" "$T/dp3.json" | grep -q "\.local"'
+t "U101 vpn path: mount and port fixes name the host's Tailscale address" eval '[ "$(jq -r "[.checks[] | select(.target == \"w1\" and ((.check | startswith(\"mount\")) or (.check | startswith(\"port\")))) | .fix // \"\"] | map(select(contains(\"my-host.tail0.ts.net\"))) | length" "$T/dp3.json")" = 1 ]'
+tailscale() { return 1; }; SIDEKICK_CONFIG="$T/cp2.json" "$SK" doctor --json > "$T/dp4.json"
+t "U101 Tailscale unreadable: mount fix says when it is back on the LAN" eval 'jq -r ".checks[] | select(.target == \"w1\" and (.check | startswith(\"mount\"))) | .fix" "$T/dp4.json" | grep -q "back on the LAN"'
+rm -f "$FAKE_ROOT/w1.down"; SIDEKICK_CONFIG="$T/cp2.json" "$SK" doctor --json > "$T/dp5.json"; rc=$?
+t "AC87 same worker on lan: mount FAIL with the old fix, exit 1" eval '[ $rc = 1 ] && jq -e ".checks[] | select(.target == \"w1\" and (.check | startswith(\"mount\"))) | .ok == false and (.fix | contains(\"smb://my-host.local/Work\"))" "$T/dp5.json" > /dev/null'
+jq '.forwardPorts = []' "$T/cp2.json" > "$T/cp3.json"; touch "$FAKE_ROOT/w1.down"
+SIDEKICK_CONFIG="$T/cp3.json" "$SK" watch --once > /dev/null 2>&1
+t "AC87/Q63 watch: vpn worker with ssd false = no w1:ssd key" eval '! grep -qx w1:ssd "$SIDEKICK_HOME/state/watch/problems"'
+rm -f "$FAKE_ROOT/w1.down"; SIDEKICK_CONFIG="$T/cp3.json" "$SK" watch --once > /dev/null 2>&1
+t "AC87/Q63 watch: same worker on lan = w1:ssd key as before" grep -qx w1:ssd "$SIDEKICK_HOME/state/watch/problems"
+"$SK" watch --once > /dev/null 2>&1; unset -f tailscale nc
+# AC88: one failure on a path that just answered is retried once (ConnectTimeout 8); two in a row = off unreachable
+"$SK" check w1 > /dev/null; t "U100 state/path/<worker> holds the path that answered" eval '[ "$(cut -d" " -f1 "$SIDEKICK_HOME/state/path/w1")" = lan ]'
+: > "$FAKE_ROOT/ssh.log"; echo 1 > "$FAKE_ROOT/w1.flaky"; out=$("$SK" tools w1 2>&1)
+t "AC88 tools: one failure, worker not skipped, never unreachable" eval '! grep -q skipped <<< "$out" && ! grep -q unreachable "$SIDEKICK_HOME/state/switch/w1"'
+echo 1 > "$FAKE_ROOT/w1.flaky"; out=$("$SK" check w1)
+t "AC88 check: one failure = on, retried with ConnectTimeout 8" eval '[ "$out" = "w1 on lan" ] && grep -qx "w1 8" "$FAKE_ROOT/ssh.log" && ! grep -q unreachable "$SIDEKICK_HOME/state/switch/w1"'
+echo 1 > "$FAKE_ROOT/w1.flaky"; t "AC88 status: one failure = switch on" [ "$("$SK" status --json | jq -r '.workers[0].switch')" = on ]
+echo 2 > "$FAKE_ROOT/w1.flaky"; t "AC88 two failures in a row: off unreachable" [ "$("$SK" check w1 | cut -d' ' -f2-3)" = "off unreachable" ]
+rm -f "$FAKE_ROOT/w1.flaky"; "$SK" check w1 > /dev/null; : > "$FAKE_ROOT/ssh.log"; touch "$FAKE_ROOT/w1.locked"
+"$SK" check w1 > /dev/null; t "AC88 key refused: not retried" eval '! grep -q " 8$" "$FAKE_ROOT/ssh.log"'
+rm -f "$FAKE_ROOT/w1.locked" "$FAKE_ROOT/ssh.log"; "$SK" check w1 > /dev/null
+
+# v1.3.5 T77 (AC84, AC93; TRD U97, U105, U106): run over vpn. Sparse files (mkfile -n) give exact sizes; the worker
+# alias w1vpn is its own folder under $FAKE_ROOT; rsync.log shows what was sent ("w1vpn:" = to the worker).
+VD="$D/vp"; mkdir -p "$VD"; C77="$T/c77.json"
+jq '.queue.waitMinutes = 0 | del(.forwardPorts) | .workers = [{name: "w1", lan: "w1", vpn: "w1vpn", maxJobs: 1, tags: ["big"]}]' "$SIDEKICK_HOME/config.json" > "$C77"
+v7() { (cd "$VD" && SIDEKICK_CONFIG="$C77" "$SK" "$@"); }
+mb() { rm -rf "$VD"/*; mkfile -n "${1}m" "$VD/f"; [ -z "${2:-}" ] || { mkdir -p "$VD/node_modules"; mkfile -n "${2}m" "$VD/node_modules/m"; }; : > "$FAKE_ROOT/rsync.log"; }
+sentw() { grep -c "${1:-w1vpn}:" "$FAKE_ROOT/rsync.log"; }
+touch "$FAKE_ROOT/w1.down"
+mb 49; v7 run true 2> "$T/v.err"
+t "AC84 vpn, 49 MB after exclude: sent to the worker" eval '[ "$(field "$(starts)" machine)" = w1 ] && [ "$(field "$(starts)" path)" = vpn ] && [ "$(sentw)" -ge 1 ] && [ ! -s "$T/v.err" ]'
+mb 50; v7 run true 2> "$T/v.err"
+t "AC84 vpn, 50 MB: host, pick vpn-large, fallback, one line with size and limit, nothing sent, slot free" eval '[ "$(field "$(starts)" pick)" = vpn-large ] && [ "$(field "$(starts)" fallback)" = true ] && [ "$(wc -l < "$T/v.err" | tr -d " ")" = 1 ] && grep -q "50 MB to send over vpn (limit 50 MB, run.vpnMaxMB)" "$T/v.err" && [ "$(sentw)" = 0 ] && [ -z "$(ls -A "$SIDEKICK_HOME/state/lock")" ]'
+touch "$FAKE_ROOT/rsync.v3"; mb 50; v7 run true 2> /dev/null; t "AC84 rsync 3.x stats line (4,096,000 bytes) read too" [ "$(field "$(starts)" pick)" = vpn-large ]
+mb 49; v7 run true 2> /dev/null; rm -f "$FAKE_ROOT/rsync.v3"; t "AC84 rsync 3.x, 49 MB: sent" [ "$(field "$(starts)" machine)" = w1 ]
+mb 40 20; v7 run true 2> /dev/null; t "AC84 60 MB with 20 MB in node_modules: sent" [ "$(field "$(starts)" machine)" = w1 ]
+mb 60; v7 run --on w1 true 2> "$T/v.err"; t "AC84 K32 --on a vpn worker, 60 MB: host with the same line (Q60)" eval '[ "$(field "$(starts)" pick)" = vpn-large ] && grep -q run.vpnMaxMB "$T/v.err"'
+mb 60; v7 run --tag big true 2> /dev/null; t "AC84 K32 --tag, 60 MB over vpn: host (Q60)" [ "$(field "$(starts)" pick)" = vpn-large ]
+jq '.run.vpnMaxMB = 100' "$C77" > "$T/c77b.json"; mb 60; (cd "$VD" && SIDEKICK_CONFIG="$T/c77b.json" "$SK" run true 2> /dev/null)
+t "AC84 run.vpnMaxMB 100: 60 MB sent" [ "$(field "$(starts)" machine)" = w1 ]
+jq '.run.vpnMaxMB = 0' "$C77" > "$T/c77z.json"; mb 60; (cd "$VD" && SIDEKICK_CONFIG="$T/c77z.json" "$SK" run true 2> /dev/null)
+t "AC84 run.vpnMaxMB 0: no size limit, nothing measured" eval '[ "$(field "$(starts)" machine)" = w1 ] && ! grep -q -- --dry-run "$FAKE_ROOT/rsync.log"'
+for bad in 102401 -1 '"50"' 1.5; do jq ".run.vpnMaxMB = $bad" "$C77" | SIDEKICK_CONFIG="$T/c77x.json" "$SK" config set > /dev/null 2>&1; rc=$?; t "AC84 config set rejects run.vpnMaxMB $bad" [ $rc = 2 ]; done
+rm -f "$FAKE_ROOT/w1.down"; mb 60; v7 run true 2> /dev/null
+t "AC84 lan path, 60 MB: sent, not measured" eval '[ "$(field "$(starts)" path)" = lan ] && ! grep -q -- --dry-run "$FAKE_ROOT/rsync.log"'
+# K32 Q64: the other candidate that is not vpn goes first; w1 picked first by load
+jq '.workers = [{name: "w1", lan: "w1", vpn: "w1vpn", maxJobs: 1}, {name: "w2", lan: "w2", maxJobs: 1}]' "$C77" > "$T/c77w.json"
+echo 0.5 > "$FAKE_ROOT/w1vpn.load"; echo 5.0 > "$FAKE_ROOT/w2.load"; touch "$FAKE_ROOT/w1.down"
+mb 60; (cd "$VD" && SIDEKICK_CONFIG="$T/c77w.json" "$SK" run true 2> "$T/v.err")
+t "AC84 K32 two workers, vpn one first: 60 MB goes to the lan worker, no line (Q64)" eval '[ "$(field "$(starts)" machine)" = w2 ] && [ "$(field "$(starts)" pick)" != vpn-large ] && [ ! -s "$T/v.err" ] && [ "$(grep -c -- --dry-run "$FAKE_ROOT/rsync.log")" = 1 ]'
+touch "$FAKE_ROOT/w2.down"; mb 60; (cd "$VD" && SIDEKICK_CONFIG="$T/c77w.json" "$SK" run true 2> "$T/v.err")
+t "AC84 K32 the lan worker off: host, vpn-large, one line" eval '[ "$(field "$(starts)" pick)" = vpn-large ] && [ "$(wc -l < "$T/v.err" | tr -d " ")" = 1 ]'
+rm -f "$FAKE_ROOT/w2.down" "$FAKE_ROOT"/*.load
+# U97: every candidate the run would wait for is on vpn and the folder is big: host at once, no queue
+jq '.queue.waitMinutes = 5' "$C77" > "$T/c77q.json"; sleep 300 & VP=$!
+cq=$(SIDEKICK_CONFIG="$T/c77q.json" "$SK" claim w1 --label hold --pid $VP); mb 60
+(cd "$VD" && SIDEKICK_CONFIG="$T/c77q.json" SIDEKICK_QUEUE_POLL=0.2 perl -e 'alarm 20; exec @ARGV' "$SK" run true 2> /dev/null); rc=$?
+t "U97 only vpn candidates, full, big folder: host at once (no queue)" eval '[ $rc = 0 ] && [ "$(field "$(starts)" pick)" = vpn-large ]'
+SIDEKICK_CONFIG="$T/c77q.json" "$SK" release "$cq" > /dev/null; kill $VP 2>/dev/null; wait $VP 2>/dev/null
+# AC93 (Q62): the send over vpn is capped at 120 s; the fake timeout stops it at once (exit 124)
+printf '#!/bin/bash\necho "$*" >> "%s/to.log"\nexit 124\n' "$FAKE_ROOT" > "$T/to124"; chmod +x "$T/to124"; rm -f "$FAKE_ROOT/to.log"
+mb 1; (cd "$VD" && SIDEKICK_CONFIG="$C77" SIDEKICK_TIMEOUT="$T/to124" "$SK" run true 2> "$T/v.err")
+t "AC93 send cut at 120 s: host, vpn-slow, fallback, one line with 120, slot free, folder cleaned" eval '[ "$(field "$(starts)" pick)" = vpn-slow ] && [ "$(field "$(starts)" fallback)" = true ] && [ "$(wc -l < "$T/v.err" | tr -d " ")" = 1 ] && grep -q "120 s" "$T/v.err" && grep -q "^120 rsync" "$FAKE_ROOT/to.log" && [ -z "$(ls -A "$SIDEKICK_HOME/state/lock")" ] && [ -z "$(ls -A "$FAKE_ROOT"/w1vpn/.sidekick/work/vp-* 2>/dev/null)" ]'
+touch "$FAKE_ROOT/rsync.partial"; mb 1; v7 run true 2> /dev/null; rm -f "$FAKE_ROOT/rsync.partial"
+t "AC93 a send that fails by itself: sync-failed as before" [ "$(field "$(starts)" pick)" = sync-failed ]
+rm -f "$FAKE_ROOT/to.log"; mb 1; (cd "$VD" && SIDEKICK_CONFIG="$T/c77z.json" SIDEKICK_TIMEOUT="$T/to124" "$SK" run true 2> /dev/null)
+t "Q66 (owner, task 05-12) run.vpnMaxMB 0: no time cap either" eval '[ "$(field "$(starts)" machine)" = w1 ] && [ ! -e "$FAKE_ROOT/to.log" ]'
+rm -f "$FAKE_ROOT/w1.down"; mb 1; (cd "$VD" && SIDEKICK_CONFIG="$C77" SIDEKICK_TIMEOUT="$T/to124" "$SK" run true 2> /dev/null)
+t "AC93 lan path: send not capped" eval '[ "$(field "$(starts)" path)" = lan ] && [ ! -e "$FAKE_ROOT/to.log" ]'
+rm -rf "$VD" "$FAKE_ROOT/w1vpn" "$FAKE_ROOT/rsync.log"; "$SK" check w1 > /dev/null
+
+# v1.3.5 T78 (AC85; TRD U98, K32 Q61 Q65): the worker's run folder after a run that did not end normally.
+# C78: one worker w1 on lan; the run folder of $D/wk on w1 is $FAKE_ROOT/w1/.sidekick/work/wk-<hash>.
+WD="$D/wk"; mkdir -p "$WD"; C78="$T/c78.json"
+jq '.queue.waitMinutes = 0 | del(.forwardPorts) | .workers = [{name: "w1", lan: "w1", maxJobs: 1}]' "$SIDEKICK_HOME/config.json" > "$C78"
+k8() { (cd "$WD" && SIDEKICK_CONFIG="$C78" "$SK" "$@"); }
+wf() { echo "$FAKE_ROOT/w1/.sidekick/work/wk-$(md5 -q -s "$WD" | cut -c1-8)"; }
+reset8() { rm -rf "$WD"/* "$(wf)" "$FAKE_ROOT/w1/.sidekick/work/wk-"*.pid; echo in > "$WD/in.txt"; mkdir -p "$(wf)/node_modules"; touch "$(wf)/node_modules/kept"; }
+reset8; touch "$FAKE_ROOT/rsync.partial"; k8 run true 2> /dev/null; rm -f "$FAKE_ROOT/rsync.partial"
+t "AC85 (a) send fails after a partial copy: copy removed, job on the host (sync-failed)" eval '[ "$(field "$(starts)" pick)" = sync-failed ] && [ ! -e "$(wf)/in.txt" ]'
+t "AC85 (e) K32 Q61 after (a): the syncExclude name is still there, nothing else" [ "$(ls -A "$(wf)" 2>/dev/null)" = node_modules ]
+reset8; cd "$WD"; SIDEKICK_CONFIG="$C78" "$SK" run sh -c 'echo part > part.txt; sleep 30; echo late > late.txt' > /dev/null 2>&1 & RP=$!; cd "$D/proj"
+for _ in $(seq 100); do [ -e "$(wf)/part.txt" ] && break; sleep 0.1; done; kill -TERM $RP; wait $RP; rc=$?
+t "AC85 (b) TERM while the job runs: exit 130, status interrupted" eval '[ $rc = 130 ] && [ "$(field "$(last)" status)" = interrupted ]'
+sleep 1; t "AC85 (b) the job's process on the worker is stopped" eval '! pgrep -f "echo late > late.txt" > /dev/null && [ ! -e "$(wf)/late.txt" ]'
+t "AC85 (b) K32 Q65 partial result pulled back to the host" [ "$(cat "$WD/part.txt" 2>/dev/null)" = part ]
+t "AC85 (b)(e) folder cleaned: only the syncExclude name, no pid file" eval '[ "$(ls -A "$(wf)")" = node_modules ] && ! ls "$FAKE_ROOT"/w1/.sidekick/work/*.pid > /dev/null 2>&1'
+reset8; touch "$FAKE_ROOT/rsync.down-after"; k8 run true 2> /dev/null; rm -f "$FAKE_ROOT/rsync.down-after"
+t "AC85 (c) worker gone while the folder must go: line in state/cleanup/w1" eval 'grep -qx ".sidekick/work/$(basename "$(wf)")" "$SIDEKICK_HOME/state/cleanup/w1" && [ -e "$(wf)/in.txt" ]'
+echo '../../etc' >> "$SIDEKICK_HOME/state/cleanup/w1"; rm -f "$FAKE_ROOT/w1.down"; SIDEKICK_CONFIG="$C78" "$SK" status --json > /dev/null
+t "AC85 (c) next contact: cleaned the same way (name kept), bad lines dropped, file emptied" eval '[ "$(ls -A "$(wf)")" = node_modules ] && [ ! -s "$SIDEKICK_HOME/state/cleanup/w1" ]'
+reset8; mkdir -p "$WD/sub"; k8 run sh -c 'echo r > r.txt; chmod 000 sub 2>/dev/null; rm -rf sub; mkdir sub; echo x > sub/x; chmod 000 sub' > /dev/null 2> "$T/pf.err"
+chmod -R 755 "$(wf)/sub" "$WD/sub" 2>/dev/null
+t "AC85 (d) pull fails: folder kept, status pull-failed, message names where" eval '[ "$(field "$(last)" status)" = pull-failed ] && [ -e "$(wf)/r.txt" ] && grep -q "still on w1:~/.sidekick/work/" "$T/pf.err"'
+rm -rf "$WD" "$(wf)"
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail

@@ -11,7 +11,7 @@ struct Health: Decodable, Equatable {
   var name: String, state: String, checkedAt: Date?
   var thermal: Thermal?, battery: Battery?, diskFreeBytes: Int64?, load: Double?, cores: Int?
   var bootAt: Date?, macos: String?, app: String?, autoUpdate: Bool?, fileVault: Bool?, keepAwake: Bool?
-  var sleepDisabled: Bool?, sleepAuto: Bool?   // R90, U79
+  var sleepDisabled: Bool?, sleepAuto: Bool?, sleepReason: String?   // R90, U79; v1.3.5 U96
   var warn: [String]?
   var warns: [String] { warn ?? [] }
   static func decode(_ d: Data) throws -> Health { try JSONDecoder.iso.decode(Health.self, from: d) }
@@ -28,6 +28,12 @@ struct WorkerStats: Decodable, Equatable {
 enum HCardState: Int, Comparable { case locked, lost, failed, problems, healthy, none, off
   static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 }
+/// v1.3.5 B-10 (DBD §19): items to look at = health warns + a failed app update; a pending one resolves by itself.
+func lookCount(_ warns: Int, _ s: SyncW?) -> Int { warns + (s?.state == "failed" ? 1 : 0) }
+/// B-10: pending update text2, unreachable/failed fail, the rest warn.
+func fixTint(_ sym: String, _ t: T) -> Color {
+  sym == "clock.arrow.circlepath" ? t.text2 : sym == "network.slash" || sym == "exclamationmark.circle" ? t.fail : t.warn
+}
 extension Store {
   func cardState(_ w: Worker) -> HCardState {
     if w.locked { return .locked }
@@ -35,7 +41,7 @@ extension Store {
     if w.up == .off { return .off }
     guard let h = health[w.name] else { return .none }
     if h.state == "failed" { return .failed }
-    return h.warns.isEmpty ? .healthy : .problems
+    return lookCount(h.warns.count, sync[w.name]) == 0 ? .healthy : .problems
   }
   /// Cards that count in the sidebar and the page head (B1: locked, lost, failed, over a limit).
   var workerProblems: Int { workers.filter { cardState($0) < .healthy }.count }
@@ -130,7 +136,7 @@ extension Store {
 
 // MARK: worker sleep (R89-R91, TRD U77, §15.4 butir 12)
 
-struct Awake: Decodable, Equatable { var want: Int?, sleepDisabled: Bool?, rule: Bool?, reason: String? }
+struct Awake: Decodable, Equatable { var want: Int?, sleepDisabled: Bool?, rule: Bool?, reason: String?, ac: Bool? = nil, jobs: Int? = nil }   // ac, jobs: v1.3.5 U94
 let awakeTail = " ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1"
 /// Root's own check of the one line that crosses over: "#", digits only, then `awakeTail` letter for letter. So no
 /// free text reaches sudoers (visudo -c only checks syntax). Exit 3 = refused.
@@ -177,6 +183,34 @@ extension Store {
     let msg = String(decoding: e.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
     return msg.contains("-128") ? nil : msg.trimmingCharacters(in: .whitespacesAndNewlines)   // -128 = Cancel
   }
+}
+
+/// B2: battery Macs sleep with the lid closed whatever keepAwake says; the text picks itself from keepAwake and battery.
+/// v1.3.5 (AFD §23): Sidekick's hold names its reason; on battery with a job the second hold of U95 keeps it awake.
+func awakeText(_ h: Health, running: Int) -> (String, String?) {
+  if h.sleepDisabled == true {
+    guard h.sleepAuto == true else { return (String(localized: "Stays awake, lid closed too"), String(localized: "outside Sidekick")) }
+    let why: String = switch h.sleepReason {
+      case "on": String(localized: "by Sidekick, plugged in")
+      case "job": String(localized: "by Sidekick, job on battery")
+      default: String(localized: "by Sidekick") }
+    return (String(localized: "Stays awake, lid closed too"), why)
+  }
+  if h.sleepReason == "on-battery" { return (String(localized: "Sleeps as usual"), String(localized: "on battery, no job")) }
+  guard let k = h.keepAwake else { return ("–", nil) }
+  if let b = h.battery {
+    if k && b.ac == true { return (String(localized: "Stays awake on power"), nil) }
+    // shortcut: a guess until TRD T-43 measures caffeinate -i with the lid closed
+    if k && running > 0 { return (String(localized: "Awake while the job runs"), String(localized: "may sleep if the lid closes")) }
+    if k { return (String(localized: "Sleeps when the lid closes"), String(localized: "on battery")) }
+    return (String(localized: "Sleeps when the lid closes"), String(localized: "setting off or app closed"))
+  }
+  return k ? (String(localized: "Stays awake"), nil) : (String(localized: "May sleep"), String(localized: "sleeps when idle"))
+}
+/// K32 U107: an unreachable worker whose last reading was on battery with no job may just be asleep.
+func lostHint(_ h: Health?) -> String {
+  let base = String(localized: "New jobs go to the other workers.")
+  return h?.sleepReason == "on-battery" ? String(localized: "Last seen on battery with no job, so it may be asleep.") + " " + base : base
 }
 
 struct WorkersPage: View {
@@ -231,7 +265,7 @@ struct HealthCard: View {
         let fx = fixes(st, h) + syncLine()
         if !fx.isEmpty {
           Hair(t: t)
-          VStack(alignment: .leading, spacing: 10) { ForEach(fx) { LookAtRow(l: $0, t: t, tint: $0.sym == "network.slash" || $0.sym == "exclamationmark.circle" ? t.fail : t.warn) } }
+          VStack(alignment: .leading, spacing: 10) { ForEach(fx) { LookAtRow(l: $0, t: t, tint: fixTint($0.sym, t)) } }
             .padding(.horizontal, 20).padding(.vertical, 12)
         }
         Hair(t: t)
@@ -256,7 +290,7 @@ struct HealthCard: View {
   @ViewBuilder private func head(_ st: HCardState, _ h: Health?) -> some View {
     let v: (String, String, Color)? = switch st {
       case .healthy: ("checkmark.circle", String(localized: "Healthy"), t.text2)
-      case .problems: ("exclamationmark.triangle", h!.warns.count == 1 ? String(localized: "1 item to look at") : String(localized: "\(h!.warns.count) items to look at"), t.warn)
+      case .problems: ("exclamationmark.triangle", { let n = lookCount(h!.warns.count, store.sync[w.name]); return n == 1 ? String(localized: "1 item to look at") : String(localized: "\(n) items to look at") }(), t.warn)
       case .locked: ("lock", String(localized: "Waiting for its password"), t.warn)
       case .lost: ("network.slash", String(localized: "Lost \(w.since.map(hm) ?? "?")"), t.fail)
       case .failed: ("exclamationmark.circle", String(localized: "Read failed \(h?.checkedAt.map(hm) ?? "?")"), t.fail)
@@ -282,7 +316,7 @@ struct HealthCard: View {
       return [.init(sym: "lock", title: String(localized: "Waiting at the password screen since \(w.since.map(hm) ?? "?")"),
                     hint: String(localized: "Type the password on the \(n). Until then new jobs go to other workers."))]
     case .lost:
-      return [.init(sym: "network.slash", title: String(localized: "Not reachable since \(w.since.map(hm) ?? "?")"), hint: String(localized: "New jobs go to the other workers."))]
+      return [.init(sym: "network.slash", title: String(localized: "Not reachable since \(w.since.map(hm) ?? "?")"), hint: lostHint(h))]
     case .failed:
       return [.init(sym: "exclamationmark.circle", title: String(localized: "Health check failed"), hint: String(localized: "Tried again within 5 min."))]
     case .problems:
@@ -342,7 +376,7 @@ struct HealthCard: View {
       ?? (h.state == "ok" ? String(localized: "No battery") : na)
     let lockedBoot = st == .locked
     let appV = h.app.map { $0 == appVersion ? String(localized: "\($0) · same as host") : String(localized: "\($0) · host \(appVersion)") } ?? String(localized: "Not installed")
-    let awake = awakeText(h)
+    let awake = awakeText(h, running: w.running ?? (w.busy == true ? 1 : 0))
     return [
       .init(k: String(localized: "Heat"), v: heat, warn: wn.contains("thermal"),
             sub: h.thermal?.source == "script" ? String(localized: "source: temperature reader") : String(localized: "source: macOS signal")),
@@ -359,18 +393,6 @@ struct HealthCard: View {
       .init(k: String(localized: "Awake"), v: awake.0, sub: awake.1),
     ]
   }
-  /// B2: battery Macs sleep with the lid closed whatever keepAwake says; the text picks itself from keepAwake and battery.
-  private func awakeText(_ h: Health) -> (String, String?) {
-    if h.sleepDisabled == true { return (String(localized: "Stays awake, lid closed too"), h.sleepAuto == true ? String(localized: "by Sidekick") : String(localized: "outside Sidekick")) }
-    guard let k = h.keepAwake else { return ("–", nil) }
-    if let b = h.battery {
-      if k && b.ac == true { return (String(localized: "Stays awake on power"), nil) }
-      if k { return (String(localized: "Sleeps when the lid closes"), String(localized: "on battery")) }
-      return (String(localized: "Sleeps when the lid closes"), String(localized: "setting off or app closed"))
-    }
-    return k ? (String(localized: "Stays awake"), nil) : (String(localized: "May sleep"), String(localized: "sleeps when idle"))
-  }
-
   @ViewBuilder private func actions(_ st: HCardState) -> some View {
     let busy = w.running ?? (w.busy == true ? 1 : 0)
     let args = ["health", "updates", w.name]

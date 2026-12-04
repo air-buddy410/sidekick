@@ -2,7 +2,7 @@
 # sidekick: run heavy jobs on a worker Mac, fall back to the host Mac. Contract: docs/BSD.md.
 # Plain bash 3.2 + macOS built-ins (ssh, rsync, plutil, caffeinate; jq for doctor/mcp). No dependencies.
 set -u
-VERSION=1.3.4
+VERSION=1.3.5
 # readlink -f: installs symlink the CLI into ~/.local/bin, and web/index.html lives next to the real file.
 SELF=$(readlink -f "$0")
 # cap <secs> <cmd...>: /usr/bin/timeout is new in macOS 27.2; older systems get perl's alarm (exit 142 instead of 124).
@@ -95,6 +95,7 @@ load_conf() {
   WEB_PORT=$(cfg web.port) || WEB_PORT=""
   [ -z "$WEB_PORT" ] || { [[ $WEB_PORT =~ ^[0-9]+$ ]] && [ "$WEB_PORT" -ge 1024 ] && [ "$WEB_PORT" -le 65535 ]; } \
     || die 2 "config: web.port must be a number 1024-65535"
+  x=$(cfg run.vpnMaxMB) && ! { [ "$(plutil -type run.vpnMaxMB "$CONF" 2>/dev/null)" = integer ] && [[ $x =~ ^[0-9]+$ ]] && [ "$x" -le 102400 ]; } && die 2 "config: run.vpnMaxMB must be a whole number 0-102400"
   x=$(cfg queue.waitMinutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -le 1440 ]; } && die 2 "config: queue.waitMinutes must be 0-1440"
   x=$(cfg telegram.summaryTime) && ! [[ $x =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] && die 2 "config: telegram.summaryTime must be HH:MM"
   x=$(cfg telegram.lang) && [ "$x" != en ] && [ "$x" != id ] && die 2 "config: telegram.lang must be en or id"
@@ -119,7 +120,7 @@ load_conf() {
   while IFS= read -r x; do   # Mole's own rules for whitelist lines (TRD 13.4)
     [[ $x == /* || $x == "~/"* ]] && [[ $x != *..* ]] && [[ $x != *[[:cntrl:]]* ]] || die 2 "config: clean.whitelist entry must be an absolute or ~/ path without .."
   done < <(cfglist clean.whitelist)
-  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable" "$ST/watch/outbox" "$ST/clean" "$ST/queue" "$ST/health"
+  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable" "$ST/watch/outbox" "$ST/clean" "$ST/queue" "$ST/health" "$ST/path" "$ST/cleanup"
 }
 
 wname() { cfg "workers.$1.name"; }
@@ -131,21 +132,34 @@ excludes() { local x; x=$(cfglist syncExclude); printf '%s\n' "${x:-$(printf 'no
 # Find a live path to worker $1: cable, then LAN, then VPN. Sets W_PATH, W_HOST, W_OPT.
 # On failure REACH_ERR holds every path's ssh error: U64 reads "Permission denied" from it (no extra ssh call). All of
 # them, because at the FileVault screen the VPN path is down and would hide the LAN path's refusal.
+# U100 (R118): every success writes state/path/<worker> = "<path> <epoch>". check, status, doctor, run and claim try the
+# full order (a worker back home returns to cable or LAN); other commands try a young record first. A worker recorded
+# on within two polls that fails every path gets one retry on that path with ConnectTimeout 8; a refused key never.
 reach() {
-  local i=$1 p a ov e
+  local i=$1 p rp="" ra="" ps
   REACH_ERR=""
-  for p in cable lan vpn; do
-    a=$(cfg "workers.$i.$p") || continue
-    W_OPT=""
-    [ $p = cable ] && ov=$(cat "$ST/cable/$(wname "$i")" 2>/dev/null) && W_OPT="-o HostName=$ov"
-    # W_OPT is unquoted on purpose: empty must expand to nothing (bash 3.2 + set -u rejects empty arrays).
-    if e=$(ssh "${SSHO[@]}" $W_OPT "$a" true 2>&1); then
-      W_PATH=$p W_HOST=$a
-      [ $p = lan ] && recable "$i"
-      return 0
-    fi
-    REACH_ERR="$REACH_ERR$e"$'\n'
-  done
+  read -r rp ra 2>/dev/null < "$ST/path/$(wname "$i")"   # 2> first: a missing record (first run) is not an error
+  ps=$(cfg pollSeconds); [[ $ps =~ ^[0-9]+$ ]] || ps=30
+  [[ $ra =~ ^[0-9]+$ ]] && [ $(($(date +%s) - ra)) -le $((2 * ps)) ] || rp=""
+  case ${CMD:-doctor} in check | status | doctor | run | claim) ;; *) [ -n "$rp" ] && ptry "$i" "$rp" && return 0 ;; esac
+  for p in cable lan vpn; do ptry "$i" $p && return 0; done
+  case $REACH_ERR in *"Permission denied"* | *"This system is locked"*) return 1 ;; esac
+  [ -n "$rp" ] && ptry "$i" "$rp" 8
+}
+# ptry <index> <path> [<ConnectTimeout>]: one path. ssh takes the first value of an option, so the longer one goes first.
+ptry() {
+  local i=$1 p=$2 a ov e
+  a=$(cfg "workers.$i.$p") || return 1
+  W_OPT=""
+  [ $p = cable ] && ov=$(cat "$ST/cable/$(wname "$i")" 2>/dev/null) && W_OPT="-o HostName=$ov"
+  # W_OPT is unquoted on purpose: empty must expand to nothing (bash 3.2 + set -u rejects empty arrays).
+  if e=$(ssh ${3:+-o ConnectTimeout=$3} "${SSHO[@]}" $W_OPT "$a" true 2>&1); then
+    W_PATH=$p W_HOST=$a
+    [ $p = lan ] && recable "$i"
+    echo "$W_PATH $(date +%s)" > "$ST/path/$(wname "$i")"
+    return 0
+  fi
+  REACH_ERR="$REACH_ERR$e"$'\n'
   return 1
 }
 
@@ -304,6 +318,7 @@ pick() {
   PICK_C=$c PWHY=$why
   qsweep
   for i in $c; do
+    case " ${SKIP:-} " in *" $i "*) continue ;; esac   # U106: a vpn worker the folder is too big for
     n=$(wname $i) u=$(used "$(wname $i)")
     { [ "$u" -ge "$(wmax $i)" ] || qahead "$n"; } && { seen_on=1; continue; }
     wstate $i || continue
@@ -323,6 +338,7 @@ pick() {
 qtry() {
   local i n u
   for i in $(for i in $PICK_C; do
+      case " ${SKIP:-} " in (*" $i "*) continue ;; esac
       n=$(wname $i) u=$(used "$(wname $i)")
       [ "$(sed -n 1p "$ST/switch/$n" 2>/dev/null)" = off ] || [ "$u" -ge "$(wmax $i)" ] || qahead "$n" || echo "$u $i"
     done | sort -n | awk '{print $2}'); do
@@ -365,6 +381,47 @@ prune() {
   find "$ST/logs" -type f -mtime +30 -delete 2>/dev/null
 }
 
+# R114 U97: bytes this run would send, measured locally with the run's excludes (no network); empty = unreadable.
+# The stats line is "Total file size: 4096000 B" (openrsync) or "4,096,000 bytes" (rsync 3.x): keep the digits.
+vsize() {
+  local d; d=$(mktemp -d "$ST/measure.XXXXXX") || return
+  rsync -a --dry-run --stats "${EX[@]}" "$SRC/" "$d/" 2>/dev/null | sed -n 's/^Total file size: *//p' | head -1 | tr -cd 0-9
+  rmdir "$d"
+}
+# vbig: the folder is not under run.vpnMaxMB (or could not be measured); measured once per run. 0 = no limit.
+vbig() {
+  [ "$VMAX" = 0 ] && return 1
+  [ -n "${VSZ:-}" ] || { VSZ=$(vsize); VSZ=${VSZ:-?}; }
+  [ "$VSZ" = "?" ] || [ "$VSZ" -ge $((VMAX * 1048576)) ]
+}
+# wclean <run folder> <keep>: cleans a worker's run folder the way a finished job does, syncExclude names stay for the
+# next job (K32 Q61), and drops its pid file (U98). Fails only when the worker did not answer.
+wclean() { ssh "${SSHO[@]}" $W_OPT "$W_HOST" "cd ~/$1 2>/dev/null && find . -mindepth 1 -maxdepth 1$2 -exec rm -rf {} + ; cd; rmdir ~/$1 2>/dev/null; rm -f ~/$1.pid; true" < /dev/null > /dev/null 2>&1; }
+# U98: a folder that could not be cleaned (worker away) waits in state/cleanup/<worker>, one line each.
+wdefer() { grep -qxF "$2" "$ST/cleanup/$1" 2>/dev/null || echo "$2" >> "$ST/cleanup/$1"; }
+# wcleanup <worker>: the next status that finds it on with no job from this host cleans those folders. Only lines a run
+# writes (.sidekick/work/<name>) are run (TRD 18.5 butir 2); "." and ".." are no name. W_HOST is set by wstate.
+wcleanup() {
+  local f="$ST/cleanup/$1" l k="" x
+  [ -s "$f" ] || return 0
+  while IFS= read -r x; do [ -n "$x" ] && k="$k ! -name $(printf %q "$x")"; done < <(excludes)
+  while IFS= read -r l; do
+    [[ $l =~ ^\.sidekick/work/[A-Za-z0-9._-]+$ ]] && [ "${l##*/}" != . ] && [ "${l##*/}" != .. ] || continue
+    wclean "$l" "$k" || return 0
+  done < "$f"
+  : > "$f"
+}
+jobstop() { ssh "${SSHO[@]}" $W_OPT "$W_HOST" "p=\$(cat ~/$rp.pid 2>/dev/null) && { pkill -TERM -P \$p; kill -TERM \$p; }" < /dev/null > /dev/null 2>&1; }
+# bgw <cmd...>: one step of run in the background, waited for, so INT/TERM/HUP to run act at once (TRD 18.2 butir 18).
+# A signal during the step stops the step too (and its direct children: cap's timeout); the caller reads INTR.
+bgw() {
+  local n=$INTR r
+  "$@" & BGP=$!
+  wait $BGP; r=$?
+  [ "$INTR" = "$n" ] || { ${BGSTOP:-}; pkill -TERM -P $BGP; kill -TERM $BGP; wait $BGP; } 2> /dev/null
+  return $r
+}
+
 finish() {
   rm -f "$ST/running/$JOB_ID"
   [ "$MACHINE" != host ] && unslot "$SLOT" && wpush "$MACHINE"
@@ -388,7 +445,8 @@ cmd_run() {
   [ $# -gt 0 ] || usage
   LABEL=$(clean_label "$LABEL")
   local src root inside=0 fallback=false rp="" b keep="" x rc st log sshe start
-  src=$(pwd -P)
+  src=$(pwd -P) SRC=$(pwd -P) SKIP="" VSZ="" INTR=0
+  VMAX=$(cfg run.vpnMaxMB) || VMAX=50
   JOB_ID=$(uuidgen | tr 'A-Z' 'a-z') T0=$(date +%s) JOB_DONE=0 MACHINE=host SLOT=""
   root=$(cd "$DATA" 2>/dev/null && pwd -P) || root=""
   [ -n "$root" ] && case "$src/" in "$root"/*) inside=1 ;; esac
@@ -400,13 +458,22 @@ cmd_run() {
   EX=()
   while IFS= read -r x; do [ -n "$x" ] && EX+=(--exclude "$x") && keep="$keep ! -name $(printf %q "$x")"; done < <(excludes)
   if [ "$ROLE" = host ]; then pick; else PICK=-1 WHY=local; fi
+  # K32 U106 (Q60, Q64): a vpn worker the folder is too big for leaves the candidates; pick again from the others
+  while [ "$PICK" -ge 0 ] && [ "$W_PATH" = vpn ] && vbig; do unlock "$SLOT"; SKIP="$SKIP $PICK"; pick; done
+  # U97: a full candidate on vpn (state/path) is not waited for either; none left to wait for = the host at once
+  if [ -n "$SKIP" ] || { [ "$WHY" = all-busy ] && [ "$VMAX" != 0 ]; }; then
+    for x in $PICK_C; do case " $SKIP " in *" $x "*) continue ;; esac
+      [ "$WHY" = all-busy ] && [ "$(cut -d' ' -f1 "$ST/path/$(wname "$x")" 2>/dev/null)" = vpn ] && vbig && SKIP="$SKIP $x"; done
+    [ "$PICK" -lt 0 ] && [ -n "$SKIP" ] && { [ "$WHY" = all-off ] || [ -z "$(for x in $PICK_C; do case " $SKIP " in (*" $x "*) ;; (*) echo "$x" ;; esac; done)" ]; } && WHY=vpn-large
+  fi
   local qat="" qn=() rcq
   if [ "$WHY" = all-busy ] && [ "$(qmin)" != 0 ]; then   # R85: wait for a slot instead of the host
-    for x in $PICK_C; do qn+=("$(wname "$x")"); done
+    for x in $PICK_C; do case " $SKIP " in *" $x "*) ;; *) qn+=("$(wname "$x")") ;; esac; done
     QID=$JOB_ID; OWNER=""
     qwait run "$LABEL" "$*" qtry "${qn[@]}"; rcq=$?
     case $rcq in
-      0) qat=$QAT T0=$(date +%s) ;;
+      0) qat=$QAT T0=$(date +%s)
+         [ "$W_PATH" = vpn ] && vbig && { unlock "$SLOT"; SLOT="" PICK=-1 WHY=vpn-large; } ;;   # its path changed while waiting
       4) qexpired run "$LABEL" "$*" "${qn[@]}"; exit 4 ;;
       *) qat=$QAT T0=$(date +%s) PICK=-1 WHY=all-off ;;   # R86: every worker it waited for went off -> host, as v1.2
     esac
@@ -418,14 +485,34 @@ cmd_run() {
     # other's copy; the slot is locked while the job runs, and node_modules made there is still reused by the next job.
     rp=".sidekick/work/$b-$(md5 -q -s "$src" | cut -c1-8)"; case $SLOT in *.*) rp="$rp-${SLOT##*.}" ;; esac
     sshe="ssh ${SSHO[*]} $W_OPT"
-    if ! { ssh "${SSHO[@]}" $W_OPT "$W_HOST" "mkdir -p ~/$rp" && rsync -a --delete "${EX[@]}" -e "$sshe" "$src/" "$W_HOST:$rp/"; }; then
+    # K32 U105 (Q62): over vpn the send gets 120 s; stopped by the cap (timeout 124, perl alarm 142) = vpn-slow.
+    # Q66, owner 05-12 (task): run.vpnMaxMB 0 turns the time cap off as well.
+    local capv=(); [ "$W_PATH" = vpn ] && [ "$VMAX" != 0 ] && capv=(cap 120)
+    # U98: from here a signal to run cleans the worker's copy before it exits; a new run takes its folder off the list
+    trap 'INTR=$((INTR + 1))' INT TERM HUP
+    [ -s "$ST/cleanup/$MACHINE" ] && grep -vxF "$rp" "$ST/cleanup/$MACHINE" > "$ST/cleanup/$MACHINE.tmp"; mv -f "$ST/cleanup/$MACHINE.tmp" "$ST/cleanup/$MACHINE" 2> /dev/null
+    if ! ssh "${SSHO[@]}" $W_OPT "$W_HOST" "mkdir -p ~/$rp"; then x=1
+    else bgw ${capv[@]+"${capv[@]}"} rsync -a --delete "${EX[@]}" -e "$sshe" "$src/" "$W_HOST:$rp/"; x=$?; fi
+    [ $INTR = 0 ] || { unlock "$SLOT"; wclean "$rp" "$keep" || wdefer "$MACHINE" "$rp"; exit 130; }
+    if [ $x != 0 ]; then
       unlock "$SLOT"
-      MACHINE=host PICK=-1 WHY=sync-failed SLOT=""
-      echo "sidekick: sync failed, running on this Mac" >&2
+      wclean "$rp" "$keep" || wdefer "$MACHINE" "$rp"   # R115: a failed send leaves no copy behind
+      if [ ${#capv[@]} -gt 0 ] && { [ $x = 124 ] || [ $x = 142 ]; }; then
+        MACHINE=host PICK=-1 WHY=vpn-slow SLOT=""
+      else
+        MACHINE=host PICK=-1 WHY=sync-failed SLOT=""
+        echo "sidekick: sync failed, running on this Mac" >&2
+      fi
     fi
   fi
   [ "$PICK" -lt 0 ] && [ "$ROLE" = host ] && fallback=true
-  [ "$PICK" -lt 0 ] && [ "$WHY" != local ] && echo "sidekick: no worker available ($WHY), running on this Mac" >&2
+  case $WHY in
+    vpn-large) if [ "$VSZ" = "?" ]; then echo "sidekick: cannot measure the folder for vpn, running on this Mac" >&2
+               else echo "sidekick: $(((VSZ + 1048575) / 1048576)) MB to send over vpn (limit $VMAX MB, run.vpnMaxMB), running on this Mac" >&2; fi ;;
+    vpn-slow) echo "sidekick: sending over vpn took more than 120 s, running on this Mac" >&2 ;;
+    local) ;;
+    *) [ "$PICK" -lt 0 ] && echo "sidekick: no worker available ($WHY), running on this Mac" >&2 ;;
+  esac
 
   prune
   log="$ST/logs/$JOB_ID.log"
@@ -434,25 +521,31 @@ cmd_run() {
   rec "$start}"
   printf '%s,"startedAt":%s,"pid":%s,"slot":%s}' "$start" "$(js "$(now)")" $$ "$(jsn "$SLOT")" > "$ST/running/$JOB_ID"   # BSD §2: the app needs startedAt; slot: TRD U63
   trap finish EXIT
-  trap 'exit 130' INT TERM HUP
+  [ "$MACHINE" = host ] && trap 'exit 130' INT TERM HUP
 
   if [ "$MACHINE" = host ]; then
     (cd "$src" && exec "$@") > >(tee -a "$log") 2> >(tee -a "$log" >&2)
     rc=$?
     st=ok; [ $rc = 0 ] || st=failed
   else
-    ssh -n "${SSHO[@]}" $W_OPT "$W_HOST" "$(wput "$MACHINE") cd ~/$rp && $REMOTE_ENV caffeinate -i $(printf '%q ' "$@")" \
+    # U98: the job writes its pid next to the run folder (not in it, so it is never pulled), then becomes the command.
+    # R115 Q65: run stopped while the job runs = stop it on the worker first (it and its direct children), while ssh
+    # still holds it. shortcut: grandchildren of the job are not followed; a process group needs setsid (not on macOS).
+    BGSTOP=jobstop
+    bgw ssh -n "${SSHO[@]}" $W_OPT "$W_HOST" "$(wput "$MACHINE") cd ~/$rp && $REMOTE_ENV caffeinate -i /bin/sh -c 'echo \$\$ > \"\$0\"; exec \"\$@\"' ~/$rp.pid $(printf '%q ' "$@")" \
       > >(tee -a "$log") 2> >(tee -a "$log" >&2)
     rc=$?
     # shortcut: ssh reports a dropped connection as 255, so a command that itself exits 255 is logged as interrupted.
     st=ok; [ $rc = 0 ] || st=failed; [ $rc = 255 ] && st=interrupted
+    BGSTOP="" x=$INTR
     # -u: never overwrite a host file that is newer than the worker copy.
-    if rsync -a -u "${EX[@]}" -e "$sshe" "$W_HOST:$rp/" "$src/"; then
-      ssh "${SSHO[@]}" $W_OPT "$W_HOST" "cd ~/$rp && find . -mindepth 1 -maxdepth 1$keep -exec rm -rf {} + && cd && rmdir ~/$rp" 2>/dev/null
+    if bgw rsync -a -u "${EX[@]}" -e "$sshe" "$W_HOST:$rp/" "$src/" && [ $INTR = $x ]; then
+      wclean "$rp" "$keep" || wdefer "$MACHINE" "$rp"
     else
       [ $st = interrupted ] || st=pull-failed
       echo "sidekick: could not pull results; they are still on $MACHINE:~/$rp" >&2
     fi
+    [ $INTR = 0 ] || exit 130   # finish records it as interrupted
   fi
   # shortcut: durationMs has one-second resolution (bash 3.2 has no sub-second clock).
   rec "{\"id\":$(js "$JOB_ID"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"exit\":$rc,\"durationMs\":$((($(date +%s) - T0) * 1000)),\"status\":\"$st\"}"
@@ -606,8 +699,10 @@ wjson() {
   set -- $W_STATE
   printf '{"name":%s,"kind":%s,"switch":"%s",' "$(js "$n")" "$(jsn "$(cfg "workers.$i.kind")")" "$1"
   if [ "$1" = on ]; then
+    [ "$u" -gt 0 ] || wcleanup "$n"   # U98: folders a run left while this worker was away
     # U77: the metrics ssh also tells the worker its switch is on and brings back its awake.json (BSD 9.3)
-    out=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(sput on) printf 'awake=%s\n' \"\$(cat ~/.sidekick/awake.json 2>/dev/null)\"; $(metrics_cmd)" 2>/dev/null)
+    # K31 U94: and rewrites running.json, so the worker's job count never ages during one long job
+    out=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(sput on) $(wput "$n") printf 'awake=%s\n' \"\$(cat ~/.sidekick/awake.json 2>/dev/null)\"; $(metrics_cmd)" 2>/dev/null)
     h=$(ssh -G $W_OPT "$W_HOST" 2>/dev/null | awk '/^hostname /{print $2; exit}')
     lat=$([ -n "$h" ] && ping -c1 -t2 -q "$h" 2>/dev/null | awk -F/ '/round-trip/{print $5}')
     printf '"reason":null,"since":null,"path":"%s","latencyMs":%s,%s,"awake":%s,' "$2" "$(num "$lat")" "$(metrics_json "$out")" "$(jq -c 'objects' <<< "$(kv awake "$out")" 2>/dev/null | grep . || echo null)"
@@ -1327,8 +1422,9 @@ cmd_usage() {
   local u; u=$(usage_json) || return 1
   [ $json = 1 ] && { printf '%s\n' "$u"; return 0; }
   # rows are already sorted by requests (usage_json); " " keeps column from collapsing the empty model cell
+  # R119 U102: the title is printed apart, so only the table sets the column widths
+  jq -r '"9router usage since \(.since)"' <<< "$u"
   jq -r 'def k: if . >= 1e6 then "\(. / 1e5 | round / 10)M" elif . >= 1e3 then "\(. / 1e2 | round / 10)k" else tostring end;
-    "9router usage since \(.since)",
     (["PROVIDER", "MODEL", "REQUESTS", "INPUT", "CACHED", "OUTPUT"] | @tsv),
     (.rows[] | [(.provider // "-"), (.model // "-"), .requests, (.input | k), (.cached | k), (.output | k)] | @tsv),
     (["total", " ", (.rows | map(.requests) | add // 0), (.rows | map(.input) | add // 0 | k),
@@ -1575,7 +1671,8 @@ printf 'keepawake=%s\n' "$(ps -Ao args= | awk '$1 ~ /(^|\/)caffeinate$/ {for (i 
 # pmset -g is read-only here; the T-25 finding (SleepDisabled 1) is only reported, never changed.
 printf 'sleepdisabled=%s\n' "$(pmset -g 2>/dev/null | awk '$1 == "SleepDisabled"{print $2; exit}')"
 # U79: Sidekick holds it = awake.json younger than 10 min with reason on (BSD 9.4 sleepAuto).
-a=~/.sidekick/awake.json; [ -n "$(find "$a" -mmin -10 2>/dev/null)" ] && grep -qE '"reason":"(on|push)"' "$a" && echo sleepauto=1
+# K31 U96: plus the reason itself while awake.json is young (sleepReason); job is held by Sidekick too
+a=~/.sidekick/awake.json; [ -n "$(find "$a" -mmin -10 2>/dev/null)" ] && { grep -qE '"reason":"(on|push|job)"' "$a" && echo sleepauto=1; sed -n 's/.*"reason":"\([a-z-]*\)".*/sleepreason=\1/p' "$a"; }
 printf 'read=1\n'
 EOF2
 )
@@ -1595,7 +1692,7 @@ hjson() {
        else {source: "pmset", level: ($o.level // null), cpuW: null} end) as $t
     | if $st != "ok" then
         ({thermal: null, battery: null, diskFreeBytes: null, load: null, bootAt: null, macos: null, app: null,
-          autoUpdate: null, fileVault: null, keepAwake: null, sleepDisabled: null, sleepAuto: null} + ($p // {})
+          autoUpdate: null, fileVault: null, keepAwake: null, sleepDisabled: null, sleepAuto: null, sleepReason: null} + ($p // {})
          + {name: $n, state: $st, checkedAt: (if $st == "failed" then $ts else (($p.checkedAt) // $ts) end), warn: []})
       else
         ($o.batt | n) as $b
@@ -1612,11 +1709,12 @@ hjson() {
            bootAt: (if $boot == null then null else ($boot | liso) end),
            macos: ($o.macos // null), app: ($o.app // null), autoUpdate: ($o.autoupdate | on),
            fileVault: (if $o.filevault == null or $o.filevault == "" then null else ($o.filevault | on) end),
-           keepAwake: ($o.keepawake | on), sleepDisabled: ($o.sleepdisabled | on), sleepAuto: ($o.sleepauto | on), warn: $w}
+           keepAwake: ($o.keepawake | on), sleepDisabled: ($o.sleepdisabled | on), sleepAuto: ($o.sleepauto | on),
+           sleepReason: (if ($o.sleepreason // "") == "" then null else $o.sleepreason end), warn: $w}
       end'
 }
 HJQ='def g: if . == null then "-" else "\(. / 1073741824 * 10 | floor / 10) GB" end;
-  "\(.name) \(.state)\(if (.warn | length) > 0 then "  warn \(.warn | join(","))" else "" end)  thermal \(.thermal.level // "-") (\(.thermal.source // "-"))  disk \(.diskFreeBytes | g)  load \(.load // "-")  macOS \(.macos // "-")  app \(.app // "-")  \(.checkedAt)"'
+  "\(.name) \(.state)\(if (.warn | length) > 0 then "  warn \(.warn | join(","))" else "" end)\(if .sleepReason then "  sleep \(.sleepReason)" else "" end)  thermal \(.thermal.level // "-") (\(.thermal.source // "-"))  disk \(.diskFreeBytes | g)  load \(.load // "-")  macOS \(.macos // "-")  app \(.app // "-")  \(.checkedAt)"'
 
 # hworker <index>: one worker's reading into state/health/<name>.json. Ping is not consulted (T-26).
 hworker() {
@@ -1971,7 +2069,7 @@ awake_line() { printf '#%s ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0
 # SleepDisabled as pmset -g prints it (TRD temuan 29). shortcut: a missing line counts as 0; the shape at 0 is T-35 (a).
 sleep_now() { [ "$(pmset -g 2>/dev/null | awk '$1 == "SleepDisabled"{print $2; exit}')" = 1 ] && echo 1 || echo 0; }
 cmd_awake() {
-  local json=0 quit=0 u want=0 why cur rule=false f=$HOME/.sidekick/awake.json sw=$HOME/.sidekick/switch.json b pct prev auto push=0
+  local json=0 quit=0 u want=0 why cur rule=false f=$HOME/.sidekick/awake.json sw=$HOME/.sidekick/switch.json b pct prev auto push=0 ac jobs
   case ${1:-} in
     rule) [ $# = 1 ] || usage; u=$(id -u 2>/dev/null); [[ $u =~ ^[0-9]+$ ]] || die 2 "cannot read the account id"; awake_line "$u"; return 0 ;;
     off) [ $# = 1 ] || usage; quit=1 ;;
@@ -1986,28 +2084,32 @@ cmd_awake() {
   auto=$(cfg worker.disableSleep) || auto=true
   prev=$(jq -r '.reason // empty' "$f" 2>/dev/null)
   cur=$(sleep_now) why=""
+  # K31 U94: power and the host's job list, read in every branch (the app's second hold uses them without the rule)
+  b=$(pmset -g batt 2>/dev/null) || b=fail
+  pct=$(printf '%s\n' "$b" | sed -n 's/.*[^0-9]\([0-9][0-9]*\)%.*/\1/p' | head -1)
+  case $(printf '%s\n' "$b" | head -1) in *"'AC Power'"*) ac=true ;; *"'Battery Power'"*) ac=false ;; *) ac=null ;; esac
+  jobs=0; [ -n "$(find "$HOME/.sidekick/running.json" -mmin -10 2>/dev/null)" ] && jobs=$(plutil -extract jobs raw -o - "$HOME/.sidekick/running.json" 2>/dev/null)
+  [[ $jobs =~ ^[0-9]+$ ]] || jobs=0
   if [ "$auto" = false ]; then why=disabled   # never sudo with the setting off (AC61)
   elif [ $rule = false ]; then why=no-rule
   elif [ $push = 1 ]; then why=push want=$cur
   elif [ $quit = 1 ]; then why=quit
   elif [ -z "$(find "$sw" -mmin -10 2>/dev/null)" ]; then why=stale
   elif ! grep -q '"switch":"on"' "$sw" 2>/dev/null; then why=off
-  else
-    b=$(pmset -g batt 2>/dev/null) || b=fail
-    pct=$(printf '%s\n' "$b" | sed -n 's/.*[^0-9]\([0-9][0-9]*\)%.*/\1/p' | head -1)
-    if [ "$b" = fail ] || { [ -n "$pct" ] && [ "$pct" -lt 20 ] && ! printf '%s\n' "$b" | head -1 | grep -q "'AC Power'"; }; then
-      why=battery
-      # U77: the first cycle only records it, so the host reads it before a closed lid sleeps; the next releases
-      [ "$prev" = battery ] || want=$cur
-    else want=1 why=on; fi
-  fi
+  elif [ "$b" = fail ] || { [ -n "$pct" ] && [ "$pct" -lt 20 ] && [ "$ac" != true ]; }; then
+    why=battery
+    # U77: the first cycle only records it, so the host reads it before a closed lid sleeps; the next releases
+    [ "$prev" = battery ] || want=$cur
+  elif [ "$ac" != false ]; then want=1 why=on
+  elif [ "$jobs" -gt 0 ]; then want=1 why=job
+  else why=on-battery; fi
   if [ "$auto" != false ] && [ $rule = true ] && [ "$cur" != "$want" ]; then
     sudo -n /usr/bin/pmset -a disablesleep "$want" < /dev/null > /dev/null 2>&1
     cur=$(sleep_now)
     [ "$cur" = "$want" ] || why=failed
   fi
   mkdir -p "$HOME/.sidekick"
-  printf '{"ts":%s,"want":%s,"sleepDisabled":%s,"rule":%s,"reason":"%s"}\n' "$(js "$(now)")" "$want" "$([ "$cur" = 1 ] && echo true || echo false)" "$rule" "$why" > "$f.tmp" && mv -f "$f.tmp" "$f"
+  printf '{"ts":%s,"want":%s,"sleepDisabled":%s,"rule":%s,"reason":"%s","ac":%s,"jobs":%s}\n' "$(js "$(now)")" "$want" "$([ "$cur" = 1 ] && echo true || echo false)" "$rule" "$why" "$ac" "$jobs" > "$f.tmp" && mv -f "$f.tmp" "$f"
   if [ $json = 1 ]; then cat "$f"
   else
     echo "disablesleep $cur ($why)"
@@ -2210,13 +2312,16 @@ health_keys() {
 watch_problems() {
   local w="$ST/watch" k b
   [ -n "$1" ] || return 0   # no status this cycle: keep the old list, or every problem would be sent again
-  { jq -r --arg lang "$(lang)" "$TXT"'T as $t | .workers[]? | .name as $n
+  # K32 U107: the last health reading's sleepReason per worker (state/health keeps it for an off worker)
+  local sr; sr=$(cat "$ST/health"/*.json 2>/dev/null | jq -sc 'map(select(type == "object") | {(.name): .sleepReason}) | add // {}' 2>/dev/null) || sr='{}'
+  { jq -r --arg lang "$(lang)" --argjson sr "${sr:-{\}}" "$TXT"'T as $t | .workers[]? | .name as $n
     | (select(.switch == "off" and .reason != "manual")
        | if .reason == "locked" then "\($n):locked\u001f" + ([(if $lang == "id" then "Menunggu sandi" else "Waiting for its password" end) + " · " + $n,
            (if $lang == "id" then "Di layar sandi sejak \(.since // "?" | .[11:16])" else "At the password screen since \(.since // "?" | .[11:16])" end),
            (if $lang == "id" then "Ketik sandi di Mac itu. Job baru ke worker lain." else "Type the password on that Mac. New jobs go to other workers." end)] | join("\u001e"))
-         else "\($n):off\u001f\($n) \($t.off) \(.since // "?")" end),
-      (select(.ssd == false) | "\($n):ssd\u001f\($n): \($t.ssd)"),
+         else "\($n):off\u001f\($n) \($t.off) \(.since // "?")" + (if $sr[$n] == "on-battery" then "\u001e" + (if $lang == "id"
+           then "Terakhir terlihat pakai baterai tanpa job, mungkin sedang tidur." else "Last seen on battery with no job, so it may be asleep." end) else "" end) end),
+      (select(.ssd == false and .path != "vpn") | "\($n):ssd\u001f\($n): \($t.ssd)"),   # K32 U108: no mount needed over vpn
       # U79: sleep released for the battery; same key as the health battery item, so one event = one message
       (select(.awake.reason? == "battery") | "\($n):health:battery\u001f" + ([(if $lang == "id" then "Kesehatan · \($n): baterai" else "Health · \($n): battery" end),
          (if $lang == "id" then "Baterai di bawah 20%, tidak dicolok: tidur dikembalikan" else "Battery below 20%, not plugged in: sleep is back on" end),
@@ -2578,7 +2683,11 @@ sshfix() {
   case $3 in
     *"Permission denied"*) echo "(user) ssh-copy-id $1" ;;
     *"Host key verification"*) echo "(user) ssh $1 true" ;;
-    *"Could not resolve"*) echo "(user) add Host $1 to ~/.ssh/config" ;;
+    # R116: a Host whose name does not resolve here (away from the LAN) needs the vpn path, not a new Host. ssh -G
+    # gives the alias itself back as hostname when there is no Host (shortcut: so does a Host without HostName).
+    *"Could not resolve"*) local hn; hn=$(ssh -G "$1" 2>/dev/null | awk '$1 == "hostname" {print $2; exit}')
+      if [ -n "$hn" ] && [ "$hn" != "$1" ]; then echo "(user) $hn does not resolve from this network; away from the LAN use the worker's Tailscale path: sidekick find-vpn ${4:-<worker>}"
+      else echo "(user) add Host $1 to ~/.ssh/config"; fi ;;
     *) echo "(user) on $2: System Settings > General > Sharing > Remote Login on" ;;
   esac
 }
@@ -2596,7 +2705,7 @@ cmd_ssh_test() {
 DOC=""
 dck() { DOC="$DOC$1	$2	$3	${4:-}"$'\n'; }
 cmd_doctor() {
-  local json=0 err i n lan e out p url f first=1 bad=0 ok tg ck fx inv="" d
+  local json=0 err i n lan e out p url f first=1 bad=0 ok tg ck fx inv="" d ts
   [ "${1:-}" = --json ] && json=1
   for p in rsync jq; do command -v $p >/dev/null; dck $? host "$p" "(user) update macOS to 15 or later"; done
   if err=$( (load_conf) 2>&1); then
@@ -2626,8 +2735,15 @@ cmd_doctor() {
     for ((i = 0; i < NW; i++)); do
       n=$(wname $i) lan=$(cfg "workers.$i.lan")
       if ! reach $i; then
-        dck 1 "$n" ssh "$(sshfix "$lan" "$n" "$(ssh "${SSHO[@]}" "$lan" true 2>&1)")"
+        if cfg "workers.$i.vpn" > /dev/null; then dck 1 "$n" ssh "(user) $n is off, asleep, or its Tailscale is down: open it, plug it in, or check Tailscale there"
+        else dck 1 "$n" ssh "$(sshfix "$lan" "$n" "$(ssh "${SSHO[@]}" "$lan" true 2>&1)" "$n")"; fi
         continue
+      fi
+      # R117 U101: away from the LAN the fixes use this Mac's Tailscale name, never .local; none readable = no address
+      ts=""; if [ "$W_PATH" = vpn ]; then
+        ts=$(tailscale status --json 2>/dev/null | plutil -extract Self.DNSName raw -o - - 2>/dev/null); ts=${ts%.}
+        [ -n "$ts" ] || ts=$(tailscale ip -4 2> /dev/null | head -1)
+        [[ $ts =~ ^[A-Za-z0-9.-]+$ ]] || ts=""
       fi
       dck 0 "$n" "ssh ($W_PATH)"
       # warn (2) passes: a worker without Tailscale still works, it just goes unreachable when cable and LAN drop
@@ -2636,12 +2752,17 @@ cmd_doctor() {
       out=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "for t in rsync caffeinate; do command -v \$t >/dev/null && echo has\$t=1; done; $(metrics_cmd)" 2>/dev/null)
       for p in rsync caffeinate; do [ "$(kv has$p "$out")" = 1 ]; dck $? "$n" "$p" "(user) update macOS on $n"; done
       if url=$(cfg share.url); then
-        [ "$(kv ssd "$out")" = 1 ]; dck $? "$n" "mount $DATA" "(user) ssh $W_HOST \"open '$url'\""
+        if [ "$(kv ssd "$out")" = 1 ]; then dck 0 "$n" "mount $DATA"
+        elif [ "$W_PATH" != vpn ]; then dck 1 "$n" "mount $DATA" "(user) ssh $W_HOST \"open '$url'\""
+        elif [ -n "$ts" ]; then dck 2 "$n" "mount $DATA" "(user) ssh $W_HOST \"open '$(sed -E "s#^([a-z]+://([^@/]*@)?)[^/]*#\1$ts#" <<< "$url")'\""
+        else dck 2 "$n" "mount $DATA" "(user) mount the shared drive on $n when it is back on the LAN; run uses rsync over vpn"; fi
       fi
       for p in $(cfglist forwardPorts); do
         case $p in *[!0-9]*) continue ;; esac
         [ "$(kv port$p "$out")" = 1 ]
-        dck $? "$n" "port $p" "ssh $W_HOST 'ssh -fN -L 127.0.0.1:$p:127.0.0.1:$p $(scutil --get LocalHostName 2>/dev/null || hostname -s).local'"
+        if [ "$W_PATH" != vpn ]; then dck $? "$n" "port $p" "ssh $W_HOST 'ssh -fN -L 127.0.0.1:$p:127.0.0.1:$p $(scutil --get LocalHostName 2>/dev/null || hostname -s).local'"
+        elif [ -n "$ts" ]; then dck $? "$n" "port $p" "ssh $W_HOST 'ssh -fN -L 127.0.0.1:$p:127.0.0.1:$p $ts'"
+        else dck $? "$n" "port $p" "forward port $p on $n when it is back on the LAN"; fi
       done
       # R28-R30: a newer brew/cask on the worker is only a warning (Homebrew has no old versions), so it passes.
       [ -n "$inv" ] || inv=$(bash -c "$INVENTORY")

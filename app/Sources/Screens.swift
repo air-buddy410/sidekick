@@ -403,7 +403,7 @@ struct SettingsPage: View {
           .accessibilityRepresentation { Toggle("Copy new versions to workers", isOn: sync) }
       }
     } header: { Text("Sidekick updates").foregroundStyle(t.text) } footer: {
-      Text(draft.role == "host" ? "One request a day to GitHub, without any of your data. Installing always waits for your click or sidekick update. Workers with an older app get this Mac's app once they have no job."
+      Text(draft.role == "host" ? "One request a day to GitHub, without any of your data. Installing always waits for your click or `sidekick update`. Workers with an older app get this Mac's app once they have no job."
            : "One request a day to GitHub, without any of your data. The host copies new versions to this Mac.").foregroundStyle(t.text2)
     }
   }
@@ -653,7 +653,7 @@ struct WorkerSelf: View {
         .labelsHidden().pickerStyle(.segmented).fixedSize()
       } label: {
         Text("Stay awake while a worker")
-        Text("Automatic: macOS does not sleep, even with the lid closed or on battery, while the host has this Mac switched on as a worker. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.")
+        Text("Automatic: while the host has this Mac switched on as a worker and it is plugged in, macOS does not sleep, even with the lid closed. On battery it sleeps as usual, except while a job runs here. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.")
         if auto.wrappedValue, store.awake?.rule != true {
           Text("Not working yet: the sudo rule is not installed. Until then this Mac sleeps when the lid closes.").foregroundStyle(t.warn)
         }
@@ -881,12 +881,12 @@ struct SetupView: View {
             VStack(alignment: .leading, spacing: 4) {
               HStack(spacing: 6) {
                 let w = c.warn == true   // passes, but has a fix (no VPN path yet)
-                Image(systemName: w ? "exclamationmark.triangle.fill" : c.ok ? "checkmark.circle.fill" : "xmark.octagon.fill").foregroundStyle(w ? t.caution : c.ok ? t.text2 : t.fail).accessibilityHidden(true)
+                Image(systemName: w ? "exclamationmark.triangle.fill" : c.ok ? "checkmark.circle.fill" : "xmark.octagon.fill").foregroundStyle(w ? t.warn : c.ok ? t.text2 : t.fail).accessibilityHidden(true)
                 // check names are CLI ids, so mono; a long path stays on one line, cut in the middle (review T6 B-11)
                 Text(verbatim: c.target == "host" ? c.check : "\(c.target): \(c.check)").font(mono(12)).foregroundStyle(t.text)
                   .lineLimit(1).truncationMode(.middle).help(c.check)
                 Spacer()
-                Text(w ? "Warning" : c.ok ? "OK" : "Failed").font(.system(size: 12, weight: .medium)).foregroundStyle(w ? t.caution : c.ok ? t.text2 : t.fail)
+                Text(w ? "Warning" : c.ok ? "OK" : "Failed").font(.system(size: 12, weight: .medium)).foregroundStyle(w ? t.warn : c.ok ? t.text2 : t.fail)
               }
               if let f = c.fix { FixLine(fix: f, t: t) }
             }

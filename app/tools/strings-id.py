@@ -123,8 +123,8 @@ ID |= {" · it waits here when every worker is full": " · antre di sini kalau s
        "not run after %lld min": "tidak dijalankan sesudah %lld mnt", "oldest first": "yang paling lama di atas",
        "up to %lld per worker": "maks %lld per worker", "waited %@ for %@": "menunggu %@ untuk %@"}
 # v1.3 T46 quota (BRIEF-DESAIN-v1.3 D-20..D-30, B3)
-ID |= {"Quota": "Kuota", "Model quota": "Kuota model", "left of each provider window": "sisa jatah tiap jendela provider",
-       "flagged below %lld%%": "ditandai di bawah %lld%%", "flags off": "tanda mati", "Read every %lld min": "Dibaca tiap %lld mnt",
+ID |= {"Quota": "Kuota", "Model quota": "Kuota model",
+       "Read every %lld min": "Dibaca tiap %lld mnt",
        "5 hours": "5 jam", "7 days": "7 hari", "%lld hours": "%lld jam", "%lld d": "%lld hari", "%lld d %lld h": "%lld hari %lld j",
        "%lld%% left": "sisa %lld%%", "%lld percent left": "sisa %lld persen", "Used up": "Habis", "Almost used up": "Hampir habis",
        "Needs login": "Perlu login", "Needs Keychain access": "Perlu izin Keychain", "Read failed %@": "Gagal dibaca %@",
@@ -134,7 +134,7 @@ ID |= {"Quota": "Kuota", "Model quota": "Kuota model", "left of each provider wi
        "Open %@ CLI once on %@. Sidekick reads again by itself within %lld min.": "Buka %@ CLI sekali di %@. Sidekick membaca lagi sendiri dalam %lld mnt.",
        "The Claude Code login on this Mac is in the Keychain. macOS asks once; Sidekick only reads the quota.": "Login Claude Code di Mac ini ada di Keychain. macOS bertanya sekali; Sidekick hanya membaca kuota.",
        "The login is in the Keychain of %@. Allow it from Sidekick on that Mac.": "Login ada di Keychain %@. Izinkan dari Sidekick di Mac itu.",
-       "Timed out.": "Batas waktu.", "Network.": "Jaringan.", "Answer shape changed.": "Bentuk jawaban berubah.",
+       "Timed out.": "Waktu habis.", "Network.": "Jaringan.", "Answer shape changed.": "Bentuk jawaban berubah.",
        "Numbers from %@.": "Angka dari %@.", "Trying again %@.": "Dicoba lagi %@.",
        "Log in to Claude Code or Codex on this Mac and its quota shows up here.": "Login Claude Code atau Codex di Mac ini, kuotanya muncul di sini.",
        "Log in to Claude Code or Codex on %@ and its quota shows up here.": "Login Claude Code atau Codex di %@, kuotanya muncul di sini.",
@@ -213,7 +213,7 @@ ID |= {"Stay awake while a worker": "Tahan tetap bangun saat jadi worker", "Auto
        "Sidekick could not read the sudo rule for this account.": "Sidekick tidak bisa membaca aturan sudo untuk akun ini.",
        "Sleep turned off by Sidekick while it is a worker": "Tidur dimatikan Sidekick selama jadi worker",
        "Back on when you switch %@ off, when Sidekick quits there, or below 20%% battery.": "Kembali menyala saat %@ dimatikan, saat Sidekick di sana ditutup, atau baterai di bawah 20%%.",
-       "Stays awake, lid closed too": "Tetap bangun, juga lid tertutup", "by Sidekick": "oleh Sidekick", "outside Sidekick": "di luar Sidekick",
+       "Stays awake, lid closed too": "Bangun meski lid ditutup", "by Sidekick": "oleh Sidekick", "outside Sidekick": "di luar Sidekick",
        "Update app to %@…": "Perbarui app ke %@…", "Update app": "Perbarui app", "Update the Sidekick app on %@?": "Perbarui app Sidekick di %@?",
        "Version %@ is replaced by %@ from this Mac. The old app is kept next to it, so you can go back.": "Versi %@ diganti %@ dari Mac ini. App lama disimpan di sampingnya, jadi bisa kembali.",
        "Copies the Sidekick app from this Mac to %@. The old app is kept next to it.": "Menyalin app Sidekick dari Mac ini ke %@. App lama disimpan di sampingnya.",
@@ -234,9 +234,9 @@ ID |= {"Check for Updates…": "Periksa Pembaruan…", "%@ available": "%@ terse
        "Check failed at %@: %@": "Gagal memeriksa pukul %@: %@", "Check for updates automatically": "Periksa pembaruan otomatis", "Check now": "Periksa sekarang",
        "Copied by itself once the worker has no job.": "Disalin sendiri begitu worker tidak punya job.", "Copied by itself when it is back.": "Disalin sendiri saat worker kembali.",
        "Copy new versions to workers": "Salin versi baru ke worker", "Download": "Unduh", "Install": "Pasang", "Install Sidekick %@?": "Pasang Sidekick %@?",
-       "Installed: %@": "Terpasang: %@", "Install…": "Pasang…", "Later": "Nanti", "Not checked yet.": "Belum pernah diperiksa.", "Release notes": "Catatan rilis",
-       "One request a day to GitHub, without any of your data. Installing always waits for your click or sidekick update. Workers with an older app get this Mac's app once they have no job.":
-         "Satu permintaan sehari ke GitHub, tanpa data Anda. Pemasangan selalu menunggu klik Anda atau sidekick update. Worker yang app-nya lebih lama mendapat app Mac ini begitu tidak punya job.",
+       "Installed: %@": "Terpasang: %@", "Install…": "Pasang…", "an app update": "pembaruan app", "Later": "Nanti", "Not checked yet.": "Belum pernah diperiksa.", "Release notes": "Catatan rilis",
+       "One request a day to GitHub, without any of your data. Installing always waits for your click or `sidekick update`. Workers with an older app get this Mac's app once they have no job.":
+         "Satu permintaan sehari ke GitHub, tanpa data Anda. Pemasangan selalu menunggu klik Anda atau `sidekick update`. Worker yang app-nya lebih lama mendapat app Mac ini begitu tidak punya job.",
        "One request a day to GitHub, without any of your data. The host copies new versions to this Mac.": "Satu permintaan sehari ke GitHub, tanpa data Anda. Host yang menyalin versi baru ke Mac ini.",
        "Sidekick %@ is available": "Sidekick %@ tersedia", "Sidekick %@ is the latest version. Checked %@.": "Sidekick %@ sudah versi terbaru. Dicek %@.",
        "Sidekick cannot replace the app on this Mac (no write access to Applications). Download the new version yourself.":
@@ -246,8 +246,8 @@ ID |= {"Check for Updates…": "Periksa Pembaruan…", "%@ available": "%@ terse
        "Sidekick quits and opens again with the new version. The current app is kept as Sidekick.app.old, so you can go back.":
          "Sidekick ditutup lalu dibuka lagi dengan versi baru. App sekarang disimpan sebagai Sidekick.app.old, jadi bisa kembali.",
        "Sidekick was updated to %@.": "Sidekick diperbarui ke %@.", "Starting…": "Memulai…",
-       "The host copies this version to this Mac by itself. To install it here now: sidekick update in Terminal.":
-         "Host menyalin versi ini ke Mac ini sendiri. Untuk memasangnya sekarang: sidekick update di Terminal.",
+       "The host copies this version to this Mac by itself. To install it here now: `sidekick update` in Terminal.":
+         "Host menyalin versi ini ke Mac ini sendiri. Untuk memasangnya sekarang: `sidekick update` di Terminal.",
        "The sidekick CLI in your PATH runs from a git checkout and is not updated by this; run git pull there.":
          "CLI sidekick di PATH Anda jalan dari checkout git dan tidak ikut diperbarui; jalankan git pull di sana.",
        "The update was cancelled: the new app did not start. The old app is back.": "Pembaruan dibatalkan: app baru tidak mau jalan. App lama dipasang kembali.",
@@ -255,6 +255,18 @@ ID |= {"Check for Updates…": "Periksa Pembaruan…", "%@ available": "%@ terse
        "Update cancelled. Nothing was changed.": "Pembaruan dibatalkan. Tidak ada yang diubah.",
        "Downloading Sidekick %@…": "Mengunduh Sidekick %@…", "Download is intact.": "Unduhan utuh.", "App checked.": "App sudah diperiksa.",
        "Waiting for %lld jobs to finish. Installing starts by itself after that.": "Menunggu %lld job selesai. Sesudah itu pemasangan mulai sendiri."}
+# v1.3.5 T75 (AFD §23, working words; final words DBD D-39)
+ID.update({
+ "Automatic: while the host has this Mac switched on as a worker and it is plugged in, macOS does not sleep, even with the lid closed. On battery it sleeps as usual, except while a job runs here. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.":
+   "Otomatis: selama host menyalakan Mac ini sebagai worker dan Mac ini dicolok, macOS tidak tidur, juga saat lid ditutup. Di baterai ia tidur seperti biasa, kecuali selama ada job yang jalan di sini. Kembali normal saat dimatikan, saat Sidekick ditutup, atau baterai di bawah 20%.",
+ "by Sidekick, plugged in": "oleh Sidekick, dicolok", "by Sidekick, job on battery": "oleh Sidekick, job di baterai",
+ "Sleeps as usual": "Tidur seperti biasa", "on battery, no job": "pakai baterai, tanpa job",
+ "Awake while the job runs": "Bangun selama ada job", "may sleep if the lid closes": "mungkin tidur bila lid ditutup",
+ "Last seen on battery with no job, so it may be asleep.": "Terakhir terlihat pakai baterai tanpa job, mungkin sedang tidur.",
+ "Not mounted on %@ (vpn path)": "Tidak di-mount di %@ (jalur vpn)", "Not mounted (vpn path)": "Tidak di-mount (jalur vpn)",
+ "Left of each window: green above 70%, yellow 30 to 70%, red below 30%.": "Sisa jatah: hijau di atas 70%, kuning 30 sampai 70%, merah di bawah 30%.",
+ "Warning icon below %lld%%.": "Ikon peringatan di bawah %lld%%.", "Warning icon off.": "Ikon peringatan mati.",
+})
 # English plurals: "1 job running", not "1 jobs running".
 PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs"),
              "Waiting for %lld jobs to finish. Installing starts by itself after that.": ("Waiting for %lld job to finish. Installing starts by itself after that.", "Waiting for %lld jobs to finish. Installing starts by itself after that.")}

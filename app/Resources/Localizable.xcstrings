@@ -1244,11 +1244,22 @@
       }
     },
     "Automatic: macOS does not sleep, even with the lid closed or on battery, while the host has this Mac switched on as a worker. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.": {
+      "extractionState": "stale",
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Otomatis: macOS tidak tidur, juga saat lid ditutup atau pakai baterai, selama host menyalakan Mac ini sebagai worker. Kembali normal saat dimatikan, saat Sidekick ditutup, atau baterai di bawah 20%."
+          }
+        }
+      }
+    },
+    "Automatic: while the host has this Mac switched on as a worker and it is plugged in, macOS does not sleep, even with the lid closed. On battery it sleeps as usual, except while a job runs here. Back to normal when it is switched off, when Sidekick quits, or below 20% battery.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otomatis: selama host menyalakan Mac ini sebagai worker dan Mac ini dicolok, macOS tidak tidur, juga saat lid ditutup. Di baterai ia tidur seperti biasa, kecuali selama ada job yang jalan di sini. Kembali normal saat dimatikan, saat Sidekick ditutup, atau baterai di bawah 20%."
           }
         }
       }
@@ -1259,6 +1270,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Terjaga"
+          }
+        }
+      }
+    },
+    "Awake while the job runs": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bangun selama ada job"
           }
         }
       }
@@ -2593,12 +2614,32 @@
         }
       }
     },
+    "Last seen on battery with no job, so it may be asleep.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terakhir terlihat pakai baterai tanpa job, mungkin sedang tidur."
+          }
+        }
+      }
+    },
     "Later": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Nanti"
+          }
+        }
+      }
+    },
+    "Left of each window: green above 70%, yellow 30 to 70%, red below 30%.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sisa jatah: hijau di atas 70%, kuning 30 sampai 70%, merah di bawah 30%."
           }
         }
       }
@@ -3253,6 +3294,26 @@
         }
       }
     },
+    "Not mounted (vpn path)": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak di-mount (jalur vpn)"
+          }
+        }
+      }
+    },
+    "Not mounted on %@ (vpn path)": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak di-mount di %@ (jalur vpn)"
+          }
+        }
+      }
+    },
     "Not reachable since %@": {
       "localizations": {
         "id": {
@@ -3473,12 +3534,12 @@
         }
       }
     },
-    "One request a day to GitHub, without any of your data. Installing always waits for your click or sidekick update. Workers with an older app get this Mac's app once they have no job.": {
+    "One request a day to GitHub, without any of your data. Installing always waits for your click or `sidekick update`. Workers with an older app get this Mac's app once they have no job.": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Satu permintaan sehari ke GitHub, tanpa data Anda. Pemasangan selalu menunggu klik Anda atau sidekick update. Worker yang app-nya lebih lama mendapat app Mac ini begitu tidak punya job."
+            "value": "Satu permintaan sehari ke GitHub, tanpa data Anda. Pemasangan selalu menunggu klik Anda atau `sidekick update`. Worker yang app-nya lebih lama mendapat app Mac ini begitu tidak punya job."
           }
         }
       }
@@ -4623,6 +4684,16 @@
         }
       }
     },
+    "Sleeps as usual": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidur seperti biasa"
+          }
+        }
+      }
+    },
     "Sleeps when the lid closes": {
       "localizations": {
         "id": {
@@ -4748,7 +4819,7 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tetap bangun, juga lid tertutup"
+            "value": "Bangun meski lid ditutup"
           }
         }
       }
@@ -4979,12 +5050,12 @@
         }
       }
     },
-    "The host copies this version to this Mac by itself. To install it here now: sidekick update in Terminal.": {
+    "The host copies this version to this Mac by itself. To install it here now: `sidekick update` in Terminal.": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Host menyalin versi ini ke Mac ini sendiri. Untuk memasangnya sekarang: sidekick update di Terminal."
+            "value": "Host menyalin versi ini ke Mac ini sendiri. Untuk memasangnya sekarang: `sidekick update` di Terminal."
           }
         }
       }
@@ -5144,7 +5215,7 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Batas waktu."
+            "value": "Waktu habis."
           }
         }
       }
@@ -5634,6 +5705,26 @@
         }
       }
     },
+    "Warning icon below %lld%%.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ikon peringatan di bawah %lld%%."
+          }
+        }
+      }
+    },
+    "Warning icon off.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ikon peringatan mati."
+          }
+        }
+      }
+    },
     "Web page port": {
       "localizations": {
         "id": {
@@ -5794,6 +5885,16 @@
         }
       }
     },
+    "an app update": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pembaruan app"
+          }
+        }
+      }
+    },
     "an older app": {
       "localizations": {
         "id": {
@@ -5840,6 +5941,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "oleh Sidekick"
+          }
+        }
+      }
+    },
+    "by Sidekick, job on battery": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "oleh Sidekick, job di baterai"
+          }
+        }
+      }
+    },
+    "by Sidekick, plugged in": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "oleh Sidekick, dicolok"
           }
         }
       }
@@ -5894,26 +6015,6 @@
         }
       }
     },
-    "flagged below %lld%%": {
-      "localizations": {
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ditandai di bawah %lld%%"
-          }
-        }
-      }
-    },
-    "flags off": {
-      "localizations": {
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "tanda mati"
-          }
-        }
-      }
-    },
     "full": {
       "localizations": {
         "id": {
@@ -5950,16 +6051,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ lagi"
-          }
-        }
-      }
-    },
-    "left of each provider window": {
-      "localizations": {
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sisa jatah tiap jendela provider"
           }
         }
       }
@@ -6021,6 +6112,16 @@
         }
       }
     },
+    "may sleep if the lid closes": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mungkin tidur bila lid ditutup"
+          }
+        }
+      }
+    },
     "needs restart": {
       "localizations": {
         "id": {
@@ -6067,6 +6168,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "pakai baterai"
+          }
+        }
+      }
+    },
+    "on battery, no job": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pakai baterai, tanpa job"
           }
         }
       }

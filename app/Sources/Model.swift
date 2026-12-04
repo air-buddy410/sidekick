@@ -466,14 +466,16 @@ struct Problem: Equatable {
   var quotaMinutes = 5
   var quotaLow = 10
   @ObservationIgnored private var quotaAt = Date.distantPast
-  @ObservationIgnored private var caffeinate: Process?
+  @ObservationIgnored private var caffeinate: [String: Process] = [:]
   /// U62: `caffeinate -s -w <app pid>` while worker.keepAwake is on; -w ends it with the app, -s only holds on power.
-  func holdAwake(_ on: Bool) {
-    if on, caffeinate?.isRunning != true {
+  /// v1.3.5 U95: plus `caffeinate -i -w <pid>` while on battery with a job (ac and jobs from `awake --json`).
+  func holdAwake(_ flags: [String]) {
+    for f in flags where caffeinate[f]?.isRunning != true {
       let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/caffeinate")
-      p.arguments = ["-s", "-w", String(ProcessInfo.processInfo.processIdentifier)]
-      try? p.run(); caffeinate = p
-    } else if !on, let p = caffeinate { p.terminate(); caffeinate = nil }
+      p.arguments = [f, "-w", String(ProcessInfo.processInfo.processIdentifier)]
+      try? p.run(); caffeinate[f] = p
+    }
+    for (f, p) in caffeinate where !flags.contains(f) { p.terminate(); caffeinate[f] = nil }
   }
   var health: [String: Health] = [:]     // v1.3 S16, per worker name
   var stats: WorkerStats?
@@ -553,9 +555,9 @@ struct Problem: Equatable {
     await loadBoard(direct: false)
     // A25: the worker app reads its own quota every quota.minutes, which also writes ~/.sidekick/quota.json for the host
     if role != "worker" { await loadHealth() }   // state/health/*.json, written by watch; small files
-    holdAwake(role == "worker" && keepAwake)
     // U77: every poll the worker app lets the CLI decide disablesleep; the first one also clears a crash leftover (R90)
     if role == "worker" { await loadAwake() }
+    holdAwake(role == "worker" ? awakeHolds(keepAwake: keepAwake, ac: awake?.ac, jobs: awake?.jobs) : [])
     if role == "worker" ? now.timeIntervalSince(quotaAt) >= Double(quotaMinutes * 60) : board?.quota != nil {
       quotaAt = now; await loadQuota()
     }
@@ -610,6 +612,9 @@ struct Problem: Equatable {
       quota = Demo.quota(worker: role == "worker"); quotaAuto = UserDefaults.standard.string(forKey: "demoQuota") != "off"
       // review shot `-demoQuota out`: one window used up (0% left) on the MacBook
       if UserDefaults.standard.string(forKey: "demoQuota") == "out", role != "worker" { quota?.machines[1].sources[0].windows?[0].usedPct = 100 }
+      // review shots `-demoLow 0 -demoMinutes 60`: the Quota head sentence at its longest and with the icon off
+      if let v = UserDefaults.standard.object(forKey: "demoLow") as? Int { quota?.lowPct = v }
+      if let v = UserDefaults.standard.object(forKey: "demoMinutes") as? Int { quota?.minutes = v }
       return
     }
     if !keychain, role != "worker", reportRunning, let q = board?.quota { quota = q; quotaError = nil; return }
@@ -733,7 +738,7 @@ struct Problem: Equatable {
                          body: others ? String(localized: "New jobs go to the other workers.") : String(localized: "New jobs run on this Mac."),
                          button: String(localized: "Try again"), args: ["check", w.name]))
     }
-    for w in s.workers where w.up == .up && w.ssd == false {
+    for w in s.workers where w.up == .up && w.ssd == false && w.path != "vpn" {   // K32 U108: run uses rsync over vpn, no mount
       out.append(Problem(kind: .ssd, worker: w.name, title: String(localized: "Shared SSD disconnected"),
                          body: String(localized: "\(w.title) cannot open files on the shared drive until it is back."),
                          button: String(localized: "Reconnect SSD"), args: ["remount", w.name]))
@@ -781,14 +786,14 @@ struct Problem: Equatable {
       }
     }
     for w in workers where !w.locked && w.up == .up {
-      guard let h = health[w.name], !h.warns.isEmpty else { continue }
+      guard let h = health[w.name], lookCount(h.warns.count, sync[w.name]) > 0 else { continue }   // B-10
       let names: [String: String] = ["thermal": String(localized: "heat"), "disk": String(localized: "disk"), "autoUpdate": String(localized: "automatic macOS updates"),
                                      "app": String(localized: "an older app"), "battery": String(localized: "battery"), "rebooted": String(localized: "a restart"),
                                      "sleepDisabled": String(localized: "a sleep setting")]
-      let list = h.warns.map { names[$0] ?? $0 }
+      let list = h.warns.map { names[$0] ?? $0 } + (sync[w.name]?.state == "failed" ? [String(localized: "an app update")] : [])
       let joined = Store.andList(list)
       out.append(LookAt(sym: "exclamationmark.triangle",
-                        title: h.warns.count == 1 ? String(localized: "\(w.title): 1 item to look at") : String(localized: "\(w.title): \(h.warns.count) items to look at"),
+                        title: list.count == 1 ? String(localized: "\(w.title): 1 item to look at") : String(localized: "\(w.title): \(list.count) items to look at"),
                         hint: String(localized: "\(joined.prefix(1).uppercased() + joined.dropFirst()). See Workers.")))
     }
     for w in workers where w.locked {
@@ -836,6 +841,12 @@ struct Problem: Equatable {
 }
 
 extension JSONDecoder { static var iso: JSONDecoder { let j = JSONDecoder(); j.dateDecodingStrategy = .iso8601; return j } }
+
+/// U95: the caffeinate holds of worker.keepAwake: -s always (it only holds on power), -i on battery while a job runs.
+func awakeHolds(keepAwake: Bool, ac: Bool?, jobs: Int?) -> [String] {
+  guard keepAwake else { return [] }
+  return ac == false && (jobs ?? 0) > 0 ? ["-s", "-i"] : ["-s"]
+}
 
 enum SelfCheck {
   @MainActor static func run() {
@@ -1045,6 +1056,30 @@ enum SelfCheck {
       for (b, bg) in [("surface", t.surface), ("canvas", t.canvas), ("raised", t.raised)] {
         precondition(contrast(t.cautionFill, bg) >= 3, "cautionFill on \(b) dark=\(dark): \(contrast(t.cautionFill, bg))") }
     }
+    // v1.3.5 T75 (AC82; TRD U95, U96, U107, U108): second hold, Awake cell per reason, may-be-asleep hint, SSD row on vpn
+    precondition(awakeHolds(keepAwake: true, ac: true, jobs: 1) == ["-s"] && awakeHolds(keepAwake: true, ac: false, jobs: 1) == ["-s", "-i"]
+                 && awakeHolds(keepAwake: true, ac: false, jobs: 0) == ["-s"] && awakeHolds(keepAwake: false, ac: false, jobs: 2).isEmpty)
+    let aw = try! JSONDecoder().decode(Awake.self, from: Data(#"{"want":1,"reason":"job","ac":false,"jobs":2}"#.utf8))
+    precondition(aw.ac == false && aw.jobs == 2)
+    func hh(_ j: String) -> Health { try! Health.decode(Data((#"{"name":"m","state":"ok","battery":{"pct":80,"ac":false},"keepAwake":true,"#  + j + "}").utf8)) }
+    precondition(awakeText(hh(#""sleepDisabled":true,"sleepAuto":true,"sleepReason":"on""#), running: 0) == (String(localized: "Stays awake, lid closed too"), String(localized: "by Sidekick, plugged in")))
+    precondition(awakeText(hh(#""sleepDisabled":true,"sleepAuto":true,"sleepReason":"job""#), running: 1).1 == String(localized: "by Sidekick, job on battery"))
+    precondition(awakeText(hh(#""sleepDisabled":false,"sleepReason":"on-battery""#), running: 0) == (String(localized: "Sleeps as usual"), String(localized: "on battery, no job")))
+    precondition(awakeText(hh(#""sleepDisabled":false"#), running: 1) == (String(localized: "Awake while the job runs"), String(localized: "may sleep if the lid closes")))
+    precondition(awakeText(hh(#""sleepDisabled":false"#), running: 0) == (String(localized: "Sleeps when the lid closes"), String(localized: "on battery")))
+    precondition(lostHint(hh(#""sleepReason":"on-battery""#)) == String(localized: "Last seen on battery with no job, so it may be asleep.") + " " + String(localized: "New jobs go to the other workers.")
+                 && lostHint(hh(#""sleepReason":"on""#)) == String(localized: "New jobs go to the other workers.") && lostHint(nil) == String(localized: "New jobs go to the other workers."))
+    var vs = s; vs.workers[2].path = "vpn"
+    precondition(Services(s: vs, t: T(.light), compact: false).lost.isEmpty && Services(s: vs, t: T(.light), compact: false).unmounted.map(\.name) == ["c"]
+                 && Services(s: s, t: T(.light), compact: false).lost.map(\.name) == ["c"] && Services(s: s, t: T(.light), compact: false).unmounted.isEmpty)
+    // v1.3.5 T79 (AC90, TRD U103): the Quota head sentence explains the colours; the icon part follows quota.lowPct
+    precondition(quotaHead(10) == String(localized: "Left of each window: green above 70%, yellow 30 to 70%, red below 30%.") + " " + String(localized: "Warning icon below \(10)%."))
+    precondition(quotaHead(0).hasSuffix(String(localized: "Warning icon off.")) && !quotaHead(0).contains("10%"))
+    // v1.3.5 T80 B-10: a pending app update is not counted and is text2; a failed one is fail and counted
+    precondition(lookCount(4, SyncW(name: "s", app: nil, state: "pending", reason: "busy", since: nil)) == 4)
+    precondition(lookCount(4, SyncW(name: "s", app: nil, state: "failed", reason: nil, since: nil)) == 5 && lookCount(0, nil) == 0)
+    precondition(fixTint("clock.arrow.circlepath", T(.light)) == T(.light).text2 && fixTint("network.slash", T(.light)) == T(.light).fail
+                 && fixTint("internaldrive", T(.light)) == T(.light).warn)
     print("selftest ok")
   }
 }
