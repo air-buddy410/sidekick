@@ -69,6 +69,7 @@ Retensi: CLI memangkas ke 1000 job terakhir saat berkas > 1 MB. Ditulis dengan `
 | `sidekick ssh-test <alias>` | `{"alias","ok","error","fix"}`, ssh BatchMode, tanpa config | 0 tersambung, 1 gagal (fix `(user) …` dari pesan ssh) |
 | `SIDEKICK_CONFIG=<berkas> sidekick doctor --json` | doctor membaca draf, bukan config tersimpan (S7 sebelum simpan) | 0/1 |
 | `sidekick find-cable <nama>` | HostName baru | 0 ketemu, 1 tidak |
+| `sidekick find-vpn <nama>` | alias VPN; baca IP Tailscale worker lewat jalur hidup, pakai Host yang HostName-nya sama atau tambah `<nama>-vpn` (backup `~/.ssh/config.bak-sidekick`), isi `workers[].vpn` lewat `config set` | 0 tersimpan, 1 tidak terjangkau/tanpa Tailscale. `doctor` memberi baris `warn` (lulus, `"warn":true` + fix) bila worker tanpa jalur VPN |
 
 ## 5. Migrasi
 - Dari skrip lama pemilik (kirim job, saklar, samakan alat): pembungkus tipis memanggil `sidekick` dengan argumen

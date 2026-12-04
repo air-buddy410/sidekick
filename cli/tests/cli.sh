@@ -1466,5 +1466,29 @@ t "B-1 web caution bar = --caution-fill" grep -q 'b-caution .bar i{background:va
 t "B-2 web cell icon follows the number" eval '! grep -q "lw ? sym(.s-stuck., .c-warn., 11, 11)" "$WEB"'
 t "U92 web: band classes on the window cell, failed source dimmed" eval 'grep -q "band(left)" "$WEB" && grep -q "wcell.dim" "$WEB"'
 
+# find-vpn (04-12, MacBook unreachable while on Tailscale): doctor warns without vpn, find-vpn adds alias + config
+VH=$(cd "$(mktemp -d "$T/vh.XXXX")" && pwd); VC="$T/vpnhome"; mkdir -p "$VC"
+printf '{"version":1,"role":"host","dataRoot":"%s","workers":[{"name":"w1","lan":"w1"}]}\n' "$D" > "$VC/config.json"
+vs() { HOME="$VH" SIDEKICK_HOME="$VC" "$SK" "$@"; }
+rm -f "$FAKE_ROOT"/w1.down "$FAKE_ROOT"/w1.locked
+vs doctor --json > "$T/dv.json"; rc=$?
+t "doctor: worker without vpn = warn with fix, still exits 0" eval '[ $rc = 0 ] && [ "$(jq -c "[.checks[] | select(.check == \"vpn path\") | [.ok, .warn, .fix]]" "$T/dv.json")" = "[[true,true,\"sidekick find-vpn w1\"]]" ]'
+tailscale() { [ "$*" = "ip -4" ] && echo 192.0.2.9; }; export -f tailscale
+out=$(vs find-vpn w1); rc=$?
+t "find-vpn: prints alias, writes Host w1-vpn, sets workers[0].vpn" eval '[ $rc = 0 ] && [ "$out" = w1-vpn ] && grep -q "HostName 192.0.2.9" "$VH/.ssh/config" && [ "$(jq -r ".workers[0].vpn" "$VC/config.json")" = w1-vpn ]'
+touch "$FAKE_ROOT/w1.down"; out=$(vs check w1); rm -f "$FAKE_ROOT/w1.down"
+t "LAN down, vpn up: worker stays on over vpn" [ "$out" = "w1 on vpn" ]
+vs doctor > "$T/dv.txt"; t "doctor: no vpn warning once the alias answers" eval '! grep -q "^warn.*vpn" "$T/dv.txt"'
+out=$(vs find-vpn w1); t "find-vpn again: no second Host entry" eval '[ "$out" = w1-vpn ] && [ "$(grep -c "^Host w1-vpn" "$VH/.ssh/config")" = 1 ]'
+tailscale() { return 1; }   # first CLI found wins, so the real one on this Mac is never asked
+printf '{"version":1,"role":"host","dataRoot":"%s","workers":[{"name":"w1","lan":"w1"}]}\n' "$D" > "$VC/config.json"; rm -f "$VH/.ssh/config"
+vs find-vpn w1 > /dev/null 2>&1; rc=$?; t "find-vpn without Tailscale on the worker exits 1, config untouched" eval '[ $rc = 1 ] && ! jq -e ".workers[0].vpn" "$VC/config.json" > /dev/null'
+touch "$FAKE_ROOT/w1.down"; vs find-vpn w1 > /dev/null 2>&1; rc=$?
+t "find-vpn: every path down and no address given exits 1" [ $rc = 1 ]
+out=$(vs find-vpn w1 192.0.2.9 2>&1); rc=$?
+t "find-vpn <ip> with LAN down: alias added, saved, worker on over vpn" eval '[ $rc = 0 ] && [ "$out" = w1-vpn ] && [ "$(vs check w1)" = "w1 on vpn" ]'
+rm -f "$FAKE_ROOT/w1.down"
+unset -f tailscale
+
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail

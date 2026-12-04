@@ -423,7 +423,7 @@ struct Config: Codable, Equatable {
 }
 
 struct SSHResult: Codable, Equatable { var alias: String, ok: Bool, error: String? = nil, fix: String? = nil }
-struct DoctorCheck: Codable, Identifiable, Hashable { var target: String, check: String, ok: Bool, fix: String?; var id: String { target + "/" + check } }
+struct DoctorCheck: Codable, Identifiable, Hashable { var target: String, check: String, ok: Bool, fix: String?, warn: Bool? = nil; var id: String { target + "/" + check } }
 struct Doctor: Codable { var checks: [DoctorCheck], ok: Bool }
 struct ToolsReport: Codable {
   struct W: Codable, Identifiable { var name: String, state: String, missing: [String: [String]]?; var id: String { name } }

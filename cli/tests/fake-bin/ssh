@@ -1,6 +1,8 @@
 #!/bin/bash
 # Fake ssh for tests: the host name is a folder under $FAKE_ROOT. "$FAKE_ROOT/<host>.down" = unreachable,
 # "$FAKE_ROOT/<host>.load" = 1-minute load reported by sysctl.
+# -G: real ssh resolves the alias from the test's own $HOME/.ssh/config (find-vpn reads HostName/User/IdentityFile).
+if [ "${1:-}" = -G ]; then c="$HOME/.ssh/config"; [ -f "$c" ] || c=/dev/null; exec /usr/bin/ssh -F "$c" "$@"; fi
 while [ $# -gt 0 ]; do
   case $1 in -o | -i | -F | -p | -l) shift 2 ;; -*) shift ;; *) break ;; esac
 done

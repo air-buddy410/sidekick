@@ -41,6 +41,7 @@ sidekick — run heavy jobs on a worker Mac; when every slot is taken they wait 
   sidekick watch [install|uninstall|--once]                  Telegram + parity loop on the host (LaunchAgent)
   sidekick telegram set|link|test                            bot token (stdin, Keychain), chat id, one test message
   sidekick find-cable <worker>                               rediscover the Thunderbolt address
+  sidekick find-vpn <worker> [<tailscale ip|name>]          read the worker's Tailscale address, add its ssh alias, set vpn
   sidekick remount <worker>                                  mount the shared drive on the worker again
   sidekick doctor [--json]                                   check every prerequisite, one fix per failure
   sidekick config set < new.json                             validate, back up to config.json.bak, replace atomically
@@ -2523,6 +2524,44 @@ cmd_find_cable() {
   cat "$ST/cable/$1"
 }
 
+# find-vpn: ask the worker for its Tailscale address over a live path, reuse or add a <name>-vpn ssh alias, set
+# workers[].vpn. Without it a worker whose cable and LAN drop is "unreachable" even while it is on the tailnet.
+cmd_find_vpn() {
+  [ $# = 1 ] || [ $# = 2 ] || usage
+  local i a ip h id us io f="$HOME/.ssh/config"
+  i=$(widx "$1") || die 2 "unknown worker: $1"
+  a=$(cfg "workers.$i.vpn") && ssh "${SSHO[@]}" "$a" true 2>/dev/null && { echo "$a"; return 0; }
+  W_HOST=$(cfg "workers.$i.lan") W_OPT=""
+  # $2 = the worker's Tailscale IP or name, for when cable and LAN are already down (nothing to read it over)
+  if [ $# = 2 ]; then ip=$2; [[ $ip =~ ^[0-9.]+$ ]] || ip=$(tailscale ip -4 "$2" 2>/dev/null | head -1)
+  else
+    reach "$i" || die 1 "$1 is not reachable; give its Tailscale address: sidekick find-vpn $1 <100.x.y.z>"
+    ip=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" 'for t in tailscale /usr/local/bin/tailscale /opt/homebrew/bin/tailscale /Applications/Tailscale.app/Contents/MacOS/Tailscale; do command -v "$t" >/dev/null 2>&1 && { "$t" ip -4 2>/dev/null | head -1; break; }; done' 2>/dev/null < /dev/null)
+  fi
+  # the address goes into ~/.ssh/config: digits and dots only
+  [[ $ip =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || die 1 "$1: no Tailscale address (install Tailscale on $1 and log in)"
+  a=""
+  for h in $(awk 'tolower($1) == "host" { for (k = 2; k <= NF; k++) if ($k !~ /[*?!]/) print $k }' "$f" 2>/dev/null); do
+    [ "$(ssh -G "$h" 2>/dev/null | awk '$1 == "hostname" {print $2}')" = "$ip" ] && { a=$h; break; }
+  done
+  if [ -z "$a" ]; then
+    a="$1-vpn"
+    grep -qixF "Host $a" "$f" 2>/dev/null && die 1 "$f already has Host $a with another address; set its HostName to $ip"
+    # user and key from the LAN alias, so the new one logs in the same way
+    us=$(ssh -G "$W_HOST" 2>/dev/null | awk '$1 == "user" {print $2; exit}')
+    io=$(ssh -G "$W_HOST" 2>/dev/null | awk '$1 == "identitiesonly" {print $2; exit}')
+    for id in $(ssh -G "$W_HOST" 2>/dev/null | awk '$1 == "identityfile" {print $2}'); do [ -f "${id/#\~/$HOME}" ] && break; id=""; done
+    mkdir -p "$HOME/.ssh" && { [ ! -f "$f" ] || cp -p "$f" "$f.bak-sidekick"; } || die 1 "cannot back up $f"
+    printf '\nHost %s\n  HostName %s\n%s%s%s' "$a" "$ip" "${us:+  User $us
+}" "${id:+  IdentityFile $id
+}" "${io:+  IdentitiesOnly $io
+}" >> "$f" || die 1 "cannot write $f"
+  fi
+  ssh "${SSHO[@]}" "$a" true 2>/dev/null || die 1 "$a ($ip) does not answer ssh; try: ssh $a true"
+  jq --arg a "$a" ".workers[$i].vpn = \$a" "$CONF" | cmd_config set >/dev/null || die 1 "cannot save workers[$i].vpn"
+  echo "$a"
+}
+
 # The app's only way to write config: an invalid file never replaces a working one.
 cmd_config() {
   [ "${1:-}" = set ] && [ $# = 1 ] || usage
@@ -2552,7 +2591,7 @@ cmd_ssh_test() {
   return 1
 }
 
-# doctor: one row per prerequisite. DOC lines: <0 ok|1 fail> TAB target TAB check TAB fix.
+# doctor: one row per prerequisite. DOC lines: <0 ok|1 fail|2 warn> TAB target TAB check TAB fix.
 # A fix starting with "(user)" needs a password, sudo or a System Settings click: agents must hand it to the user.
 DOC=""
 dck() { DOC="$DOC$1	$2	$3	${4:-}"$'\n'; }
@@ -2591,6 +2630,9 @@ cmd_doctor() {
         continue
       fi
       dck 0 "$n" "ssh ($W_PATH)"
+      # warn (2) passes: a worker without Tailscale still works, it just goes unreachable when cable and LAN drop
+      if ! p=$(cfg "workers.$i.vpn"); then dck 2 "$n" "vpn path" "sidekick find-vpn $n"
+      elif [ "$W_PATH" != vpn ] && ! ssh "${SSHO[@]}" "$p" true 2>/dev/null < /dev/null; then dck 2 "$n" "vpn path $p" "sidekick find-vpn $n"; fi
       out=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "for t in rsync caffeinate; do command -v \$t >/dev/null && echo has\$t=1; done; $(metrics_cmd)" 2>/dev/null)
       for p in rsync caffeinate; do [ "$(kv has$p "$out")" = 1 ]; dck $? "$n" "$p" "(user) update macOS on $n"; done
       if url=$(cfg share.url); then
@@ -2622,11 +2664,12 @@ cmd_doctor() {
   fi
   [ $json = 1 ] && printf '{"checks":['
   while IFS=$'\t' read -r ok tg ck fx; do
-    [ "$ok" = 0 ] || bad=1
+    [ "$ok" = 0 ] || [ "$ok" = 2 ] || bad=1
     if [ $json = 1 ]; then
       [ $first = 1 ] || printf ,; first=0
-      printf '{"target":%s,"check":%s,"ok":%s,"fix":%s}' "$(js "$tg")" "$(js "$ck")" "$([ "$ok" = 0 ] && echo true || echo false)" "$([ "$ok" = 0 ] && echo null || js "$fx")"
+      printf '{"target":%s,"check":%s,"ok":%s,"fix":%s%s}' "$(js "$tg")" "$(js "$ck")" "$([ "$ok" = 1 ] && echo false || echo true)" "$([ "$ok" = 0 ] && echo null || js "$fx")" "$([ "$ok" = 2 ] && echo ',"warn":true')"
     elif [ "$ok" = 0 ]; then printf 'ok    %-10s %s\n' "$tg" "$ck"
+    elif [ "$ok" = 2 ]; then printf 'warn  %-10s %s\n      fix: %s\n' "$tg" "$ck" "$fx"
     else printf 'FAIL  %-10s %s\n      fix: %s\n' "$tg" "$ck" "$fx"; fi
   done <<< "${DOC%$'\n'}"
   [ $json = 1 ] && printf '],"ok":%s}\n' "$([ $bad = 0 ] && echo true || echo false)"
@@ -2710,7 +2753,7 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | remount | board | usage | quota | health | stats | clean | app | awake | update) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | find-vpn | remount | board | usage | quota | health | stats | clean | app | awake | update) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
@@ -2731,6 +2774,7 @@ case $CMD in
   watch) cmd_watch "$@" ;;
   telegram) cmd_telegram "$@" ;;
   find-cable) cmd_find_cable "$@" ;;
+  find-vpn) cmd_find_vpn "$@" ;;
   remount) cmd_remount "$@" ;;
   board) cmd_board "$@" ;;
   usage) cmd_usage "$@" ;;
