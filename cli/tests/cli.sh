@@ -1155,6 +1155,41 @@ n=$(sent); skh watch --once > /dev/null 2>&1; aw > /dev/null; skh health --json 
 t "R90 battery release: one message, health battery the next cycle adds none" eval '[ "$(sent)" = $((n + 1)) ] && grep -rlq "sleep is back on" "$FAKE_TG"/sent-*'
 rm -f "$WH/.batt" "$WH/.sleep" "$AWR" "$WH/.sidekick/awake.json" "$WH/.sidekick/switch.json"; skh health --json w1 > /dev/null; skh watch --once > /dev/null 2>&1
 
+# v1.3.5 T74 (AC81-AC83, AC92; TRD U94, U96, U107): sleep by power. ~/.batt = pmset -g batt; running.json = host's job list.
+b80() { printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t80%%; discharging\n" > "$WH/.batt"; }
+rj() { mkdir -p "$WH/.sidekick"; printf '{"ts":"x","jobs":[%s]}' "$1" > "$WH/.sidekick/running.json"; }
+aj() { jq -c "$1" "$WH/.sidekick/awake.json"; }
+touch "$AWR"; swj on; rm -f "$WH/.sidekick/running.json"; aw > /dev/null
+t "AC81 plugged in: want 1, reason on, ac true, jobs 0" [ "$(aj '[.want, .reason, .ac, .jobs]')" = '[1,"on",true,0]' ]
+b80; : > "$FAKE_TG/sudo.log"; aw > /dev/null
+t "AC81 80% on battery, no job: want 0, on-battery, disablesleep 0 called" eval '[ "$(aj "[.want, .reason, .ac, .jobs]")" = "[0,\"on-battery\",false,0]" ] && [ "$(cat "$WH/.sleep")" = 0 ] && grep -qx -- "-n /usr/bin/pmset -a disablesleep 0" "$FAKE_TG/sudo.log"'
+rj '{"id":"a"}'; aw > /dev/null
+t "AC81 80% on battery, one job in a fresh running.json: want 1, reason job" eval '[ "$(aj "[.want, .reason, .jobs]")" = "[1,\"job\",1]" ] && [ "$(cat "$WH/.sleep")" = 1 ]'
+rj ''; aw > /dev/null; t "AC81 job list empty again: 0, on-battery" eval '[ "$(areason)" = on-battery ] && [ "$(cat "$WH/.sleep")" = 0 ]'
+rj '{"id":"a"}'; touch -t "$(date -v-11M +%Y%m%d%H%M)" "$WH/.sidekick/running.json"; aw > /dev/null
+t "AC81 running.json older than 10 min: no job, 0" eval '[ "$(aj "[.reason, .jobs]")" = "[\"on-battery\",0]" ] && [ "$(cat "$WH/.sleep")" = 0 ]'
+printf "Now drawing from 'AC Power'\n" > "$WH/.batt"; aw > /dev/null; t "AC81 Mac without a battery: on" [ "$(areason)" = on ]
+rm -f "$AWR"; b80; rj '{"id":"a"}'; aw > /dev/null
+t "AC82 no rule: awake.json still carries ac and jobs" [ "$(aj '[.reason, .ac, .jobs]')" = '["no-rule",false,1]' ]
+touch "$AWR"; printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t19%%; discharging\n" > "$WH/.batt"; echo 1 > "$WH/.sleep"; rm -f "$WH/.sidekick/awake.json"
+aw > /dev/null; t "AC83 19% with a job: first cycle reason battery, value unchanged" eval '[ "$(areason)" = battery ] && [ "$(cat "$WH/.sleep")" = 1 ]'
+aw > /dev/null; t "AC83 next cycle: disablesleep 0" [ "$(cat "$WH/.sleep")" = 0 ]
+rm -f "$WH/.sidekick/running.json"; skh status --json > /dev/null
+t "U94 host status rewrites the worker's running.json" jq -e '.jobs | arrays' "$WH/.sidekick/running.json"
+b80; rj '{"id":"a"}'; aw > /dev/null; skh health --json w1 > "$T/h14.json"
+t "AC83 health: sleepReason job, sleepAuto true" [ "$(jq -c '.workers[0] | [.sleepReason, .sleepAuto]' "$T/h14.json")" = '["job",true]' ]
+t "U96 health text: sleep <reason>" eval 'skh health w1 | grep -q "  sleep job  "'
+rj ''; aw > /dev/null; skh health --json w1 > "$T/h15.json"; n=$(sent); skh watch --once > /dev/null 2>&1
+t "AC83 on-battery: sleepAuto false, no warn[] item, no message" eval '[ "$(jq -c ".workers[0] | [.sleepReason, .sleepAuto, .warn]" "$T/h15.json")" = "[\"on-battery\",false,[]]" ] && [ "$(sent)" = "$n" ]'
+touch "$FAKE_ROOT/w1.down"; n=$(sent); skh watch --once > /dev/null 2>&1
+t "AC92 unreachable after on-battery: one message, second line may be asleep" eval '[ "$(sent)" = $((n + 1)) ] && [ "$(lastsent | grep -vc "^chat ")" = 2 ] && lastsent | grep -qx "Last seen on battery with no job, so it may be asleep." && grep -q unreachable "$SIDEKICK_HOME/state/switch/w1"'
+rm -f "$FAKE_ROOT/w1.down"; skh check w1 > /dev/null; skh watch --once > /dev/null 2>&1
+rm -f "$WH/.batt"; aw > /dev/null; skh health --json w1 > /dev/null
+touch "$FAKE_ROOT/w1.down"; n=$(sent); skh watch --once > /dev/null 2>&1
+t "AC92 sleepReason on: the 1.3.4 message, one line" eval '[ "$(sent)" = $((n + 1)) ] && [ "$(lastsent | grep -vc "^chat ")" = 1 ] && grep -q unreachable "$SIDEKICK_HOME/state/switch/w1"'
+rm -f "$FAKE_ROOT/w1.down" "$WH/.batt" "$WH/.sleep" "$AWR" "$WH/.sidekick/awake.json" "$WH/.sidekick/switch.json" "$WH/.sidekick/running.json"
+skh check w1 > /dev/null; skh health --json w1 > /dev/null; skh watch --once > /dev/null 2>&1
+
 # v1.3 T52 app push (R81, U57) and `health settings` (R75, T-29). The worker's /Applications is the relative
 # "Applications" under its fake home (SIDEKICK_APP_REMOTE), and open, pgrep and osascript are exported fakes that log
 # to ~/.gui, so nothing reaches the real /Applications, the owner's running app or System Settings.

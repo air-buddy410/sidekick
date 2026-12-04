@@ -607,7 +607,8 @@ wjson() {
   printf '{"name":%s,"kind":%s,"switch":"%s",' "$(js "$n")" "$(jsn "$(cfg "workers.$i.kind")")" "$1"
   if [ "$1" = on ]; then
     # U77: the metrics ssh also tells the worker its switch is on and brings back its awake.json (BSD 9.3)
-    out=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(sput on) printf 'awake=%s\n' \"\$(cat ~/.sidekick/awake.json 2>/dev/null)\"; $(metrics_cmd)" 2>/dev/null)
+    # K31 U94: and rewrites running.json, so the worker's job count never ages during one long job
+    out=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(sput on) $(wput "$n") printf 'awake=%s\n' \"\$(cat ~/.sidekick/awake.json 2>/dev/null)\"; $(metrics_cmd)" 2>/dev/null)
     h=$(ssh -G $W_OPT "$W_HOST" 2>/dev/null | awk '/^hostname /{print $2; exit}')
     lat=$([ -n "$h" ] && ping -c1 -t2 -q "$h" 2>/dev/null | awk -F/ '/round-trip/{print $5}')
     printf '"reason":null,"since":null,"path":"%s","latencyMs":%s,%s,"awake":%s,' "$2" "$(num "$lat")" "$(metrics_json "$out")" "$(jq -c 'objects' <<< "$(kv awake "$out")" 2>/dev/null | grep . || echo null)"
@@ -1575,7 +1576,8 @@ printf 'keepawake=%s\n' "$(ps -Ao args= | awk '$1 ~ /(^|\/)caffeinate$/ {for (i 
 # pmset -g is read-only here; the T-25 finding (SleepDisabled 1) is only reported, never changed.
 printf 'sleepdisabled=%s\n' "$(pmset -g 2>/dev/null | awk '$1 == "SleepDisabled"{print $2; exit}')"
 # U79: Sidekick holds it = awake.json younger than 10 min with reason on (BSD 9.4 sleepAuto).
-a=~/.sidekick/awake.json; [ -n "$(find "$a" -mmin -10 2>/dev/null)" ] && grep -qE '"reason":"(on|push)"' "$a" && echo sleepauto=1
+# K31 U96: plus the reason itself while awake.json is young (sleepReason); job is held by Sidekick too
+a=~/.sidekick/awake.json; [ -n "$(find "$a" -mmin -10 2>/dev/null)" ] && { grep -qE '"reason":"(on|push|job)"' "$a" && echo sleepauto=1; sed -n 's/.*"reason":"\([a-z-]*\)".*/sleepreason=\1/p' "$a"; }
 printf 'read=1\n'
 EOF2
 )
@@ -1595,7 +1597,7 @@ hjson() {
        else {source: "pmset", level: ($o.level // null), cpuW: null} end) as $t
     | if $st != "ok" then
         ({thermal: null, battery: null, diskFreeBytes: null, load: null, bootAt: null, macos: null, app: null,
-          autoUpdate: null, fileVault: null, keepAwake: null, sleepDisabled: null, sleepAuto: null} + ($p // {})
+          autoUpdate: null, fileVault: null, keepAwake: null, sleepDisabled: null, sleepAuto: null, sleepReason: null} + ($p // {})
          + {name: $n, state: $st, checkedAt: (if $st == "failed" then $ts else (($p.checkedAt) // $ts) end), warn: []})
       else
         ($o.batt | n) as $b
@@ -1612,11 +1614,12 @@ hjson() {
            bootAt: (if $boot == null then null else ($boot | liso) end),
            macos: ($o.macos // null), app: ($o.app // null), autoUpdate: ($o.autoupdate | on),
            fileVault: (if $o.filevault == null or $o.filevault == "" then null else ($o.filevault | on) end),
-           keepAwake: ($o.keepawake | on), sleepDisabled: ($o.sleepdisabled | on), sleepAuto: ($o.sleepauto | on), warn: $w}
+           keepAwake: ($o.keepawake | on), sleepDisabled: ($o.sleepdisabled | on), sleepAuto: ($o.sleepauto | on),
+           sleepReason: (if ($o.sleepreason // "") == "" then null else $o.sleepreason end), warn: $w}
       end'
 }
 HJQ='def g: if . == null then "-" else "\(. / 1073741824 * 10 | floor / 10) GB" end;
-  "\(.name) \(.state)\(if (.warn | length) > 0 then "  warn \(.warn | join(","))" else "" end)  thermal \(.thermal.level // "-") (\(.thermal.source // "-"))  disk \(.diskFreeBytes | g)  load \(.load // "-")  macOS \(.macos // "-")  app \(.app // "-")  \(.checkedAt)"'
+  "\(.name) \(.state)\(if (.warn | length) > 0 then "  warn \(.warn | join(","))" else "" end)\(if .sleepReason then "  sleep \(.sleepReason)" else "" end)  thermal \(.thermal.level // "-") (\(.thermal.source // "-"))  disk \(.diskFreeBytes | g)  load \(.load // "-")  macOS \(.macos // "-")  app \(.app // "-")  \(.checkedAt)"'
 
 # hworker <index>: one worker's reading into state/health/<name>.json. Ping is not consulted (T-26).
 hworker() {
@@ -1971,7 +1974,7 @@ awake_line() { printf '#%s ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0
 # SleepDisabled as pmset -g prints it (TRD temuan 29). shortcut: a missing line counts as 0; the shape at 0 is T-35 (a).
 sleep_now() { [ "$(pmset -g 2>/dev/null | awk '$1 == "SleepDisabled"{print $2; exit}')" = 1 ] && echo 1 || echo 0; }
 cmd_awake() {
-  local json=0 quit=0 u want=0 why cur rule=false f=$HOME/.sidekick/awake.json sw=$HOME/.sidekick/switch.json b pct prev auto push=0
+  local json=0 quit=0 u want=0 why cur rule=false f=$HOME/.sidekick/awake.json sw=$HOME/.sidekick/switch.json b pct prev auto push=0 ac jobs
   case ${1:-} in
     rule) [ $# = 1 ] || usage; u=$(id -u 2>/dev/null); [[ $u =~ ^[0-9]+$ ]] || die 2 "cannot read the account id"; awake_line "$u"; return 0 ;;
     off) [ $# = 1 ] || usage; quit=1 ;;
@@ -1986,28 +1989,32 @@ cmd_awake() {
   auto=$(cfg worker.disableSleep) || auto=true
   prev=$(jq -r '.reason // empty' "$f" 2>/dev/null)
   cur=$(sleep_now) why=""
+  # K31 U94: power and the host's job list, read in every branch (the app's second hold uses them without the rule)
+  b=$(pmset -g batt 2>/dev/null) || b=fail
+  pct=$(printf '%s\n' "$b" | sed -n 's/.*[^0-9]\([0-9][0-9]*\)%.*/\1/p' | head -1)
+  case $(printf '%s\n' "$b" | head -1) in *"'AC Power'"*) ac=true ;; *"'Battery Power'"*) ac=false ;; *) ac=null ;; esac
+  jobs=0; [ -n "$(find "$HOME/.sidekick/running.json" -mmin -10 2>/dev/null)" ] && jobs=$(plutil -extract jobs raw -o - "$HOME/.sidekick/running.json" 2>/dev/null)
+  [[ $jobs =~ ^[0-9]+$ ]] || jobs=0
   if [ "$auto" = false ]; then why=disabled   # never sudo with the setting off (AC61)
   elif [ $rule = false ]; then why=no-rule
   elif [ $push = 1 ]; then why=push want=$cur
   elif [ $quit = 1 ]; then why=quit
   elif [ -z "$(find "$sw" -mmin -10 2>/dev/null)" ]; then why=stale
   elif ! grep -q '"switch":"on"' "$sw" 2>/dev/null; then why=off
-  else
-    b=$(pmset -g batt 2>/dev/null) || b=fail
-    pct=$(printf '%s\n' "$b" | sed -n 's/.*[^0-9]\([0-9][0-9]*\)%.*/\1/p' | head -1)
-    if [ "$b" = fail ] || { [ -n "$pct" ] && [ "$pct" -lt 20 ] && ! printf '%s\n' "$b" | head -1 | grep -q "'AC Power'"; }; then
-      why=battery
-      # U77: the first cycle only records it, so the host reads it before a closed lid sleeps; the next releases
-      [ "$prev" = battery ] || want=$cur
-    else want=1 why=on; fi
-  fi
+  elif [ "$b" = fail ] || { [ -n "$pct" ] && [ "$pct" -lt 20 ] && [ "$ac" != true ]; }; then
+    why=battery
+    # U77: the first cycle only records it, so the host reads it before a closed lid sleeps; the next releases
+    [ "$prev" = battery ] || want=$cur
+  elif [ "$ac" != false ]; then want=1 why=on
+  elif [ "$jobs" -gt 0 ]; then want=1 why=job
+  else why=on-battery; fi
   if [ "$auto" != false ] && [ $rule = true ] && [ "$cur" != "$want" ]; then
     sudo -n /usr/bin/pmset -a disablesleep "$want" < /dev/null > /dev/null 2>&1
     cur=$(sleep_now)
     [ "$cur" = "$want" ] || why=failed
   fi
   mkdir -p "$HOME/.sidekick"
-  printf '{"ts":%s,"want":%s,"sleepDisabled":%s,"rule":%s,"reason":"%s"}\n' "$(js "$(now)")" "$want" "$([ "$cur" = 1 ] && echo true || echo false)" "$rule" "$why" > "$f.tmp" && mv -f "$f.tmp" "$f"
+  printf '{"ts":%s,"want":%s,"sleepDisabled":%s,"rule":%s,"reason":"%s","ac":%s,"jobs":%s}\n' "$(js "$(now)")" "$want" "$([ "$cur" = 1 ] && echo true || echo false)" "$rule" "$why" "$ac" "$jobs" > "$f.tmp" && mv -f "$f.tmp" "$f"
   if [ $json = 1 ]; then cat "$f"
   else
     echo "disablesleep $cur ($why)"
@@ -2210,12 +2217,15 @@ health_keys() {
 watch_problems() {
   local w="$ST/watch" k b
   [ -n "$1" ] || return 0   # no status this cycle: keep the old list, or every problem would be sent again
-  { jq -r --arg lang "$(lang)" "$TXT"'T as $t | .workers[]? | .name as $n
+  # K32 U107: the last health reading's sleepReason per worker (state/health keeps it for an off worker)
+  local sr; sr=$(cat "$ST/health"/*.json 2>/dev/null | jq -sc 'map(select(type == "object") | {(.name): .sleepReason}) | add // {}' 2>/dev/null) || sr='{}'
+  { jq -r --arg lang "$(lang)" --argjson sr "${sr:-{\}}" "$TXT"'T as $t | .workers[]? | .name as $n
     | (select(.switch == "off" and .reason != "manual")
        | if .reason == "locked" then "\($n):locked\u001f" + ([(if $lang == "id" then "Menunggu sandi" else "Waiting for its password" end) + " · " + $n,
            (if $lang == "id" then "Di layar sandi sejak \(.since // "?" | .[11:16])" else "At the password screen since \(.since // "?" | .[11:16])" end),
            (if $lang == "id" then "Ketik sandi di Mac itu. Job baru ke worker lain." else "Type the password on that Mac. New jobs go to other workers." end)] | join("\u001e"))
-         else "\($n):off\u001f\($n) \($t.off) \(.since // "?")" end),
+         else "\($n):off\u001f\($n) \($t.off) \(.since // "?")" + (if $sr[$n] == "on-battery" then "\u001e" + (if $lang == "id"
+           then "Terakhir terlihat pakai baterai tanpa job, mungkin sedang tidur." else "Last seen on battery with no job, so it may be asleep." end) else "" end) end),
       (select(.ssd == false) | "\($n):ssd\u001f\($n): \($t.ssd)"),
       # U79: sleep released for the battery; same key as the health battery item, so one event = one message
       (select(.awake.reason? == "battery") | "\($n):health:battery\u001f" + ([(if $lang == "id" then "Kesehatan · \($n): baterai" else "Health · \($n): battery" end),
