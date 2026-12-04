@@ -1707,6 +1707,7 @@ unewer() {
   for i in 0 1 2; do x=$((10#${a[i]})) y=$((10#${b[i]})); [ $x -gt $y ] && return 0; [ $x -lt $y ] && return 1; done
   return 1
 }
+v3() { local a; IFS=. read -ra a <<< "$1"; echo "${a[0]:-0}.${a[1]:-0}.${a[2]:-0}"; }   # "14.0" -> 14.0.0
 uappver() { plutil -extract CFBundleShortVersionString raw -o - "${1:-$UAPP}/Contents/Info.plist" 2>/dev/null; }
 # U88: under a folder that holds .git, found by walking up (no `git`: without developer tools it opens an installer).
 ingit() { local d; d=$(dirname "$(readlink -f "$1" 2>/dev/null || echo "$1")"); while [ "$d" != / ] && [ -n "$d" ]; do [ -e "$d/.git" ] && return 0; d=$(dirname "$d"); done; return 1; }
@@ -1783,6 +1784,7 @@ ucheck() {
 cmd_update() {
   case ${1:-} in
     --check) shift; update_check "$@" ;;
+    '' | --force) update_install "$@" ;;
     *) usage ;;
   esac
 }
@@ -1797,6 +1799,123 @@ update_check() {
   fi
   [ $rc = 0 ] || { echo "sidekick: update check failed: $UERR" >&2; return 1; }
   [ "$UAVAIL" = true ] && return 10
+  return 0
+}
+
+# udl <name> <out>: one release asset. U82: the first request follows nothing; one redirect to an allowed https host,
+# then no second redirect. 100 MB cap. 0 ok, 1 failed (UFAIL says why).
+udl() {
+  local u="$UDL/v$ULATEST/$1" o r k
+  for k in 1 2; do
+    uallowed "$u" || { UFAIL="refused address $u (only https to GitHub hosts)"; return 1; }
+    r=$(printf 'url = %s\noutput = %s\nwrite-out = "%%{http_code} %%{redirect_url}"\nproto = "=https"\nmax-filesize = 104857600\nuser-agent = "sidekick/%s"\n' \
+      "$(cq "$u")" "$(cq "$2")" "$VERSION" | cap 300 curl -sS -m 300 -K - 2>/dev/null) || { UFAIL="download of $1 failed or was cut off"; return 1; }
+    case $r in
+      "200 "*) return 0 ;;
+      30[1278]" "*) [ $k = 1 ] || { UFAIL="second redirect for $1"; return 1; }; u=${r#* } ;;
+      *) UFAIL="download of $1: HTTP ${r%% *}"; return 1 ;;
+    esac
+  done
+}
+# ujobs: U90 (Q52) number of `run` jobs running or waiting in the queue on this Mac.
+ujobs() {
+  local f n=0
+  for f in "$ST/running"/*; do
+    [ -f "$f" ] && [ "$(plutil -extract kind raw -o - "$f" 2>/dev/null)" = run ] && kill -0 "$(plutil -extract pid raw -o - "$f" 2>/dev/null)" 2>/dev/null && n=$((n + 1))
+  done
+  qsweep
+  n=$((n + $(grep -l '"kind":"run"' "$ST/queue"/* 2>/dev/null | wc -l)))
+  echo $n
+}
+# uswap <a> <b>: U85 swap two paths in one step (renamex_np RENAME_SWAP through /usr/bin/ruby). 1 = not available.
+uswap() {
+  "${SIDEKICK_RUBY:-/usr/bin/ruby}" -e 'require "fiddle"; f = Fiddle::Function.new(Fiddle.dlopen(nil)["renamex_np"], [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_INT], Fiddle::TYPE_INT); exit(f.call(ARGV[0], ARGV[1], 2) == 0 ? 0 : 1)' "$1" "$2" 2>/dev/null
+}
+# usay: a line to stdout and update.log. After the swap the app that started us may be gone (temuan 10): SIGPIPE is
+# ignored then, so a lost reader never stops the reopen stage.
+usay() { echo "$*" 2>/dev/null; echo "$(now) $*" >> "$ULOG" 2>/dev/null; }
+update_install() {
+  local force=0 a d z b v m why rc o path=swap
+  for a in "$@"; do case $a in --force) force=1 ;; *) usage ;; esac; done
+  ULOG="$HOME/Library/Logs/Sidekick/update.log"; mkdir -p "$(dirname "$ULOG")" 2>/dev/null
+  case $(ublocked) in
+    git) die 4 "this CLI runs from a git checkout ($(dirname "$SELF")); update it with: git pull" ;;
+    no-app) die 4 "no Sidekick app at $UAPP; download it yourself: $UMANUAL" ;;
+    not-writable) die 4 "Sidekick cannot replace $UAPP on this Mac (no write access); download it yourself: $UMANUAL" ;;
+  esac
+  ucheck || { uwrite > /dev/null; die 1 "update check failed: $UERR"; }
+  uwrite > /dev/null
+  [ "$UAVAIL" = true ] || { echo "Sidekick $UCUR is up to date"; return 0; }
+  v=$ULATEST d="$ST/update/$v"
+  rm -rf "$d" "$UAPP.new"; mkdir -p "$d" && chmod 700 "$d" || die 1 "cannot create $d"
+  UDIR=$d; trap 'rm -rf "$UDIR"' EXIT; trap 'exit 130' INT TERM HUP
+  usay "downloading Sidekick $v"
+  z="$d/Sidekick-$v.zip"
+  udl "Sidekick-$v.zip" "$z" && udl SHA256SUMS "$d/SHA256SUMS" || die 1 "$UFAIL; nothing was changed"
+  # U83: the zip's own line, exactly; and the API digest when it gave one (a second channel, not a second party)
+  a=$(grep -E "^[0-9a-f]{64}  Sidekick-$v\.zip\$" "$d/SHA256SUMS" | head -1 | cut -c1-64)
+  [ -n "$a" ] || die 1 "SHA256SUMS has no line for Sidekick-$v.zip; nothing was changed"
+  b=$(shasum -a 256 "$z" | cut -c1-64)
+  [ "$a" = "$b" ] && { [ -z "$UDIG" ] || [ "$UDIG" = "$b" ]; } || die 1 "sha256 of Sidekick-$v.zip does not match; nothing was changed"
+  usay "sha256 matches"
+  # U84: one root Sidekick.app, no absolute path, no .., no symlink; then checks that run nothing from the bundle
+  zipinfo -1 "$z" 2>/dev/null | grep -qvE '^Sidekick\.app/' && die 1 "the zip holds something besides Sidekick.app; nothing was changed"
+  zipinfo -1 "$z" 2>/dev/null | grep -qE '(^|/)\.\.(/|$)' && die 1 "the zip has a .. path; nothing was changed"
+  zipinfo "$z" 2>/dev/null | grep -q '^l' && die 1 "the zip has a symlink; nothing was changed"
+  ditto -x -k "$z" "$d/x" 2>/dev/null || die 1 "cannot unpack the zip; nothing was changed"
+  b="$d/x/Sidekick.app"
+  why=""
+  codesign --verify --deep --strict "$b" > /dev/null 2>&1 || why="signature check failed"
+  [ -n "$why" ] || [ "$(plutil -extract CFBundleIdentifier raw -o - "$b/Contents/Info.plist" 2>/dev/null)" = io.github.sidekick ] || why="not a Sidekick bundle"
+  [ -n "$why" ] || { [ "$(uappver "$b")" = "$v" ] && [ "$(sed -n 's/^VERSION=//p' "$b/Contents/Resources/sidekick" 2>/dev/null)" = "$v" ]; } || why="version in the bundle is not $v"
+  m=$(plutil -extract LSMinimumSystemVersion raw -o - "$b/Contents/Info.plist" 2>/dev/null)
+  [ -n "$why" ] || ! unewer "$(v3 "$m")" "$(v3 "$(sw_vers -productVersion)")" || why="needs macOS $m"
+  [ -z "$why" ] || die 1 "downloaded bundle refused: $why; nothing was changed"
+  usay "bundle checked"
+  # U90 (Q52): on the host, wait while a `run` job runs or waits; --force skips it
+  if [ "$ROLE" = host ] && [ $force = 0 ]; then
+    o=""
+    while a=$(ujobs) && [ "$a" -gt 0 ]; do
+      [ "$a" = "$o" ] || usay "waiting for $a running or queued job(s) to finish (sidekick update --force skips this)"
+      o=$a; sleep "${SIDEKICK_UPDATE_POLL:-5}"
+    done
+  fi
+  ditto "$b" "$UAPP.new" || { rm -rf "$UAPP.new"; die 1 "cannot copy the new bundle next to $UAPP; nothing was changed"; }
+  xattr -dr com.apple.quarantine "$UAPP.new" 2>/dev/null   # only now, after U83 (temuan 5: curl sets none today)
+  o=$(pgrep -x Sidekick 2>/dev/null | head -1)
+  trap '' PIPE HUP
+  if uswap "$UAPP.new" "$UAPP"; then
+    rm -rf "$UAPP.old"; mv "$UAPP.new" "$UAPP.old"
+  else
+    # K29 Q55: no one-step swap here; two moves as app push does, a moment without Sidekick.app
+    path="two moves"
+    rm -rf "$UAPP.old"
+    mv "$UAPP" "$UAPP.old" || { rm -rf "$UAPP.new"; die 1 "cannot move the old app aside; nothing was changed"; }
+    mv "$UAPP.new" "$UAPP" || { rm -rf "$UAPP"; mv "$UAPP.old" "$UAPP"; rm -rf "$UAPP.new"; die 1 "cannot move the new app in; the old app is back"; }
+  fi
+  usay "installed Sidekick $v ($path); old app kept as $(basename "$UAPP").old"
+  # U85 reopen with the PID pattern of app push; U86: no new PID in 10 s = swap back and open the old app
+  if [ -n "$o" ]; then
+    [ "$ROLE" = worker ] && { mkdir -p ~/.sidekick; touch ~/.sidekick/push; }
+    osascript -e 'quit app "Sidekick"' > /dev/null 2>&1
+    for a in $(seq 15); do pgrep -x Sidekick 2>/dev/null | grep -qxF "$o" || break; sleep 1; done
+    open "$UAPP"
+    for a in $(seq 10); do pgrep -x Sidekick 2>/dev/null | grep -qvxF "$o" && break; sleep 1; done
+    if ! pgrep -x Sidekick 2>/dev/null | grep -qvxF "$o"; then
+      rm -f ~/.sidekick/push
+      uswap "$UAPP" "$UAPP.old" || { mv "$UAPP" "$UAPP.new" && mv "$UAPP.old" "$UAPP" && mv "$UAPP.new" "$UAPP.old"; }
+      open "$UAPP"
+      usay "the new app did not start within 10 s; the old app is back in place"
+      exit 1
+    fi
+    rm -f ~/.sidekick/push
+    usay "app opened again"
+  fi
+  # temuan 9: a watch that runs the CLI inside this bundle keeps the old code until restarted
+  a=$(plutil -extract ProgramArguments.0 raw -o - "$HOME/Library/LaunchAgents/$WATCH_ID.plist" 2>/dev/null)
+  case $a in "$UAPP"/*) launchctl kickstart -k "gui/$(id -u)/$WATCH_ID" > /dev/null 2>&1 && usay "watch restarted" ;; esac
+  rm -rf "$d"; trap - EXIT
+  uwrite > /dev/null
   return 0
 }
 

@@ -1314,5 +1314,95 @@ rm -f "$UD/requests" "$UPH/state/update/at" "$UPH/state/watch/update-at"; HOME="
 for _ in $(seq 50); do [ "$(ureq)" = 1 ] && break; sleep 0.1; done
 t "A44 watch runs the automatic check (detached)" [ "$(ureq)" = 1 ]
 
+# v1.3.3 T62 update (install; AC66-AC68, AC70, AC74; TRD U82-U86, U88, U90). codesign, pgrep, open and osascript are
+# exported fakes; the swap uses the real /usr/bin/ruby on folders under $T, or a failing ruby for the two-move path.
+codesign() { [ ! -f "$HOME/.cs-bad" ]; }
+pgrep() { [ -f "$HOME/.apprunning" ] || return 1; local q; q=$(cat "$HOME/.quitting" 2>/dev/null) && { [ "$q" -le 0 ] && { rm -f "$HOME/.quitting" "$HOME/.apprunning"; return 1; }; echo $((q - 1)) > "$HOME/.quitting"; }
+  cat "$HOME/.apprunning"; }
+osascript() { echo "osascript $*" >> "$HOME/.gui"; echo 1 > "$HOME/.quitting"; }
+open() { echo "open $*" >> "$HOME/.gui"; [ -f "$HOME/.noopen" ] || echo 200 > "$HOME/.apprunning"; }
+export -f codesign pgrep osascript open
+uappver() { plutil -extract CFBundleShortVersionString raw -o - "$1/Contents/Info.plist"; }
+jq '.update.syncWorkers = false' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"   # sync = T63 below
+appsha() { find "$APPT" -type f -exec shasum {} + | awk '{print $1}' | sort | shasum | cut -c1-40; }
+clean_ok() { [ ! -e "$APPT.new" ] && [ ! -e "$UPH/state/update/1.3.3" ]; }
+mkapp "$APPT" 1.3.2; rel 1.3.3; rm -f "$UD/requests" "$T/ran"; h0=$(appsha)
+chmod 555 "$T/apps"; n0=$(cat "$FAKE_TG/sudo.log" 2>/dev/null | wc -l)
+up update > "$T/i1.out" 2>&1; rc=$?; chmod 755 "$T/apps"
+t "AC68 folder not writable: exit 4, no request, manual download address, no sudo" eval '[ $rc = 4 ] && [ ! -s "$UD/requests" ] && grep -q "releases/latest" "$T/i1.out" && [ "$(cat "$FAKE_TG/sudo.log" 2>/dev/null | wc -l)" = "$n0" ]'
+upr update > "$T/i2.out" 2>&1; rc=$?
+t "AC70 CLI from a git checkout: exit 4, says git pull, no request" eval '[ $rc = 4 ] && grep -q "git pull" "$T/i2.out" && [ ! -s "$UD/requests" ]'
+SIDEKICK_APP="$T/none/Sidekick.app" HOME="$UH" SIDEKICK_HOME="$UPH" "$T/nogit/sidekick" update > /dev/null 2>&1
+t "U85 no app installed: exit 4" [ $? = 4 ]
+bad() { up update > "$T/ib.out" 2>&1; local r=$?; [ $r = 1 ] && [ "$(appsha)" = "$h0" ] && clean_ok && grep -q "nothing was changed" "$T/ib.out"; }
+sed -i '' 's/^./0/' "$UD/dl/SHA256SUMS"; jq '.assets[1].digest = null' "$UD/api.json" > "$UD/a2" && mv "$UD/a2" "$UD/api.json"
+t "AC66 sha256 does not match: exit 1, app unchanged, nothing left behind" bad
+rel 1.3.3; echo "$(printf %064d 0)  other.zip" > "$UD/dl/SHA256SUMS"; t "AC66 SHA256SUMS without the zip's line: refused" bad
+rel 1.3.3; touch "$UD/cut"; t "AC66 cut-off download: refused" bad; rm -f "$UD/cut"
+rel 1.3.3; jq '.assets[1].digest = "sha256:\("0" * 64)"' "$UD/api.json" > "$UD/a2" && mv "$UD/a2" "$UD/api.json"; t "U83 API digest differs from the file: refused" bad
+rel 1.3.3; rm -f "$UD/requests"; echo https://evil.example/r > "$UD/redirect"; t "AC66 redirect to a host outside the list: refused" bad
+t "AC66 the refused host got no request" eval '! grep -q evil.example "$UD/requests"'
+echo http://release-assets.githubusercontent.com/r > "$UD/redirect"; t "Q46 redirect to http: refused" bad
+rm -f "$UD/redirect"; touch "$UD/redirect2"; t "Q46 a second redirect: refused" bad; rm -f "$UD/redirect2"
+rel 1.3.3 1.3.4; t "U84 bundle version not the release: refused" bad
+rel 1.3.3 1.3.3 1.3.2; t "U84 CLI VERSION in the bundle not the release: refused" bad
+rel 1.3.3 "" "" io.example.other; t "U84 other bundle id: refused" bad
+rel 1.3.3 "" "" "" 99.0; t "U84 macOS minimum above this Mac: refused" bad
+rel 1.3.3; touch "$UH/.cs-bad"; t "U84 codesign --verify fails: refused" bad; rm -f "$UH/.cs-bad"
+rel 1.3.3; (cd "$T/rel" && mkdir -p evil && echo x > evil/x && rm -f "$UD/dl/Sidekick-1.3.3.zip" && zip -qr "$UD/dl/Sidekick-1.3.3.zip" Sidekick.app evil)
+(cd "$UD/dl" && shasum -a 256 Sidekick-1.3.3.zip > SHA256SUMS); jq '.assets[1].digest = null' "$UD/api.json" > "$UD/a2" && mv "$UD/a2" "$UD/api.json"
+t "U84 zip with a second root: refused" bad
+t "AC67 nothing from a download ran before the swap" [ ! -e "$T/ran" ]
+t "R103 every download request was https to an allowed host" eval '! grep -v -E "^GET https://(api\.github\.com|github\.com|release-assets\.githubusercontent\.com|objects\.githubusercontent\.com)/" "$UD/requests"'
+rel 1.3.3; echo https://objects.githubusercontent.com/o > "$UD/redirect"; rm -f "$UH/.gui" "$UH/.apprunning" "$UD/requests"
+up update > "$T/i3.out" 2>&1; rc=$?
+t "AC67 installed: bundle = release, Sidekick.app.old = the old one, one-step swap" eval '[ $rc = 0 ] && [ "$(uappver "$APPT")" = 1.3.3 ] && [ "$(plutil -extract CFBundleShortVersionString raw -o - "$APPT.old/Contents/Info.plist")" = 1.3.2 ] && grep -q "(swap)" "$T/i3.out"'
+t "Q46 redirect to objects.githubusercontent.com followed" grep -q '^GET https://objects.githubusercontent.com/o/Sidekick-1.3.3.zip' "$UD/requests"
+t "U85 app not running: nothing opened; download folder removed; state says up to date" eval '[ ! -s "$UH/.gui" ] && clean_ok && [ "$(jq .available "$UPH/state/update.json")" = false ]'
+t "AC67 the new bundle's CLI never ran" [ ! -e "$T/ran" ]
+mkapp "$APPT" 1.3.2; rm -rf "$APPT.old"; echo 100 > "$UH/.apprunning"; echo 3 > "$UH/.quitting"; rm -f "$UH/.gui"
+mkdir -p "$UH/Library/LaunchAgents"; plutil -create xml1 "$UH/Library/LaunchAgents/io.github.sidekick.watch.plist"
+plutil -insert ProgramArguments -json "[\"$APPT/Contents/Resources/sidekick\",\"watch\"]" "$UH/Library/LaunchAgents/io.github.sidekick.watch.plist"
+rm -f "$FAKE_TG/launchctl"; up update > "$T/i4.out" 2>&1; rc=$?
+t "AC67 app running: quit, opened again only after the old PID is gone" eval '[ $rc = 0 ] && [ "$(cat "$UH/.gui")" = "$(printf "osascript -e quit app \"Sidekick\"\nopen $APPT")" ] && [ "$(cat "$UH/.apprunning")" = 200 ]'
+t "U85 watch running the bundle's CLI is restarted" grep -q "kickstart -k gui/.*/io.github.sidekick.watch" "$FAKE_TG/launchctl"
+t "BSD 10.4 update.log holds the stages" eval 'grep -q "installed Sidekick 1.3.3" "$UH/Library/Logs/Sidekick/update.log"'
+rm -f "$UH/Library/LaunchAgents/io.github.sidekick.watch.plist"
+mkapp "$APPT" 1.3.2; echo 100 > "$UH/.apprunning"; touch "$UH/.noopen"; rm -f "$UH/.gui"
+sleep() { :; }; export -f sleep; up update > "$T/i5.out" 2>&1; rc=$?; unset -f sleep; rm -f "$UH/.noopen"
+t "U86 new app does not start: swapped back, old app opened, exit 1" eval '[ $rc = 1 ] && [ "$(uappver "$APPT")" = 1.3.2 ] && [ "$(uappver "$APPT.old")" = 1.3.3 ] && [ $(grep -c "^open" "$UH/.gui") = 2 ]'
+mkapp "$APPT" 1.3.2; rm -f "$UH/.apprunning"
+SIDEKICK_RUBY=/usr/bin/false up update > "$T/i6.out" 2>&1; rc=$?
+t "Q55 no one-step swap: two moves, same result, the path is said" eval '[ $rc = 0 ] && [ "$(uappver "$APPT")" = 1.3.3 ] && [ "$(uappver "$APPT.old")" = 1.3.2 ] && grep -q "two moves" "$T/i6.out"'
+mkapp "$APPT" 1.3.2; rm -rf "$APPT.old"
+mv() { [ "${2:-}" = "$APPT" ] && [ "${1:-}" = "$APPT.new" ] && return 1; command mv "$@"; }; export -f mv; export APPT
+SIDEKICK_RUBY=/usr/bin/false up update > "$T/i7.out" 2>&1; rc=$?; unset -f mv
+t "AC67 Q55 second move fails: old app put back, exit 1" eval '[ $rc = 1 ] && [ "$(uappver "$APPT")" = 1.3.2 ] && [ ! -e "$APPT.old" ] && [ ! -e "$APPT.new" ]'
+# U90 (Q52): a live `run` job on this host -> wait; --force skips it; an external job is not waited for
+mkapp "$APPT" 1.3.2; mkdir -p "$UPH/state/running"; sleep 300 & JP=$!
+printf '{"id":"j","kind":"run","pid":%s}' $JP > "$UPH/state/running/j"
+SIDEKICK_UPDATE_POLL=0.2 up update > "$T/i8.out" 2>&1 & UPID=$!
+for _ in $(seq 100); do grep -q waiting "$T/i8.out" 2>/dev/null && break; sleep 0.1; done
+t "AC74 a run job on the host: update waits with the reason, bundle unchanged" eval 'grep -q "waiting for 1 running or queued job" "$T/i8.out" && [ "$(uappver "$APPT")" = 1.3.2 ]'
+kill $JP; wait $JP 2>/dev/null; wait $UPID; rc=$?
+t "AC74 the job ends: the swap runs" eval '[ $rc = 0 ] && [ "$(uappver "$APPT")" = 1.3.3 ]'
+mkapp "$APPT" 1.3.2; sleep 300 & JP=$!; printf '{"id":"j","kind":"run","pid":%s}' $JP > "$UPH/state/running/j"
+up update --force > /dev/null 2>&1; rc=$?
+t "AC74 update --force does not wait" eval '[ $rc = 0 ] && [ "$(uappver "$APPT")" = 1.3.3 ]'
+mkapp "$APPT" 1.3.2; printf '{"id":"j","kind":"external","pid":%s}' $JP > "$UPH/state/running/j"
+up update > /dev/null 2>&1; t "U90 an external job is not waited for" eval '[ $? = 0 ] && [ "$(uappver "$APPT")" = 1.3.3 ]'
+mkapp "$APPT" 1.3.2; printf '{"id":"j","kind":"run","pid":%s}' $JP > "$UPH/state/running/j"
+SIDEKICK_UPDATE_POLL=0.2 up update > "$T/i9.out" 2>&1 & UPID=$!
+for _ in $(seq 100); do grep -q waiting "$T/i9.out" 2>/dev/null && break; sleep 0.1; done
+pkill -TERM -P $UPID; wait $UPID; rc=$?   # the CLI is a child of the backgrounded function; its trap takes TERM like INT
+t "U90 interrupted while waiting: exit 130, bundle unchanged, download folder removed" eval '[ $rc = 130 ] && [ "$(uappver "$APPT")" = 1.3.2 ] && clean_ok'
+kill $JP; wait $JP 2>/dev/null; rm -f "$UPH/state/running/j"
+# Q54: a worker installs from its Terminal and never runs update sync
+WKH="$T/wkh"; mkdir -p "$WKH"; printf '{"version":1,"role":"worker","dataRoot":"%s"}' "$D" > "$WKH/config.json"
+mkapp "$APPT" 1.3.2
+HOME="$UH" SIDEKICK_HOME="$WKH" SIDEKICK_APP="$APPT" "$T/nogit/sidekick" update > "$T/i10.out" 2>&1; rc=$?
+t "Q54 worker: update installs, no sync" eval '[ $rc = 0 ] && [ "$(uappver "$APPT")" = 1.3.3 ] && ! grep -qi "sync\|app push" "$T/i10.out"'
+unset -f codesign pgrep osascript open uappver
+
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail
