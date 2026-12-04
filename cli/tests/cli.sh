@@ -7,6 +7,8 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export SIDEKICK_HOME="$T/home" FAKE_ROOT="$T/remote" FAKE_TG="$T/tg" PATH="$HERE/fake-bin:$PATH"
 # IPD v1.3: provider addresses are always made up, so even a real curl reached by mistake never calls a provider.
 export SIDEKICK_QUOTA_API_CODEX=https://codex.invalid SIDEKICK_QUOTA_API_CLAUDE=https://claude.invalid SIDEKICK_QUOTA_API_OPENROUTER=https://openrouter.invalid
+# v1.3.3: watch now runs `update sync`; no test may read or write the real /Applications (here or on a fake worker).
+export SIDEKICK_APP="$T/noapp/Sidekick.app" SIDEKICK_APP_REMOTE=Applications
 mkdir -p "$SIDEKICK_HOME" "$FAKE_ROOT" "$FAKE_TG" "$T/data/proj"
 D=$(cd "$T/data" && pwd -P)
 J="$SIDEKICK_HOME/state/jobs.jsonl"
@@ -1247,6 +1249,222 @@ sst stats nope > /dev/null 2>&1; t "stats: unknown worker exits 2" [ $? = 2 ]
 unset SIDEKICK_CLOCK
 unset -f pmset fdesetup sw_vers defaults softwareupdate
 kill $PHPID 2> /dev/null; wait $PHPID 2> /dev/null
+
+# v1.3.3 T61 update --check (AC64, AC65; TRD U81). Fake GitHub = fake-bin/curl, answers from $FAKE_ROOT/update and
+# logs every request; the installed app is a made-up bundle under $T/apps (SIDEKICK_APP), never /Applications.
+UD="$FAKE_ROOT/update"; UPH="$T/uph"; UH="$T/uhome"; mkdir -p "$UD/dl" "$UPH" "$UH" "$T/nogit"
+jq '.quota.auto = false | del(.telegram)' "$SIDEKICK_HOME/config.json" > "$UPH/config.json"
+mkdir -p "$UPH/state/health"; date -v+10y +%s > "$UPH/state/health/at"
+cp "$SK" "$T/nogit/sidekick"   # a copy outside the git tree: the installed CLI (TRD U88)
+mkapp() { rm -rf "$1"; mkdir -p "$1/Contents/MacOS" "$1/Contents/Resources"; plutil -create xml1 "$1/Contents/Info.plist"
+  plutil -insert CFBundleIdentifier -string "${4:-io.github.sidekick}" "$1/Contents/Info.plist"
+  plutil -insert CFBundleShortVersionString -string "$2" "$1/Contents/Info.plist"; plutil -insert LSMinimumSystemVersion -string "${5:-14.0}" "$1/Contents/Info.plist"
+  printf '#!/bin/bash\nVERSION=%s\necho ran >> %q\n' "${3:-$2}" "$T/ran" > "$1/Contents/Resources/sidekick"; chmod +x "$1/Contents/Resources/sidekick"; echo "app $2" > "$1/Contents/MacOS/Sidekick"; }
+APPT="$T/apps/Sidekick.app"; mkapp "$APPT" 1.3.2
+# rel <version> [plist version] [cli version] [bundle id] [min macOS] [prerelease]: zip + SHA256SUMS + API answer
+rel() { local v=$1 r="$T/rel"; rm -rf "$r"; mkapp "$r/Sidekick.app" "${2:-$v}" "${3:-$v}" "${4:-}" "${5:-}"
+  rm -f "$UD/dl"/*; (cd "$r" && ditto -c -k --keepParent Sidekick.app "$UD/dl/Sidekick-$v.zip"); (cd "$UD/dl" && shasum -a 256 "Sidekick-$v.zip" > SHA256SUMS)
+  jq -n --arg v "$v" --arg d "sha256:$(cut -c1-64 "$UD/dl/SHA256SUMS")" --argjson p "${6:-false}" '{tag_name: "v\($v)", draft: false, prerelease: $p,
+    published_at: "2026-12-05T02:00:00Z", html_url: "https://example.invalid/x", body: "Fixes \($v)\n<a href=\"https://x\">link</a>",
+    assets: [{name: "Sidekick-\($v).dmg", digest: "sha256:00"}, {name: "Sidekick-\($v).zip", digest: $d}]}' > "$UD/api.json"; }
+ureq() { grep -c 'api.github.com' "$UD/requests" 2>/dev/null || echo 0; }
+up() { HOME="$UH" SIDEKICK_HOME="$UPH" SIDEKICK_APP="$APPT" "$T/nogit/sidekick" "$@"; }
+upr() { HOME="$UH" SIDEKICK_HOME="$UPH" SIDEKICK_APP="$APPT" "$SK" "$@"; }   # the repo CLI (developer symlink)
+rel 1.3.3; rm -f "$UD/requests"
+up update --check --json > "$T/u1.json"; rc=$?
+t "AC64 newer release: available true, exit 10, current = installed bundle" eval '[ $rc = 10 ] && [ "$(jq -c "[.current, .latest, .available, .error, .blocked, .devCli]" "$T/u1.json")" = "[\"1.3.2\",\"1.3.3\",true,null,null,false]" ]'
+t "BSD 10.3 notes are text, url built from the version, not taken from the answer" eval 'jq -e ".notes | startswith(\"Fixes 1.3.3\")" "$T/u1.json" > /dev/null && [ "$(jq -r .url "$T/u1.json")" = https://github.com/air-buddy410/sidekick/releases/tag/v1.3.3 ]'
+t "AC64 state/update.json = the --json answer" cmp -s "$T/u1.json" "$UPH/state/update.json"
+t "U81 one GET to releases/latest, nothing downloaded" eval '[ "$(cat "$UD/requests")" = "GET https://api.github.com/repos/air-buddy410/sidekick/releases/latest" ]'
+rel 1.3.2; up update --check > "$T/u2.txt"; rc=$?
+t "AC64 same version: exit 0, says up to date" eval '[ $rc = 0 ] && grep -q "up to date" "$T/u2.txt"'
+mkapp "$APPT" 1.3.9; rel 1.3.10; up update --check --json > /dev/null; rc=$?
+t "AC64 1.3.10 is newer than 1.3.9 (number by number)" [ $rc = 10 ]
+mkapp "$APPT" 1.4.0; up update --check --json > /dev/null; rc=$?
+t "AC64 older release than installed: exit 0" [ $rc = 0 ]
+mkapp "$APPT" 1.3.2; rel 1.3.3
+rm -f "$UPH/state/update.json" "$UPH/state/update/at" "$UD/requests"; export SIDEKICK_CLOCK="2026-12-04 09:00"
+up update --check --auto > /dev/null; up update --check --auto > /dev/null; rc=$?
+t "AC64 two automatic checks in 24 h: one request, the second answers from the file" eval '[ "$(ureq)" = 1 ] && [ $rc = 10 ]'
+SIDEKICK_CLOCK="2026-12-05 09:01" up update --check --auto > /dev/null
+t "U81 automatic check again after 24 h" [ "$(ureq)" = 2 ]
+echo 500 > "$UD/api.code"; SIDEKICK_CLOCK="2026-12-06 10:00" up update --check --auto --json > "$T/u3.json" 2> "$T/u3.err"; rc=$?
+t "AC64 API error: exit 1 with the cause, last values kept with their time" eval '[ $rc = 1 ] && grep -q "http 500" "$T/u3.err" && [ "$(jq -c "[.error, .latest, (.okAt != null)]" "$T/u3.json")" = "[\"http 500\",\"1.3.3\",true]" ]'
+SIDEKICK_CLOCK="2026-12-06 10:30" up update --check --auto > /dev/null 2>&1; n=$(ureq)
+SIDEKICK_CLOCK="2026-12-06 11:01" up update --check --auto > /dev/null 2>&1
+t "U81 after a failure: no retry within the hour, one after it" [ "$n" = 3 -a "$(ureq)" = 4 ]
+echo timeout > "$UD/api.code"; up update --check --json > "$T/u4.json" 2>/dev/null; rc=$?
+t "AC64 timeout: exit 1, error timeout" eval '[ $rc = 1 ] && [ "$(jq -r .error "$T/u4.json")" = timeout ]'
+rm -f "$UD/api.code"; jq '.tag_name = "latest"' "$UD/api.json" > "$UD/a2" && mv "$UD/a2" "$UD/api.json"
+up update --check --json > "$T/u5.json" 2>/dev/null; rc=$?
+t "AC64 another shape: exit 1, error shape" eval '[ $rc = 1 ] && [ "$(jq -r .error "$T/u5.json")" = shape ]'
+jq '.quota.auto = false | .update.auto = false' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"; rm -f "$UD/requests"
+SIDEKICK_CLOCK="2026-12-20 09:00" up update --check --auto > /dev/null 2>&1; n=$(ureq); up update --check > /dev/null 2>&1
+t "AC65 update.auto false: no automatic request, the manual check still sends one" [ "$n" = 0 -a "$(ureq)" = 1 ]
+jq '.update.auto = true' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"; unset SIDEKICK_CLOCK
+rel 1.3.3 "" "" "" "" true; rm -f "$UPH/state/update.json"; up update --check --json > "$T/u6.json"; rc=$?
+t "Q48 a prerelease from releases/latest is ignored" [ $rc = 0 ]
+SIDEKICK_UPDATE_API=https://api.github.com/repos/air-buddy410/sidekick/releases/tags/v1.3.3 up update --check --json > "$T/u6.json"; rc=$?
+t "Q48 SIDEKICK_UPDATE_API reads that prerelease" eval '[ $rc = 10 ] && [ "$(tail -1 "$UD/requests")" = "GET https://api.github.com/repos/air-buddy410/sidekick/releases/tags/v1.3.3" ]'
+rm -f "$UD/requests"; SIDEKICK_UPDATE_API=https://evil.example/x up update --check > /dev/null 2>&1; rc=$?
+t "R103 SIDEKICK_UPDATE_API outside the allow list: refused, no request" eval '[ $rc = 2 ] && [ ! -s "$UD/requests" ]'
+rel 1.3.3; upr update --check --json > "$T/u7.json"; rc=$?
+t "Q47 devCli: true from the repo CLI, false from the installed copy" eval '[ $rc = 10 ] && [ "$(jq -c "[.devCli, .blocked]" "$T/u7.json")" = "[true,\"git\"]" ] && [ "$(jq .devCli "$T/u1.json")" = false ]'
+for x in '.update.auto = "x"' '.update.syncWorkers = 1'; do jq "$x" "$UPH/config.json" | up config set > /dev/null 2>&1; [ $? = 2 ] || echo "accepted: $x"; done > "$T/ubad"
+t "BSD 10.2 update.auto and update.syncWorkers must be true or false" [ ! -s "$T/ubad" ]
+rm -f "$UD/requests" "$UPH/state/update/at" "$UPH/state/watch/update-at"; HOME="$UH" SIDEKICK_HOME="$UPH" SIDEKICK_APP="$APPT" "$SK" watch --once > /dev/null 2>&1
+for _ in $(seq 50); do [ "$(ureq)" = 1 ] && break; sleep 0.1; done
+t "A44 watch runs the automatic check (detached)" [ "$(ureq)" = 1 ]
+
+# v1.3.3 T62 update (install; AC66-AC68, AC70, AC74; TRD U82-U86, U88, U90). codesign, pgrep, open and osascript are
+# exported fakes; the swap uses the real /usr/bin/ruby on folders under $T, or a failing ruby for the two-move path.
+codesign() { [ ! -f "$HOME/.cs-bad" ]; }
+pgrep() { [ -f "$HOME/.apprunning" ] || return 1; local q; q=$(cat "$HOME/.quitting" 2>/dev/null) && { [ "$q" -le 0 ] && { rm -f "$HOME/.quitting" "$HOME/.apprunning"; return 1; }; echo $((q - 1)) > "$HOME/.quitting"; }
+  cat "$HOME/.apprunning"; }
+osascript() { echo "osascript $*" >> "$HOME/.gui"; echo 1 > "$HOME/.quitting"; }
+open() { echo "open $*" >> "$HOME/.gui"; [ -f "$HOME/.noopen" ] || echo 200 > "$HOME/.apprunning"; }
+export -f codesign pgrep osascript open
+uappver() { plutil -extract CFBundleShortVersionString raw -o - "$1/Contents/Info.plist"; }
+jq '.update.syncWorkers = false' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"   # sync = T63 below
+appsha() { find "$APPT" -type f -exec shasum {} + | awk '{print $1}' | sort | shasum | cut -c1-40; }
+clean_ok() { [ ! -e "$APPT.new" ] && [ ! -e "$UPH/state/update/1.3.3" ]; }
+mkapp "$APPT" 1.3.2; rel 1.3.3; rm -f "$UD/requests" "$T/ran"; h0=$(appsha)
+chmod 555 "$T/apps"; n0=$(cat "$FAKE_TG/sudo.log" 2>/dev/null | wc -l)
+up update > "$T/i1.out" 2>&1; rc=$?; chmod 755 "$T/apps"
+t "AC68 folder not writable: exit 4, no request, manual download address, no sudo" eval '[ $rc = 4 ] && [ ! -s "$UD/requests" ] && grep -q "releases/latest" "$T/i1.out" && [ "$(cat "$FAKE_TG/sudo.log" 2>/dev/null | wc -l)" = "$n0" ]'
+upr update > "$T/i2.out" 2>&1; rc=$?
+t "AC70 CLI from a git checkout: exit 4, says git pull, no request" eval '[ $rc = 4 ] && grep -q "git pull" "$T/i2.out" && [ ! -s "$UD/requests" ]'
+SIDEKICK_APP="$T/none/Sidekick.app" HOME="$UH" SIDEKICK_HOME="$UPH" "$T/nogit/sidekick" update > /dev/null 2>&1
+t "U85 no app installed: exit 4" [ $? = 4 ]
+bad() { up update > "$T/ib.out" 2>&1; local r=$?; [ $r = 1 ] && [ "$(appsha)" = "$h0" ] && clean_ok && grep -q "nothing was changed" "$T/ib.out"; }
+sed -i '' 's/^./0/' "$UD/dl/SHA256SUMS"; jq '.assets[1].digest = null' "$UD/api.json" > "$UD/a2" && mv "$UD/a2" "$UD/api.json"
+t "AC66 sha256 does not match: exit 1, app unchanged, nothing left behind" bad
+rel 1.3.3; echo "$(printf %064d 0)  other.zip" > "$UD/dl/SHA256SUMS"; t "AC66 SHA256SUMS without the zip's line: refused" bad
+rel 1.3.3; touch "$UD/cut"; t "AC66 cut-off download: refused" bad; rm -f "$UD/cut"
+rel 1.3.3; jq '.assets[1].digest = "sha256:\("0" * 64)"' "$UD/api.json" > "$UD/a2" && mv "$UD/a2" "$UD/api.json"; t "U83 API digest differs from the file: refused" bad
+rel 1.3.3; rm -f "$UD/requests"; echo https://evil.example/r > "$UD/redirect"; t "AC66 redirect to a host outside the list: refused" bad
+t "AC66 the refused host got no request" eval '! grep -q evil.example "$UD/requests"'
+echo http://release-assets.githubusercontent.com/r > "$UD/redirect"; t "Q46 redirect to http: refused" bad
+rm -f "$UD/redirect"; touch "$UD/redirect2"; t "Q46 a second redirect: refused" bad; rm -f "$UD/redirect2"
+rel 1.3.3 1.3.4; t "U84 bundle version not the release: refused" bad
+rel 1.3.3 1.3.3 1.3.2; t "U84 CLI VERSION in the bundle not the release: refused" bad
+rel 1.3.3 "" "" io.example.other; t "U84 other bundle id: refused" bad
+rel 1.3.3 "" "" "" 99.0; t "U84 macOS minimum above this Mac: refused" bad
+rel 1.3.3; touch "$UH/.cs-bad"; t "U84 codesign --verify fails: refused" bad; rm -f "$UH/.cs-bad"
+rel 1.3.3; (cd "$T/rel" && mkdir -p evil && echo x > evil/x && rm -f "$UD/dl/Sidekick-1.3.3.zip" && zip -qr "$UD/dl/Sidekick-1.3.3.zip" Sidekick.app evil)
+(cd "$UD/dl" && shasum -a 256 Sidekick-1.3.3.zip > SHA256SUMS); jq '.assets[1].digest = null' "$UD/api.json" > "$UD/a2" && mv "$UD/a2" "$UD/api.json"
+t "U84 zip with a second root: refused" bad
+t "AC67 nothing from a download ran before the swap" [ ! -e "$T/ran" ]
+t "R103 every download request was https to an allowed host" eval '! grep -v -E "^GET https://(api\.github\.com|github\.com|release-assets\.githubusercontent\.com|objects\.githubusercontent\.com)/" "$UD/requests"'
+rel 1.3.3; echo https://objects.githubusercontent.com/o > "$UD/redirect"; rm -f "$UH/.gui" "$UH/.apprunning" "$UD/requests"
+up update > "$T/i3.out" 2>&1; rc=$?
+t "AC67 installed: bundle = release, Sidekick.app.old = the old one, one-step swap" eval '[ $rc = 0 ] && [ "$(uappver "$APPT")" = 1.3.3 ] && [ "$(plutil -extract CFBundleShortVersionString raw -o - "$APPT.old/Contents/Info.plist")" = 1.3.2 ] && grep -q "(swap)" "$T/i3.out"'
+t "Q46 redirect to objects.githubusercontent.com followed" grep -q '^GET https://objects.githubusercontent.com/o/Sidekick-1.3.3.zip' "$UD/requests"
+t "U85 app not running: nothing opened; download folder removed; state says up to date" eval '[ ! -s "$UH/.gui" ] && clean_ok && [ "$(jq .available "$UPH/state/update.json")" = false ]'
+t "AC67 the new bundle's CLI never ran" [ ! -e "$T/ran" ]
+mkapp "$APPT" 1.3.2; rm -rf "$APPT.old"; echo 100 > "$UH/.apprunning"; echo 3 > "$UH/.quitting"; rm -f "$UH/.gui"
+mkdir -p "$UH/Library/LaunchAgents"; plutil -create xml1 "$UH/Library/LaunchAgents/io.github.sidekick.watch.plist"
+plutil -insert ProgramArguments -json "[\"$APPT/Contents/Resources/sidekick\",\"watch\"]" "$UH/Library/LaunchAgents/io.github.sidekick.watch.plist"
+rm -f "$FAKE_TG/launchctl"; up update > "$T/i4.out" 2>&1; rc=$?
+t "AC67 app running: quit, opened again only after the old PID is gone" eval '[ $rc = 0 ] && [ "$(cat "$UH/.gui")" = "$(printf "osascript -e quit app \"Sidekick\"\nopen $APPT")" ] && [ "$(cat "$UH/.apprunning")" = 200 ]'
+t "U85 watch running the bundle's CLI is restarted" grep -q "kickstart -k gui/.*/io.github.sidekick.watch" "$FAKE_TG/launchctl"
+t "BSD 10.4 update.log holds the stages" eval 'grep -q "installed Sidekick 1.3.3" "$UH/Library/Logs/Sidekick/update.log"'
+rm -f "$UH/Library/LaunchAgents/io.github.sidekick.watch.plist"
+mkapp "$APPT" 1.3.2; echo 100 > "$UH/.apprunning"; touch "$UH/.noopen"; rm -f "$UH/.gui"
+sleep() { :; }; export -f sleep; up update > "$T/i5.out" 2>&1; rc=$?; unset -f sleep; rm -f "$UH/.noopen"
+t "U86 new app does not start: swapped back, old app opened, exit 1" eval '[ $rc = 1 ] && [ "$(uappver "$APPT")" = 1.3.2 ] && [ "$(uappver "$APPT.old")" = 1.3.3 ] && [ $(grep -c "^open" "$UH/.gui") = 2 ]'
+mkapp "$APPT" 1.3.2; rm -f "$UH/.apprunning"
+SIDEKICK_RUBY=/usr/bin/false up update > "$T/i6.out" 2>&1; rc=$?
+t "Q55 no one-step swap: two moves, same result, the path is said" eval '[ $rc = 0 ] && [ "$(uappver "$APPT")" = 1.3.3 ] && [ "$(uappver "$APPT.old")" = 1.3.2 ] && grep -q "two moves" "$T/i6.out"'
+mkapp "$APPT" 1.3.2; rm -rf "$APPT.old"
+mv() { [ "${2:-}" = "$APPT" ] && [ "${1:-}" = "$APPT.new" ] && return 1; command mv "$@"; }; export -f mv; export APPT
+SIDEKICK_RUBY=/usr/bin/false up update > "$T/i7.out" 2>&1; rc=$?; unset -f mv
+t "AC67 Q55 second move fails: old app put back, exit 1" eval '[ $rc = 1 ] && [ "$(uappver "$APPT")" = 1.3.2 ] && [ ! -e "$APPT.old" ] && [ ! -e "$APPT.new" ]'
+# U90 (Q52): a live `run` job on this host -> wait; --force skips it; an external job is not waited for
+mkapp "$APPT" 1.3.2; mkdir -p "$UPH/state/running"; sleep 300 & JP=$!
+printf '{"id":"j","kind":"run","pid":%s}' $JP > "$UPH/state/running/j"
+SIDEKICK_UPDATE_POLL=0.2 up update > "$T/i8.out" 2>&1 & UPID=$!
+for _ in $(seq 100); do grep -q waiting "$T/i8.out" 2>/dev/null && break; sleep 0.1; done
+t "AC74 a run job on the host: update waits with the reason, bundle unchanged" eval 'grep -q "waiting for 1 running or queued job" "$T/i8.out" && [ "$(uappver "$APPT")" = 1.3.2 ]'
+kill $JP; wait $JP 2>/dev/null; wait $UPID; rc=$?
+t "AC74 the job ends: the swap runs" eval '[ $rc = 0 ] && [ "$(uappver "$APPT")" = 1.3.3 ]'
+mkapp "$APPT" 1.3.2; sleep 300 & JP=$!; printf '{"id":"j","kind":"run","pid":%s}' $JP > "$UPH/state/running/j"
+up update --force > /dev/null 2>&1; rc=$?
+t "AC74 update --force does not wait" eval '[ $rc = 0 ] && [ "$(uappver "$APPT")" = 1.3.3 ]'
+mkapp "$APPT" 1.3.2; printf '{"id":"j","kind":"external","pid":%s}' $JP > "$UPH/state/running/j"
+up update > /dev/null 2>&1; t "U90 an external job is not waited for" eval '[ $? = 0 ] && [ "$(uappver "$APPT")" = 1.3.3 ]'
+mkapp "$APPT" 1.3.2; printf '{"id":"j","kind":"run","pid":%s}' $JP > "$UPH/state/running/j"
+SIDEKICK_UPDATE_POLL=0.2 up update > "$T/i9.out" 2>&1 & UPID=$!
+for _ in $(seq 100); do grep -q waiting "$T/i9.out" 2>/dev/null && break; sleep 0.1; done
+pkill -TERM -P $UPID; wait $UPID; rc=$?   # the CLI is a child of the backgrounded function; its trap takes TERM like INT
+t "U90 interrupted while waiting: exit 130, bundle unchanged, download folder removed" eval '[ $rc = 130 ] && [ "$(uappver "$APPT")" = 1.3.2 ] && clean_ok'
+kill $JP; wait $JP 2>/dev/null; rm -f "$UPH/state/running/j"
+# Q54: a worker installs from its Terminal and never runs update sync
+WKH="$T/wkh"; mkdir -p "$WKH"; printf '{"version":1,"role":"worker","dataRoot":"%s"}' "$D" > "$WKH/config.json"
+mkapp "$APPT" 1.3.2
+HOME="$UH" SIDEKICK_HOME="$WKH" SIDEKICK_APP="$APPT" "$T/nogit/sidekick" update > "$T/i10.out" 2>&1; rc=$?
+t "Q54 worker: update installs, no sync" eval '[ $rc = 0 ] && [ "$(uappver "$APPT")" = 1.3.3 ] && ! grep -qi "sync\|app push" "$T/i10.out"'
+HOME="$UH" SIDEKICK_HOME="$WKH" "$T/nogit/sidekick" update sync > /dev/null 2>&1; t "BSD 10.5 update sync on a worker: exit 2" [ $? = 2 ]
+unset -f codesign pgrep osascript open uappver
+
+# v1.3.3 T63 update sync (AC69, AC71; TRD U87, U89; K29 Q49, Q50). Workers w1, w2 = fake ssh folders; their app is
+# Applications/Sidekick.app under the fake home, read by an exported `defaults`. Telegram = the outbox files.
+defaults() { [ "$1 $2" = "read /Applications/Sidekick.app/Contents/Info.plist" ] && plutil -extract CFBundleShortVersionString raw -o - "$HOME/Applications/Sidekick.app/Contents/Info.plist"; }
+pgrep() { return 1; }; codesign() { :; }; export -f defaults pgrep codesign
+uappver() { plutil -extract CFBundleShortVersionString raw -o - "$1/Contents/Info.plist" 2>/dev/null; }
+wapp() { uappver "$FAKE_ROOT/$1/Applications/Sidekick.app"; }
+hset() { mkdir -p "$UPH/state/health"; printf '{"name":"%s","state":"ok","app":"%s"}' "$1" "$2" > "$UPH/state/health/$1.json"; }
+pushes() { grep '"event":"start"' "$UPH/state/jobs.jsonl" 2>/dev/null | grep -c '"label":"sidekick: app push"'; }
+msgs() { ls "$UPH/state/watch/outbox" 2>/dev/null | grep -c '\.info$'; }
+lastmsg() { cat "$(ls -d "$UPH/state/watch/outbox"/*.info | tail -1)"; }
+us() { HOME="$UH" SIDEKICK_HOME="$UPH" SIDEKICK_APP="$APPT" "$T/nogit/sidekick" "$@"; }
+jq '.update.syncWorkers = true' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"
+mkapp "$APPT" 1.3.3; for w in w1 w2; do mkapp "$FAKE_ROOT/$w/Applications/Sidekick.app" 1.3.2; done; mkapp "$FAKE_ROOT/w2/Applications/Sidekick.app" 1.3.3
+hset w1 1.3.2; hset w2 1.3.3; rm -rf "$UPH/state/update" "$UPH/state/watch/outbox"; mkdir -p "$UPH/state/watch/outbox"; p0=$(pushes)
+us update sync --json > "$T/s1.json"; rc=$?
+t "AC69 older, on, idle worker: one app push; same version untouched" eval '[ $rc = 0 ] && [ "$(wapp w1)" = 1.3.3 ] && [ $(pushes) = $((p0 + 1)) ] && [ "$(jq -c "[.target, [.workers[].state]]" "$T/s1.json")" = "[\"1.3.3\",[\"pushed\",\"same\"]]" ]'
+t "AC71 every machine matches: one Telegram with the version and the machines" eval '[ $(msgs) = 1 ] && lastmsg | grep -q "Sidekick 1.3.3 installed on every machine" && lastmsg | grep -q "Host, w1, w2"'
+us update sync > /dev/null; t "AC71 next round: no second message, no push" eval '[ $(msgs) = 1 ] && [ $(pushes) = $((p0 + 1)) ]'
+hset w2 1.4.0; us update sync --json > "$T/s2.json"
+t "AC69 a newer worker is never touched (never downgraded)" eval '[ "$(wapp w2)" = 1.3.3 ] && [ "$(jq -r ".workers[1].state" "$T/s2.json")" = newer ]'
+hset w2 1.3.3
+# Q50: the host bundle replaced by hand (1.3.4) -> sync; w1 busy -> pending busy, w2 off -> pending off; message held
+mkapp "$APPT" 1.3.4; sleep 300 & JP=$!; c=$(us claim w1 --label busy --pid $JP); touch "$FAKE_ROOT/w2.down"
+us update sync --json > "$T/s3.json"; s0=$(jq -c '[.workers[].since]' "$T/s3.json"); sleep 1; us update sync --json > "$T/s3.json"
+t "AC69 busy worker: pending busy, no push; off worker: pending off; since kept across rounds" eval '[ "$(wapp w1)" = 1.3.3 ] && [ "$(jq -c "[.workers[] | [.state, .reason]]" "$T/s3.json")" = "[[\"pending\",\"busy\"],[\"pending\",\"off\"]]" ] && [ "$(jq -c "[.workers[].since]" "$T/s3.json")" = "$s0" ] && [ "$s0" != "[null,null]" ]'
+t "Q49 a busy worker that is on holds the message" [ $(msgs) = 1 ]
+us release "$c" > /dev/null; kill $JP; wait $JP 2>/dev/null; us update sync > /dev/null
+t "AC69 once idle the next round pushes it" [ "$(wapp w1)" = 1.3.4 ]
+t "Q49 message once the workers that are on match, naming the one behind" eval '[ $(msgs) = 2 ] && lastmsg | grep -q "1.3.4" && lastmsg | grep -q "Behind (off or locked): w2"'
+rm -f "$FAKE_ROOT/w2.down"; us check w2 > /dev/null; us update sync > /dev/null
+t "Q49 the worker comes back: synced, no second message" eval '[ "$(wapp w2)" = 1.3.4 ] && [ $(msgs) = 2 ]'
+# watch: one detached round after a health reading; update.syncWorkers false = none (Q50)
+mkapp "$APPT" 1.3.5; hset w1 1.3.4; hset w2 1.3.4; p1=$(pushes)
+jq '.update.syncWorkers = false' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"
+touch -t 203001010000 "$UPH/state/health/at"; us watch --once > /dev/null 2>&1; sleep 2
+t "AC69 update.syncWorkers false: watch sends no app push" eval '[ $(pushes) = $p1 ] && [ "$(wapp w1)" = 1.3.4 ]'
+jq '.update.syncWorkers = true' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"; us watch --once > /dev/null 2>&1
+for _ in $(seq 100); do [ "$(wapp w2)" = 1.3.5 ] && break; sleep 0.2; done
+t "A47 watch runs a sync round after a health reading (host bundle installed by hand, Q50)" eval '[ "$(wapp w1)" = 1.3.5 ] && [ "$(wapp w2)" = 1.3.5 ]'
+for _ in $(seq 50); do [ -e "$UPH/state/update/sync.pid" ] || break; sleep 0.2; done
+hset w1 1.3.5; hset w2 1.3.5; rel 1.3.6; us update > "$T/s4.out" 2>&1; rc=$?
+t "R99 sidekick update on the host: installs, then one sync round" eval '[ $rc = 0 ] && [ "$(wapp w1)" = 1.3.6 ] && grep -q "w1: pushed" "$T/s4.out"'
+jq '.update.syncWorkers = false' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"; hset w1 1.3.6; hset w2 1.3.6; rel 1.3.7; p1=$(pushes)
+us update > /dev/null 2>&1; t "Q50 syncWorkers false: sidekick update installs, no app push" eval '[ "$(uappver "$APPT")" = 1.3.7 ] && [ $(pushes) = $p1 ]'
+unset -f defaults pgrep codesign uappver
+
+# v1.3.3 T71 (AC76; TRD U92): --ok and --caution in the light and dark blocks of the web page, same values as Theme.swift
+TH="$HERE/../../app/Sources/Theme.swift" WEB="$HERE/../web/index.html"
+tok() { sed -n "s/.*var $1: Color *{ dark ? hex(0x\([0-9A-F]*\)) : hex(0x\([0-9A-F]*\)) }.*/\\$2/p" "$TH"; }   # $2: 1 dark, 2 light
+for k in ok caution caution-fill; do
+  [ $k = caution-fill ] && k2=cautionFill || k2=$k
+  t "AC76 web --$k light = Theme.swift" eval '[ -n "$(tok $k2 2)" ] && grep -q -- "--$k:#$(tok $k2 2);" "$WEB"'
+  t "AC76 web --$k dark = Theme.swift" eval 'sed -n "/prefers-color-scheme:dark){:root/,/}}/p" "$WEB" | grep -qE -- "--$k:#$(tok $k2 1)(;|})"'
+done
+# design review B-1/B-2 (1.3.3): bar fill uses --caution-fill; the icon inside a window cell takes the number's colour
+t "B-1 web caution bar = --caution-fill" grep -q 'b-caution .bar i{background:var(--caution-fill)}' "$WEB"
+t "B-2 web cell icon follows the number" eval '! grep -q "lw ? sym(.s-stuck., .c-warn., 11, 11)" "$WEB"'
+t "U92 web: band classes on the window cell, failed source dimmed" eval 'grep -q "band(left)" "$WEB" && grep -q "wcell.dim" "$WEB"'
 
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail

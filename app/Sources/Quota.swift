@@ -261,12 +261,13 @@ struct WindowCell: View {
   var dim = false
   var body: some View {
     let left = max(0, min(100, 100 - w.usedPct)), out = left <= 0, isLow = !out && low > 0 && left < Double(low)
-    let col: Color = dim ? t.text2 : out ? t.fail : isLow ? t.warn : t.text
+    // K30 U92: number and bar fill follow the band; dim (old data, read failed) stays text2; the icon (shown below quota.lowPct) takes the number's colour (B-2)
+    let col: Color = dim ? t.text2 : t.color(band(left))
     VStack(alignment: .leading, spacing: 5) {
       HStack(alignment: .firstTextBaseline, spacing: 6) {
         Text(verbatim: windowTitle(w.name)).font(.system(size: 12)).foregroundStyle(t.text2).lineLimit(1)
         Spacer(minLength: 4)
-        if isLow && !dim { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(t.warn) }
+        if isLow && !dim { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(col) }
         if out && !dim { Image(systemName: "xmark.octagon.fill").font(.system(size: 11)).foregroundStyle(t.fail) }
         Text(verbatim: out ? String(localized: "Used up") : String(localized: "\(Int(left.rounded()))% left"))
           .font(.system(size: 14, weight: .semibold).monospacedDigit()).foregroundStyle(col)
@@ -275,7 +276,7 @@ struct WindowCell: View {
         ZStack(alignment: .leading) {
           Capsule().fill(t.raised)
           if out { Capsule().strokeBorder(t.fail, lineWidth: 1) }
-          Capsule().fill(dim ? t.text2.opacity(0.55) : isLow ? t.warn : t.text2).frame(width: max(0, g.size.width * left / 100))
+          Capsule().fill(dim ? t.text2.opacity(0.55) : band(left) == .caution ? t.cautionFill : col).frame(width: max(0, g.size.width * left / 100))
         }
       }
       .frame(height: 6)

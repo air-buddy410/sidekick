@@ -11,11 +11,11 @@
 <style>
 :root{color-scheme:light dark;
   --canvas:#F3F0E8;--surface:#FBF9F4;--raised:#EAE6DC;--line:#DED9CD;--text:#1A1D23;--text2:#5C6270;
-  --accent:#2B6B66;--warn:#A34A00;--fail:#C2261B;
+  --accent:#2B6B66;--warn:#A34A00;--fail:#C2261B;--ok:#1E6B34;--caution:#876000;--caution-fill:#A27A00;
   --sans:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;--mono:ui-monospace,'SF Mono',Menlo,monospace;--pad:16px}
 @media (prefers-color-scheme:dark){:root{
   --canvas:#15171C;--surface:#1D2026;--raised:#2A2E36;--line:#2A2E36;--text:#ECE8DF;--text2:#9BA1AC;
-  --accent:#79B7B2;--warn:#F0A04B;--fail:#FF7A6B}}
+  --accent:#79B7B2;--warn:#F0A04B;--fail:#FF7A6B;--ok:#7FD08A;--caution:#E5C453;--caution-fill:#E5C453}}
 @media (min-width:640px){:root{--pad:24px}}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 *{box-sizing:border-box}
@@ -132,10 +132,12 @@ section{margin-top:24px}
 .wcell .top .v{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
 .wcell .bar{height:6px;border-radius:3px;background:var(--raised);margin:4px 0;overflow:hidden}
 .wcell .bar i{display:block;height:100%;background:var(--text2);border-radius:3px}
-.wcell.low .v{color:var(--warn)}
-.wcell.low .bar i{background:var(--warn)}
-.wcell.out .v{color:var(--fail)}
-.wcell.out .bar{box-shadow:inset 0 0 0 1px var(--fail)}
+/* K30 (TRD U92): number and bar fill by what is left; the icon still follows quota.lowPct (.low/.out); dim = read failed */
+.wcell.b-ok .v,.wcell.b-ok .sym{color:var(--ok)}.wcell.b-ok .bar i{background:var(--ok)}
+.wcell.b-caution .v,.wcell.b-caution .sym{color:var(--caution)}.wcell.b-caution .bar i{background:var(--caution-fill)}
+.wcell.b-fail .v,.wcell.b-fail .sym{color:var(--fail)}.wcell.b-fail .bar i{background:var(--fail)}
+.wcell.dim .v{color:var(--text2)}.wcell.dim .bar i{background:var(--text2);opacity:.55}
+.wcell.out:not(.dim) .bar{box-shadow:inset 0 0 0 1px var(--fail)}
 .wcell .r{font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}
 .qfold{padding:13px;font-size:13px;text-wrap:pretty;color:var(--text2);border-top:1px solid var(--line)}
 .c-fail{color:var(--fail)}
@@ -594,6 +596,8 @@ function quotaSection(q) {
   const low = Number(q.lowPct ?? 10), mins = Number(q.minutes ?? 5), ref = toDate(data.ts) || now();
   const name = m => m.name === 'host' ? mTitle('host') : mTitle(m.name);
   const body = [], folded = [];
+  // K30 TRD U91, same rule as the app: left as shown (rounded), >70 ok, 30-70 caution, <30 fail
+  const band = left => left > 70 ? 'b-ok' : left >= 30 ? 'b-caution' : 'b-fail';
   for (const m of q.machines) {
     const src = Array.isArray(m.sources) ? m.sources : [];
     const shown = src.filter(s => {
@@ -619,8 +623,9 @@ function quotaSection(q) {
         s.credits && s.credits.balance != null && !wins.length ? h('p', {class: 'note'}, S.credit(new Intl.NumberFormat(S.loc, {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(s.credits.balance))) : null,
         wins.map(w => {
           const left = Math.max(0, Math.min(100, Math.round(100 - Number(w.usedPct)))), out = left <= 0, lw = !out && low > 0 && left < low;
-          return h('div', {class: 'wcell' + (out ? ' out' : lw ? ' low' : ''), role: 'group', 'aria-label': `${winTitle(w.name)}, ${out ? S.usedUp : S.left(left)}`},
-            h('p', {class: 'top'}, h('span', {class: 'l'}, winTitle(w.name)), lw ? sym('s-stuck', 'c-warn', 11, 11) : out ? sym('s-out', 'c-fail', 11, 11) : null, h('span', {class: 'v'}, out ? S.usedUp : S.left(left))),
+          const dim = st === 'error';   // stale sources are folded above, so read failed is the dim one left (R107)
+          return h('div', {class: 'wcell' + (out ? ' out' : lw ? ' low' : '') + (dim ? ' dim' : ' ' + band(left)), role: 'group', 'aria-label': `${winTitle(w.name)}, ${out ? S.usedUp : S.left(left)}`},
+            h('p', {class: 'top'}, h('span', {class: 'l'}, winTitle(w.name)), dim ? null : lw ? sym('s-stuck', '', 11, 11) : out ? sym('s-out', 'c-fail', 11, 11) : null, h('span', {class: 'v'}, out ? S.usedUp : S.left(left))),
             h('div', {class: 'bar', 'aria-hidden': 'true'}, h('i', {style: `width:${left}%`})),
             h('p', {class: 'r'}, resetText(w.resetAt)));
         })));

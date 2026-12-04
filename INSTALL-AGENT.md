@@ -102,3 +102,7 @@ quota read every 5 minutes. Check with `sidekick quota` and `sidekick health`.
   worker" to Off in the worker app's Settings (or `worker.disableSleep: false`); then it says `disabled`.
 - The app's About panel (menu bar panel → About Sidekick) shows the installed version and build.
 - After updating the app on the host, `sidekick app push <worker>` copies it to an idle worker.
+- From 1.3.3 the app and `watch` check GitHub once a day and only tell; installing is the user's click or
+  `sidekick update` 🔒 USER (it quits and reopens the app). The host then copies the new app to idle workers by
+  itself (`update.syncWorkers`, on). Off: `"update": {"auto": false}`. Back: rename `Sidekick.app.old` in
+  Applications to `Sidekick.app`. An agent never runs `sidekick update` for the user.

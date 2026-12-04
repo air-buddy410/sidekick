@@ -162,7 +162,7 @@ ID |= {"stats.ok": "Berhasil", "setting.off": "Mati", " and ": " dan ", "%@ · h
        "A macOS setting keeps this Mac awake (SleepDisabled 1)": "Setelan macOS menahan tidur (SleepDisabled 1)", "Allowed": "Diizinkan",
        "Automatic macOS updates are on": "Update otomatis macOS menyala", "Automatic updates": "Update otomatis", "Awake": "Terjaga", "Battery": "Baterai",
        "Battery: %lld%%, not plugged in": "Baterai: %lld%%, tidak dicolok", "Check History for cut-off jobs.": "Cek Riwayat untuk job yang terputus.",
-       "Check for updates": "Periksa update", "Check for updates on %@": "Periksa update di %@", "Claude Code login in the Keychain": "Login Claude Code di Keychain",
+       "Check macOS updates": "Periksa update macOS", "Check macOS updates on %@": "Periksa update macOS di %@", "Claude Code login in the Keychain": "Login Claude Code di Keychain",
        "Clean runs by itself once the worker has no job.": "Clean jalan sendiri begitu worker tanpa job.", "Close the update list": "Tutup daftar update",
        "Disk: %@ free, limit %lld GB": "Disk: sisa %@, batas %lld GB", "Health check failed": "Pemeriksaan kesehatan gagal", "Healthy": "Sehat", "Heat": "Suhu",
        "Heat: macOS is slowing the CPU": "Suhu: macOS memperlambat CPU", "Hours per day": "Jam per hari", "Job time on worker": "Durasi job di worker",
@@ -223,9 +223,41 @@ ID |= {"Stay awake while a worker": "Tahan tetap bangun saat jadi worker", "Auto
 ID |= {"5-hour": "5 jam", "7-day": "7 hari", "%lld-hour": "%lld jam", "list.and3": ", dan "}
 # v1.3.1 About panel (README §Credits/§Built with)
 ID |= {"About Sidekick": "Tentang Sidekick", "Made by Bruno + @Air_Buddy": "Dibuat oleh Bruno + @Air_Buddy",
-       "Built with Hermes Agent, 9router": "Dibangun dengan Hermes Agent, 9router"}
+       "Built with Hermes Agent": "Dibangun dengan Hermes Agent"}
+# v1.3.3 S20 update (AFD §19-§21; maintainer's words until D-37, K29). "Periksa Pembaruan…" = K28; the worker card's
+# macOS button stays "Periksa update".
+ID |= {"Check for Updates…": "Periksa Pembaruan…", "%@ available": "%@ tersedia", "Check for Updates, Sidekick %@ available": "Periksa Pembaruan, Sidekick %@ tersedia",
+       "A Sidekick update is available": "Ada pembaruan Sidekick", "All releases": "Semua rilis", "Sidekick updates": "Pembaruan Sidekick",
+       "App update to %@ waiting since %@: worker busy": "Pembaruan app ke %@ tertunda sejak %@: worker sibuk",
+       "App update to %@ waiting since %@: worker off or locked": "Pembaruan app ke %@ tertunda sejak %@: worker mati atau terkunci",
+       "Automatic app update to %@ failed": "Pembaruan app otomatis ke %@ gagal", "Automatic checks are off in Settings.": "Pemeriksaan otomatis dimatikan di Pengaturan.",
+       "Check failed at %@: %@": "Gagal memeriksa pukul %@: %@", "Check for updates automatically": "Periksa pembaruan otomatis", "Check now": "Periksa sekarang",
+       "Copied by itself once the worker has no job.": "Disalin sendiri begitu worker tidak punya job.", "Copied by itself when it is back.": "Disalin sendiri saat worker kembali.",
+       "Copy new versions to workers": "Salin versi baru ke worker", "Download": "Unduh", "Install": "Pasang", "Install Sidekick %@?": "Pasang Sidekick %@?",
+       "Installed: %@": "Terpasang: %@", "Install…": "Pasang…", "Later": "Nanti", "Not checked yet.": "Belum pernah diperiksa.", "Release notes": "Catatan rilis",
+       "One request a day to GitHub, without any of your data. Installing always waits for your click or sidekick update. Workers with an older app get this Mac's app once they have no job.":
+         "Satu permintaan sehari ke GitHub, tanpa data Anda. Pemasangan selalu menunggu klik Anda atau sidekick update. Worker yang app-nya lebih lama mendapat app Mac ini begitu tidak punya job.",
+       "One request a day to GitHub, without any of your data. The host copies new versions to this Mac.": "Satu permintaan sehari ke GitHub, tanpa data Anda. Host yang menyalin versi baru ke Mac ini.",
+       "Sidekick %@ is available": "Sidekick %@ tersedia", "Sidekick %@ is the latest version. Checked %@.": "Sidekick %@ sudah versi terbaru. Dicek %@.",
+       "Sidekick cannot replace the app on this Mac (no write access to Applications). Download the new version yourself.":
+         "Sidekick tidak bisa mengganti app di Mac ini (tidak ada izin tulis ke Applications). Unduh versi baru sendiri.",
+       "Sidekick is not in Applications on this Mac, so it cannot replace itself. Download the new version yourself.":
+         "Sidekick tidak ada di Applications di Mac ini, jadi tidak bisa mengganti dirinya. Unduh versi baru sendiri.",
+       "Sidekick quits and opens again with the new version. The current app is kept as Sidekick.app.old, so you can go back.":
+         "Sidekick ditutup lalu dibuka lagi dengan versi baru. App sekarang disimpan sebagai Sidekick.app.old, jadi bisa kembali.",
+       "Sidekick was updated to %@.": "Sidekick diperbarui ke %@.", "Starting…": "Memulai…",
+       "The host copies this version to this Mac by itself. To install it here now: sidekick update in Terminal.":
+         "Host menyalin versi ini ke Mac ini sendiri. Untuk memasangnya sekarang: sidekick update di Terminal.",
+       "The sidekick CLI in your PATH runs from a git checkout and is not updated by this; run git pull there.":
+         "CLI sidekick di PATH Anda jalan dari checkout git dan tidak ikut diperbarui; jalankan git pull di sana.",
+       "The update was cancelled: the new app did not start. The old app is back.": "Pembaruan dibatalkan: app baru tidak mau jalan. App lama dipasang kembali.",
+       "Tried again on the next round, or use Update app.": "Dicoba lagi di putaran berikut, atau pakai Perbarui app.",
+       "Update cancelled. Nothing was changed.": "Pembaruan dibatalkan. Tidak ada yang diubah.",
+       "Downloading Sidekick %@…": "Mengunduh Sidekick %@…", "Download is intact.": "Unduhan utuh.", "App checked.": "App sudah diperiksa.",
+       "Waiting for %lld jobs to finish. Installing starts by itself after that.": "Menunggu %lld job selesai. Sesudah itu pemasangan mulai sendiri."}
 # English plurals: "1 job running", not "1 jobs running".
-PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs")}
+PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs"),
+             "Waiting for %lld jobs to finish. Installing starts by itself after that.": ("Waiting for %lld job to finish. Installing starts by itself after that.", "Waiting for %lld jobs to finish. Installing starts by itself after that.")}
 d = json.loads(P.read_text())
 missing = []
 for k, v in d["strings"].items():

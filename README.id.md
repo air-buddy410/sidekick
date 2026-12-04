@@ -52,7 +52,7 @@ Kabel Thunderbolt terukur 18,9 Gbit/s dengan iperf3 dan ping 0,4 ms. Lewat Tails
 
 ## Status
 
-Versi 1.3.1. CLI dan app sudah dipakai setiap hari pada pasangan dua Mac. App punya menu bar, ringkasan, riwayat,
+Versi 1.3.3. CLI dan app sudah dipakai setiap hari pada pasangan dua Mac. App punya menu bar, ringkasan, riwayat,
 alat, papan, kuota, kesehatan worker, pengaturan, penyiapan pertama, buka saat login, dan panel Tentang (versi,
 build, kredit; di panel menu bar). Unduh dari
 [Releases](https://github.com/air-buddy410/sidekick/releases/latest) (zip atau dmg, Apple silicon) atau bangun dari
@@ -141,6 +141,17 @@ cocokkan dengan `SHA256SUMS`, lalu seret Sidekick.app ke Applications. App memba
 `Sidekick.app/Contents/Resources/sidekick`; tautkan kalau mau memakai `sidekick` di shell:
 `ln -sf /Applications/Sidekick.app/Contents/Resources/sidekick ~/.local/bin/sidekick`.
 Unduhan ini tidak dinotarisasi, jadi baca [Membuka app yang tidak dinotarisasi](#membuka-app-yang-tidak-dinotarisasi).
+
+### Pembaruan
+
+Sejak 1.3.3 Sidekick memeriksa rilis baru di GitHub sekali sehari (satu permintaan ke API GitHub, tanpa data Anda)
+dan menampilkannya di panel menu bar; tidak ada yang dipasang sebelum Anda mengeklik Pasang… di Periksa Pembaruan…
+atau menjalankan `sidekick update`. Pemasangan mencocokkan zip dengan `SHA256SUMS` dari rilis yang sama dan tanda
+tangan bundel, menunggu job yang berjalan, lalu menutup dan membuka ulang app. Host kemudian menyalin app baru ke
+tiap worker yang sedang tidak punya job; app di worker hanya memberi tahu. Matikan pemeriksaan di Pengaturan atau
+dengan `"update": {"auto": false}`, dan salinan ke worker dengan `"update": {"syncWorkers": false}`. Untuk kembali:
+tutup Sidekick, hapus Sidekick.app, lalu ganti nama `Sidekick.app.old` di Applications menjadi `Sidekick.app`. CLI
+yang dijalankan dari checkout git tidak diganti: `git pull`.
 
 ### Dari sumber
 
@@ -231,10 +242,7 @@ Kebutuhan, desain, dan rencana ada di [docs/](docs/): PRD, TRD, AFD, DBD, BSD, I
 
 - [Hermes Agent](https://github.com/NousResearch/hermes-agent) dari Nous Research: agen yang membangun Sidekick dan
   memakainya setiap hari.
-- [9router](https://github.com/decolua/9router): proxy lokal yang memberi agen-agen itu model.
-- Skill agen: [antislop](https://github.com/miqdadbadjuber/anti-slop) untuk review UI, teks, dan aksesibilitas,
-  serta [ponytail](https://github.com/DietrichGebert/ponytail) agar kodenya tetap ringkas.
-- [Hyperframes](https://github.com/heygen-com/hyperframes): render video yang pertama kali ingin dipindahkan Sidekick.
+- Bash untuk CLI, Swift (SwiftUI + AppKit) untuk app, dengan rsync, OpenSSH, jq, dan launchd dari macOS.
 
 ## Kredit
 

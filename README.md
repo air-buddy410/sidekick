@@ -52,7 +52,7 @@ The Thunderbolt link measured 18.9 Gbit/s with iperf3 and 0.4 ms ping. Over Tail
 
 ## Status
 
-Version 1.3.2. The CLI and the app are in daily use on a two-Mac setup. The app has the menu bar, overview, history,
+Version 1.3.3. The CLI and the app are in daily use on a two-Mac setup. The app has the menu bar, overview, history,
 tools, board, quota, worker health, settings, first-run setup, open at login and an About panel (version, build,
 credits; in the menu bar panel). Download it from
 [Releases](https://github.com/air-buddy410/sidekick/releases/latest) (zip or dmg, Apple silicon) or build it from
@@ -138,6 +138,16 @@ check it against `SHA256SUMS`, and drag Sidekick.app to Applications. The app ca
 `Sidekick.app/Contents/Resources/sidekick`; link it if you want `sidekick` in your shell:
 `ln -sf /Applications/Sidekick.app/Contents/Resources/sidekick ~/.local/bin/sidekick`.
 The download is not notarized, so see [Opening an app that is not notarized](#opening-an-app-that-is-not-notarized).
+
+### Updates
+
+From 1.3.3 Sidekick checks GitHub for a new release once a day (one request to the GitHub API, none of your data)
+and shows it in the menu bar panel; nothing is installed until you click Install… in Check for Updates… or run
+`sidekick update`. Installing checks the zip against `SHA256SUMS` of the same release and the bundle's signature,
+waits for running jobs, quits and reopens the app. The host then copies the new app to each worker that has no
+job; a worker app only tells you. Turn the check off in Settings or with `"update": {"auto": false}`, and the copy
+to workers with `"update": {"syncWorkers": false}`. To go back: quit Sidekick, delete Sidekick.app and rename
+`Sidekick.app.old` in Applications to `Sidekick.app`. A CLI run from a git checkout is not replaced: `git pull`.
 
 ### From source
 
@@ -228,10 +238,7 @@ Requirements, design and plan are in [docs/](docs/), written in Indonesian: PRD,
 
 - [Hermes Agent](https://github.com/NousResearch/hermes-agent) by Nous Research: the agents that built Sidekick and
   use it every day.
-- [9router](https://github.com/decolua/9router): the local proxy that gives those agents their models.
-- Agent skills: [antislop](https://github.com/miqdadbadjuber/anti-slop) for the UI, copy and accessibility reviews,
-  and [ponytail](https://github.com/DietrichGebert/ponytail) to keep the code small.
-- [Hyperframes](https://github.com/heygen-com/hyperframes): the video renders Sidekick was first built to move.
+- Bash for the CLI, Swift (SwiftUI + AppKit) for the app, with rsync, OpenSSH, jq and launchd from macOS.
 
 ## Credits
 

@@ -30,6 +30,9 @@ sidekick health updates macbook    # `softwareupdate -l` on an idle worker; inst
 sidekick health settings macbook   # open Software Update in System Settings on the worker
 sidekick stats [<worker>] [--json] # job time spent in each worker, from the history
 sidekick app push macbook          # copy this Mac's Sidekick.app to an idle worker, old one kept as Sidekick.app.old
+sidekick update --check [--json]   # 1.3.3: is there a newer release? exit 10 yes, 0 no; one GET to api.github.com
+sidekick update [--force]          # install it: sha256 + signature checked, waits for jobs (--force: not), Sidekick.app.old kept
+sidekick update sync [--json]      # host: app push to every idle worker older than this Mac (watch does this by itself)
 sidekick awake                     # on a worker: hold sleep off while its switch is on (on by default, needs the sudo rule; worker.disableSleep false = off)
 sidekick awake off                 # on a worker: let it sleep again
 sidekick awake rule                # print the one sudoers line the app installs
@@ -76,6 +79,8 @@ In the host config unless noted. The full reference is in `docs/BSD.md`.
 | `quota.claudeConfigDir` | not set | absolute path of a Claude Code config folder other than `~/.claude` |
 | `worker.keepAwake` | false | worker config: keep awake on power while the app runs |
 | `worker.disableSleep` | true | worker config: `awake` holds sleep off while the switch is on (needs `awake rule`; without it only a warning). false = off. On by default since 1.3.1: tested on one MacBook Air (macOS 27.2), switch off/on and quit/reopen; the below-20% battery guard is not tested yet. The app writes the user's choice either way; no key = the default |
+| `update.auto` | true | 1.3.3, any Mac: check for a new release at most once a day (`watch` on the host, the app otherwise). Installs nothing |
+| `update.syncWorkers` | true | 1.3.3, host: copy the host's app to every worker that is older and idle. false = off |
 
 ## Setup
 An agent can do this for you: see [../INSTALL-AGENT.md](../INSTALL-AGENT.md).
