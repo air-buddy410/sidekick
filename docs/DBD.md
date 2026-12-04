@@ -1,6 +1,6 @@
 # DBD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya dijawab lewat tambahan brief pada hari yang sama (§14); review desainer atas build 03-12: sepuluh temuan (B-1 sampai B-10), semuanya diperbaiki dan lulus cek ulang, build digabung ke `main` 03-12; TERBUKA: D-36 (sesudah PRD K25; bawaan setelannya mati di 1.3.0, menyala sejak 1.3.1) dan bagian build yang belum dinilai desainer (§14); D-37 (pembaruan app, PRD K28, dan panel About 1.3.1; §15–§16; terbuka, dan menurut PRD K29 kode boleh jalan lebih dulu lalu desainer meninjau build); D-38 (warna kuota menurut sisa, PRD K30; §17–§18; terbuka, build boleh jalan dengan token usulan maintainer)
+- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya dijawab lewat tambahan brief pada hari yang sama (§14); review desainer atas build 03-12: sepuluh temuan (B-1 sampai B-10), semuanya diperbaiki dan lulus cek ulang, build digabung ke `main` 03-12; TERBUKA: D-36 (sesudah PRD K25; bawaan setelannya mati di 1.3.0, menyala sejak 1.3.1) dan bagian build yang belum dinilai desainer (§14); D-37 (pembaruan app, PRD K28, dan panel About 1.3.1; §15–§16; terbuka, dan menurut PRD K29 kode boleh jalan lebih dulu lalu desainer meninjau build); D-38 (warna kuota menurut sisa, PRD K30; §17–§18; terbuka, build boleh jalan dengan token usulan maintainer). Sesudah review desainer atas build 1.3.3 (04-12, §19): D-38 dijawab; D-37 dijawab sebagian; enam temuan ditunda ke v1.3.5 (B-5 sampai B-10 milik review itu); D-39 (kata baru PRD K31) terbuka
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - 2026-11-27: arah v1 "panel instrumen yang diam" (monokrom sistem, ikon grafit + kotak hijau) DITOLAK pemilik ("masih AI-SLOP",
   "icon aku kurang suka", "color palete terlalu basic"). §3–6 di bawah = v2 dan sesudahnya. Arsip v1 dan bahan desain
@@ -341,7 +341,7 @@ ditanyakan ke desainer.
 | ID | Jawaban desainer (02-12), diringkas penyusun |
 |---|---|
 | D-20 | Host: butir sidebar baru Quota / Kuota sesudah Papan. Urutan: Ringkasan · Papan · Kuota · Worker · Riwayat · Alat · Pengaturan (7 butir, PRD K24). Angka di butir = jumlah sumber bermasalah, `text2`, pola Papan (§8). Tidak di bawah papan: tempat itu milik panel Pemakaian 9router. App worker: butir yang sama sesudah Ringkasan (Ringkasan · Kuota · Riwayat · Pengaturan), isinya mesin itu saja |
-| D-21 | Bagian Kuota model di bawah antrean dan di atas Pemakaian 9router, hanya untuk sesi masuk. Diringkas: sumber yang baik dan sisanya di atas ambang dilipat jadi satu kalimat; yang bermasalah tampil penuh. Tanpa login: satu kalimat kaki bahwa kuota dan kesehatan worker hanya tampil sesudah masuk |
+| D-21 | Bagian Kuota model di bawah antrean dan di atas Pemakaian 9router, hanya untuk sesi masuk. Diringkas: sumber yang baik dan sisanya di atas ambang dilipat jadi satu kalimat; yang bermasalah tampil penuh. Tanpa login: satu kalimat kaki bahwa kuota dan kesehatan worker hanya tampil sesudah masuk. Syarat lipat diubah di v1.3.5: sumber dilipat hanya kalau semua jendelanya 30 ke atas (B-5, §19) |
 | D-22 | Yang ditonjolkan SISA, dan labelnya selalu menyebut sisa. Batang tipis 6 pt (`raised`, isi `text2`) terisi sebesar sisa. Angka 14 pt semibold dengan digit selebar tetap. Di bawah ambang: angka dan batang `warn` ditambah `exclamationmark.triangle.fill`. Habis: kata Habis `fail` ditambah `xmark.octagon.fill`, batang kosong bergaris `fail`. Bagian WARNA butir ini DIGANTI pemilik lewat PRD K30 (04-12): angka dan isi batang berwarna menurut sisa (§17, D-38); sisanya tetap |
 | D-23 | Keduanya, dua baris: jam mutlak, lalu hitung mundur. Reset sesudah hari ini: hari, tanggal, dan jam, lalu hitung mundur dalam hari dan jam (format kata §4). Web memotong baris kedua untuk jendela 7 hari |
 | D-24 | Kolom kanan baris sumber = simbol dan teks; keadaan baik kosong. Hampir habis: `exclamationmark.triangle.fill`, `warn`. Habis: `xmark.octagon.fill`, `fail`. Perlu login: `person.crop.circle.badge.exclamationmark`, `warn`. Perlu izin Keychain: `key`, `warn`; tombolnya hanya di Mac tempat butir itu berada. Gagal dibaca: `exclamationmark.circle`, `fail`, dengan jam, sebab, dan angka terakhir `text2`. Data lama: `clock`, `text2`. Membaca: `arrow.triangle.2.circlepath`, `text2`, angka lama tetap, diam saat Reduce Motion. Tanpa CLI, belum dibaca, dan dimatikan: satu kalimat tanpa simbol |
@@ -350,7 +350,7 @@ ditanyakan ke desainer.
 | D-27 | Tempat terpisah: kuota di butirnya sendiri, panel 9router tetap di Papan. Kaki panel kuota menyebut hanya-baca dan bahwa ini bukan Pemakaian 9router. Rupa berbeda: kuota = batang dan persen, 9router = tabel angka |
 | D-28 | Butir sidebar baru Workers / Worker, host saja; angka = jumlah worker bermasalah. Satu kartu per worker, yang bermasalah di atas. Kepala: perangkat, nama, keadaan (simbol dan teks), jam cek. Tiap masalah = `FixLine`: simbol `warn`, kalimat, petunjuk. Sepuluh butir selalu tampil dalam kisi 5 × 2 (suhu, baterai, disk bebas, beban, restart terakhir, macOS, app Sidekick, update otomatis, FileVault, terjaga); yang lewat ambang bersegitiga dan nilainya `warn` semibold. Sumber suhu ditulis di bawah nilainya. Worker terkunci: nilai `text2` dan jam data terakhir. Aksi di kaki kartu |
 | D-29 | Panel Statistik worker di bawah kartu kesehatan. Kepala menyebut rentang, dan bahwa rentang itu sejauh isi riwayat. Kolom: worker, job, berhasil, gagal (`fail` dan simbol bila > 0), durasi job di worker, job terlama, jam per hari (batang kecil `text2`; hari kosong = garis `line`). Kaki: definisi durasi; kata dihemat tidak dipakai |
-| D-30 | Kata final EN dan ID ada di brief. Nama yang mengikat: butir Quota / Kuota dan Workers / Worker; panel Model quota / Kuota model; jendela 5 hours / 5 jam dan 7 days / 7 hari; keadaan kartu Healthy / Sehat, n items to look at / n butir perlu dilihat, Waiting for its password / Menunggu sandi; tombol Check for updates / Periksa update, Update app to <versi>… / Perbarui app ke <versi>…, Allow Keychain… / Izinkan Keychain…, Turn on temperature reading… / Aktifkan pembacaan suhu…; setelan worker Stay awake on power / Tetap bangun saat dicolok; antrean Waiting for a slot / Menunggu giliran; hasil Expired / Kedaluwarsa dan kolom Waited / Antre. Konfirmasi Perbarui app: Batal = tombol bawaan. Tombol mati menyertakan alasannya (§9) |
+| D-30 | Kata final EN dan ID ada di brief. Nama yang mengikat: butir Quota / Kuota dan Workers / Worker; panel Model quota / Kuota model; jendela 5 hours / 5 jam dan 7 days / 7 hari; keadaan kartu Healthy / Sehat, n items to look at / n butir perlu dilihat, Waiting for its password / Menunggu sandi; tombol Check for updates / Periksa update, Update app to <versi>… / Perbarui app ke <versi>…, Allow Keychain… / Izinkan Keychain…, Turn on temperature reading… / Aktifkan pembacaan suhu…; setelan worker Stay awake on power / Tetap bangun saat dicolok; antrean Waiting for a slot / Menunggu giliran; hasil Expired / Kedaluwarsa dan kolom Waited / Antre. Konfirmasi Perbarui app: Batal = tombol bawaan. Tombol mati menyertakan alasannya (§9). Kata tombol Check for updates / Periksa update DIGANTI desainer 04-12: Check macOS updates / Periksa update macOS (D-37c, §19) |
 | D-31 | Teks biasa tanpa emoji, baris 1 = keadaan · subjek, paling banyak 4 baris. Baris 1: Kedaluwarsa · <label>; Menunggu sandi · <worker>; Kesehatan · <worker>: <butir>; Kuota hampir habis · <sumber> di <mesin>. Angka kuota di pesan = sisa, sama dengan layar. Isi lengkap dicontohkan untuk kedaluwarsa, menunggu sandi, suhu, disk, dan kuota |
 | D-32 | 12 layar digambar, masing-masing terang dan gelap, EN dan ID (48 gambar, mockup v1.3 di luar repo). Ke-23 kondisi AFD §17 dipetakan ke layar itu; statistik kosong dan antrean kosong berupa teks saja, tidak digambar |
 | D-33 | Host: panel di Ringkasan sesudah topologi, berisi bagian Berjalan (tabel job) lalu Menunggu giliran dengan kolom urutan, label, perintah, worker yang ditunggu, sejak, dan lama menunggu; kisi kolomnya sama dengan tabel Berjalan. Kosong: satu kalimat. Daftar panjang = baris biasa tanpa batas; halamannya yang bergulir. Web: di tab Kerja di bawah kartu Sedang kerja, sebagai daftar baris, bukan kartu, dengan atau tanpa login. Hanya-baca, tanpa tombol |
@@ -542,6 +542,7 @@ yang tetap berlaku: §3–§5, §7–§9, §11, §13. Yang sudah pasti secara te
   Indonesia yang ±30% lebih panjang.
 
 ## 16. [DESAINER] Tampilan 1.3.1 sampai v1.3.3: TERBUKA (D-37)
+Sebagian dijawab desainer 04-12 lewat review build 1.3.3 (§19); yang belum dinilai disebut di sana.
 Belum ditanyakan ke desainer; brief belum memuatnya. Nama di AFD §19–§21 adalah isi, bukan kata final. Yang
 dibutuhkan, dengan fakta dari penyusun dan tanpa usulan rupa.
 Urutan kerja sesudah PRD K29 (04-12): D-37 tetap terbuka, tetapi tidak menahan kode. App dibangun lebih dulu dengan
@@ -588,7 +589,8 @@ langkah tetap memasang.
 
 - Yang diambil dari 9router hanya ambangnya. Warnanya di sana kelas hijau, kuning, dan merah bawaan kerangka CSS
   ditambah bulatan emoji berwarna, dan baris saldo kredit biru; tidak satu pun dipakai di sini.
-- Token `ok` dan `caution` baru. `[USUL]` nilai dari penyusun, supaya build bisa jalan; rupa akhir = D-38:
+- Token `ok` dan `caution` baru. `[USUL]` nilai dari penyusun, supaya build bisa jalan; rupa akhir = D-38
+  (dijawab 04-12: `caution` terang menjadi `#876000` dan ada `cautionFill`; nilai final di §19):
 
   | Token | Terang | Gelap |
   |---|---|---|
@@ -612,7 +614,8 @@ langkah tetap memasang.
   mengikuti sisa, dan label VoiceOver menyebut persen sisa atau Habis.
 - Tanda hampir habis tidak berpindah: ikon `exclamationmark.triangle.fill` dan teks Hampir habis tetap muncul di
   bawah `quota.lowPct` (bawaan 10), dan pesan Telegram memakai angka yang sama. Jadi dengan bawaan itu jendela
-  bersisa 10 sampai 29 berwarna `fail` tanpa ikon, dan jendela di bawah 10 berwarna `fail` dengan ikon `warn`.
+  bersisa 10 sampai 29 berwarna `fail` tanpa ikon, dan jendela di bawah 10 berwarna `fail` dengan ikon `warn`
+  (sejak review 04-12 ikon di dalam sel ikut warna angkanya, §19 butir B-2).
 - Fakta yang perlu diketahui desainer:
   - Kuning yang lolos 4,5:1 di latar terang menjadi gelap. `caution` terang usulan dan `warn` terang (`#A34A00`)
     hampir sama terangnya (1,03:1 satu terhadap yang lain); yang membedakan hanya rona.
@@ -625,6 +628,7 @@ langkah tetap memasang.
   (D-21), jadi sebagian jendela berwarna tidak tampil di sana (PRD Q57).
 
 ## 18. [DESAINER] Warna kuota: TERBUKA (D-38)
+Dijawab desainer 04-12 lewat review build 1.3.3; putusan tiap butir di §19. Teks di bawah keadaan sebelum itu.
 Belum ditanyakan ke desainer. Urutan kerja menurut PRD K30: build boleh jalan dengan token usulan di §17, lalu
 desainer meninjaunya dari tangkapan (pola review build v1.3, §14), bersama review D-37 kalau jadwalnya sama.
 Sampai review itu lulus, nilai token berstatus usulan maintainer.
@@ -637,3 +641,80 @@ Sampai review itu lulus, nilai token berstatus usulan maintainer.
 | D-38e | Hijau untuk keadaan baik | sebelum K30 keadaan baik tidak berwarna; keputusan warna = pemilik (K30), rupanya = desainer |
 | D-38f | Lipatan sumber yang baik di web (D-21) sesudah ada warna | PRD Q57; worker bersisa 10 sampai 29 terlipat |
 | D-38g | Tangkapan yang dinilai | app host, app worker, dan web; terang dan gelap; EN dan ID; tiga pita, habis, dan redup (TRD T-41) |
+
+## 19. [DESAINER] Review build 1.3.3 (04-12): D-38 dijawab, D-37 sebagian; TERBUKA: D-39
+Diringkas penyusun dari berkas review desainer di luar repo; ukuran dan kata tetap di sana. Yang dinilai: 30
+tangkapan build 1.3.3 (S15 kuota host, S20 pembaruan, memasang, dan worker, S2 menu, S6 Pengaturan host, S9 web
+masuk dan tanpa login; terang dan gelap, EN dan ID). Nomor B-n di bagian ini milik review 1.3.3; B-1 sampai B-10
+di §14 adalah review build v1.3 dan tidak sama.
+
+Putusan D-38 (mengisi §18):
+| Butir | Putusan desainer |
+|---|---|
+| D-38a | `ok` tetap. `caution` terang BERUBAH (B-1). Semua nilai gelap tetap |
+| D-38b | Gelap: angka dan isi batang sama. Terang: isi batang lebih terang dari angka, lewat token baru `cautionFill` (cukup 3:1) |
+| D-38c | Lolos dengan nilai baru. `warn` selalu punya ikon dan kata |
+| D-38d | Ikon di dalam sel ikut warna angkanya (`fail`). Teks baris Hampir habis tetap `warn` (B-2) |
+| D-38e | Diterima. Hijau `#1E6B34` terbedakan dari `accent` `#2B6B66` |
+| D-38f | Lipatan web diubah, boleh menyusul (B-5) |
+| D-38g | Dinilai: app host, app worker, web; terang dan gelap; EN dan ID. Habis (0%) belum tertangkap saat itu |
+
+Nilai final (mengganti tabel `[USUL]` di §17). Kontras dari review; baris `caution` terang dan `cautionFill`
+terang dihitung ulang penyusun dengan rumus yang sama dan cocok:
+| Token | Terang | Kontras terang: `surface` · `canvas` · `raised` | Gelap | Kontras gelap: `surface` · `raised` |
+|---|---|---|---|---|
+| `ok` | `#1E6B34` (tetap) | 6,22 · 5,75 · 5,25 | `#7FD08A` (tetap) | 8,77 · 7,32 |
+| `caution` (angka) | `#876000` (dari `#7A5E00`) | 5,39 · 4,98 · 4,55 | `#E5C453` (tetap) | 9,60 · 8,01 |
+| `cautionFill` (isi batang, baru) | `#A27A00` | 3,75 · 3,47 · 3,17 (bukan teks, batas 3:1) | `#E5C453` | 9,60 · 8,01 |
+| `fail` | `#C2261B` (tetap) | 5,56 · 5,14 · 4,70 | `#FF7A6B` (tetap) | 6,41 · 5,35 |
+
+Tempat di tabel token §4: sesudah `fail`, berurutan `ok`, `caution`, `cautionFill` (hanya untuk isi batang).
+Alasan desainer: kuning yang lolos 4,5:1 di latar terang pasti gelap, dan yang membuatnya terbaca zaitun adalah
+isi batang, yang luasnya terbesar; batang cukup 3:1, jadi dibuat emas, dan angkanya digeser sedikit lebih hangat.
+
+Putusan D-37 (mengisi §16):
+- D-37a, D-37d, D-37h: rupa build diterima.
+- D-37b: tanda pembaruan = teks versi tersedia di kolom pintasan, `text2`; ikon menu bar tidak ikut. Diterima.
+- D-37c: butir menu tetap Check for Updates… / Periksa Pembaruan…. Tombol kartu worker DIUBAH (B-4): Check macOS
+  updates / Periksa update macOS; label VoiceOver Check macOS updates on <nama> / Periksa update macOS di <nama>.
+  Ini mengganti kata tombol itu di D-30.
+- D-37f: kata tiap keadaan S20 diterima, kecuali tahap pemasangan (B-3).
+- D-37e (hasil sesudah app terbuka lagi), D-37i (pesan Telegram), D-37j (About): tidak ada tangkapannya, belum
+  dinilai. D-37g dan D-37k tidak disebut di review.
+
+Temuan wajib, diperbaiki di 1.3.3 (`4430799`). Tangkapan cek ulang sudah dibuat; hasil cek ulang desainer tidak
+tertulis di berkas review yang dibaca penyusun:
+- B-1 `caution` terang dan `cautionFill`: nilai di tabel di atas, di app dan web.
+- B-2 ikon di dalam sel jendela memakai warna angkanya; status baris Hampir habis tetap `warn`.
+- B-3 baris tahap di S20 tidak lagi teks CLI mentah. Kata final: Downloading Sidekick <versi>… / Mengunduh
+  Sidekick <versi>…; Download is intact. / Unduhan utuh.; App checked. / App sudah diperiksa.; Waiting for 1 job
+  to finish. Installing starts by itself after that. (jamak: <n> jobs) / Menunggu <n> job selesai. Sesudah itu
+  pemasangan mulai sendiri. Petunjuk `--force` tidak tampil di app. Baris yang tidak dikenal tampil apa adanya.
+- B-4 kata tombol kartu worker (D-37c).
+
+Temuan yang ditunda dari 1.3.3 dan masuk v1.3.5 (PRD R121). Review menulis boleh menyusul di 1.3.4; rilis 1.3.4
+tidak memuatnya. Kata dan nilai dari review:
+| ID | Layar | Temuan | Perbaikan |
+|---|---|---|---|
+| B-5 | S9 web (D-38f, PRD Q57) | Worker bersisa 10 sampai 29, merah di app, dilipat ke kalimat semua di atas 10%, jadi merahnya hilang di HP | Sumber dilipat hanya kalau semua jendelanya 30 ke atas. Kalimat lipatan memakai angka yang lebih besar di antara `quota.lowPct` dan 30: "…: all above 30%." / "…: semua di atas 30%." |
+| B-6 | S20, ada pembaruan | Check now / Periksa sekarang tampil di samping Pasang… walau versi baru sudah ditemukan | Disembunyikan kalau ada versi baru dan tanpa galat; tetap tampil di keadaan galat dan sudah terbaru |
+| B-7 | S6 dan S20 worker | Perintah `sidekick update` tertulis sebagai prosa; huruf kecil di tengah kalimat terbaca salah ketik | Ditulis sebagai kode (SF Mono), EN dan ID |
+| B-8 | S9 web | Pita perangkat mulai di x 158 sampai 168, isi kartu di x 60: gambar perangkat 88 px memuat ruang kosong di kiri. Sudah ada sejak v1.3, bukan regresi | Review tidak menulis nilai perbaikannya (D-39d) |
+| B-9 | S20, tidak bisa mengganti app | Tautan Download / Unduh memakai biru sistem (terukur `#094FD1`), satu-satunya biru di app, padahal itu aksi utama keadaan itu | Tombol prominent (pola Pasang…), atau paling sedikit warna `accent` |
+| B-10 | S16 kartu worker | Kepala kartu menulis 4 butir perlu dilihat padahal ada 5 baris oranye: baris pembaruan tertunda tidak dihitung | Tertunda menyelesaikan diri sendiri: warna `text2`, tetap tidak dihitung. Gagal: tetap `fail` dan ikut dihitung |
+
+Bukan temuan menurut review: elipsis Pasang… sudah benar; sidebar kosong = artefak alat tangkap; catatan rilis
+berbahasa Inggris sesuai §15; label mono dan nilai stepper di S6 = pola lama v1.3.
+
+TERBUKA D-39 (PRD K31; belum ditanyakan ke desainer). Urutan kerja seperti D-37: kode boleh jalan dengan kata
+kerja di AFD §23, lalu desainer meninjau build (TRD T-47). Fakta dari penyusun, tanpa usulan rupa:
+| ID | Butir | Catatan fakta |
+|---|---|---|
+| D-39a | Keterangan setelan tidur worker di S6 worker, EN dan ID | kalimat 1.3.4 menyebut juga saat memakai baterai, yang tidak lagi benar sesudah K31; kata kerja di AFD §23. Nama setelan dan pilihannya tetap D-36, yang masih terbuka |
+| D-39b | Teks sel Terjaga di S16 untuk tiga alasan baru: dicolok, ada job di baterai, memakai baterai tanpa job; dan untuk `worker.keepAwake` di baterai dengan job | pola sekarang: satu nilai dan satu keterangan `text2`. Memakai baterai tanpa job bukan peringatan |
+| D-39c | Kalimat kepala Kuota yang menjelaskan warna dan ikon (PRD R120) | kalimat itu sebaris dengan judul panel dan teks jam baca; kata kerjanya kira-kira dua kali panjang kalimat 1.3.4. Muat atau tidaknya dalam satu baris belum dilihat penyusun |
+| D-39d | B-8: tepi kiri pita perangkat di web | review memberi ukuran, bukan nilai perbaikan |
+| D-39e | B-9: tombol prominent atau warna `accent` | review menyebut keduanya; kata kerja di AFD §23 memakai yang pertama |
+| D-39f | Baris peringatan `doctor` di S7 (1.3.4): kata Warning / Peringatan, ikon segitiga, warna `caution` | dibangun maintainer di 1.3.4 tanpa arah desainer. `caution` di sini dipakai di luar kuota, di samping `warn` yang juga berikon segitiga |
+| D-39g | Teks tambahan kalau PRD Q59 dijawab dengan usulnya: worker tak terjangkau yang keadaan terakhirnya memakai baterai tanpa job | di pesan Telegram dan di kartu S16 |
+| D-39h | Tangkapan yang dinilai | TRD T-47 |

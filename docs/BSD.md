@@ -1,6 +1,6 @@
 # BSD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), bawaan `worker.disableSleep` mati lewat K27 (03-12); selisih dengan build v1.3 dicatat di butirnya (§9); kontrak yang berubah di 1.3.1 dan 1.3.2 serta rancangan v1.3.3 (PRD K28; Q46–Q55 dijawab lewat PRD K29; belum ada kode) di §10; warna kuota (PRD K30) tidak mengubah kontrak (§10.7); usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), bawaan `worker.disableSleep` mati lewat K27 (03-12); selisih dengan build v1.3 dicatat di butirnya (§9); kontrak yang berubah di 1.3.1 dan 1.3.2 serta rancangan v1.3.3 (PRD K28; Q46–Q55 dijawab lewat PRD K29; dibangun di 1.3.3) di §10; warna kuota (PRD K30) tidak mengubah kontrak (§10.7); kontrak 1.3.4 dan rancangan v1.3.5 (PRD K31; belum ada kode) di §11; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2).
 
 ## 0. Tanpa backend
@@ -49,7 +49,7 @@ Satu objek per baris; dua baris per job (mulai, selesai) dengan `id` sama — ap
 | `cmd` | string | apa adanya; README memperingatkan rahasia di argumen |
 | `dir` | path | folder sumber |
 | `machine` | nama worker \| `"host"` | tempat jalan |
-| `pick` | string | alasan pilihan: `on`, `tag:<t>`, `idle-load`, `all-busy`, `all-off` |
+| `pick` | string | alasan pilihan: `on`, `tag:<t>`, `idle-load`, `all-busy`, `all-off` (daftar ini tidak lengkap: nilai yang juga ditulis kode, dan `vpn-large` untuk v1.3.5, ada di §11.1 dan §11.4) |
 | `fallback` | bool | `true` bila seharusnya worker tapi jalan di host |
 | `exit` | int\|null | hanya di `end` |
 | `durationMs` | int\|null | hanya di `end` |
@@ -60,16 +60,16 @@ Retensi: CLI memangkas ke 1000 job terakhir saat berkas > 1 MB. Ditulis dengan `
 ## 4. Kontrak CLI
 | Perintah | Keluaran | Kode keluar |
 |---|---|---|
-| `sidekick run [--on <nama>] [--tag <t>] <cmd…>` | stdout/stderr perintah | kode perintah; 3 = di luar `dataRoot`; 2 = salah pakai |
+| `sidekick run [--on <nama>] [--tag <t>] <cmd…>` | stdout/stderr perintah | kode perintah; 3 = di luar `dataRoot`; 2 = salah pakai. Lewat jalur `vpn` sejak v1.3.5: §11.4 |
 | `sidekick switch <nama> on\|off` | `macbook: on` | 0; 2 nama tak dikenal |
 | `sidekick check [<nama>]` | satu baris per worker, mis. `macbook on cable` | 0 bila ≥1 on, 1 semua off |
 | `sidekick status --json` | §2 | 0 |
 | `sidekick tools [sync] [--json] [<nama>]` | selisih per worker per kategori; `--json` = `{"workers":[{"name","state","missing":{brew,cask,npm,uv}\|null}]}` (null = off/tak terjangkau) | 0 |
 | `sidekick config set < baru.json` | `saved <path>` | 0; 2 config tidak sah (berkas lama tidak disentuh). Tulis `config.json.baru`, validasi = aturan §1, salin lama ke `config.json.bak`, `mv` atomik. Satu-satunya jalan app menulis config (S6/S7) |
-| `sidekick ssh-test <alias>` | `{"alias","ok","error","fix"}`, ssh BatchMode, tanpa config | 0 tersambung, 1 gagal (fix `(user) …` dari pesan ssh) |
+| `sidekick ssh-test <alias>` | `{"alias","ok","error","fix"}`, ssh BatchMode, tanpa config | 0 tersambung, 1 gagal (fix `(user) …` dari pesan ssh; untuk nama yang tidak ter-resolve `fix`-nya diubah di v1.3.5, §11.6) |
 | `SIDEKICK_CONFIG=<berkas> sidekick doctor --json` | doctor membaca draf, bukan config tersimpan (S7 sebelum simpan) | 0/1 |
 | `sidekick find-cable <nama>` | HostName baru | 0 ketemu, 1 tidak |
-| `sidekick find-vpn <nama>` | alias VPN; baca IP Tailscale worker lewat jalur hidup, pakai Host yang HostName-nya sama atau tambah `<nama>-vpn` (backup `~/.ssh/config.bak-sidekick`), isi `workers[].vpn` lewat `config set` | 0 tersimpan, 1 tidak terjangkau/tanpa Tailscale. `doctor` memberi baris `warn` (lulus, `"warn":true` + fix) bila worker tanpa jalur VPN |
+| `sidekick find-vpn <nama>` | alias VPN; baca IP Tailscale worker lewat jalur hidup, pakai Host yang HostName-nya sama atau tambah `<nama>-vpn` (backup `~/.ssh/config.bak-sidekick`), isi `workers[].vpn` lewat `config set` | 0 tersimpan, 1 tidak terjangkau/tanpa Tailscale. `doctor` memberi baris `warn` (lulus, `"warn":true` + fix) bila worker tanpa jalur VPN. Baris ini ditulis saat rilis 1.3.4 dan tidak memuat argumen kedua serta kode keluar 2; lengkapnya §11.1 |
 
 ## 5. Migrasi
 - Dari skrip lama pemilik (kirim job, saklar, samakan alat): pembungkus tipis memanggil `sidekick` dengan argumen
@@ -87,6 +87,7 @@ tanpa ketiganya tetap sah. `status --json` → `jobs[]` ikut membawa `label` dan
 {"ts":"2026-11-29T13:00:00+08:00","jobs":[{"id":"…","label":"bruno: render","cmd":"npx hyperframes render .","since":"…"}]}
 ```
 Ditulis utuh dan atomik setiap job mulai atau selesai. App mode worker membacanya; berkas tidak ada = tidak ada job.
+Sejak K31 (v1.3.5) juga ditulis ulang tiap siklus status, dan `sidekick awake` di worker menghitung isinya (§11.3).
 
 ### 6.3 `config.json`, kunci baru (semua opsional, `version` tetap 1)
 | Kunci | Tipe | Bawaan | Kebutuhan |
@@ -396,7 +397,7 @@ ada database dan tidak ada akun buatan Sidekick. Contoh JSON di bagian ini conto
 | `quota.claudeConfigDir` | teks: jalur mutlak atau berawalan `~/` | tidak ada | R66 | U80 (TRD §15.3): keputusan maintainer saat membangun, dicatat lewat PRD K26, bukan keputusan pemilik. Folder config Claude Code yang bukan bawaan. Diisi: butir Keychain yang dicari bernama `Claude Code-credentials-` ditambah 8 hex pertama sha256 jalur mutlak folder itu tanpa `/` di akhir, dan `.credentials.json` dicari di folder itu; tempat bawaan tidak dibaca. Kosong = tempat bawaan. Tidak punya isian di app; app v1.3 mempertahankannya saat menyimpan. Tidak dipakai di mesin pemilik |
 | `workers[].maxJobs` | int 1–8 | 2 | R78 | bawaan 2 = keputusan pemilik (PRD K20); bentuk kuncinya `[USUL]` U63. Hanya di config host |
 | `queue.waitMinutes` | int 0–1440 | 60 | R86 | U72, disetujui pemilik (PRD K21). 0 = tanpa antre, perilaku v1.2. Hanya di config host |
-| `worker.keepAwake` | bool | `false` | R77 | U62, disetujui pemilik (PRD K24); hanya dibaca di config berperan worker; hanya menahan tidur saat charger terpasang; tidak digabung dengan `worker.disableSleep` (`[USUL]` U78) |
+| `worker.keepAwake` | bool | `false` | R77 | U62, disetujui pemilik (PRD K24); hanya dibaca di config berperan worker; hanya menahan tidur saat charger terpasang; tidak digabung dengan `worker.disableSleep` (`[USUL]` U78). Sejak K31 (v1.3.5): selama ada job di baterai app worker menambah satu penahan (TRD U95) |
 | `worker.disableSleep` | bool | `false` di 1.3.0; `true` sejak 1.3.1 (§10.1) | R89 | U77, disetujui pemilik (PRD K25): `true` = otomatis, `false` = mati. Bawaan `false` sejak PRD K27 (03-12), yang mengganti bawaan `true` di K25; kunci yang tidak ada = `false`. App hanya menulis kunci ini saat `true` (TRD §15.7 butir 16). Hanya dibaca di config berperan worker; juga dengan `true` tidak berbuat apa-apa selama aturan sudo R91 belum dipasang (§9.8) |
 Validasi di `load_conf` seperti `web.port` (`cli/sidekick:84`–`96`): nilai di luar tipe atau rentang → `config set`
 exit 2, berkas lama tidak disentuh. `quota.claudeConfigDir` hanya diperiksa bentuknya: bukan jalur mutlak dan bukan
@@ -513,7 +514,7 @@ Catatan build: `expiresAt` login Claude dalam milidetik (TRD T-24); nilai di ata
 - `sleepDisabled` (R90, PRD K25): baris `SleepDisabled` di `pmset -g` worker bernilai 1, siapa pun yang
   memasangnya; dibaca pembaca kesehatan sendiri, tanpa app worker dan tanpa sudo. Bentuk keluaran saat nilainya 0
   belum terlihat (TRD T-35); sampai itu baris yang tidak ada dibaca false. `sleepAuto` (`[USUL]` U79): Sidekick yang sedang memegangnya, yaitu `awake.json` (§9.6)
-  lebih muda dari 10 menit dengan `reason` `on` atau `push` (§9.6).
+  lebih muda dari 10 menit dengan `reason` `on` atau `push` (§9.6). Sejak K31 (v1.3.5) juga `job` (§11.3).
 - `warn[]`: butir yang lewat ambang (U56, disetujui pemilik lewat PRD K23): `disk` (sisa di bawah
   `clean.thresholdGB`), `thermal` (`level` Heavy, Trapping, atau Sleeping), `battery` (`pct` di bawah 20 dan `ac`
   false), `autoUpdate` (true), `rebooted` (`bootAt` lebih baru dari pembacaan sebelumnya). U76 (PRD K24): dengan
@@ -550,7 +551,7 @@ durasi job di worker (U58, PRD K23).
 | `state/watch/problems` (§6.10) | kunci baru `<worker>:locked` dan `<worker>:health:<butir>`; pesan hanya untuk kunci baru. `<worker>:health:battery` juga dipasang saat `awake.reason` worker itu `battery` (U79), dan `<worker>:health:sleepDisabled` hanya saat `sleepAuto` false |
 | `state/claim-busy.log` | U75 (PRD K24): satu baris per `claim` tanpa `--exclusive` yang keluar 1 karena penuh atau karena giliran `run`: jam, worker, alasan (`full` atau `turn`), label. Hanya untuk pengukuran TRD T-34. Catatan build: empat kolom itu dipisah TAB; `claim --exclusive` yang ditolak tidak dicatat |
 | `~/.sidekick/switch.json` (di worker, ditulis host) | U77 (PRD K25): `{"switch":"on"}` atau `{"switch":"off"}`, ditulis utuh lalu `mv` (pola `running.json`, §6.2) tiap siklus status selama saklar menyala, dan sekali saat `switch off`. Umurnya dibaca dari mtime di worker; tidak ada atau lebih tua dari 10 menit = mati |
-| `~/.sidekick/awake.json` (di worker, ditulis `sidekick awake`) | U77: `{"ts","want":0\|1,"sleepDisabled":true\|false,"rule":true\|false,"reason"}`. `reason`: `on` (dipegang Sidekick), `off` (saklar mati), `stale` (keadaan saklar tua atau tidak ada), `battery` (di bawah 20% tanpa charger), `disabled` (setelan mati; juga saat kunci `worker.disableSleep` tidak ada, bawaan sejak PRD K27), `no-rule` (aturan belum dipasang), `quit` (app worker ditutup), `push` (catatan build 03-12, TRD U57: app worker ditutup oleh `app push`; nilai tidak diubah), `failed` (sudo ditolak atau nilai tidak berubah). `sleepDisabled` = nilai yang terbaca sesudah diterapkan |
+| `~/.sidekick/awake.json` (di worker, ditulis `sidekick awake`) | U77: `{"ts","want":0\|1,"sleepDisabled":true\|false,"rule":true\|false,"reason"}`. `reason`: `on` (dipegang Sidekick), `off` (saklar mati), `stale` (keadaan saklar tua atau tidak ada), `battery` (di bawah 20% tanpa charger), `disabled` (setelan mati; juga saat kunci `worker.disableSleep` tidak ada, bawaan sejak PRD K27), `no-rule` (aturan belum dipasang), `quit` (app worker ditutup), `push` (catatan build 03-12, TRD U57: app worker ditutup oleh `app push`; nilai tidak diubah), `failed` (sudo ditolak atau nilai tidak berubah). `sleepDisabled` = nilai yang terbaca sesudah diterapkan. Sejak K31 (v1.3.5): `on` hanya saat tersambung listrik, ada `reason` baru `job` dan `on-battery`, dan dua field baru (§11.3) |
 | `~/.sidekick/push` (di worker, ditulis `app push`) | catatan build 03-12 (TRD U57): berkas kosong, ditaruh sebelum app worker ditutup. `awake off` yang menemukannya lebih muda dari 2 menit menghapusnya; kalau setelan menyala dan aturan terpasang, ia juga tidak mengubah `disablesleep` dan menulis `reason` `push` (selain itu `disabled` atau `no-rule` seperti biasa). `app push` menghapusnya lagi di akhir, juga kalau app tidak kembali jalan |
 Tidak ada berkas yang memuat token, kunci API, email, atau id akun.
 
@@ -668,7 +669,8 @@ PRD Q46–Q55 dijawab pemilik 04-12 (PRD K29): butir di bawah yang dulu menunggu
   menunggu PID baru (paling lama 10 dtk). Ini mengganti jeda tetap 2 dtk. Keluaran dan kode keluar tidak berubah.
 - Folder kerja job di worker (TRD §3): `~/.sidekick/work/<nama>-<hash8>` untuk slot pertama dan
   `~/.sidekick/work/<nama>-<hash8>-<k>` untuk slot ke-k. Bukan kontrak untuk pemanggil; dicatat karena menentukan
-  apa yang tertinggal di worker sesudah `pull-failed`.
+  apa yang tertinggal di worker sesudah `pull-failed`. Sejak K31 (v1.3.5) hanya `pull-failed` yang meninggalkan
+  folder itu; kirim gagal dan run terputus tidak lagi (§11.4).
 
 ### 10.2 `config.json`, kunci baru v1.3.3 (semua opsional, `version` tetap 1)
 | Kunci | Tipe | Bawaan | Kebutuhan | Status |
@@ -759,3 +761,97 @@ pembaru.
   ambangnya tetap di kode, sisa di atas 70, 30 sampai 70, dan di bawah 30 (TRD U91).
 - Halaman web tetap satu berkas (`cli/web/index.html`); yang bertambah dua variabel warna dan kelas di sel jendela
   (TRD U92). Server web dan `board.json` publik tidak berubah.
+
+## 11. Perubahan 1.3.3, 1.3.4, dan v1.3.5
+§11.1 = kontrak yang sudah dirilis (kode pada `a4b5500`). §11.2 sampai §11.6 = rancangan v1.3.5 (PRD K31; cara
+kerjanya TRD §18.3), belum ada kodenya. Nama field dan kunci baru rancangan penyusun, kecuali yang disebut K31.
+
+### 11.1 Yang dirilis di 1.3.3 dan 1.3.4
+- §10.2 sampai §10.6 dibangun di 1.3.3. Selisihnya dengan rancangan tidak dibandingkan penyusun butir demi butir.
+- `sidekick find-vpn <nama> [<ip atau nama>]` (1.3.4, PRD R109): argumen kedua, kalau diberi, dipakai tanpa
+  membaca worker (gunanya saat semua jalur mati); yang bukan angka dan titik diterjemahkan lewat `tailscale ip -4`. Alamat yang ditulis ke `~/.ssh/config` hanya
+  yang berbentuk empat kelompok angka. Host yang HostName-nya sudah alamat itu dipakai apa adanya; kalau tidak
+  ada, ditambah `Host <nama>-vpn` dengan `User`, `IdentityFile`, dan `IdentitiesOnly` dari alias LAN, sesudah
+  cadangan `~/.ssh/config.bak-sidekick`. Alias itu dicoba dengan ssh, lalu `workers[].vpn` disimpan lewat
+  `config set`. Keluaran: nama alias. Kode keluar: 0 tersimpan atau sudah ada dan menjawab; 1 tidak terjangkau,
+  tanpa alamat Tailscale, Host bernama sama beralamat lain, alias tidak menjawab, atau berkas tidak bisa
+  dicadangkan, ditulis, atau disimpan; 2 worker tidak dikenal.
+  Ini melengkapi baris `find-vpn` di §4.
+- `sidekick doctor` (1.3.4, PRD R110): tiga macam baris. `ok`, `FAIL`, dan `warn`. `warn` lulus: teks
+  `warn  <target> <cek>` diikuti `fix:`; di `--json` `{"target","check","ok":true,"fix":"…","warn":true}`.
+  Kode keluar 0 kalau tidak ada `FAIL`. Baris `warn` yang ada: `vpn path` (worker tanpa `workers[].vpn`) dan
+  `vpn path <alias>` (alias vpn tidak menjawab selagi jalur lain hidup).
+- `pick` di `jobs.jsonl` (§3): kode juga menulis `sync-failed` (kirim ke worker gagal, job jalan di host),
+  `claim` (job luar), dan `local` (`run` di peran worker). Ketiganya sudah ada sebelum 1.3.4 dan belum tercatat
+  di §3.
+
+### 11.2 `config.json`, kunci baru v1.3.5 (opsional, `version` tetap 1)
+| Kunci | Tipe | Bawaan | Kebutuhan | Status |
+|---|---|---|---|---|
+| `run.vpnMaxMB` | int 0–102400 | 50 | R114 | ambang K31; nama kunci usulan penyusun (diminta K31). `run` lewat jalur `vpn` hanya dikirim kalau ukuran kiriman di bawah nilai ini. 1 MB = 1 048 576 byte. 0 = tanpa batas (perilaku 1.3.4). Hanya di config host. Nilai lain ditolak `config set` dengan kode 2 |
+App 1.3.4 mempertahankan kunci tingkat atas yang tidak ia kenal saat menyimpan Pengaturan (§10.2), jadi `run`
+tidak hilang di mesin yang app-nya belum diperbarui.
+
+### 11.3 Tidur worker: `awake.json`, dokumen kesehatan, dan `status --json`
+- `~/.sidekick/awake.json` (§9.6), nilai `reason` baru:
+  - `job`: memakai baterai dan ada job berjalan di worker itu; `want` 1.
+  - `on-battery`: memakai baterai tanpa job; `want` 0. Tidur seperti biasa.
+  - `on` sekarang berarti saklar menyala dan tersambung listrik (sebelum K31: saklar menyala saja).
+  - `battery` tidak berubah: di bawah 20% tanpa charger, juga selagi ada job; pelepasan di siklus kedua.
+  - Urutan pemeriksaan: `disabled`, `no-rule`, `push`, `quit`, `stale`, `off`, `battery`, `on`, `job`,
+    `on-battery`.
+  - Dua field baru, diisi di semua cabang, juga `disabled` dan `no-rule` (TRD U95 memakainya tanpa aturan R91):
+    `ac` (true tersambung listrik, false memakai baterai, null tidak terbaca) dan `jobs` (jumlah job di
+    `running.json` yang masih muda; 0 kalau berkas itu tua atau tidak ada). Field lain tidak berubah.
+- `~/.sidekick/running.json` (§6.2): sekarang juga ditulis ulang host tiap siklus status, lewat ssh yang sama
+  dengan `switch.json`. `awake` menganggap daftar job kosong kalau berkas itu lebih tua dari 10 menit.
+- Dokumen kesehatan (§9.4) menambah `sleepReason`: `reason` dari `awake.json` worker kalau berkas itu lebih muda
+  dari 10 menit, selain itu null. `sleepAuto` true untuk `on`, `push`, dan `job`. Untuk worker `off` dan `locked`
+  nilainya nilai pembacaan terakhir, seperti field lain. `warn[]` tidak mendapat butir baru.
+- `status --json` → `workers[].awake` (§9.3) tidak berubah bentuk; `reason` membawa nilai baru.
+- Telegram: tidak ada pesan baru. Kunci `<worker>:health:battery` tetap hanya untuk `reason` `battery`.
+- Campuran versi: host 1.3.4 tidak mengenal `job` dan menulis `sleepAuto` false untuknya.
+
+### 11.4 `run` lewat jalur `vpn` dan folder kerja
+- `jobs.jsonl` `pick` (§3) menambah `vpn-large`: kandidat yang terpilih berjalur `vpn` dan ukuran kiriman tidak di
+  bawah `run.vpnMaxMB`; job jalan di host dengan `fallback` true. Kandidat lain yang bukan `vpn` tidak dicoba
+  (bawaan aman PRD Q64; dengan usulnya: dicoba dulu). Kalau PRD Q62 dijawab dengan usulnya: juga `vpn-slow`.
+- Pesan satu baris di stderr, kata kerja penyusun:
+  `sidekick: <n> MB to send over vpn (limit <m> MB, run.vpnMaxMB), running on this Mac`. Ukuran tidak terbaca:
+  `sidekick: cannot measure the folder for vpn, running on this Mac`, dengan `pick` yang sama.
+- Kode keluar `run` tidak berubah: kode perintahnya sendiri, 2 salah pakai, 3 di luar `dataRoot`, 4 batas antre
+  lewat, 130 diputus. `vpn-large` bukan kegagalan.
+- Folder kerja (§10.1), sesudah K31:
+
+  | Akhir run | Folder kerja di worker | `status` di `jobs.jsonl` |
+  |---|---|---|
+  | selesai, hasil tertarik | dihapus seperti sekarang (nama di `syncExclude` ditinggal) | `ok` atau `failed` |
+  | kirim gagal | dihapus seluruhnya; job jalan di host | job host; `pick` `sync-failed` |
+  | diputus di host (INT, TERM, HUP) selagi job jalan | proses job dihentikan, hasil sebagian ditarik (PRD Q65), lalu dihapus seluruhnya | `interrupted` |
+  | ssh putus, hasil tertarik | dihapus seluruhnya | `interrupted` |
+  | hasil belum tertarik | DISIMPAN, dengan pesan letaknya | `pull-failed`, atau `interrupted` kalau ssh juga putus |
+  | worker tak terjangkau saat folder tanpa hasil harus dihapus | dihapus pada kontak berikut (§11.5) | menurut baris di atas |
+
+  Dihapus seluruhnya = bawaan aman PRD Q61 (kata K31 apa adanya); dengan usul Q61 nama di `syncExclude`
+  ditinggal, seperti sesudah job selesai.
+
+### 11.5 Berkas state baru (host)
+| Berkas | Isi |
+|---|---|
+| `state/path/<worker>` | jalur terakhir yang menjawab (`cable`, `lan`, atau `vpn`) dan jamnya. Ditulis tiap pencarian jalur yang berhasil; dibaca perintah yang tidak mengukur sendiri (TRD U100) |
+| `state/cleanup/<worker>` | satu baris per folder kerja yang belum sempat dihapus. Hanya baris berbentuk `.sidekick/work/<nama>` dengan huruf, angka, titik, garis bawah, dan tanda hubung yang dijalankan; baris lain dibuang. Dikosongkan sesudah berhasil |
+Keduanya boleh dihapus kapan saja. Tidak masuk `board.json`.
+
+### 11.6 Kontrak CLI yang berubah
+| Perintah | Yang berubah | Kode keluar |
+|---|---|---|
+| `sidekick awake [--json]` | `reason` baru `job` dan `on-battery`; field baru `ac` dan `jobs` (§11.3) | tidak berubah: 0 termasuk dua nilai itu; 1 `failed`; 2 salah pakai atau peran host |
+| `sidekick health --json` | field `sleepReason` (§11.3) | tidak berubah |
+| `sidekick run …` | lewat `vpn`: ukur dulu, lalu worker atau host (§11.4); pembersihan folder kerja | tidak berubah |
+| `sidekick ssh-test <alias>` | `fix` saat nama tidak ter-resolve, kata kerja penyusun. Host ada → `(user) <hostname> does not resolve from this network; away from the LAN use the worker's Tailscale path: sidekick find-vpn <worker>`. `ssh-test` tidak membaca config, jadi `<worker>` tertulis apa adanya; `find-vpn` sendiri yang meminta alamat kalau semua jalur mati. Host tidak ada → saran menambah Host seperti sekarang. Bentuk `{"alias","ok","error","fix"}` tetap | tidak berubah: 0 tersambung, 1 gagal |
+| `sidekick doctor [--json]` | baris `ssh` worker memakai aturan yang sama, dengan nama worker terisi; worker yang sudah punya `workers[].vpn` dan tetap tidak menjawab di semua jalur → `fix` menyebut worker itu mati, tidur, atau Tailscale-nya putus, tanpa saran Host. Di jalur `vpn`: baris `mount` jadi `warn`, dan alamat di `fix` baris `mount` serta `port` memakai nama atau alamat Tailscale host, bukan `.local`; tidak terbaca → `fix` menyebut mount saat worker kembali ke LAN | 0 kalau tidak ada `FAIL` (worker jauh tanpa mount tidak lagi membuat 1); 1 ada `FAIL` |
+| `sidekick tools`, `health`, `quota`, `files`, `clean`, `app push`, `update sync`, `remount`, `release` | memakai `state/path/<worker>` yang masih muda; satu kegagalan sesaat diulang sekali sebelum worker dilewati | tidak berubah |
+| `sidekick check`, `status`, `doctor`, `run`, `claim` | tetap mencoba urutan penuh `cable`, `lan`, `vpn`; toleransi yang sama | tidak berubah |
+| `sidekick usage` | baris judul dicetak di luar perataan tabel, jadi lebar kolom mengikuti isi. `--json` tidak berubah | tidak berubah |
+`fix` yang berawalan `(user)` tetap berarti butuh tangan pemilik. `state/switch/<nama>` (§2) tidak berubah
+bentuk; `unreachable` baru ditulis sesudah percobaan ulang gagal.

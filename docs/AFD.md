@@ -1,6 +1,6 @@
 # AFD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12), sumber `claude` di mesin pemilik lewat K26 (02-12), tidur worker mati secara bawaan lewat K27 (03-12), menyala lagi sejak 1.3.1; letak dan rupa: arah desainer 02-12 (DBD §14); bagian 1.3.1 sampai v1.3.3 (§18–§21): pembaruan app lewat K28 (04-12), sepuluh pertanyaannya dijawab lewat K29 (04-12); rupa menunggu DBD D-37, kode boleh jalan lebih dulu (K29); warna kuota menurut sisa lewat K30 (04-12, §22), rupa akhirnya DBD D-38; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12), sumber `claude` di mesin pemilik lewat K26 (02-12), tidur worker mati secara bawaan lewat K27 (03-12), menyala lagi sejak 1.3.1; letak dan rupa: arah desainer 02-12 (DBD §14); bagian 1.3.1 sampai v1.3.3 (§18–§21): pembaruan app lewat K28 (04-12), sepuluh pertanyaannya dijawab lewat K29 (04-12); rupa menunggu DBD D-37, kode boleh jalan lebih dulu (K29); warna kuota menurut sisa lewat K30 (04-12, §22), rupa akhirnya DBD D-38 (dijawab desainer 04-12, DBD §19); susulan 1.3.4 dan v1.3.5 lewat K31 (04-12, §23), kata barunya menunggu DBD D-39; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Desain visual: DBD.md.
 
 ## 1. Peran
@@ -18,7 +18,7 @@ Peran dipilih sekali di layar pertama; bisa diganti di Pengaturan.
 | S4 | Jendela: Riwayat | Tabel job, filter (sukses/gagal/fallback), detail log | R8 |
 | S5 | Jendela: Alat | Selisih per kategori, daftar kecuali, tombol Samakan + log | R10 |
 | S6 | Pengaturan | Daftar worker (tambah/hapus/urutkan, jenis Mac, tag, alias ssh), akar data, share, port, interval, notifikasi, peran | R13, R14, R17 |
-| S7 | Penyiapan pertama | Peran → alias ssh (uji) → akar data → port → selesai | R13 |
+| S7 | Penyiapan pertama | Peran → alias ssh (uji) → akar data → port → selesai. Sejak 1.3.4 hasil ceknya bisa memuat baris peringatan (§23) | R13, R110 |
 
 Layar host menampilkan 1–N worker (dirancang sampai 3): tiap worker punya baris/kartu, saklar, dan tautan sendiri
 ke host (DBD v0.3). Satu worker = keadaan utama.
@@ -222,8 +222,8 @@ menunggu induknya tidak ditampilkan: induknya sendiri tampil kalau diblokir atau
 ## 15. Layar tambahan v1.3 (kuota model dan worker)
 | ID | Layar | Isi | Kebutuhan |
 |---|---|---|---|
-| S15 | Kuota model (app host, app worker, web) | Per mesin, per sumber: paket, tiap jendela (nama, persen, waktu reset; persennya ditampilkan sebagai sisa, DBD D-22; sejak K30 angka dan batangnya berwarna menurut sisa, §22), saldo kredit, keadaan, jam data | R64–R73, R83, R84, R106–R108 |
-| S16 | Kartu kesehatan worker (app host) | Per worker: tekanan suhu dan sumbernya, baterai dan daya, sisa disk, beban, restart terakhir, versi macOS, versi app, update otomatis, FileVault, terjaga atau tidak, tidur dimatikan atau tidak (R90); butir yang lewat ambang; Periksa update, Perbarui app | R74–R79, R81, R82, R90 |
+| S15 | Kuota model (app host, app worker, web) | Per mesin, per sumber: paket, tiap jendela (nama, persen, waktu reset; persennya ditampilkan sebagai sisa, DBD D-22; sejak K30 angka dan batangnya berwarna menurut sisa, §22), saldo kredit, keadaan, jam data; di v1.3.5 kalimat kepalanya menjelaskan warna dan ikon (§23) | R64–R73, R83, R84, R106–R108, R120 |
+| S16 | Kartu kesehatan worker (app host) | Per worker: tekanan suhu dan sumbernya, baterai dan daya, sisa disk, beban, restart terakhir, versi macOS, versi app, update otomatis, FileVault, terjaga atau tidak, tidur dimatikan atau tidak (R90); butir yang lewat ambang; Periksa update (sejak 1.3.3 tombolnya Periksa update macOS, DBD §19), Perbarui app; sejak v1.3.5 sel Terjaga menyebut alasannya (§23) | R74–R79, R81, R82, R90, R113 |
 | S17 | Statistik worker (app host) | Per worker: jam terpakai per hari, job terlama, gagal dan berhasil, jumlah durasi job di worker | R80 |
 | S18 | Antrean job (app host, web) | Per job antre: urutan, label atau perintah, worker yang ditunggu, sejak kapan. Per worker: n dari `maxJobs` job berjalan dan jumlah yang menunggu | R78, R85–R87 |
 
@@ -280,7 +280,7 @@ terendah → slot kosong pertama → jalan. Tiap worker memuat sampai `maxJobs` 
 terisi → `run`: A37; `claim`: berhenti dengan kode 1 seketika, seperti v1.2 (K21).
 
 **A33 Terjaga tanpa sudo (R77, K24).** App worker dengan `worker.keepAwake` → memegang `caffeinate -s` selama app jalan → S16 menulis
-terjaga; ini hanya berlaku saat charger terpasang. Memakai baterai, app tidak jalan, atau setelan mati → S16 menulis worker akan tidur bila lid ditutup.
+terjaga; ini hanya berlaku saat charger terpasang. Memakai baterai, app tidak jalan, atau setelan mati → S16 menulis worker akan tidur bila lid ditutup. Sejak K31 (v1.3.5): selama ada job di baterai app worker menambah satu penahan, dan teks S16 untuk keadaan itu berubah (§23).
 Kalimat K23 tentang tidak ada aturan sudo kedua diganti K25: jalan dengan aturan sudo = A41–A43. Tanpa aturan itu
 A33 dan peringatannya saja yang ada. Efek cara ini saat lid tertutup belum terbukti (TRD T-25).
 
@@ -332,7 +332,8 @@ menyala di host → host menulis keadaan saklar ke worker tiap siklus → app wo
 berikut di worker: `disablesleep` 0. App worker ditutup → `disablesleep` 0 seketika; kecuali ditutup oleh Perbarui
 app (A36), yang tidak melepasnya. Setelan dipindah ke mati →
 `disablesleep` 0, dan sesudahnya Sidekick tidak menyentuhnya lagi. Job yang sedang jalan di worker berlid tertutup
-terputus saat tidur dikembalikan (TRD §15.6).
+terputus saat tidur dikembalikan (TRD §15.6). Sejak K31 (v1.3.5): saklar menyala saja tidak cukup; `disablesleep` 1
+hanya saat worker dicolok atau selama ada job, dan di baterai tanpa job 0 (A51, §23).
 
 **A42 Pengaman tidur worker (R90, K25).** Tiga butir pertama hanya berlaku selama setelan otomatis dan aturan
 terpasang; dengan setelan mati (bawaan, K27) hanya butir keempat.
@@ -488,7 +489,7 @@ adalah About. Letak, ukuran, label sisa, simbol, dan teks keadaan tetap seperti 
 - A27 tidak berubah: hampir habis tetap ditentukan `quota.lowPct`, dengan tanda dan teks; pesan Telegram (A40)
   tidak berubah. Akibatnya dengan bawaan 10 ada jendela merah tanpa tanda (sisa 10 sampai 29): merah berarti
   sisanya sedikit, tanda berarti sudah di bawah ambang pemilik.
-- Ringkasan (S3) dan menu bar (S2) tidak berubah (PRD Q56). Lipatan di web tidak berubah (PRD Q57).
+- Ringkasan (S3) dan menu bar (S2) tidak berubah (PRD Q56). Lipatan di web tidak berubah (PRD Q57); di v1.3.5 syarat lipatnya diubah menurut arah desainer (B-5, §23).
 - Warna bukan satu-satunya pembawa keadaan: angka sisa selalu tertulis, panjang batang mengikuti sisa, dan label
   VoiceOver menyebut persen sisa atau Habis.
 
@@ -498,3 +499,68 @@ Kondisi tambahan:
 | Sisa di bawah 30 tetapi belum di bawah `quota.lowPct` | Angka dan batang `fail`; tanpa ikon, tanpa teks hampir habis, tanpa pesan | (tidak perlu); menunggu reset |
 | `quota.lowPct` diisi di atas 30 | Ikon peringatan di samping angka `caution` atau `ok` | turunkan `quota.lowPct` di Pengaturan |
 | Sumber redup dengan angka terakhir | Angka dan batang `text2`, apa pun pitanya | seperti §17 |
+
+## 23. v1.3.4 dan v1.3.5 (PRD §40 dan §41, K31)
+Tidak ada layar baru. Teks di bawah isi dan kata kerja penyusun, EN lalu ID; kata final DBD D-39, kecuali butir
+B-5 sampai B-10 yang katanya sudah dari desainer (DBD §19).
+
+**Susulan 1.3.4.** S7 (Penyiapan), hasil `doctor`: baris peringatan tampil sebagai Warning / Peringatan berwarna
+`caution`, dengan perbaikannya; baris itu lulus, jadi tidak menahan tombol Buka Sidekick. Worker tanpa jalur vpn
+→ perbaikan `sidekick find-vpn <nama>` (R109, R110).
+
+**A51 Tidur worker menurut daya (R111, R113; mengubah A41).** Setelan otomatis, aturan terpasang, saklar menyala.
+Dicolok → `disablesleep` 1 (seperti A41). Kabel dicabut, tanpa job → siklus berikut di worker: `disablesleep` 0 →
+lid ditutup: worker tidur. Job tiba selagi worker di baterai dan bangun → siklus berikut: `disablesleep` 1 → lid
+boleh ditutup, job jalan terus → job terakhir selesai → siklus berikut: `disablesleep` 0. Baterai di bawah 20%
+tanpa charger → A42 butir pertama, juga selagi ada job. Charger dipasang → `disablesleep` 1 lagi.
+
+**A52 `run` lewat vpn (R114).** `run` → kandidat terpilih berjalur `vpn` → ukuran folder kirim diukur di host,
+tanpa jaringan → di bawah ambang: kirim, jalan di worker, tarik hasil (seperti A3) → tidak di bawah ambang, atau
+ukuran tidak terbaca: satu baris pesan, job jalan di host, Riwayat bertanda fallback. Kandidat lain yang bukan
+`vpn` tidak dicoba dulu (bawaan aman PRD Q64). Jalur `cable` dan `lan`: tidak ada pengukuran.
+
+**A53 Run terputus (R115).** Kirim gagal → folder kerja dihapus, job jalan di host. `run` diputus selagi job
+jalan → proses job di worker dihentikan → hasil sebagian ditarik (PRD Q65) → folder dihapus. Worker tak
+terjangkau saat folder tanpa hasil harus dihapus → dicatat di host, dihapus pada kontak berikut. Hasil belum
+tertarik → folder disimpan dan pesan menyebut letaknya (seperti sekarang).
+
+**A54 Jalur hilang sesaat (R118).** Perintah apa pun → jalur yang baru saja hidup tidak menjawab → dicoba sekali
+lagi dengan batas waktu lebih panjang → menjawab: perintah lanjut, worker tetap `on` → tidak menjawab: worker
+`off unreachable` seperti sekarang.
+
+Teks yang berubah:
+
+| Tempat | Sekarang (1.3.4) | Sesudah K31 (kata kerja) |
+|---|---|---|
+| S6 worker, keterangan setelan tidur | EN: "Automatic: macOS does not sleep, even with the lid closed or on battery, while the host has this Mac switched on as a worker. Back to normal when it is switched off, when Sidekick quits, or below 20% battery." ID: "Otomatis: macOS tidak tidur, juga saat lid ditutup atau pakai baterai, selama host menyalakan Mac ini sebagai worker. Kembali normal saat dimatikan, saat Sidekick ditutup, atau baterai di bawah 20%." | EN: "Automatic: while the host has this Mac switched on as a worker and it is plugged in, macOS does not sleep, even with the lid closed. On battery it sleeps as usual, except while a job is running here. Back to normal when it is switched off, when Sidekick quits, or below 20% battery." ID: "Otomatis: selama host menyalakan Mac ini sebagai worker dan Mac ini dicolok, macOS tidak tidur, juga saat lid ditutup. Di baterai ia tidur seperti biasa, kecuali selama ada job yang jalan di sini. Kembali normal saat dimatikan, saat Sidekick ditutup, atau baterai di bawah 20%." Kalimat terakhir tidak berubah |
+| S16, sel Terjaga, `reason` `on` | "Stays awake, lid closed too" · "by Sidekick" / "Tetap bangun, juga lid tertutup" · "oleh Sidekick" | nilai tetap; keterangan "by Sidekick, plugged in" / "oleh Sidekick, dicolok" |
+| S16, sel Terjaga, `reason` `job` | (tidak ada) | nilai tetap; keterangan "by Sidekick, job running on battery" / "oleh Sidekick, ada job di baterai" |
+| S16, sel Terjaga, `reason` `on-battery` | (tidak ada) | "Sleeps as usual" / "Tidur seperti biasa"; keterangan "on battery, no job" / "pakai baterai, tanpa job" |
+| S16, sel Terjaga, hanya `worker.keepAwake` (tanpa aturan R91), di baterai dengan job | "Sleeps when the lid closes" · "on battery" / "Tidur bila lid ditutup" · "pakai baterai" | "Awake while the job runs" / "Bangun selama ada job"; keterangan "on battery; a closed lid may still sleep it" / "pakai baterai; lid tertutup mungkin tetap menidurkannya". Berstatus dugaan sampai TRD T-43 |
+| S16, sel Terjaga, hanya `worker.keepAwake`, dicolok atau di baterai tanpa job | "Stays awake on power" / "Tetap bangun saat dicolok"; "Sleeps when the lid closes" · "on battery" | tidak berubah |
+| S16, worker `off` yang pembacaan terakhirnya `on-battery` | sel Terjaga berisi nilai terakhir | sama; dengan PRD Q59: kartu menambah kemungkinan tidur |
+| S15, kalimat kepala Kuota (R120) | "left of each provider window · flagged below 10%" / "sisa jatah tiap jendela provider · ditandai di bawah 10%" (dengan `quota.lowPct` 0 bagian kedua menjadi "flags off" / "tanda mati") | EN: "Left of each provider window. Above 70% green, 30 to 70% yellow, below 30% red. Warning icon below 10%." ID: "Sisa jatah tiap jendela provider. Di atas 70% hijau, 30 sampai 70% kuning, di bawah 30% merah. Ikon peringatan di bawah 10%." Angka 10 = `quota.lowPct`. Dengan `quota.lowPct` 0 kalimat terakhir menjadi "No warning icon: the threshold is off." / "Tanpa ikon peringatan: ambangnya mati." |
+| Terminal, `run` lewat vpn dengan folder besar | (tidak ada; kiriman berjalan tanpa pesan) | satu baris, BSD §11.4 (CLI berbahasa Inggris) |
+| `ssh-test` dan `doctor`, nama tidak ter-resolve | "(user) add Host <alias> to ~/.ssh/config", juga saat Host ada | Host ada: nama tujuan tidak ter-resolve dari jaringan ini, pakai jalur vpn; kata di BSD §11.6. Host tidak ada: seperti sekarang |
+
+Temuan desainer yang masuk 1.3.5 (R121); kata dan nilainya di DBD §19, ringkasnya: S9 web melipat sumber hanya
+kalau semua jendelanya 30 ke atas, dengan kalimat "…: all above 30%." / "…: semua di atas 30%." (B-5); S20 tanpa
+Periksa sekarang saat versi baru sudah ditemukan (B-6); perintah `sidekick update` di S6 dan S20 worker tertulis
+sebagai kode (B-7); pita perangkat di S9 web tidak sejajar tepi isi (B-8; review tidak memberi nilai
+perbaikannya, DBD D-39); di S20 tidak bisa mengganti app, Unduh menjadi tombol utama (B-9); di S16 baris
+pembaruan tertunda berwarna `text2` dan tidak dihitung, yang gagal `fail` dan dihitung (B-10).
+
+Kondisi tambahan:
+| Kondisi | Tampilan | Pemulihan |
+|---|---|---|
+| Worker di baterai, tanpa job | S16: Tidur seperti biasa, pakai baterai, tanpa job; tanpa tanda peringatan dan tanpa pesan | (tidak perlu); colok charger untuk tetap bangun |
+| Worker di baterai, ada job | S16: tetap bangun, oleh Sidekick, ada job di baterai | otomatis saat job selesai |
+| Worker tidur di baterai lalu tak terjangkau | S1 dan S16 seperti worker tak terjangkau; satu pesan (R25); tambahan teks menurut PRD Q59 | buka lid atau colok; job baru ke worker lain atau host |
+| Job tiba sesaat sebelum lid ditutup di baterai | job terputus (`interrupted`) kalau lid ditutup sebelum siklus berikut di worker | ulangi job; batasan TRD §18.6 |
+| Folder terlalu besar untuk vpn | Terminal: satu baris dengan ukuran dan ambang; job jalan di host; Riwayat bertanda fallback | naikkan `run.vpnMaxMB`, kecilkan kiriman lewat `syncExclude`, atau tunggu worker kembali ke LAN |
+| Ukuran kiriman tidak terbaca | Terminal: satu baris; job jalan di host | periksa folder dan `syncExclude` |
+| Run terputus selagi job jalan, worker terjangkau | hasil sebagian kembali ke host (PRD Q65); tidak ada folder tertinggal; Riwayat `interrupted` | ulangi job |
+| Kirim gagal, worker tak terjangkau | folder dihapus pada kontak berikut, tanpa pesan; job jalan di host | otomatis |
+| Hasil belum tertarik | seperti sekarang: pesan menyebut letak folder di worker | tarik dengan tangan; run berikut dari folder yang sama di slot itu menimpanya |
+| Share tidak ter-mount, worker di jalur vpn | `doctor`: peringatan, bukan gagal; perbaikan beralamat Tailscale | mount saat kembali ke LAN, atau jalankan perbaikannya |
+| Satu kegagalan sesaat di jalur vpn | tidak tampil; perintah lanjut | otomatis (A54) |
