@@ -95,6 +95,7 @@ load_conf() {
   WEB_PORT=$(cfg web.port) || WEB_PORT=""
   [ -z "$WEB_PORT" ] || { [[ $WEB_PORT =~ ^[0-9]+$ ]] && [ "$WEB_PORT" -ge 1024 ] && [ "$WEB_PORT" -le 65535 ]; } \
     || die 2 "config: web.port must be a number 1024-65535"
+  x=$(cfg run.vpnMaxMB) && ! { [ "$(plutil -type run.vpnMaxMB "$CONF" 2>/dev/null)" = integer ] && [[ $x =~ ^[0-9]+$ ]] && [ "$x" -le 102400 ]; } && die 2 "config: run.vpnMaxMB must be a whole number 0-102400"
   x=$(cfg queue.waitMinutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -le 1440 ]; } && die 2 "config: queue.waitMinutes must be 0-1440"
   x=$(cfg telegram.summaryTime) && ! [[ $x =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] && die 2 "config: telegram.summaryTime must be HH:MM"
   x=$(cfg telegram.lang) && [ "$x" != en ] && [ "$x" != id ] && die 2 "config: telegram.lang must be en or id"
@@ -317,6 +318,7 @@ pick() {
   PICK_C=$c PWHY=$why
   qsweep
   for i in $c; do
+    case " ${SKIP:-} " in *" $i "*) continue ;; esac   # U106: a vpn worker the folder is too big for
     n=$(wname $i) u=$(used "$(wname $i)")
     { [ "$u" -ge "$(wmax $i)" ] || qahead "$n"; } && { seen_on=1; continue; }
     wstate $i || continue
@@ -336,6 +338,7 @@ pick() {
 qtry() {
   local i n u
   for i in $(for i in $PICK_C; do
+      case " ${SKIP:-} " in (*" $i "*) continue ;; esac
       n=$(wname $i) u=$(used "$(wname $i)")
       [ "$(sed -n 1p "$ST/switch/$n" 2>/dev/null)" = off ] || [ "$u" -ge "$(wmax $i)" ] || qahead "$n" || echo "$u $i"
     done | sort -n | awk '{print $2}'); do
@@ -378,6 +381,22 @@ prune() {
   find "$ST/logs" -type f -mtime +30 -delete 2>/dev/null
 }
 
+# R114 U97: bytes this run would send, measured locally with the run's excludes (no network); empty = unreadable.
+# The stats line is "Total file size: 4096000 B" (openrsync) or "4,096,000 bytes" (rsync 3.x): keep the digits.
+vsize() {
+  local d; d=$(mktemp -d "$ST/measure.XXXXXX") || return
+  rsync -a --dry-run --stats "${EX[@]}" "$SRC/" "$d/" 2>/dev/null | sed -n 's/^Total file size: *//p' | head -1 | tr -cd 0-9
+  rmdir "$d"
+}
+# vbig: the folder is not under run.vpnMaxMB (or could not be measured); measured once per run. 0 = no limit.
+vbig() {
+  [ "$VMAX" = 0 ] && return 1
+  [ -n "${VSZ:-}" ] || { VSZ=$(vsize); VSZ=${VSZ:-?}; }
+  [ "$VSZ" = "?" ] || [ "$VSZ" -ge $((VMAX * 1048576)) ]
+}
+# Cleans a worker's run folder the way a finished job does: syncExclude names stay for the next job (K32 Q61).
+wclean() { ssh "${SSHO[@]}" $W_OPT "$W_HOST" "cd ~/$1 2>/dev/null && find . -mindepth 1 -maxdepth 1$2 -exec rm -rf {} + ; cd && rmdir ~/$1" < /dev/null > /dev/null 2>&1; }
+
 finish() {
   rm -f "$ST/running/$JOB_ID"
   [ "$MACHINE" != host ] && unslot "$SLOT" && wpush "$MACHINE"
@@ -401,7 +420,8 @@ cmd_run() {
   [ $# -gt 0 ] || usage
   LABEL=$(clean_label "$LABEL")
   local src root inside=0 fallback=false rp="" b keep="" x rc st log sshe start
-  src=$(pwd -P)
+  src=$(pwd -P) SRC=$(pwd -P) SKIP="" VSZ=""
+  VMAX=$(cfg run.vpnMaxMB) || VMAX=50
   JOB_ID=$(uuidgen | tr 'A-Z' 'a-z') T0=$(date +%s) JOB_DONE=0 MACHINE=host SLOT=""
   root=$(cd "$DATA" 2>/dev/null && pwd -P) || root=""
   [ -n "$root" ] && case "$src/" in "$root"/*) inside=1 ;; esac
@@ -413,13 +433,22 @@ cmd_run() {
   EX=()
   while IFS= read -r x; do [ -n "$x" ] && EX+=(--exclude "$x") && keep="$keep ! -name $(printf %q "$x")"; done < <(excludes)
   if [ "$ROLE" = host ]; then pick; else PICK=-1 WHY=local; fi
+  # K32 U106 (Q60, Q64): a vpn worker the folder is too big for leaves the candidates; pick again from the others
+  while [ "$PICK" -ge 0 ] && [ "$W_PATH" = vpn ] && vbig; do unlock "$SLOT"; SKIP="$SKIP $PICK"; pick; done
+  # U97: a full candidate on vpn (state/path) is not waited for either; none left to wait for = the host at once
+  if [ -n "$SKIP" ] || { [ "$WHY" = all-busy ] && [ "$VMAX" != 0 ]; }; then
+    for x in $PICK_C; do case " $SKIP " in *" $x "*) continue ;; esac
+      [ "$WHY" = all-busy ] && [ "$(cut -d' ' -f1 "$ST/path/$(wname "$x")" 2>/dev/null)" = vpn ] && vbig && SKIP="$SKIP $x"; done
+    [ "$PICK" -lt 0 ] && [ -n "$SKIP" ] && { [ "$WHY" = all-off ] || [ -z "$(for x in $PICK_C; do case " $SKIP " in (*" $x "*) ;; (*) echo "$x" ;; esac; done)" ]; } && WHY=vpn-large
+  fi
   local qat="" qn=() rcq
   if [ "$WHY" = all-busy ] && [ "$(qmin)" != 0 ]; then   # R85: wait for a slot instead of the host
-    for x in $PICK_C; do qn+=("$(wname "$x")"); done
+    for x in $PICK_C; do case " $SKIP " in *" $x "*) ;; *) qn+=("$(wname "$x")") ;; esac; done
     QID=$JOB_ID; OWNER=""
     qwait run "$LABEL" "$*" qtry "${qn[@]}"; rcq=$?
     case $rcq in
-      0) qat=$QAT T0=$(date +%s) ;;
+      0) qat=$QAT T0=$(date +%s)
+         [ "$W_PATH" = vpn ] && vbig && { unlock "$SLOT"; SLOT="" PICK=-1 WHY=vpn-large; } ;;   # its path changed while waiting
       4) qexpired run "$LABEL" "$*" "${qn[@]}"; exit 4 ;;
       *) qat=$QAT T0=$(date +%s) PICK=-1 WHY=all-off ;;   # R86: every worker it waited for went off -> host, as v1.2
     esac
@@ -431,14 +460,30 @@ cmd_run() {
     # other's copy; the slot is locked while the job runs, and node_modules made there is still reused by the next job.
     rp=".sidekick/work/$b-$(md5 -q -s "$src" | cut -c1-8)"; case $SLOT in *.*) rp="$rp-${SLOT##*.}" ;; esac
     sshe="ssh ${SSHO[*]} $W_OPT"
-    if ! { ssh "${SSHO[@]}" $W_OPT "$W_HOST" "mkdir -p ~/$rp" && rsync -a --delete "${EX[@]}" -e "$sshe" "$src/" "$W_HOST:$rp/"; }; then
+    # K32 U105 (Q62): over vpn the send gets 120 s; stopped by the cap (timeout 124, perl alarm 142) = vpn-slow.
+    # Q66, owner 05-12 (task): run.vpnMaxMB 0 turns the time cap off as well.
+    local capv=(); [ "$W_PATH" = vpn ] && [ "$VMAX" != 0 ] && capv=(cap 120)
+    if ! ssh "${SSHO[@]}" $W_OPT "$W_HOST" "mkdir -p ~/$rp"; then x=1
+    else ${capv[@]+"${capv[@]}"} rsync -a --delete "${EX[@]}" -e "$sshe" "$src/" "$W_HOST:$rp/"; x=$?; fi
+    if [ $x != 0 ]; then
       unlock "$SLOT"
-      MACHINE=host PICK=-1 WHY=sync-failed SLOT=""
-      echo "sidekick: sync failed, running on this Mac" >&2
+      if [ ${#capv[@]} -gt 0 ] && { [ $x = 124 ] || [ $x = 142 ]; }; then
+        wclean "$rp" "$keep"
+        MACHINE=host PICK=-1 WHY=vpn-slow SLOT=""
+      else
+        MACHINE=host PICK=-1 WHY=sync-failed SLOT=""
+        echo "sidekick: sync failed, running on this Mac" >&2
+      fi
     fi
   fi
   [ "$PICK" -lt 0 ] && [ "$ROLE" = host ] && fallback=true
-  [ "$PICK" -lt 0 ] && [ "$WHY" != local ] && echo "sidekick: no worker available ($WHY), running on this Mac" >&2
+  case $WHY in
+    vpn-large) if [ "$VSZ" = "?" ]; then echo "sidekick: cannot measure the folder for vpn, running on this Mac" >&2
+               else echo "sidekick: $(((VSZ + 1048575) / 1048576)) MB to send over vpn (limit $VMAX MB, run.vpnMaxMB), running on this Mac" >&2; fi ;;
+    vpn-slow) echo "sidekick: sending over vpn took more than 120 s, running on this Mac" >&2 ;;
+    local) ;;
+    *) [ "$PICK" -lt 0 ] && echo "sidekick: no worker available ($WHY), running on this Mac" >&2 ;;
+  esac
 
   prune
   log="$ST/logs/$JOB_ID.log"

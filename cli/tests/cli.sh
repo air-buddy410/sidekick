@@ -1566,5 +1566,55 @@ rm -f "$FAKE_ROOT/w1.flaky"; "$SK" check w1 > /dev/null; : > "$FAKE_ROOT/ssh.log
 "$SK" check w1 > /dev/null; t "AC88 key refused: not retried" eval '! grep -q " 8$" "$FAKE_ROOT/ssh.log"'
 rm -f "$FAKE_ROOT/w1.locked" "$FAKE_ROOT/ssh.log"; "$SK" check w1 > /dev/null
 
+# v1.3.5 T77 (AC84, AC93; TRD U97, U105, U106): run over vpn. Sparse files (mkfile -n) give exact sizes; the worker
+# alias w1vpn is its own folder under $FAKE_ROOT; rsync.log shows what was sent ("w1vpn:" = to the worker).
+VD="$D/vp"; mkdir -p "$VD"; C77="$T/c77.json"
+jq '.queue.waitMinutes = 0 | del(.forwardPorts) | .workers = [{name: "w1", lan: "w1", vpn: "w1vpn", maxJobs: 1, tags: ["big"]}]' "$SIDEKICK_HOME/config.json" > "$C77"
+v7() { (cd "$VD" && SIDEKICK_CONFIG="$C77" "$SK" "$@"); }
+mb() { rm -rf "$VD"/*; mkfile -n "${1}m" "$VD/f"; [ -z "${2:-}" ] || { mkdir -p "$VD/node_modules"; mkfile -n "${2}m" "$VD/node_modules/m"; }; : > "$FAKE_ROOT/rsync.log"; }
+sentw() { grep -c "${1:-w1vpn}:" "$FAKE_ROOT/rsync.log"; }
+touch "$FAKE_ROOT/w1.down"
+mb 49; v7 run true 2> "$T/v.err"
+t "AC84 vpn, 49 MB after exclude: sent to the worker" eval '[ "$(field "$(starts)" machine)" = w1 ] && [ "$(field "$(starts)" path)" = vpn ] && [ "$(sentw)" -ge 1 ] && [ ! -s "$T/v.err" ]'
+mb 50; v7 run true 2> "$T/v.err"
+t "AC84 vpn, 50 MB: host, pick vpn-large, fallback, one line with size and limit, nothing sent, slot free" eval '[ "$(field "$(starts)" pick)" = vpn-large ] && [ "$(field "$(starts)" fallback)" = true ] && [ "$(wc -l < "$T/v.err" | tr -d " ")" = 1 ] && grep -q "50 MB to send over vpn (limit 50 MB, run.vpnMaxMB)" "$T/v.err" && [ "$(sentw)" = 0 ] && [ -z "$(ls -A "$SIDEKICK_HOME/state/lock")" ]'
+touch "$FAKE_ROOT/rsync.v3"; mb 50; v7 run true 2> /dev/null; t "AC84 rsync 3.x stats line (4,096,000 bytes) read too" [ "$(field "$(starts)" pick)" = vpn-large ]
+mb 49; v7 run true 2> /dev/null; rm -f "$FAKE_ROOT/rsync.v3"; t "AC84 rsync 3.x, 49 MB: sent" [ "$(field "$(starts)" machine)" = w1 ]
+mb 40 20; v7 run true 2> /dev/null; t "AC84 60 MB with 20 MB in node_modules: sent" [ "$(field "$(starts)" machine)" = w1 ]
+mb 60; v7 run --on w1 true 2> "$T/v.err"; t "AC84 K32 --on a vpn worker, 60 MB: host with the same line (Q60)" eval '[ "$(field "$(starts)" pick)" = vpn-large ] && grep -q run.vpnMaxMB "$T/v.err"'
+mb 60; v7 run --tag big true 2> /dev/null; t "AC84 K32 --tag, 60 MB over vpn: host (Q60)" [ "$(field "$(starts)" pick)" = vpn-large ]
+jq '.run.vpnMaxMB = 100' "$C77" > "$T/c77b.json"; mb 60; (cd "$VD" && SIDEKICK_CONFIG="$T/c77b.json" "$SK" run true 2> /dev/null)
+t "AC84 run.vpnMaxMB 100: 60 MB sent" [ "$(field "$(starts)" machine)" = w1 ]
+jq '.run.vpnMaxMB = 0' "$C77" > "$T/c77z.json"; mb 60; (cd "$VD" && SIDEKICK_CONFIG="$T/c77z.json" "$SK" run true 2> /dev/null)
+t "AC84 run.vpnMaxMB 0: no size limit, nothing measured" eval '[ "$(field "$(starts)" machine)" = w1 ] && ! grep -q -- --dry-run "$FAKE_ROOT/rsync.log"'
+for bad in 102401 -1 '"50"' 1.5; do jq ".run.vpnMaxMB = $bad" "$C77" | SIDEKICK_CONFIG="$T/c77x.json" "$SK" config set > /dev/null 2>&1; rc=$?; t "AC84 config set rejects run.vpnMaxMB $bad" [ $rc = 2 ]; done
+rm -f "$FAKE_ROOT/w1.down"; mb 60; v7 run true 2> /dev/null
+t "AC84 lan path, 60 MB: sent, not measured" eval '[ "$(field "$(starts)" path)" = lan ] && ! grep -q -- --dry-run "$FAKE_ROOT/rsync.log"'
+# K32 Q64: the other candidate that is not vpn goes first; w1 picked first by load
+jq '.workers = [{name: "w1", lan: "w1", vpn: "w1vpn", maxJobs: 1}, {name: "w2", lan: "w2", maxJobs: 1}]' "$C77" > "$T/c77w.json"
+echo 0.5 > "$FAKE_ROOT/w1vpn.load"; echo 5.0 > "$FAKE_ROOT/w2.load"; touch "$FAKE_ROOT/w1.down"
+mb 60; (cd "$VD" && SIDEKICK_CONFIG="$T/c77w.json" "$SK" run true 2> "$T/v.err")
+t "AC84 K32 two workers, vpn one first: 60 MB goes to the lan worker, no line (Q64)" eval '[ "$(field "$(starts)" machine)" = w2 ] && [ "$(field "$(starts)" pick)" != vpn-large ] && [ ! -s "$T/v.err" ] && [ "$(grep -c -- --dry-run "$FAKE_ROOT/rsync.log")" = 1 ]'
+touch "$FAKE_ROOT/w2.down"; mb 60; (cd "$VD" && SIDEKICK_CONFIG="$T/c77w.json" "$SK" run true 2> "$T/v.err")
+t "AC84 K32 the lan worker off: host, vpn-large, one line" eval '[ "$(field "$(starts)" pick)" = vpn-large ] && [ "$(wc -l < "$T/v.err" | tr -d " ")" = 1 ]'
+rm -f "$FAKE_ROOT/w2.down" "$FAKE_ROOT"/*.load
+# U97: every candidate the run would wait for is on vpn and the folder is big: host at once, no queue
+jq '.queue.waitMinutes = 5' "$C77" > "$T/c77q.json"; sleep 300 & VP=$!
+cq=$(SIDEKICK_CONFIG="$T/c77q.json" "$SK" claim w1 --label hold --pid $VP); mb 60
+(cd "$VD" && SIDEKICK_CONFIG="$T/c77q.json" SIDEKICK_QUEUE_POLL=0.2 perl -e 'alarm 20; exec @ARGV' "$SK" run true 2> /dev/null); rc=$?
+t "U97 only vpn candidates, full, big folder: host at once (no queue)" eval '[ $rc = 0 ] && [ "$(field "$(starts)" pick)" = vpn-large ]'
+SIDEKICK_CONFIG="$T/c77q.json" "$SK" release "$cq" > /dev/null; kill $VP 2>/dev/null; wait $VP 2>/dev/null
+# AC93 (Q62): the send over vpn is capped at 120 s; the fake timeout stops it at once (exit 124)
+printf '#!/bin/bash\necho "$*" >> "%s/to.log"\nexit 124\n' "$FAKE_ROOT" > "$T/to124"; chmod +x "$T/to124"; rm -f "$FAKE_ROOT/to.log"
+mb 1; (cd "$VD" && SIDEKICK_CONFIG="$C77" SIDEKICK_TIMEOUT="$T/to124" "$SK" run true 2> "$T/v.err")
+t "AC93 send cut at 120 s: host, vpn-slow, fallback, one line with 120, slot free, folder cleaned" eval '[ "$(field "$(starts)" pick)" = vpn-slow ] && [ "$(field "$(starts)" fallback)" = true ] && [ "$(wc -l < "$T/v.err" | tr -d " ")" = 1 ] && grep -q "120 s" "$T/v.err" && grep -q "^120 rsync" "$FAKE_ROOT/to.log" && [ -z "$(ls -A "$SIDEKICK_HOME/state/lock")" ] && [ -z "$(ls -A "$FAKE_ROOT"/w1vpn/.sidekick/work/vp-* 2>/dev/null)" ]'
+touch "$FAKE_ROOT/rsync.partial"; mb 1; v7 run true 2> /dev/null; rm -f "$FAKE_ROOT/rsync.partial"
+t "AC93 a send that fails by itself: sync-failed as before" [ "$(field "$(starts)" pick)" = sync-failed ]
+rm -f "$FAKE_ROOT/to.log"; mb 1; (cd "$VD" && SIDEKICK_CONFIG="$T/c77z.json" SIDEKICK_TIMEOUT="$T/to124" "$SK" run true 2> /dev/null)
+t "Q66 (owner, task 05-12) run.vpnMaxMB 0: no time cap either" eval '[ "$(field "$(starts)" machine)" = w1 ] && [ ! -e "$FAKE_ROOT/to.log" ]'
+rm -f "$FAKE_ROOT/w1.down"; mb 1; (cd "$VD" && SIDEKICK_CONFIG="$C77" SIDEKICK_TIMEOUT="$T/to124" "$SK" run true 2> /dev/null)
+t "AC93 lan path: send not capped" eval '[ "$(field "$(starts)" path)" = lan ] && [ ! -e "$FAKE_ROOT/to.log" ]'
+rm -rf "$VD" "$FAKE_ROOT/w1vpn" "$FAKE_ROOT/rsync.log"; "$SK" check w1 > /dev/null
+
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail
