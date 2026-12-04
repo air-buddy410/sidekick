@@ -1,7 +1,7 @@
 # PRD — Sidekick
 
 - Pemilik: pemilik proyek · Penyusun: maintainer
-- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); cara rilis v1.3 diputuskan pemilik 03-12 (K27: dirilis dengan tidur worker mati secara bawaan); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, 1.3.2 pada 04-12 (susulan di §37); bagian v1.3.3 (§38): pembaruan app disetujui pemilik 04-12 (K28), Q46–Q55 dan DBD D-37 terbuka, belum ada kode
+- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); cara rilis v1.3 diputuskan pemilik 03-12 (K27: dirilis dengan tidur worker mati secara bawaan); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, 1.3.2 pada 04-12 (susulan di §37); bagian v1.3.3 (§38): pembaruan app disetujui pemilik 04-12 (K28), Q46–Q55 dijawab pemilik 04-12 (K29), DBD D-37 terbuka, belum ada kode; warna kuota (§39) disetujui pemilik 04-12 (K30), Q56, Q57, dan DBD D-38 terbuka
 - Disusun bersama agen LLM (Claude Fable 5.2); keputusan tetap dari pemilik.
 
 ## 1. Masalah
@@ -889,14 +889,14 @@ Pengguna lain tidak punya cara mengetahui ada rilis baru selain membuka halaman 
 | R94 | Ada versi lebih baru → tawaran pasang dengan catatan rilis singkat. Tidak ada yang terpasang tanpa klik di app atau perintah di CLI | wajib |
 | R95 | Pengecekan otomatis bisa dimatikan di Pengaturan; butir menu tetap bekerja | wajib |
 | R96 | Pasang: unduh zip rilis dan `SHA256SUMS`, cocokkan sha256. Tidak cocok atau gagal → batal, app lama utuh | wajib |
-| R97 | Bundel di `/Applications/Sidekick.app` diganti, bundel lama disimpan sebagai `Sidekick.app.old`, app dibuka ulang dengan pola PID `app push` 1.3.2 | wajib |
+| R97 | Bundel di `/Applications/Sidekick.app` diganti, bundel lama disimpan sebagai `Sidekick.app.old`, app dibuka ulang dengan pola PID `app push` 1.3.2. K29: tukar satu langkah, dan dua pemindahan kalau itu tidak tersedia di mesin itu (Q55); mesin yang sedang menjalankan job `run` menunggu sampai job habis (Q52) | wajib |
 | R98 | Tanpa sudo selama `/Applications/Sidekick.app` milik pengguna. Tidak bisa ditulis → tidak ada yang diubah, pengguna diarahkan mengunduh sendiri | wajib |
-| R99 | Selaraskan worker: di host, sesudah host terbarui, tiap worker yang menyala dan kosong mendapat `app push` otomatis (klaim eksklusif yang ada). Worker sibuk → ditunda sampai kosong, dan penundaan itu tampil di kartu worker | wajib |
-| R100 | App worker boleh memeriksa sendiri; yang menyelaraskan versi tetap host | sebaiknya |
-| R101 | CLI: `sidekick update --check [--json]` (versi sekarang dan terbaru; keluar 0 = terbaru, 10 = ada pembaruan) dan `sidekick update` (pasang ke app di `/Applications`, lalu `app push` ke worker kosong) | wajib |
+| R99 | Selaraskan worker: di host, sesudah host terbarui, tiap worker yang menyala dan kosong mendapat `app push` otomatis (klaim eksklusif yang ada). Worker sibuk → ditunda sampai kosong, dan penundaan itu tampil di kartu worker. K29 (Q50): berlaku tiap kali app worker lebih tua dari host, juga sesudah host dipasang dengan tangan; worker tidak pernah diturunkan; bisa dimatikan di config host | wajib |
+| R100 | App worker boleh memeriksa sendiri; yang menyelaraskan versi tetap host. K29 (Q54): app worker hanya memberi tahu; `sidekick update` di Terminal worker tetap memasang | sebaiknya |
+| R101 | CLI: `sidekick update --check [--json]` (versi sekarang dan terbaru; keluar 0 = terbaru, 10 = ada pembaruan) dan `sidekick update` (pasang ke app di `/Applications`, lalu `app push` ke worker kosong). K29 (Q52): `sidekick update --force` tidak menunggu job | wajib |
 | R102 | CLI yang jalan dari repo git (symlink pengembang) menolak `update` dan menyarankan `git pull` | wajib |
-| R103 | Keamanan unduhan: hanya HTTPS ke host yang dipatok; sha256 wajib; tidak ada skrip dari unduhan yang dijalankan; karantina dihapus hanya sesudah sha cocok | wajib |
-| R104 | Telegram: satu pesan saat versi baru terpasang di semua mesin | wajib |
+| R103 | Keamanan unduhan: hanya HTTPS ke host yang dipatok; sha256 wajib; tidak ada skrip dari unduhan yang dijalankan; karantina dihapus hanya sesudah sha cocok. K29 (Q46): host yang dipatok = `api.github.com`, `github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com`; pengalihan hanya diikuti ke daftar itu | wajib |
+| R104 | Telegram: satu pesan saat versi baru terpasang di semua mesin. K29 (Q49): semua mesin = host dan worker yang sedang menyala; worker yang tertinggal disebut di pesan itu | wajib |
 | R105 | Tautan lihat semua rilis menuju landing page publik proyek. Halaman itu tidak dipakai sebagai sumber data pembaruan | sebaiknya |
 
 ### 38.4 Lingkup
@@ -907,10 +907,11 @@ Pengguna lain tidak punya cara mengetahui ada rilis baru selain membuka halaman 
   - Ini pertama kalinya Sidekick menghubungi internet atas kemauannya sendiri untuk dirinya sendiri: sekali sehari
     ke GitHub, tanpa token dan tanpa data pengguna. GitHub melihat alamat IP dan waktu permintaan itu.
   - Sidekick sekarang menulis ke `/Applications` di host. Sampai 1.3.2 ia hanya menulis ke sana di worker (`app push`).
-- Di luar: pasang otomatis tanpa klik atau perintah; menurunkan versi; prarilis dan kanal beta; pembaruan delta;
+- Di luar: pasang otomatis tanpa klik atau perintah; menurunkan versi; prarilis dan kanal beta untuk pengguna
+  (prarilis hanya dipakai maintainer untuk uji, K29 Q48); pembaruan delta;
   notarisasi dan tanda tangan Developer ID; memperbarui lewat dmg; memperbarui CLI yang dipasang dari repo; memakai
-  landing page sebagai sumber data; pemeriksaan tanda tangan rilis di luar sha256 (Q51).
-- TERBUKA: Q46–Q55 (pemilik) dan DBD D-37 (desainer).
+  landing page sebagai sumber data; pemeriksaan tanda tangan rilis di luar sha256 (Q51, K29).
+- TERBUKA: DBD D-37 (desainer). Q46–Q55 dijawab pemilik lewat K29 (§38.6).
 
 ### 38.5 Kriteria penerimaan
 Semua dengan GitHub tiruan (tiruan `curl` yang ada, diperluas; IPD), kecuali disebut lain.
@@ -927,20 +928,30 @@ Semua dengan GitHub tiruan (tiruan `curl` yang ada, diperluas; IPD), kecuali dis
 - AC67 (R97): sha cocok → bundel berganti, `Sidekick.app.old` berisi versi sebelumnya, versi di bundel = versi
   rilis, dan app dibuka ulang hanya sesudah PID lama hilang. Tidak ada berkas dari dalam unduhan yang dijalankan
   sebelum penggantian selesai (dicek dari catatan tiruan).
+  K29 (Q55): tukar satu langkah yang dibuat gagal → dua pemindahan dengan hasil yang sama; pemindahan kedua gagal →
+  `Sidekick.app.old` dikembalikan, keluar 1, bundel lama utuh.
 - AC68 (R98): folder tujuan tiruan tidak bisa ditulis → keluar 4, tidak ada unduhan, teks menyebut alamat unduh
   manual; `sudo` tidak pernah dipanggil.
 - AC69 (R99): sesudah host tiruan terbarui, worker tiruan yang menyala, kosong, dan berversi lebih tua menerima
   satu `app push`. Worker yang memegang job atau ditunggu job antre tidak menerimanya dan tercatat tertunda;
   sesudah kosong, pembacaan berikut mengirimnya. Worker berversi sama atau lebih baru tidak pernah disentuh.
+  K29 (Q50): bundel host yang diganti dengan tangan memicu hal yang sama; `update.syncWorkers` `false` → nol
+  `app push`.
 - AC70 (R102): `SELF` berada di dalam pohon kerja git → `update` keluar 4, teksnya menyebut `git pull`, nol
   permintaan unduh; `update --check` tetap bekerja.
 - AC71 (R104): host dan semua worker di config berversi sama dengan rilis yang baru dipasang → satu pesan
   Telegram berisi versi dan mesin; siklus berikut nol. Arti semua mesin saat ada worker yang mati: Q49.
+  K29: worker yang tidak menyala tidak menahan pesan; ia disebut tertinggal di pesan itu, dan saat ia kembali lalu
+  diselaraskan tidak ada pesan kedua.
 - AC72 (R94, R105): tampilan tawaran memuat versi sekarang, versi baru, catatan rilis sebagai teks biasa (tidak
   dirender sebagai HTML, tautan di dalamnya tidak dibuka otomatis), tombol pasang, dan tautan semua rilis.
-  Aksesibilitas seperti AC50.
+  Aksesibilitas seperti AC50. K29: di peran worker tidak ada tombol pasang dan teksnya menyebut host yang menyalin
+  versinya (Q54); di mesin yang CLI di PATH-nya dari repo, tombol pasang ada dengan satu kalimat bahwa CLI itu tidak
+  ikut diperbarui (Q47).
 - AC73 (dengan tangan, TRD T-36 sampai T-40): host berpindah ke versi baru lewat pembaru, worker ikut, dan jalur
-  gagal meninggalkan app lama utuh.
+  gagal meninggalkan app lama utuh. K29 (Q48): diuji dengan prarilis 1.3.3 sebelum rilis itu dijadikan terbaru.
+- AC74 (R97, R101; K29, Q52): host tiruan dengan satu job `run` berjalan → `update` menunggu dengan teks sebabnya
+  dan bundel tidak berubah; job selesai → tukar jalan; `update --force` → tukar tanpa menunggu.
 
 ### 38.6 Keputusan pemilik
 - K28 (04-12) Atas usulan Check for Updates pemilik menjawab: "oke". Tambahannya: "selaraskan nanti versi sidekick macbook".
@@ -972,6 +983,31 @@ Semua dengan GitHub tiruan (tiruan `curl` yang ada, diperluas; IPD), kecuali dis
     panggilan sistem macOS, dicoba 04-12 di folder sementara (TRD §16.2 butir 13, U85). Yang terjadi kalau jalan
     itu tidak tersedia di satu mesin: Q55.
   - 1.3.2 tidak punya pembaru, jadi 1.3.3 sendiri masih dipasang dengan tangan (§38.7 butir 3): Q48.
+  - Q46, Q48, dan Q55 di atas dijawab lewat K29.
+- K29 (04-12) Pesan pemilik (09:58): "gas semua aku izinkan". Atas Q46 dan Q51, yang ditanyakan terpisah karena
+  menyangkut keamanan: "Setuju keduanya (4 alamat GitHub + sha256 saja untuk 1.3.3)".
+  Isi yang disetujui, bukan kata pemilik:
+  - Pesan pertama diberikan atas laporan bahwa pertanyaan desain dijawab dengan usul di dokumen, kecuali yang
+    menyangkut keamanan atau biaya.
+  - Q46 = usulnya: daftar izin empat host (R103). Q51 = usulnya: sha256 dari rilis yang sama cukup untuk 1.3.3,
+    risikonya diterima, dan tanda tangan rilis dirancang untuk rilis sesudahnya.
+  - Q47, Q48, Q49, Q50, Q52, Q53, Q54, dan Q55 = kolom usul penyusun masing-masing di §38.8, apa adanya. Bawaan aman
+    di kolom itu tidak lagi dipakai.
+  - DBD D-37 tetap terbuka. Kode boleh jalan lebih dulu dengan kata dari AFD §19–§21 dan pola komponen yang sudah
+    ada di app; desainer lalu meninjau build (pola review build v1.3, DBD §14). Untuk v1.3.3 ini MENGGANTI urutan
+    di Wewenang §34 (layar baru dibangun sesudah brief ada).
+  Lewat Q50, K29 MENGGANTI kata sesudah host terbarui di K28: `app push` tanpa klik berlaku tiap kali app worker
+  lebih tua dari host, juga sesudah host dipasang dengan tangan.
+
+  Catatan penyusun, bukan kata pemilik:
+  - Lembar jawaban aslinya tidak dilihat penyusun; kata dan isi di atas disalin dari pesan tugas.
+  - Pesan pertama berjam 09:58. Q54 dan Q55 baru ditulis sesudah 10:29, dan revisi K28 selesai sekitar 11:00. Jadi
+    pesan itu izin umum yang mendahului sebagian daftar, bukan jawaban per butir; penetapan per butir disalin dari
+    pesan tugas. Jam jawaban atas Q46 dan Q51 tidak diketahui penyusun.
+  - Dua jawaban mengubah kata K28: Q50 (di atas) dan Q55 (di mesin tanpa tukar satu langkah, penggantian tidak
+    atomik).
+  - Yang berubah karena K29: R97, R99–R101, R103, R104, AC67, AC69, AC71–AC74, dan butir bertanda K29 di TRD §16,
+    BSD §10, AFD §19–§21, DBD §16, dan IPD.
 
 ### 38.7 Temuan penyusun yang mengubah rancangan (04-12; rincian TRD §16.2)
 1. Aset rilis diunduh dari host yang tidak disebut K28. Permintaan ke `github.com` dijawab 302 ke
@@ -994,18 +1030,94 @@ Semua dengan GitHub tiruan (tiruan `curl` yang ada, diperluas; IPD), kecuali dis
    Dua nama yang hampir sama untuk dua hal berbeda: DBD D-37.
 
 ### 38.8 Pertanyaan terbuka v1.3.3
-Bawaan aman dipakai sampai dijawab. Usul di kolom ketiga belum disetujui siapa pun.
-| ID | Hal | Usul penyusun; bawaan aman sampai dijawab | Pemutus |
+Q46–Q55 dijawab pemilik 04-12 (K29, §38.6): yang berlaku adalah usul di kolom ketiga. Bawaan aman di kolom itu
+dibiarkan sebagai catatan dan tidak lagi dipakai. Barisnya dibiarkan supaya nomornya tidak dipakai ulang. Yang masih
+TERBUKA di v1.3.3: DBD D-37 (desainer). Untuk warna kuota (K30): Q56, Q57, dan DBD D-38, di §39.
+| ID | Hal | Jawaban; usul penyusun dan bawaan aman sebelum K29 | Pemutus |
 |---|---|---|---|
-| Q46 | Host yang boleh dihubungi pembaru. K28 menyebut dua; yang terlihat dipakai 04-12 tiga (`api.github.com`, `github.com`, `release-assets.githubusercontent.com`), dan host kedua K28 tidak terlihat dipakai | Daftar izin: `api.github.com`, `github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com`; pengalihan hanya diikuti ke daftar itu. Bawaan aman: daftar K28 apa adanya, artinya pasang lewat pembaru belum bisa jalan dan yang bekerja hanya pemberitahuan | pemilik |
-| Q47 | Mesin yang CLI-nya dari repo (host pemilik): tombol pasang di app boleh mengganti bundel di `/Applications` walau `watch` dan CLI di PATH tetap dari repo? | Ya, dengan satu kalimat peringatan bahwa CLI di PATH tidak ikut diperbarui; penyelarasan worker memakai bundel yang baru dipasang. Bawaan aman: di mesin seperti itu app hanya memberi tahu, tidak memasang | pemilik |
-| Q48 | Cara menguji pembaru sebelum pengguna memakainya, karena 1.3.2 belum punya pembaru | Rilis 1.3.3 diterbitkan dulu sebagai prarilis (tidak terlihat oleh `releases/latest`); host diberi build berkode 1.3.3 yang bernomor lebih rendah; pembaru diarahkan ke prarilis itu lewat alamat pengganti untuk tes; lulus → rilis dijadikan terbaru. Bawaan aman: 1.3.3 dipasang dengan tangan dan pembaru baru teruji nyata saat 1.3.4 terbit | pemilik |
-| Q49 | Arti semua mesin untuk pesan Telegram bila ada worker yang mati atau dibawa pergi | Satu pesan saat host dan semua worker yang sedang menyala selaras, dengan worker yang tertinggal disebut di dalamnya; worker itu diselaraskan diam-diam saat kembali. Bawaan aman: pesan hanya dikirim saat semua worker di config selaras, jadi bisa tidak pernah terkirim | pemilik |
-| Q50 | Penyelarasan otomatis berlaku kapan: hanya sesudah pembaru memasang, atau tiap kali worker berversi lebih tua dari host (juga sesudah host dipasang dengan tangan), dan bisa dimatikan atau tidak | Tiap kali worker lebih tua dari host, tidak pernah menurunkan, dan bisa dimatikan dengan `update.syncWorkers` `false`. Bawaan aman: hanya sesudah pembaru memasang di host | pemilik |
-| Q51 | Cukupkah sha256 dari rilis yang sama (§38.7 butir 2), atau rilis ditandatangani dengan kunci yang kunci publiknya tertanam di app | Cukup untuk 1.3.3 dan dicatat sebagai risiko yang diterima, seperti Q27; tanda tangan rilis dirancang untuk rilis sesudahnya. Bawaan aman: sama dengan usul, karena K28 menyebut sha256 | pemilik |
-| Q52 | Host menjalankan job saat pembaruan diminta: bundel diganti di bawah job yang sedang jalan atau menunggu | Menunggu sampai tidak ada job `run` yang berjalan atau antre di host itu, dengan teks sebabnya; `sidekick update --force` melewatinya. Bawaan aman: menolak dengan keluar 4 selama ada job | pemilik |
-| Q53 | Pengecekan otomatis menyala secara bawaan untuk pengguna baru? K28 menyebut bisa dimatikan | Menyala, dan dokumentasi pengguna menyebut satu permintaan sehari ke GitHub tanpa data pengguna. Bawaan aman: menyala, menurut bacaan atas K28 | pemilik |
-| Q54 | Worker yang memeriksa sendiri (R100): sesudah tahu ada versi baru, app worker boleh memasang sendiri, atau hanya memberi tahu? K28 menyebut worker boleh cek dan host yang menyelaraskan | Hanya memberi tahu, dengan kalimat bahwa host yang akan menyalin versinya; `sidekick update` di Terminal worker tetap memasang, untuk worker yang host-nya tidak diperbarui. Bawaan aman: di peran worker app hanya memberi tahu dan `sidekick update` (pasang) keluar 4 | pemilik |
-| Q55 | Kata atomik di K28. Tukar satu langkah (TRD U85) butuh `/usr/bin/ruby` dan volume yang mendukungnya. Kalau salah satunya tidak ada di satu mesin: pembaru memakai dua pemindahan (sekejap tanpa `Sidekick.app`) atau menolak? | Dua pemindahan, dengan `Sidekick.app.old` dikembalikan kalau pemindahan kedua gagal, seperti `app push` di worker sejak v1.3. Bawaan aman: menolak dengan keluar 4 dan teks unduh manual, karena K28 menulis atomik | pemilik |
+| Q46 | Host yang boleh dihubungi pembaru. K28 menyebut dua; yang terlihat dipakai 04-12 tiga (`api.github.com`, `github.com`, `release-assets.githubusercontent.com`), dan host kedua K28 tidak terlihat dipakai | DIJAWAB (K29): usul ini berlaku. Daftar izin: `api.github.com`, `github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com`; pengalihan hanya diikuti ke daftar itu. Bawaan aman sebelum K29: daftar K28 apa adanya, artinya pasang lewat pembaru belum bisa jalan dan yang bekerja hanya pemberitahuan | pemilik |
+| Q47 | Mesin yang CLI-nya dari repo (host pemilik): tombol pasang di app boleh mengganti bundel di `/Applications` walau `watch` dan CLI di PATH tetap dari repo? | DIJAWAB (K29): usul ini berlaku. Ya, dengan satu kalimat peringatan bahwa CLI di PATH tidak ikut diperbarui; penyelarasan worker memakai bundel yang baru dipasang. Bawaan aman sebelum K29: di mesin seperti itu app hanya memberi tahu, tidak memasang | pemilik |
+| Q48 | Cara menguji pembaru sebelum pengguna memakainya, karena 1.3.2 belum punya pembaru | DIJAWAB (K29): usul ini berlaku. Rilis 1.3.3 diterbitkan dulu sebagai prarilis (tidak terlihat oleh `releases/latest`); host diberi build berkode 1.3.3 yang bernomor lebih rendah; pembaru diarahkan ke prarilis itu lewat alamat pengganti untuk tes; lulus → rilis dijadikan terbaru. Bawaan aman sebelum K29: 1.3.3 dipasang dengan tangan dan pembaru baru teruji nyata saat 1.3.4 terbit | pemilik |
+| Q49 | Arti semua mesin untuk pesan Telegram bila ada worker yang mati atau dibawa pergi | DIJAWAB (K29): usul ini berlaku. Satu pesan saat host dan semua worker yang sedang menyala selaras, dengan worker yang tertinggal disebut di dalamnya; worker itu diselaraskan diam-diam saat kembali. Bawaan aman sebelum K29: pesan hanya dikirim saat semua worker di config selaras, jadi bisa tidak pernah terkirim | pemilik |
+| Q50 | Penyelarasan otomatis berlaku kapan: hanya sesudah pembaru memasang, atau tiap kali worker berversi lebih tua dari host (juga sesudah host dipasang dengan tangan), dan bisa dimatikan atau tidak | DIJAWAB (K29): usul ini berlaku. Tiap kali worker lebih tua dari host, tidak pernah menurunkan, dan bisa dimatikan dengan `update.syncWorkers` `false`. Bawaan aman sebelum K29: hanya sesudah pembaru memasang di host | pemilik |
+| Q51 | Cukupkah sha256 dari rilis yang sama (§38.7 butir 2), atau rilis ditandatangani dengan kunci yang kunci publiknya tertanam di app | DIJAWAB (K29): usul ini berlaku. Cukup untuk 1.3.3 dan dicatat sebagai risiko yang diterima, seperti Q27; tanda tangan rilis dirancang untuk rilis sesudahnya. Bawaan aman sebelum K29: sama dengan usul, karena K28 menyebut sha256 | pemilik |
+| Q52 | Host menjalankan job saat pembaruan diminta: bundel diganti di bawah job yang sedang jalan atau menunggu | DIJAWAB (K29): usul ini berlaku. Menunggu sampai tidak ada job `run` yang berjalan atau antre di host itu, dengan teks sebabnya; `sidekick update --force` melewatinya. Bawaan aman sebelum K29: menolak dengan keluar 4 selama ada job | pemilik |
+| Q53 | Pengecekan otomatis menyala secara bawaan untuk pengguna baru? K28 menyebut bisa dimatikan | DIJAWAB (K29): usul ini berlaku. Menyala, dan dokumentasi pengguna menyebut satu permintaan sehari ke GitHub tanpa data pengguna. Bawaan aman sebelum K29: menyala, menurut bacaan atas K28 | pemilik |
+| Q54 | Worker yang memeriksa sendiri (R100): sesudah tahu ada versi baru, app worker boleh memasang sendiri, atau hanya memberi tahu? K28 menyebut worker boleh cek dan host yang menyelaraskan | DIJAWAB (K29): usul ini berlaku. Hanya memberi tahu, dengan kalimat bahwa host yang akan menyalin versinya; `sidekick update` di Terminal worker tetap memasang, untuk worker yang host-nya tidak diperbarui. Bawaan aman sebelum K29: di peran worker app hanya memberi tahu dan `sidekick update` (pasang) keluar 4 | pemilik |
+| Q55 | Kata atomik di K28. Tukar satu langkah (TRD U85) butuh `/usr/bin/ruby` dan volume yang mendukungnya. Kalau salah satunya tidak ada di satu mesin: pembaru memakai dua pemindahan (sekejap tanpa `Sidekick.app`) atau menolak? | DIJAWAB (K29): usul ini berlaku. Dua pemindahan, dengan `Sidekick.app.old` dikembalikan kalau pemindahan kedua gagal, seperti `app push` di worker sejak v1.3. Bawaan aman sebelum K29: menolak dengan keluar 4 dan teks unduh manual, karena K28 menulis atomik | pemilik |
 
-Butir uji teknis (pemutus maintainer), TRD §16.4: T-36 sebagian (04-12); T-37 sampai T-40 belum.
+Butir uji teknis (pemutus maintainer), TRD §16.4: T-36 sebagian (04-12); T-37 sampai T-40 belum. T-37 memakai
+prarilis 1.3.3 (K29, Q48); urutannya di IPD.
+
+## 39. v1.3.3 (04-12): warna kuota menurut sisa (K30)
+### 39.1 Permintaan dan keputusan pemilik
+- K30 (04-12) Permintaan pemilik: "ubah tampilan sedikit untuk quota agent seperti warna hijau, kuning dan merah
+  sesuai sisa usage seperti di 9router bisa kan?" Atas usulan di bawah pemilik menjawab: "oke".
+  Isi usulan yang disetujui, bukan kata pemilik:
+  - Ambang dihitung dari sisa (100 dikurangi persen terpakai), sama dengan dashboard kuota 9router: sisa di atas 70
+    hijau; 30 sampai 70 kuning; di bawah 30 merah; sisa 0 merah dengan kata Habis / Used up.
+  - Berlaku untuk batang dan angka persen tiap jendela kuota di app (host dan worker) dan di halaman web. Keadaan
+    redup (data lama, perlu login, perlu izin) tetap abu.
+  - Pesan Telegram hampir habis tetap memakai `quota.lowPct` (bawaan 10) dan tidak berubah; ikon peringatan di app
+    tetap mengikuti `quota.lowPct`.
+  - Warna: token baru `ok` (hijau) dan `caution` (kuning), terang dan gelap, lolos kontras AA untuk teks kecil di
+    latar app; merah memakai token `fail` yang ada. Rupa akhir di tangan desainer (DBD D-38); build boleh jalan
+    dengan token usulan maintainer, lalu ditinjau.
+
+  Catatan penyusun, bukan kata pemilik:
+  - Lembar jawaban aslinya tidak dilihat penyusun; kata dan isi di atas disalin dari pesan tugas.
+  - Pesan tugas menyebut layar Kuota sebagai S19. Di AFD layar itu S15, dan S19 adalah About (1.3.1). Dokumen ini
+    memakai S15.
+  - Pesan tugas juga menyebut ringkasan. Di build 1.3.2 Ringkasan tidak memuat batang atau angka per jendela: Q56.
+  - K30 MENGGANTI bagian warna keputusan desainer D-22 (angka `text`, isi batang `text2`, di bawah ambang `warn`).
+    Letak, ukuran, label sisa, dan simbol di D-22 dan D-24 tidak berubah.
+
+### 39.2 Kebutuhan (lanjutan §38.3)
+| ID | Kebutuhan | Prioritas |
+|---|---|---|
+| R106 | Warna kuota: angka persen dan isi batang tiap jendela kuota diwarnai menurut sisanya. Di atas 70 `ok`; 30 sampai 70 `caution`; di bawah 30 `fail`; sisa 0 `fail` dengan kata Habis / Used up. Berlaku di app host, app worker, dan halaman web (AFD S15) | wajib |
+| R107 | Yang tidak berubah: sumber yang redup (data lama, perlu login, perlu izin) tetap abu berapa pun sisanya; gagal dibaca, yang hari ini juga redup (DBD D-24), ikut tetap abu (bacaan penyusun). `quota.lowPct` tetap satu-satunya ambang untuk ikon peringatan, teks hampir habis, angka di sidebar, dan pesan Telegram (R88) | wajib |
+| R108 | Token `ok` dan `caution`, terang dan gelap, berkontras paling sedikit 4,5:1 terhadap latar tempat angka itu tampil; merah = `fail` yang ada. Warna tidak menjadi satu-satunya pembawa keadaan: angka sisa selalu tertulis | wajib |
+
+### 39.3 Lingkup
+- Masuk: R106–R108, di rilis v1.3.3. Tidak ada kunci config, field `board.json`, atau perintah baru (BSD §10.7).
+- Di luar: ambang yang bisa diatur; warna untuk saldo kredit (sumber tanpa jendela); warna atau emoji di pesan
+  Telegram; kuota di menu bar; meniru warna 9router (yang sama ambangnya, bukan warnanya).
+- TERBUKA: Q56 dan Q57 (§39.6); DBD D-38 (desainer).
+
+### 39.4 Kriteria penerimaan
+- AC75 (R106): selftest app (dijalankan `app/build.sh`) memuat aturan pita: sisa 100 dan 71 → `ok`; 70 dan 30 →
+  `caution`; 29 dan 1 → `fail`; 0 → `fail` dan teks Habis. Warna mengikuti angka yang tampil: sisa 70,4 terbaca 70
+  (`caution`) dan 29,5 terbaca 30 (`caution`).
+- AC76 (R106): halaman web memakai aturan yang sama. `cli/web/index.html` memuat `--ok` dan `--caution` di blok
+  terang dan gelap dengan nilai yang sama dengan `app/Sources/Theme.swift` (cek teks di `cli/tests/cli.sh`).
+  Warnanya sendiri dicek dari tangkapan (TRD T-41), karena tes CLI tidak punya mesin JavaScript.
+- AC77 (R107): sumber data lama atau gagal dibaca → angka dan batang `text2` di app dan web, berapa pun sisanya.
+  Sumber perlu login atau perlu izin tidak punya jendela (BSD §9.2), jadi tidak ada angka atau batang yang
+  diwarnai. Dengan `quota.lowPct` 10: sisa 9 → merah dengan ikon peringatan; sisa 19 → merah tanpa
+  ikon, tanpa pesan Telegram, dan tidak menambah angka di sidebar. AC60 lulus tanpa diubah.
+- AC78 (R108): `ok`, `caution`, dan `fail`, terang dan gelap, masing-masing ≥ 4,5:1 terhadap `surface`, `canvas`,
+  dan `raised` (dihitung dengan rumus WCAG 2.x; angkanya di DBD §17). Label VoiceOver tiap jendela tetap menyebut
+  persen sisa atau Habis.
+
+### 39.5 Temuan penyusun (04-12; baca kode 1.3.2 dan bundel 9router; rincian TRD §17)
+1. Bundel lokal 9router 0.5.123, halaman kuota dashboard: sisa dibulatkan ke bilangan bulat, lalu di atas 70
+   hijau, 30 ke atas kuning, selain itu merah. Cocok dengan ambang K30. Baris saldo kredit di sana biru; Sidekick
+   tidak mewarnai saldo.
+2. Dengan `quota.lowPct` bawaan 10, jendela bersisa 10 sampai 29 menjadi merah tanpa ikon, tanpa teks hampir habis,
+   tanpa angka di sidebar, dan tanpa pesan Telegram. Merah dan peringatan sekarang dua hal yang berbeda.
+3. `quota.lowPct` boleh 0 sampai 99. Kalau diisi di atas 30, ikon peringatan muncul di samping angka kuning atau
+   hijau.
+4. Kuning yang lolos 4,5:1 di latar terang menjadi gelap dan dekat dengan `warn` yang sudah ada; `ok` dan `fail`
+   hampir sama terangnya, jadi pengguna buta warna merah-hijau membedakannya dari angka dan panjang batang
+   (DBD §17).
+5. Halaman web 1.3.2 tidak meredupkan sel sumber yang gagal dibaca; sesudah K30 sel itu harus `text2` (TRD U92).
+6. K30 menyebut login dan izin sebagai keadaan redup. Sumber dalam dua keadaan itu ditulis CLI tanpa jendela, jadi
+   tidak punya angka atau batang. Yang redup dan masih berangka: data lama dan gagal dibaca.
+
+### 39.6 Pertanyaan terbuka K30
+Bawaan aman dipakai sampai dijawab; di kedua butir bawaan aman sama dengan usul, jadi kode tidak tertahan.
+| ID | Hal | Usul penyusun dan bawaan aman | Pemutus |
+|---|---|---|---|
+| Q56 | Ringkasan: K30 menyebut ringkasan, tetapi Ringkasan 1.3.2 hanya memuat kalimat perlu dilihat untuk jendela di bawah `quota.lowPct`, tanpa batang dan tanpa angka per jendela | Usul: Ringkasan tidak berubah; kalimat itu tetap `warn` seperti butir lain di daftarnya, karena ia mengikuti `quota.lowPct`. Menambah kuota ke Ringkasan adalah fitur baru, bukan ubah tampilan sedikit. Bawaan aman: sama dengan usul | pemilik |
+| Q57 | Halaman web melipat sumber yang baik menjadi satu kalimat (DBD D-21), kecuali milik host. Jendela worker yang merah (sisa di bawah 30) tetapi masih di atas `quota.lowPct` ikut terlipat, jadi merahnya tidak terlihat di HP | Usul: lipatan tidak berubah di 1.3.3, dan desainer menilainya di D-38. Bawaan aman: sama dengan usul | pemilik, dengan desainer |

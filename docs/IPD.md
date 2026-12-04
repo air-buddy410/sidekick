@@ -1,6 +1,6 @@
 # IPD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12, 02-12, dan 03-12 (PRD K20–K27); T45 selesai 02-12 (sisa: DBD D-36); uji T41 sebagian jalan 02-12; tugas CLI, app, dan web v1.3 dibangun 02-12 dan 03-12, direview desainer 03-12 (sepuluh temuan, semuanya lulus cek ulang), dan digabung ke `main` 03-12; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, dan 1.3.2 pada 04-12 (T53 selesai); T56 selesai 03-12, T58 berjalan, sisa TRD T-35 terbuka; v1.3.3 (PRD K28, 04-12): T60 draft, T61–T68 belum mulai
+- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12, 02-12, dan 03-12 (PRD K20–K27); T45 selesai 02-12 (sisa: DBD D-36); uji T41 sebagian jalan 02-12; tugas CLI, app, dan web v1.3 dibangun 02-12 dan 03-12, direview desainer 03-12 (sepuluh temuan, semuanya lulus cek ulang), dan digabung ke `main` 03-12; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, dan 1.3.2 pada 04-12 (T53 selesai); T56 selesai 03-12, T58 berjalan, sisa TRD T-35 terbuka; v1.3.3 (PRD K28 dan K29, 04-12): Q46–Q55 dijawab, T60 draft, T61–T68 belum mulai, T65 tidak lagi menunggu desainer; warna kuota (PRD K30, 04-12): T69 draft, T70–T72 belum mulai
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - Gerbang: T2–T9 selesai dan terkirim di v0.1.x. v1.0: T10 (revisi dokumen dan brief desain) jalan lebih dulu; T14
   mendapat cek pola privat yang sudah disetujui K9b; T16 dan T18 menunggu arah desainer untuk Papan dan halaman web.
@@ -498,23 +498,25 @@ Baris T41, T53, T56, dan T58 di tabel atas diberi keadaan baru; baris lain tidak
   bagian build yang belum dinilai desainer.
 
 ## v1.3.3 (04-12): tugas T60–T68 (pembaruan app)
-Kebutuhan R93–R105 dan AC64–AC73: PRD §38. Gerbang: PRD K28 menyetujui pokoknya. T61 sampai T63 boleh mulai dengan
-bawaan aman PRD §38.8, tetapi dengan bawaan aman Q46 pemasangan tidak bisa mengunduh, jadi T62 baru bisa diuji
-nyata sesudah Q46 dijawab. T65 menunggu arah desainer (D-37) untuk layar; logika CLI boleh jalan lebih dulu (pola
-wewenang PRD §34). Yang mengubah mesin pemilik (mengganti app di host, `app push` ke worker) butuh izin pemilik per
-langkah.
+Kebutuhan R93–R105 dan AC64–AC74: PRD §38. Gerbang: PRD K28 menyetujui pokoknya, dan PRD K29 (04-12) menjawab
+Q46–Q55 dengan usul di PRD §38.8. Jadi T61 sampai T63 dibangun menurut usul itu, bukan bawaan aman, dan pemasangan
+bisa mengunduh (Q46). T65 tidak lagi menunggu arah desainer: menurut K29 app dibangun dengan kata AFD §19–§21 dan
+pola komponen yang ada, lalu desainer meninjau build (T64, DBD §16). Di v1.3 review itu dan perbaikannya jalan
+sebelum rilis; mengikuti pola itu T68 menunggu T64 (bacaan penyusun, K29 tidak menyebutnya). Yang mengubah mesin
+pemilik (mengganti app di host, `app push` ke worker) tetap butuh izin pemilik per langkah: K29 dibaca penyusun
+sebagai jawaban atas pertanyaan desain, bukan izin untuk langkah itu.
 
 | ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
 |---|---|---|---|---|---|---|
-| T60 | Revisi enam dokumen ke v1.3.3, termasuk susulan 1.3.1 dan 1.3.2 | semua v1.3.3 | K28 | maintainer | draft 04-12 (dokumen ini); Q46–Q55 dan D-37 terbuka | enam dokumen memuat R92–R105 dan AC64–AC73 |
-| T61 | CLI `update --check [--json] [--auto]`: satu GET ke API rilis, validasi bentuk versi, banding versi angka per angka, `state/update.json`, kunci `update.auto` dan validasinya, jeda 24 jam; `watch` memanggilnya; tiruan GitHub di tes | R93, R95, R101 | T60 | maintainer | belum | AC64, AC65; AC19 tetap ≤10 dtk |
-| T62 | CLI `update` (pasang): cek tujuan lebih dulu, unduh dengan pengalihan terbatas, cocokkan sha256, periksa bundel, tukar satu langkah dengan `Sidekick.app.old` tersimpan (TRD U85, termasuk pemanggil tukarnya), buka ulang dengan pola PID, mundur otomatis, tolakan (repo git, tidak bisa ditulis, tidak ada app), mulai ulang `watch` yang menunjuk bundel | R96–R98, R101–R103 | T61; Q46, Q47, Q51, Q52, Q55 | maintainer | belum | AC66–AC68, AC70 |
-| T63 | CLI `update sync` dan pemanggilnya di `watch`: banding versi per worker, `app push` untuk yang lebih tua dan kosong, `state/update/sync.json`, pesan Telegram satu kali per versi | R99, R104 | T62; Q49, Q50 | maintainer | belum | AC69, AC71; cek `app push` yang ada tetap lulus |
-| T64 | Brief ke desainer dan arah tampilan pembaruan serta About | R92, R94, R105 | T60 | **desainer** | belum; pertanyaannya di DBD §16 | DBD §16 terisi (D-37a sampai D-37k) |
-| T65 | App: butir menu, S20, pengecekan berkala di worker dan di host tanpa `watch`, tahap pemasangan dan hasil sesudah buka ulang, isian Pengaturan, pembaruan tertunda di kartu worker, dua bahasa, mode demo, selftest | R93–R95, R99, R100, R105 | T61–T64; Q47, Q53, Q54 | maintainer | belum | AC72; review desainer |
+| T60 | Revisi enam dokumen ke v1.3.3, termasuk susulan 1.3.1 dan 1.3.2 | semua v1.3.3 | K28 | maintainer | draft 04-12 (dokumen ini); Q46–Q55 dijawab pemilik lewat K29 dan masuk dokumen pada hari yang sama; D-37 terbuka | enam dokumen memuat R92–R105 dan AC64–AC74 |
+| T61 | CLI `update --check [--json] [--auto]`: satu GET ke API rilis, validasi bentuk versi, banding versi angka per angka, `state/update.json`, kunci `update.auto` dan validasinya, jeda 24 jam; `watch` memanggilnya; tiruan GitHub di tes. Sesudah K29: alamat pengganti `SIDEKICK_UPDATE_API` yang membuat prarilis ikut terbaca (Q48), dan field `devCli` (Q47) | R93, R95, R101 | T60 | maintainer | belum | AC64, AC65; AC19 tetap ≤10 dtk |
+| T62 | CLI `update` (pasang): cek tujuan lebih dulu, unduh dengan pengalihan terbatas, cocokkan sha256, periksa bundel, tukar satu langkah dengan `Sidekick.app.old` tersimpan (TRD U85, termasuk pemanggil tukarnya), buka ulang dengan pola PID, mundur otomatis, tolakan (repo git, tidak bisa ditulis, tidak ada app), mulai ulang `watch` yang menunjuk bundel. Sesudah K29: daftar izin empat host (Q46); menunggu job `run` dan `--force` (TRD U90, Q52); dua pemindahan kalau tukar satu langkah tidak tersedia (Q55); pasang dari Terminal worker (Q54) | R96–R98, R101–R103 | T61 (Q46, Q47, Q51, Q52, dan Q55 dijawab lewat K29) | maintainer | belum | AC66–AC68, AC70, AC74 |
+| T63 | CLI `update sync` dan pemanggilnya di `watch`: banding versi per worker, `app push` untuk yang lebih tua dan kosong, `state/update/sync.json`, pesan Telegram satu kali per versi. Sesudah K29: berlaku tiap kali worker lebih tua dari host, kunci `update.syncWorkers` (Q50); pesan dikirim saat worker yang menyala selaras dan menyebut yang tertinggal (Q49) | R99, R104 | T62 (Q49 dan Q50 dijawab lewat K29) | maintainer | belum | AC69, AC71; cek `app push` yang ada tetap lulus |
+| T64 | Brief ke desainer dan arah tampilan pembaruan serta About. Sesudah K29: desainer meninjau build T65 dari tangkapan, lalu temuannya diperbaiki dan dicek ulang (pola review build v1.3) | R92, R94, R105 | T60; untuk review: T65 | **desainer** | belum; pertanyaannya di DBD §16; sesudah K29 tidak menahan T65 | DBD §16 terisi (D-37a sampai D-37k); temuan review lulus cek ulang |
+| T65 | App: butir menu, S20, pengecekan berkala di worker dan di host tanpa `watch`, tahap pemasangan dan hasil sesudah buka ulang, isian Pengaturan, pembaruan tertunda di kartu worker, dua bahasa, mode demo, selftest. Sesudah K29: kata dari AFD §19–§21 dan pola komponen yang ada (DBD §16); app worker tanpa Pasang (Q54); kalimat CLI dari repo (Q47); teks menunggu job dengan Batal (Q52); tangkapan mode demo untuk review | R93–R95, R99, R100, R105 | T61–T63 (T64 tidak lagi menahan, K29; Q47, Q53, dan Q54 dijawab) | maintainer | belum | AC72; tangkapan terang dan gelap, EN dan ID, untuk T64 |
 | T66 | Kontrak rilis dan dokumentasi: `tools/release.sh` memeriksa nama aset, bentuk `SHA256SUMS`, dan bentuk tag sebelum selesai; README, README bahasa Indonesia, `cli/README.md`, dan INSTALL-AGENT menulis pembaruan, satu permintaan sehari ke GitHub, cara mematikannya, dan cara mundur | R103 | T62 | maintainer | belum | rilis uji lulus pemeriksaan itu; `tools/check-private.sh` exit 0 |
-| T67 | Uji nyata: sisa T-36, pembaruan host dari 1.3.2 (T-37), sinkron worker (T-38), jalur gagal (T-39), pesan Telegram (T-40) | R96–R99, R104 | T62, T63, T65; Q48; pemilik untuk T-37 dan T-38 | maintainer | T-36 sebagian (04-12); sisanya belum | catatan per butir di luar repo; AC73 |
-| T68 | Rilis v1.3.3 dan pasang di mesin pemilik | semua | T61–T67; izin pemilik | maintainer | belum | host dan worker berversi 1.3.3; pengecekan berikutnya menjawab sudah terbaru |
+| T67 | Uji nyata: sisa T-36, pembaruan host dari 1.3.2 (T-37), sinkron worker (T-38), jalur gagal (T-39), pesan Telegram (T-40). Sesudah K29 (Q48): lewat prarilis 1.3.3 dan build uji, delapan langkah di Pengujian v1.3.3 | R96–R99, R104 | T62, T63, T65; prarilis 1.3.3 terbit; izin pemilik untuk langkah yang mengubah host dan worker | maintainer | T-36 sebagian (04-12); sisanya belum | catatan per butir di luar repo; AC73 |
+| T68 | Rilis v1.3.3. Sesudah K29 (Q48): prarilis yang lulus T67 dijadikan rilis terbaru; mesin pemilik sudah berversi 1.3.3 dari T67 | semua | T61–T67, termasuk review T64 (bacaan penyusun atas pola v1.3); T70–T72 (K30, lihat bagian T69–T72); wewenang rilis PRD §34 | maintainer | belum | `releases/latest` menjawab 1.3.3; host dan worker berversi 1.3.3; pengecekan berikutnya menjawab sudah terbaru |
 
 ### Pengujian v1.3.3
 - Tiruan GitHub = tiruan `curl` yang ada (`cli/tests/fake-bin/curl`), diperluas seperti untuk kuota: alamat yang
@@ -529,8 +531,22 @@ langkah.
   cek terpisah menjalankan `codesign` asli atas bundel hasil `app/build.sh` kalau bundel itu ada.
 - Tujuan pemasangan di tes = folder di bawah HOME tiruan (`SIDEKICK_APP`); tes tidak pernah menyentuh
   `/Applications`. Folder yang tidak bisa ditulis dibuat dengan `chmod`. Tukar (TRD U85) diuji dengan
-  `/usr/bin/ruby` asli (isi `Sidekick.app` dan `Sidekick.app.old` dicek), dan dengan `ruby` tiruan yang gagal:
-  hasilnya menurut PRD Q55 (bawaan aman: keluar 4, tidak ada unduhan, bundel tidak berubah).
+  `/usr/bin/ruby` asli (isi `Sidekick.app` dan `Sidekick.app.old` dicek), dan dengan `ruby` tiruan yang gagal.
+  Sesudah K29 (PRD Q55) hasil yang kedua: terpasang lewat dua pemindahan, `Sidekick.app.old` berisi bundel lama,
+  dan keluaran menyebut jalan yang dipakai (sebelum K29: keluar 4 tanpa unduhan).
+- Sesudah K29, cek tambahan di tes:
+  - Tunggu job (TRD U90, AC74): berkas `state/running/` karangan ber-`kind` `run` dengan PID hidup → `update`
+    menunggu dan bundel belum berubah; PID dimatikan → lanjut; `--force` → tidak menunggu; berkas ber-`kind`
+    `external` tidak ditunggu; diputus selagi menunggu → keluar 130 dan folder unduhan terhapus.
+  - Daftar izin (Q46): pengalihan ke tiap host di daftar diikuti; ke host di luar daftar, ke `http`, dan pengalihan
+    kedua ditolak tanpa unduhan.
+  - Prarilis (Q48): tanpa alamat pengganti diabaikan; dengan `SIDEKICK_UPDATE_API` terbaca.
+  - `devCli` (Q47): true dan false di `update --check --json`.
+  - Penyelarasan (Q50): `update.syncWorkers` `false` → nol `app push`; host berversi lebih tinggi tanpa lewat
+    `update` → `app push`.
+  - Pesan (Q49): satu worker mati → pesan terkirim sekali dengan namanya; worker itu menyala → `app push` tanpa
+    pesan kedua.
+  - Peran worker (Q54): `update` memasang dan tidak menjalankan `update sync`.
 - Buka ulang memakai tiruan `pgrep`, `open`, dan `osascript` yang sudah ada untuk `app push`
   (`cli/tests/cli.sh:1159`–`1192`), termasuk kasus keluar lambat; mundur otomatis diuji dengan `open` tiruan yang
   tidak pernah menghasilkan PID baru.
@@ -540,19 +556,42 @@ langkah.
 - Sinkron (AC69): worker tiruan dengan `state/health/<worker>.json` berversi lebih tua, sama, dan lebih baru;
   worker sibuk = slot yang di-`claim` (pola antre). Pesan (AC71) dibaca dari Telegram tiruan.
 - Jam 24 jam dan jeda sesudah gagal dipalsukan dengan `SIDEKICK_CLOCK`.
-- Uji nyata (T67), dengan tangan dan tidak di CI:
+- Uji nyata (T67), dengan tangan dan tidak di CI. Sesudah K29 (PRD Q48) urutannya lewat prarilis, delapan langkah.
+  Cara teknisnya di TRD §16.4. Langkah bertanda izin mengubah mesin pemilik dan butuh izin pemilik untuk langkah
+  itu; menerbitkan prarilis mengikuti wewenang rilis PRD §34.
+  1. Build uji dibuat `app/build.sh`: kode 1.3.3 bernomor versi 1.3.2, nomor build di atas 7. Tidak diterbitkan.
+  2. Rilis 1.3.3 diterbitkan sebagai prarilis dengan zip, dmg, dan `SHA256SUMS`. Sisa T-36 dibaca di repo ini:
+     `releases/latest` tetap menjawab 1.3.2, `releases/tags/v1.3.3` menjawab prarilis itu, dan unduhan asetnya
+     dialihkan ke host di daftar izin. Kalau `releases/latest` menjawab prarilis itu, dasar Q48 tidak berlaku:
+     prarilis ditarik saat itu juga dan pemilik ditanya lagi.
+  3. Izin. Build uji dipasang dengan tangan di host; bundel 1.3.2 asli disimpan di luar `/Applications`. Worker
+     tetap 1.3.2 asli: nomor versinya sama, jadi tidak ada `app push`.
+  4. Izin. T-37 dari Terminal, dengan `update.syncWorkers` `false` supaya worker belum disentuh: `update --check`
+     keluar 10, lalu `update`.
+  5. Izin. T-37 dari app: langkah 3 diulang, lalu Periksa Pembaruan… dan Pasang. Ini yang menguji app menutup
+     dirinya dari tombol Pasang, tahap yang dilepas dari app, dan kalimat Q47.
+  6. Izin. `update.syncWorkers` dikembalikan: T-38 (worker ikut tanpa klik, karena lebih tua dari host: Q50) dan
+     T-40.
+  7. T-39, jalur gagal, dengan folder tujuan pengganti; tidak menyentuh `/Applications`.
+  8. Lulus, dan review T64 lulus → T68: prarilis dijadikan rilis terbaru, `releases/latest` dibaca lagi (1.3.3
+     dengan `digest` yang sama), dan `update --check` tanpa alamat pengganti keluar 0. Gagal di langkah mana pun →
+     prarilis ditarik, host kembali ke bundel 1.3.2 asli, worker yang sudah berganti kembali lewat
+     `Sidekick.app.old`, diperbaiki, lalu diulang dari langkah 1. Nomor untuk terbitan ulang (1.3.3 lagi dengan tag
+     dipindah, atau nomor berikutnya) tidak diatur K29 dan belum diputuskan.
+  Syarat lulus per butir:
   - T-36: sisa kontrak GitHub (TRD §16.4).
-  - T-37, pembaruan host dari 1.3.2. Cara yang diusulkan menunggu PRD Q48. Sebelum mulai: tidak ada job yang
+  - T-37, pembaruan host dari 1.3.2 (langkah 4 dan 5). Sebelum mulai: tidak ada job yang
     berjalan atau antre, CI kosong, dan salinan `Sidekick.app` 1.3.2 disimpan di luar `/Applications`. Lulus kalau:
     sha cocok, app terbuka lagi dengan versi baru, `Sidekick.app.old` berisi 1.3.2, `Sidekick.app` tidak pernah
     hilang selama tukar (jalan satu langkah, TRD U85), config tidak berubah, `watch`
     dan halaman web menjawab, dan `status` membaca worker.
-  - T-38, sinkron worker: empat keadaan di TRD §16.4. Lulus kalau worker kosong berversi sama dengan host dalam dua
+  - T-38, sinkron worker: lima keadaan di TRD §16.4 (empat sebelum K29). Lulus kalau worker kosong berversi sama dengan host dalam dua
     pembacaan kesehatan, `disablesleep` tetap dipegang selama `app push`, dan worker sibuk tidak pernah kehilangan
     job.
-  - T-39, jalur gagal, dengan folder tujuan pengganti. T-40, pesan Telegram.
-  - Tidak bisa diuji di mesin pemilik: macOS 14 dan 15, akun bukan admin, dan app yang menutup dirinya sendiri dari
-    tombol Pasang pada versi yang belum punya rilis lebih baru (PRD Q48).
+  - T-39, jalur gagal, dengan folder tujuan pengganti. T-40, pesan Telegram: satu pesan, dengan nama worker yang
+    tertinggal bila ada (K29, PRD Q49).
+  - Tidak bisa diuji di mesin pemilik: macOS 14 dan 15, dan akun bukan admin. App yang menutup dirinya sendiri dari
+    tombol Pasang dulu masuk daftar ini; sesudah K29 ia diuji di langkah 5.
 - `tools/check-private.sh` wajib exit 0 sebelum setiap push.
 
 ### Rilis dan jalan mundur v1.3.3
@@ -563,18 +602,66 @@ langkah.
   itu; buka. Hanya satu generasi. Mundur lebih jauh = pasang dari rilis lama. Di host, sesudah mundur matikan
   penyelarasan atau kembalikan worker dengan cara yang sama: worker yang lebih baru dari host tidak diturunkan.
 - Mundur ke 1.3.2: CLI 1.3.2 mengabaikan kunci `update` dan tidak membaca `state/update/`.
-- Rilis 1.3.3 sendiri dipasang dengan tangan, karena 1.3.2 belum punya pembaru; urutan uji sebelum pengguna lain
-  ditawari: PRD Q48.
+- Sesudah K29 (PRD Q48): di mesin pemilik 1.3.3 terpasang lewat pembaru dari build uji (T67). Pengguna lain yang
+  memakai 1.3.2 memasang 1.3.3 dengan tangan, karena 1.3.2 belum punya pembaru; pembaru pertama kali dipakai
+  pengguna lain pada rilis sesudah 1.3.3.
 - Sejak 1.3.3 kesalahan rilis sampai ke pengguna lewat pembaru. Sebelum rilis dijadikan terbaru: `SHA256SUMS`
   dicek terhadap aset yang sudah diunggah, bukan hanya terhadap berkas lokal, dan versi di bundel sama dengan tag.
   Rilis yang salah ditarik dengan menjadikannya prarilis atau menghapusnya; mesin yang sudah memasangnya mundur
   lewat `Sidekick.app.old`.
 - Catatan rilis menyebut: Sidekick sekarang menghubungi GitHub sekali sehari dan cara mematikannya; pembaruan
   dipasang atas klik; worker diselaraskan dari host tanpa klik; unduhan tidak dinotarisasi dan pembaru memeriksa
-  sha256 dari rilis yang sama (PRD Q51).
+  sha256 dari rilis yang sama (PRD Q51; K29: risiko itu diterima pemilik untuk 1.3.3, dan tanda tangan rilis
+  dirancang untuk rilis sesudahnya).
 - Rilis menurut wewenang PRD §34: sesudah tes lulus dan saat CI kosong.
 
 ### Perkiraan v1.3.3 (penyusun, belum dikunci)
 T60 4 · T61 4 · T62 9 · T63 4 · T65 8 · T66 2 · T67 4 · T68 2 = **±37 jam** kerja maintainer, di luar waktu
-desainer (T64). Angka T65 dibuat sebelum arah desainer ada. Jawaban Q46–Q55 selain bawaan aman bisa menambah T62
-dan T63: tanda tangan rilis (Q51) tidak dihitung, begitu juga pemasangan dari app worker (Q54).
+desainer (T64). Angka T65 dibuat sebelum arah desainer ada. Angka itu dibuat dengan bawaan aman. K29 memilih usul,
+jadi yang belum terhitung: alamat pengganti prarilis dan `devCli` (T61), tunggu job, `--force`, dan jalan dua
+pemindahan (T62), saklar penyelarasan dan pesan dengan worker tertinggal (T63), build uji dan dua kali T-37 (T67).
+Perkiraan penyusun untuk tambahan itu, belum dikunci: T61 +1 · T62 +2 · T63 +1 · T67 +2 = +6, jadi **±43 jam**,
+di luar T64 dan perbaikan temuan review. Tanda tangan rilis tidak masuk 1.3.3 (Q51) dan app worker tidak memasang
+(Q54), jadi keduanya tidak menambah.
+
+## v1.3.3 (04-12): tugas T69–T72 (warna kuota, PRD K30)
+Kebutuhan R106–R108 dan AC75–AC78: PRD §39. Gerbang: PRD K30 menyetujui usulannya. Q56 dan Q57 punya bawaan aman
+yang sama dengan usulnya, jadi tidak menahan. DBD D-38 terbuka dan menurut K30 tidak menahan kode: build jalan
+dengan token usulan maintainer (DBD §17), lalu ditinjau. Pekerjaan ini tidak menyentuh CLI, config, atau mesin
+pemilik; pemasangannya ikut T67 dan T68.
+
+| ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
+|---|---|---|---|---|---|---|
+| T69 | Revisi enam dokumen untuk K30 | R106–R108 | K30 | maintainer | draft 04-12 (dokumen ini); Q56, Q57, dan D-38 terbuka | enam dokumen memuat R106–R108, AC75–AC78, dan D-38 |
+| T70 | App: token `ok` dan `caution` di `app/Sources/Theme.swift`; pita di sel jendela kuota (TRD U91, U92); selftest pita dan kontras; data demo ditambah satu jendela bersisa 0 dan satu sumber gagal dibaca dengan angka terakhir | R106–R108 | T69 | maintainer | belum | AC75, AC77 (bagian app), AC78; selftest di `app/build.sh` lulus |
+| T71 | Web: `--ok` dan `--caution` terang dan gelap, kelas pita dan kelas redup di sel jendela (TRD U92); cek teks nilai token di `cli/tests/cli.sh` | R106, R107 | T70 (nilai token) | maintainer | belum | AC76, AC77 (bagian web, dari tangkapan); `cli/tests/cli.sh` lulus |
+| T72 | Uji visual TRD T-41 dan tangkapan untuk desainer; review D-38, bersama review T64 kalau jadwalnya sama | R106–R108 | T70, T71 | maintainer; review: **desainer** | belum | catatan T-41 di luar repo; DBD §18 terisi; temuan review lulus cek ulang |
+
+### Pengujian K30
+- Otomatis: selftest app untuk tabel pita dan kontras token (AC75, AC78); cek teks nilai token web terhadap
+  `Theme.swift` (AC76). Aturan pita di halaman web tidak punya tes otomatis (TRD §17.3); ia dicek di uji visual.
+- Tes yang ada tidak boleh berubah hasilnya: AC60 (pesan Telegram di bawah `quota.lowPct`) dan cek kuota lain di
+  `cli/tests/cli.sh`, karena CLI tidak disentuh.
+- Uji visual (T72, TRD T-41), dengan tangan dan tidak di CI:
+  1. App host dan app worker dalam mode demo, halaman Kuota: terang dan gelap, EN dan ID (delapan tangkapan).
+  2. Halaman web dengan sesi masuk dan data yang sama: terang dan gelap, EN dan ID (empat tangkapan).
+  3. Per sel jendela: warna angka dan isi batang disampel dari tangkapan dan dicocokkan dengan token pitanya; sisa
+     71 ke atas `ok`, 30 sampai 70 `caution`, di bawah 30 `fail`, sisa 0 kata Habis.
+  4. Sel redup (worker mati berdata lama, dan sumber gagal dibaca): tidak memuat `ok`, `caution`, atau `fail`.
+  5. Ikon peringatan hanya di sel bersisa di bawah `quota.lowPct`; sel bersisa 19 merah tanpa ikon.
+  6. Kontras angka terhadap latarnya diukur dari tangkapan: ≥ 4,5:1 di kedua mode.
+  Lulus kalau butir 3 sampai 6 terpenuhi di semua tangkapan dan web sama dengan app untuk data yang sama. Gagal →
+  diperbaiki di T70 atau T71, lalu tangkapan yang gagal diulang.
+- `tools/check-private.sh` wajib exit 0 sebelum setiap push.
+
+### Rilis dan jalan mundur K30
+- Ikut rilis v1.3.3 (T68). Itu bacaan penyusun: pesan tugas menempatkan K30 di v1.3.3; K30 sendiri tidak menyebut
+  rilisnya.
+- Tidak ada kunci untuk mematikan warna, dan tidak ada data atau config yang berubah. Mundur = app sebelumnya
+  (`Sidekick.app.old`); halaman web mundur bersama CLI-nya.
+- Catatan rilis menyebut: angka dan batang kuota sekarang berwarna menurut sisa; merah mulai di bawah 30% dan bukan
+  tanda peringatan; peringatan dan pesan Telegram tetap mengikuti `quota.lowPct`.
+
+### Perkiraan K30 (penyusun, belum dikunci)
+T69 1 · T70 2 · T71 2 · T72 1 = **±6 jam** kerja maintainer, di luar waktu desainer. Dengan itu v1.3.3 menjadi
+±49 jam.

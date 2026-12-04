@@ -1,6 +1,6 @@
 # TRD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), cara rilis dan bawaan U77 lewat K27 (03-12); hasil uji 02-12 di §15.3, catatan build di §15.7; susulan rilis 1.3.1 dan 1.3.2 dengan hasil uji 03-12 dan 04-12 di §15.8; bagian v1.3.3 (§16): pokoknya disetujui pemilik lewat PRD K28 (04-12), cara kerjanya rancangan penyusun, belum ada kode; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), cara rilis dan bawaan U77 lewat K27 (03-12); hasil uji 02-12 di §15.3, catatan build di §15.7; susulan rilis 1.3.1 dan 1.3.2 dengan hasil uji 03-12 dan 04-12 di §15.8; bagian v1.3.3 (§16): pokoknya disetujui pemilik lewat PRD K28 (04-12), Q46–Q55 dijawab lewat PRD K29 (04-12), cara kerjanya rancangan penyusun, belum ada kode; warna kuota (§17) lewat PRD K30 (04-12), hanya tampilan, belum ada kode; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Kebutuhan: lihat PRD.md §4.
 
 ## 1. Arsitektur
@@ -573,7 +573,8 @@ Kuota:
   dinyalakan. Tanpa `watch`, app host memanggil `quota --json` hanya selama tampilannya terlihat (pola
   `app/Sources/Model.swift:423`).
 - `[USUL]` U59: satu ambang untuk tampilan dan Telegram. Tanda hampir habis muncul saat sisa satu jendela di bawah
-  `quota.lowPct` (bawaan 10, angka pemilik di K20).
+  `quota.lowPct` (bawaan 10, angka pemilik di K20). Sejak PRD K30 warna angka dan batang tidak lagi mengikuti
+  ambang ini (§17); ikon, teks hampir habis, dan pesan tetap.
 - `[USUL]` U74 Notifikasi kuota (R88): dicek di host saat `watch` memasukkan kuota ke `board.json`. Yang dinilai
   hanya jendela dari mesin `ok` dan sumber `ok`; angka lama dari sumber `error` atau mesin `off` tidak memicu pesan.
   Sisa di bawah ambang → satu pesan kelas `fail` lewat `queue` (`cli/sidekick:1184`), berisi mesin, sumber, jendela,
@@ -1172,7 +1173,9 @@ Butir uji §15.3 yang berubah keadaannya:
 
 ## 16. v1.3.3: pembaruan app (R93–R105)
 Tanda seperti PRD §16. Pokoknya disetujui pemilik (PRD K28); cara kerja di bawah rancangan penyusun dan belum ada
-kodenya. Yang menunggu pemilik: PRD Q46–Q55. Sampai dijawab, yang dibangun adalah bawaan aman di PRD §38.8.
+kodenya. PRD Q46–Q55 dijawab pemilik lewat PRD K29 (04-12): yang dibangun adalah usul di PRD §38.8, bukan bawaan
+amannya. Butir di bawah yang berubah karena itu bertanda K29. Yang masih terbuka: DBD D-37 (desainer); kode boleh
+jalan lebih dulu (PRD K29).
 
 ### 16.1 Arsitektur
 ```
@@ -1235,13 +1238,19 @@ watch ── sesudah tiap pembacaan kesehatan ──▶ update sync ──▶ wo
 15. Alamat landing page (PRD K28) menjawab 404 pada percobaan pertama 04-12 dan 200 pada pukul 10:38 hari yang sama;
     halaman itu memuat tautan ke halaman rilis repo. Isinya tidak dinilai penyusun.
 16. `GET` ke `releases/tags/v1.3.2` menjawab bentuk yang sama dengan `releases/latest` (20 kunci tingkat atas di
-    keduanya, daftar aset sama). Jadi alamat pengganti untuk tes bisa menunjuk satu rilis tertentu (PRD Q48). Belum
-    dicoba pada prarilis.
+    keduanya, daftar aset sama). Jadi alamat pengganti untuk tes bisa menunjuk satu rilis tertentu (PRD Q48).
+    Pada prarilis: repo ini belum punya, jadi dicoba 04-12 siang di satu repo publik lain yang punya prarilis. Di
+    sana `releases/latest` menjawab rilis biasa terbaru walau prarilisnya lebih atas di daftar rilis;
+    `releases/tags/<tag>` atas prarilis itu menjawab field yang dibaca U81 dengan `prerelease` true dan `digest`
+    per aset; unduhan asetnya dijawab 302 ke host aset yang sama (temuan 3). Belum dicoba di repo ini, dan belum
+    dicoba menjadikan prarilis rilis terbaru.
 
 ### 16.3 Rancangan (usulan penyusun)
 - U81 Pengecekan (R93, R95). Alamat API dipatok di kode; `curl -sS -m 10`, tanpa token dan tanpa kuki. Jawabannya
   tak tepercaya: `tag_name` harus berbentuk `v<angka>.<angka>.<angka>`, selain itu `error` `shape`; `draft` atau
-  `prerelease` true diabaikan (kalau usul PRD Q48 dipakai: tidak diabaikan selama alamat API diganti untuk tes). Versi dibandingkan angka per angka di bash, bukan sebagai teks. `body` dipotong
+  `prerelease` true diabaikan. K29 (PRD Q48): selama alamat pengganti `SIDEKICK_UPDATE_API` terpasang, `prerelease`
+  true tidak diabaikan (`draft` tetap diabaikan). Alamat pengganti itu satu URL penuh untuk permintaan rilis, dan
+  host-nya tunduk pada daftar izin U82 (bacaan penyusun atas PRD AC66). Versi dibandingkan angka per angka di bash, bukan sebagai teks. `body` dipotong
   2000 karakter dan diperlakukan sebagai teks biasa. Hasil ke `state/update.json` (BSD §10.3).
   Pemanggil otomatis (`watch` di host; app di worker dan di host tanpa `watch`) memakai `--auto`: tunduk pada
   `update.auto`, dan tidak mengirim permintaan kalau pengecekan terakhir lebih muda dari 24 jam; sesudah gagal,
@@ -1249,7 +1258,8 @@ watch ── sesudah tiap pembacaan kesehatan ──▶ update sync ──▶ wo
   pemanggilnya, paling banyak satu permintaan otomatis per mesin per hari. Pengecekan tidak pernah mengunduh aset.
 - U82 Unduh (R96, R103). Alamat zip dan `SHA256SUMS` disusun dari versi yang sudah lulus validasi, bukan diambil
   dari jawaban API. Pengalihan diikuti dengan tangan: permintaan pertama tanpa mengikuti; alamat tujuannya harus
-  `https` dan host-nya ada di daftar izin (PRD Q46); lalu diunduh tanpa pengalihan kedua. Batas ukuran 100 MB.
+  `https` dan host-nya ada di daftar izin; lalu diunduh tanpa pengalihan kedua. Daftar izin (K29, PRD Q46):
+  `api.github.com`, `github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com`. Batas ukuran 100 MB.
   Tujuan: `state/update/<versi>/`, mode 700. Tanpa token, jadi tidak ada rahasia yang bisa terbawa ke host lain.
 - U83 Cocokkan (R96). Baris `SHA256SUMS` yang nama berkasnya persis nama zip dan berisi 64 hex dibandingkan dengan
   `shasum -a 256` zip itu. `[USUL]` tambahan: kalau jawaban API terakhir membawa `digest` untuk zip itu, nilainya
@@ -1265,12 +1275,12 @@ watch ── sesudah tiap pembacaan kesehatan ──▶ update sync ──▶ wo
   Bundel baru disalin ke `Sidekick.app.new`; karantina dihapus dari salinan itu, hanya di titik ini, sesudah U83.
   `[USUL]` Tukar satu langkah: `Sidekick.app.new` dan `Sidekick.app` ditukar dengan `renamex_np` (`RENAME_SWAP`)
   lewat `/usr/bin/ruby` (temuan 13), jadi tidak ada saat tanpa `Sidekick.app`. Sesudah itu `Sidekick.app.old` yang
-  lama dihapus dan `.new`, yang kini berisi bundel lama, dipindah menjadi `Sidekick.app.old`. Ketersediaannya
-  dicek sebelum mengunduh, dengan menukar dua folder kosong di folder tujuan.
-  Kalau jalan itu tidak tersedia (panggilan gagal atau `ruby` tidak ada): PRD Q55. Bawaan amannya menolak dengan
-  keluar 4. Usulnya cadangan berupa urutan `app push` yang ada (`.old` lama dihapus;
+  lama dihapus dan `.new`, yang kini berisi bundel lama, dipindah menjadi `Sidekick.app.old`.
+  K29 (PRD Q55): kalau jalan itu tidak tersedia (panggilan gagal atau `ruby` tidak ada), pembaru tidak menolak dan
+  memakai cadangan, yaitu urutan `app push` yang ada (`.old` lama dihapus;
   `Sidekick.app` dipindah ke `.old`; `.new` dipindah ke `Sidekick.app`), dengan sekejap tanpa `Sidekick.app`, dan
   `.old` dikembalikan kalau pemindahan kedua gagal. Di jalan cadangan itu kata atomik di K28 tidak terpenuhi persis.
+  Jalan yang dipakai ditulis di keluaran dan di log.
   `app push` di worker tidak diubah dan tetap memakai dua pemindahan.
   Dipakai pemindahan, bukan penimpaan, supaya proses yang masih membaca bundel
   lama, termasuk CLI yang sedang menjalankan pembaruan itu, tidak terganggu (temuan 9).
@@ -1288,39 +1298,81 @@ watch ── sesudah tiap pembacaan kesehatan ──▶ update sync ──▶ wo
   kalau worker sibuk. Sibuk, terkunci, atau mati → dicatat tertunda dengan sebabnya (BSD §10.4). Sama atau lebih
   baru → tidak disentuh: worker tidak pernah diturunkan. Dipanggil `sidekick update` sesudah host terpasang, dan
   `watch` sesudah tiap pembacaan kesehatan (5 menit). Tanpa `watch` hanya putaran pertama yang jalan; worker yang
-  tertunda menunggu tombol Perbarui app atau putaran dengan tangan. Kapan putaran itu berlaku: PRD Q50. App worker
-  yang memeriksa sendiri (R100): PRD Q54.
+  tertunda menunggu tombol Perbarui app atau putaran dengan tangan.
+  K29 (PRD Q50): putaran berlaku tiap kali app worker lebih tua dari bundel terpasang di host, dari mana pun bundel
+  itu datang (pembaru, pasang dengan tangan, atau build lokal). `update.syncWorkers` `false` → tidak ada putaran
+  dari `watch` maupun dari `sidekick update`; `update sync` yang diketik sendiri tetap jalan.
+  K29 (PRD Q54): app worker yang memeriksa sendiri (R100) hanya memberi tahu, dengan kalimat bahwa host yang
+  menyalin versinya. `sidekick update` di Terminal worker memasang (U85), dan worker itu lalu lebih baru dari host.
 - U88 Repo git (R102). CLI yang jalurnya, sesudah symlink diikuti, berada di bawah folder yang memuat `.git`
   menolak `update` (bagian pasang) dan menyarankan `git pull`. Dicari dengan menelusuri folder induk, tanpa
   memanggil `git`: di Mac tanpa alat pengembang, memanggil `git` memunculkan dialog pemasangan. `update --check`
   dan `update sync` tetap jalan di sana.
+  K29 (PRD Q47): app memanggil CLI di dalam bundelnya (temuan 10), dan CLI itu tidak berada di bawah `.git`, jadi
+  tombol Pasang di app tidak ditolak butir ini; itu yang disetujui. Supaya app bisa menulis kalimat peringatannya,
+  `update --check --json` membawa `devCli` (BSD §10.3): true kalau salah satu jalur pasang CLI yang dikenal app
+  (`app/Sources/Model.swift:272`) atau jalur CLI di LaunchAgent `watch` menunjuk berkas di bawah folder ber-`.git`.
+  Field itu rancangan penyusun. Sesudah pasang dari app, putaran sync pertama dijalankan CLI bundel dengan bundel
+  baru; putaran berikutnya dijalankan `watch` dari CLI repo, dengan kode yang ada di pohon kerja itu.
 - U89 Pesan Telegram (R104). Di host, sesudah putaran sync: versi bundel host sama dengan versi tiap worker menurut
   aturan PRD Q49 → satu pesan kelas `info` lewat kotak keluar yang ada. `state/update/told` menyimpan versi yang
   sudah diberitahukan, jadi satu pesan per versi. Tidak ada pesan untuk pembaruan yang gagal: yang terlihat tanda
   di kartu worker dan teks di app.
+  K29 (PRD Q49): yang dihitung = worker yang sedang menyala, yaitu yang menjawab ssh pada putaran itu. Worker yang
+  mati, terkunci, atau dimatikan saklarnya tidak menahan pesan dan disebut tertinggal di dalamnya; saat kembali ia
+  diselaraskan tanpa pesan kedua. Worker menyala yang masih tertunda karena sibuk menahan pesan sampai selaras.
+  Worker yang lebih baru dari host tidak diatur K29; rancangan penyusun: tidak menahan pesan dan disebut dengan
+  versinya.
+  Saklar yang dimatikan dihitung tidak menyala = bacaan penyusun: `app push` menolak worker itu
+  (`cli/sidekick:1665`).
+- U90 Menunggu job (K29, PRD Q52). Sesudah unduhan lulus U83 dan U84 dan sebelum tukar, `update` menunggu selama
+  di mesin itu ada job `run` yang berjalan atau antre: berkas di `state/running/` ber-`kind` `run` dengan PID
+  hidup, atau tiket ber-`kind` `run` di `state/queue/`. Bacaan penyusun atas kata di host itu: termasuk job yang dikerjakan worker,
+  karena proses `run`-nya hidup di host dan memanggil CLI lewat jalur bundel (temuan 9). Job `claim` tidak
+  ditunggu: K29 menyebut job `run`. Dicek tiap 5
+  dtk, tanpa batas waktu; satu baris menyebut sebab dan jumlah job. Batal (Ctrl-C, atau Batal di app) → folder
+  unduhan dihapus dan bundel tidak berubah. `sidekick update --force` melewati tunggu ini. Selang 5 dtk dan tanpa
+  batas waktu = rancangan penyusun.
+  Di worker (pasang dari Terminal, PRD Q54) tunggu ini tidak berlaku: Q52 menyebut host (bacaan penyusun). Job yang
+  sedang dikerjakan worker itu tidak ditahan, berbeda dari `app push` yang memegang semua slot; pengaruh tukar pada
+  job seperti itu belum diuji (T-38).
 
 ### 16.4 Butir uji
 - SEBAGIAN T-36 (04-12, penyusun, baca-saja ke GitHub dari host): temuan 1 sampai 7 dan 16. Belum: jawaban dan header saat
   jatah habis; `plutil` atas jawaban itu di macOS 14 dan 15; ada tidaknya karantina kalau pengunduhnya proses anak
   app; host pengalihan selain yang terlihat.
 - TERBUKA T-37 (maintainer dan pemilik; mengganti app di host = izin pemilik): pembaruan host dari 1.3.2, dengan
-  cara menurut PRD Q48 (kalau usulnya dipakai: alamat pengganti menunjuk `releases/tags/` rilis itu, temuan 16). Dicatat: lama, PID lama dan baru, versi sesudahnya, isi `Sidekick.app.old`, jalan tukar
+  cara menurut PRD Q48 (dijawab lewat K29: lewat prarilis; caranya di akhir bagian ini). Dicatat: lama, PID lama dan baru, versi sesudahnya, isi `Sidekick.app.old`, jalan tukar
   yang dipakai (satu langkah atau cadangan, temuan 13) dan apakah `Sidekick.app` pernah tidak ada, `watch`
   (dimulai ulang atau tidak, dan kode mana yang ia jalankan), sesi web, apakah macOS meminta izin saat app ditutup
   dari proses anaknya dan dari Terminal, dan apakah tahap yang dilepas bertahan sesudah app tertutup.
 - TERBUKA T-38 (maintainer dan pemilik, di worker): sinkron worker. (a) worker kosong → `app push` dalam satu
   putaran, `disablesleep` tetap dipegang; (b) worker memegang job → tertunda tampil di kartu → sesudah job selesai
-  putaran berikut mengirimnya; (c) worker mati lalu menyala; (d) worker lebih baru dari host → tidak disentuh.
+  putaran berikut mengirimnya; (c) worker mati lalu menyala; (d) worker lebih baru dari host → tidak disentuh;
+  (e) sesudah K29: bundel host diganti dengan tangan → worker ikut (Q50), dan `sidekick update` dari Terminal worker
+  selagi worker itu memegang job (Q54, U90).
 - TERBUKA T-39 (maintainer): jalur gagal di mesin sungguhan dengan folder tujuan pengganti, bukan `/Applications`:
-  sha256 tidak cocok, unduhan terputus, folder tidak bisa ditulis, dan bundel yang tidak mau jalan (U86).
-- TERBUKA T-40 (maintainer): satu pesan Telegram saat semua mesin selaras, dan worker yang tertinggal (PRD Q49).
+  sha256 tidak cocok, unduhan terputus, folder tidak bisa ditulis, dan bundel yang tidak mau jalan (U86). Sesudah
+  K29: pemasangan selagi satu job `run` berjalan (U90), dan tukar satu langkah yang dibuat tidak tersedia (U85).
+- TERBUKA T-40 (maintainer): satu pesan Telegram saat semua mesin selaras, dan worker yang tertinggal (PRD Q49;
+  K29: worker yang tidak menyala disebut tertinggal dan tidak menahan pesan).
 Tidak bisa diuji di mesin pemilik: macOS 14 dan 15, dan akun yang bukan admin.
+
+Cara T-37 sesudah K29 (PRD Q48). Urutan langkah, izin, dan syarat lulusnya: IPD, Pengujian v1.3.3.
+- Build uji = kode 1.3.3 bernomor versi 1.3.2 dengan nomor build di atas 7 (rilis 1.3.2 ber-build 7), dibuat
+  `app/build.sh`, tidak diterbitkan. Nomor versinya sama dengan worker, jadi penyelarasan tidak menyentuh worker
+  karena build itu. Nomor itu rancangan penyusun.
+- Rilis 1.3.3 terbit sebagai prarilis, dan `SIDEKICK_UPDATE_API` menunjuk `releases/tags/v1.3.3` (temuan 16).
+- Dari Terminal, CLI di dalam bundel dipanggil dengan jalur penuhnya: CLI di PATH host pemilik menolak (U88).
+- Dari app, alamat pengganti dipasang di lingkungan app saat dibuka (`open --env` ada di macOS 27.2.1; belum
+  dicoba); app meneruskan lingkungannya ke CLI (`app/Sources/Model.swift:284`).
 
 ### 16.5 Keamanan
 1. Yang dipercaya: TLS ke GitHub dan akun pemilik repo. `SHA256SUMS` datang dari rilis yang sama dengan zip-nya,
    jadi mencocokkannya menangkap unduhan rusak, bukan rilis yang diganti (PRD Q51). Siapa pun yang bisa
    menerbitkan rilis di repo itu bisa memasang kode di tiap mesin yang menekan pasang, dengan hak akun pengguna
    itu; di worker yang aturannya terpasang, hak itu memuat dua perintah `sudo` yang dipatok (§15.4 butir 7, 12).
+   K29 (PRD Q51): risiko ini diterima pemilik untuk 1.3.3; tanda tangan rilis dirancang untuk rilis sesudahnya.
 2. Tanpa notarisasi (PRD §8 Q1): macOS tidak memeriksa asal bundel yang dipasang pembaru, dan unduhan `curl` tidak
    dikarantina (temuan 6), jadi Gatekeeper tidak ikut menilai. Pembaru adalah satu-satunya pemeriksa. Tanda tangan
    ad-hoc yang lulus `codesign` membuktikan bundel utuh, bukan asalnya.
@@ -1332,11 +1384,15 @@ Tidak bisa diuji di mesin pemilik: macOS 14 dan 15, dan akun yang bukan admin.
    waktu, dan nama serta versi Sidekick di `User-Agent`.
 6. Tanpa `sudo` dan tanpa jendela sandi. Tidak bisa ditulis → berhenti dengan teks unduh manual.
 7. Memasang di mesin itu selalu atas klik atau perintah. Yang otomatis hanya pengecekan, yang bisa dimatikan, dan
-   `app push` ke worker dari bundel yang sudah terpasang di host (PRD K28).
+   `app push` ke worker dari bundel yang sudah terpasang di host (PRD K28). K29 (PRD Q50): itu berlaku untuk bundel
+   apa pun di `/Applications` host yang bernomor lebih tinggi dari worker, termasuk build lokal yang dipasang
+   dengan tangan; bundel seperti itu tidak melewati pemeriksaan U83 dan U84.
 8. Folder unduhan bermode 700 di bawah folder data Sidekick dan dihapus sesudah berhasil maupun gagal.
    `Sidekick.app.new` yang tertinggal dari percobaan gagal dihapus pada percobaan berikutnya.
 9. Alamat pengganti `SIDEKICK_UPDATE_API` hanya untuk tes dan hanya bisa dipasang akun yang sama (pola §15.4
-   butir 2).
+   butir 2). K29 (PRD Q48): uji nyata memakainya pada build yang dirilis, jadi ia ada di app yang sampai ke pengguna
+   dan membuat prarilis ikut terbaca. Host-nya dibatasi daftar izin, tetapi ia bisa menunjuk repo lain di host itu.
+   Yang bisa memasang variabel lingkungan di akun itu sudah bisa menjalankan kode di sana.
 
 ### 16.6 Batasan v1.3.3
 - Versi 1.3.2 ke bawah tidak punya pembaru: pindah ke 1.3.3 dengan tangan.
@@ -1345,10 +1401,78 @@ Tidak bisa diuji di mesin pemilik: macOS 14 dan 15, dan akun yang bukan admin.
 - Rilis yang macOS minimumnya di atas mesin itu ditolak dengan teks; mesin itu tinggal di versi lama.
 - Akun yang tidak bisa menulis `/Applications`, app yang dipasang di tempat lain, dan app yang dijalankan dari
   folder unduhan hanya mendapat pemberitahuan dan tautan unduh.
-- Mesin yang CLI-nya dari repo: PRD Q47. Di sana `watch` tidak ikut diperbarui.
+- Mesin yang CLI-nya dari repo (PRD Q47, K29): tombol Pasang di app mengganti bundel; `sidekick update` dari CLI
+  repo tetap menolak. Di sana `watch` dan CLI di PATH tidak ikut diperbarui, jadi versi app dan versi CLI yang
+  dipakai `watch` bisa berbeda sampai `git pull`.
 - Tanpa `watch`, host hanya memeriksa selama app jalan, dan worker yang tertunda tidak diselaraskan sendiri (U87).
 - `watch` yang dimulai ulang mengeluarkan sesi web HP (temuan 12).
 - Jatah API dibagi per alamat IP (temuan 1): di jaringan yang jatahnya habis pengecekan gagal dan dicoba lagi.
-- Worker yang memperbarui dirinya lebih dulu menjadi lebih baru dari host; host tidak menurunkannya (PRD Q54).
-- Tukar satu langkah butuh `/usr/bin/ruby` dan volume yang mendukungnya (temuan 13); tanpa itu: PRD Q55.
+- Worker yang memperbarui dirinya lebih dulu menjadi lebih baru dari host; host tidak menurunkannya (PRD Q54; K29:
+  hanya lewat `sidekick update` di Terminal worker, app worker tidak memasang).
+- Tukar satu langkah butuh `/usr/bin/ruby` dan volume yang mendukungnya (temuan 13); tanpa itu dipakai dua
+  pemindahan, dengan sekejap tanpa `Sidekick.app` (PRD Q55, K29).
+- Pemasangan menunggu selama ada job `run` di host, tanpa batas waktu; `--force` melewatinya (U90, K29).
+- Host yang dipasangi build lokal bernomor lebih tinggi ikut menyalinnya ke worker (PRD Q50, K29); mematikannya:
+  `update.syncWorkers` `false`.
 - Belum diuji di macOS 14 dan 15.
+
+## 17. v1.3.3: warna kuota menurut sisa (R106–R108)
+PRD K30 (04-12). Hanya tampilan: app dan halaman web. CLI, `board.json`, `quota.json`, config, dan Telegram tidak
+berubah. Rancangan di bawah usulan penyusun; belum ada kode.
+
+### 17.1 Temuan penyusun (04-12; baca kode pada `d12986d`, dan bundel 9router lokal; tidak ada yang dijalankan)
+1. App: angka dan batang tiap jendela digambar di satu tempat, `WindowCell` (`app/Sources/Quota.swift:258`).
+   Pemakainya satu, `SourceRow` (`:170`), dalam panel Kuota yang sama untuk host dan worker. Warna angka di `:264`
+   (redup `text2`, habis `fail`, di bawah ambang `warn`, selain itu `text`); isi batang di `:278`.
+2. Redup di app = sumber gagal dibaca atau data lama (`:161`). Sumber perlu login dan perlu izin ditulis CLI tanpa
+   jendela (`cli/sidekick:1454`), jadi tidak ada sel untuk diwarnai.
+3. Ringkasan hanya memuat satu kalimat per sumber yang di bawah `quota.lowPct` atau habis
+   (`app/Sources/Model.swift:750`), digambar `warn` seperti butir lain (`app/Sources/Window.swift:143`). Tidak ada
+   batang atau angka per jendela di sana.
+4. Web: sel jendela dibuat di `cli/web/index.html:621`–`622` dengan kelas `out` atau `low`; warnanya di `:134`–`138`.
+   Sel sumber yang gagal dibaca tidak diredupkan (tidak ada kelas untuk itu). Sumber yang baik selain milik host,
+   dan sumber berdata lama, dilipat jadi satu kalimat (`:603`–`604`).
+5. `board.json` sudah membawa `usedPct` tiap jendela dan `lowPct`; tidak ada field baru yang dibutuhkan.
+6. Pembulatan hari ini tidak sama: app membandingkan sisa tak bulat dengan `quota.lowPct` lalu menulis angka bulat
+   (`Quota.swift:263`, `:271`); web membulatkan dulu (`index.html:621`). Sisa 9,6 jadi bertanda di app dan tidak di
+   web, dan keduanya menulis 10%. Selisih ini sudah ada sebelum K30 dan tidak diubah di sini.
+7. 9router 0.5.123 (bundel dashboard, halaman kuota): sisa dibulatkan dan tidak boleh negatif, lalu `>70` hijau,
+   `>=30` kuning, selain itu merah. Baris saldo kredit biru. Yang dibaca berkas hasil build, bukan sumbernya.
+
+### 17.2 Rancangan (usulan penyusun)
+- U91 Pita. Fungsi murni dari sisa bulat n (0 sampai 100, yaitu angka yang tampil): di bawah 30 → `fail`; sampai
+  70 → `caution`; selain itu `ok`. Dihitung dari angka bulat supaya angka dan warnanya tidak pernah berselisih, dan
+  supaya sama dengan 9router. Urutan: redup dulu (`text2`), baru pita. Tidak ada ambang di config.
+  Kata Habis dan batang kosong bergaris tetap menurut aturan yang ada (DBD D-22), tidak menurut pita. Aturan itu
+  hari ini berbeda di sisa antara 0 dan 0,5: app menulis 0% sisa, web menulis Habis (pola temuan 6). Keduanya `fail`.
+- U92 Pemakaian.
+  - App: dua token baru di `app/Sources/Theme.swift` (nilai DBD §17); di `WindowCell` warna angka dan isi batang =
+    pita. Redup tetap seperti sekarang. Ikon di sel tetap mengikuti `quota.lowPct` dan habis; baris keadaan sumber
+    (DBD D-24) tidak disentuh. Label VoiceOver tidak berubah.
+  - Web: `--ok` dan `--caution` di blok terang dan gelap; kelas pita di sel jendela menggantikan warna kelas `low`;
+    ikon tetap dari `low` dan `out`. Sel sumber yang gagal dibaca mendapat kelas redup, yang hari ini tidak ada.
+- U93 Yang tidak disentuh: `cli/sidekick`, `board.json`, `quota.json`, pesan Telegram (U74), `quota.lowPct` dan
+  artinya (U59), keadaan sumber dan angka di sidebar, Ringkasan (PRD Q56), lipatan web (PRD Q57).
+
+### 17.3 Butir uji
+- AC75 dan AC78 lewat selftest app (pola yang ada: `precondition` di `app/Sources/Model.swift`, dijalankan
+  `app/build.sh`): tabel pita, dan kontras tiap token terhadap `surface`, `canvas`, dan `raised` dihitung dari nilai
+  di `Theme.swift`, supaya nilai yang diganti nanti tetap dicek.
+- AC76 lewat cek teks di `cli/tests/cli.sh`: `--ok` dan `--caution` ada di kedua blok dan nilainya sama dengan
+  `Theme.swift`. `cli/tests/cli.sh` tidak menjalankan JavaScript halaman itu (tidak ada pemanggil mesin JS di
+  dalamnya), jadi aturan pita di web tidak punya tes otomatis.
+- TERBUKA T-41 (maintainer): uji visual dari tangkapan. App host dan app worker dalam mode demo, dan halaman web;
+  terang dan gelap; EN dan ID. Data demo yang ada (`app/Sources/Demo.swift:147`–`152`) sudah memuat sisa 78 (`ok`),
+  52 dan 36 (`caution`), 19 (`fail` tanpa ikon), 9 (`fail` dengan ikon), dan satu worker mati berdata lama
+  (redup). Belum ada di data itu: sisa 0, dan sumber gagal dibaca dengan angka terakhir. Lulus kalau: tiap sel
+  memuat piksel tokennya dan tidak memuat piksel token pita lain; sel redup tidak memuat `ok`, `caution`, atau
+  `fail`; kontras angka terhadap latarnya, diukur dari tangkapan, ≥ 4,5:1 di kedua mode; web sama dengan app untuk
+  data yang sama. Cara menangkap web mengikuti review build v1.3; penyusun tidak membaca alat tangkapnya.
+
+### 17.4 Batasan
+- Ambang 70 dan 30 tertanam di kode app dan di halaman web, di dua tempat; tes yang mengikat keduanya hanya nilai
+  token, bukan aturan pitanya.
+- Merah tidak berarti ada peringatan: dengan `quota.lowPct` 10, sisa 10 sampai 29 merah tanpa tanda dan tanpa
+  pesan. `quota.lowPct` di atas 30 memberi tanda pada angka kuning atau hijau.
+- Web hanya menampilkan sel untuk sumber yang tidak dilipat.
+- Nilai token usulan penyusun; desainer bisa menggantinya (DBD D-38).

@@ -1,6 +1,6 @@
 # BSD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), bawaan `worker.disableSleep` mati lewat K27 (03-12); selisih dengan build v1.3 dicatat di butirnya (§9); kontrak yang berubah di 1.3.1 dan 1.3.2 serta rancangan v1.3.3 (PRD K28, belum ada kode) di §10; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), bawaan `worker.disableSleep` mati lewat K27 (03-12); selisih dengan build v1.3 dicatat di butirnya (§9); kontrak yang berubah di 1.3.1 dan 1.3.2 serta rancangan v1.3.3 (PRD K28; Q46–Q55 dijawab lewat PRD K29; belum ada kode) di §10; warna kuota (PRD K30) tidak mengubah kontrak (§10.7); usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2).
 
 ## 0. Tanpa backend
@@ -650,6 +650,7 @@ lalu `sudo pmset -a disablesleep 0` kalau nilainya masih 1.
 ## 10. Perubahan 1.3.1, 1.3.2, dan v1.3.3
 §10.1 = kontrak yang sudah dirilis (kode pada `d12986d`) dan mengganti butir §9 yang disebut. §10.2 sampai §10.6 =
 rancangan untuk v1.3.3 (PRD K28; cara kerjanya TRD §16.3), belum ada kodenya. Contoh JSON = contoh bentuk.
+PRD Q46–Q55 dijawab pemilik 04-12 (PRD K29): butir di bawah yang dulu menunggu jawaban itu kini bertanda K29.
 
 ### 10.1 Yang berubah di 1.3.1 dan 1.3.2
 - `worker.disableSleep` (§9.1): bawaan `true` sejak 1.3.1; kunci yang tidak ada = `true`; hanya `false` tertulis
@@ -671,8 +672,8 @@ rancangan untuk v1.3.3 (PRD K28; cara kerjanya TRD §16.3), belum ada kodenya. C
 ### 10.2 `config.json`, kunci baru v1.3.3 (semua opsional, `version` tetap 1)
 | Kunci | Tipe | Bawaan | Kebutuhan | Status |
 |---|---|---|---|---|
-| `update.auto` | bool | `true` | R93, R95 | pengecekan otomatis sekali sehari. Mati = `watch` dan app tidak memeriksa sendiri; butir menu dan `update --check` tetap jalan. Bawaannya: PRD Q53. Dibaca di tiap mesin dari config mesin itu |
-| `update.syncWorkers` | bool | `true` | R99 | `[USUL]`, PRD Q50. Mati = host tidak pernah menjalankan `app push` sendiri. Hanya di config host |
+| `update.auto` | bool | `true` | R93, R95 | pengecekan otomatis sekali sehari. Mati = `watch` dan app tidak memeriksa sendiri; butir menu dan `update --check` tetap jalan. Bawaan `true` disetujui pemilik (PRD Q53, K29). Dibaca di tiap mesin dari config mesin itu |
+| `update.syncWorkers` | bool | `true` | R99 | disetujui pemilik (PRD Q50, K29; sebelum itu `[USUL]`). Menyala = host menyalin bundelnya ke tiap worker yang app-nya lebih tua, juga sesudah host dipasang dengan tangan. Mati = host tidak pernah menjalankan `app push` sendiri. Hanya di config host |
 App 1.3.2 mempertahankan kunci tingkat atas yang tidak ia kenal saat menyimpan Pengaturan
 (`app/Sources/Model.swift:403`–`411`, dibaca pada `d12986d`), jadi `update` tidak hilang di mesin yang app-nya
 belum diperbarui.
@@ -682,7 +683,7 @@ belum diperbarui.
 {"checkedAt":"2026-12-04T09:00:00+08:00","okAt":"2026-12-04T09:00:00+08:00","error":null,
  "current":"1.3.2","cli":"1.3.2","latest":"1.3.3","available":true,
  "publishedAt":"2026-12-05T02:00:00Z","url":"https://github.com/<pemilik>/<repo>/releases/tag/v1.3.3",
- "notes":"…","blocked":null}
+ "notes":"…","blocked":null,"devCli":false}
 ```
 - `current`: versi bundel di `/Applications/Sidekick.app`, yaitu yang akan diganti; tanpa bundel itu, versi CLI
   yang menjawab. `cli`: versi CLI yang menjawab. Keduanya bisa berbeda di mesin yang CLI-nya dari repo.
@@ -692,7 +693,12 @@ belum diperbarui.
 - `error`: null, atau `timeout`, `network`, `http <kode>`, `shape`. Saat `error`, field lain tetap berisi nilai
   `okAt` (pola §9.2).
 - `blocked`: null, atau sebab `sidekick update` akan menolak di mesin itu: `git` (CLI dari repo), `not-writable`,
-  `no-app`, dan `no-swap` (tukar satu langkah tidak tersedia; hanya selama bawaan aman PRD Q55 berlaku). Dengan itu app bisa menulis sebabnya tanpa mencoba memasang.
+  `no-app`. Dengan itu app bisa menulis sebabnya tanpa mencoba memasang. K29 (PRD Q55): mesin tanpa tukar satu
+  langkah tidak ditolak, jadi tidak ada sebab untuk itu. Job yang sedang jalan juga bukan sebab: pemasangan
+  menunggu (§10.5).
+- `devCli` (K29, PRD Q47; nama field rancangan penyusun): true kalau CLI di PATH atau CLI yang dipakai `watch` di
+  mesin itu berasal dari repo git (TRD U88). App memakainya untuk kalimat bahwa CLI itu tidak ikut diperbarui;
+  tombol pasang tetap ada.
 - Berkas ditulis utuh lalu `mv`. Tidak memuat token: pengecekan tidak memakainya.
 
 ### 10.4 Berkas state baru
@@ -700,7 +706,7 @@ belum diperbarui.
 |---|---|
 | `state/update.json` | §10.3; di tiap mesin |
 | `state/update/<versi>/` | zip, `SHA256SUMS`, dan bundel yang dibuka selama pemasangan; mode 700; dihapus sesudah berhasil maupun gagal |
-| `state/update/sync.json` (host) | `{"ts","target":"1.3.3","workers":[{"name","app","state","reason","since"}]}`. `target` = versi bundel terpasang di host. `state`: `same`, `newer`, `pushed`, `pending`, `failed`. `reason` untuk `pending`: `busy`, `locked`, `off`; `since` = jam pertama tertunda. Dibaca kartu worker |
+| `state/update/sync.json` (host) | `{"ts","target":"1.3.3","workers":[{"name","app","state","reason","since"}]}`. `target` = versi bundel terpasang di host. `state`: `same`, `newer`, `pushed`, `pending`, `failed`. `reason` untuk `pending`: `busy`, `locked`, `off`; `since` = jam pertama tertunda. Dibaca kartu worker. K29 (PRD Q49): `pending` ber-`reason` `locked` atau `off` tidak menahan pesan R104 (TRD U89) |
 | `state/update/told` (host) | versi terakhir yang sudah diberitahukan lewat Telegram (R104) |
 | `~/Library/Logs/Sidekick/update.log` | keluaran tahap tukar dan buka ulang, yang jalan terlepas dari app |
 | `/Applications/Sidekick.app.old` | bundel sebelum pembaruan terakhir, satu generasi; berkas yang sama yang ditulis `app push` di worker |
@@ -712,28 +718,43 @@ Pembaruan tidak masuk `board.json` dan tidak disajikan di web. `app push` yang d
 |---|---|---|
 | `sidekick update --check [--json]` (R101) | satu baris versi sekarang dan terbaru, atau §10.3. Selalu mengirim satu permintaan | 0 sudah terbaru; 10 ada pembaruan; 1 gagal memeriksa; 2 salah pakai |
 | `sidekick update --check --auto` | sama, tetapi tidak mengirim permintaan kalau `update.auto` mati atau pengecekan terakhir lebih muda dari 24 jam (1 jam sesudah gagal): isi berkas. Dipakai `watch` dan app | sama |
-| `sidekick update` (R101) | memeriksa, lalu memasang rilis terbaru ke `/Applications/Sidekick.app`, lalu di host satu putaran `update sync`. Satu baris per tahap | 0 terpasang, atau sudah terbaru; 1 gagal (unduhan, sha256, periksa bundel, tukar, atau app tidak kembali jalan; app lama utuh atau dikembalikan); 2 salah pakai; 4 tidak dijalankan: CLI dari repo git, tujuan tidak bisa ditulis, tidak ada app terpasang, atau menurut PRD Q52 dan Q55 |
+| `sidekick update [--force]` (R101) | memeriksa, lalu memasang rilis terbaru ke `/Applications/Sidekick.app`, lalu di host satu putaran `update sync`. Satu baris per tahap. K29 (PRD Q52): selama ada job `run` yang berjalan atau antre di mesin itu, ia menunggu dan menulis sebabnya; `--force` tidak menunggu (TRD U90). K29 (PRD Q55): tukar satu langkah, atau dua pemindahan kalau itu tidak tersedia; jalan yang dipakai ditulis di keluaran | 0 terpasang, atau sudah terbaru; 1 gagal (unduhan, sha256, periksa bundel, tukar, atau app tidak kembali jalan; app lama utuh atau dikembalikan); 2 salah pakai; 4 tidak dijalankan: CLI dari repo git, tujuan tidak bisa ditulis, atau tidak ada app terpasang; 130 diputus selagi menunggu (pola antre, `cli/sidekick:244`), bundel tidak berubah |
 | `sidekick update sync [--json]` (R99) | satu baris per worker, atau isi `sync.json` | 0, termasuk saat ada yang tertunda; 1 ada `app push` yang gagal; 2 salah pakai atau peran worker |
-- Peran: `update --check` untuk semua peran; `update sync` hanya host; `update` (pasang) di host, dan di worker
-  menurut PRD Q54 (bawaan aman: keluar 4).
+- Peran: `update --check` untuk semua peran; `update sync` hanya host; `update` (pasang) di host dan di worker.
+  K29 (PRD Q54): di worker hanya dari Terminal; app worker tidak memanggilnya.
+- `update sync` (K29, PRD Q50): `watch` dan `sidekick update` menjalankannya hanya kalau `update.syncWorkers` tidak
+  `false`; diketik sendiri ia selalu jalan (rancangan penyusun; K29 hanya menyebut bisa dimatikan).
 - Kode 10 dipilih K28; di `cli/sidekick` pada `d12986d` tidak ditemukan perintah yang keluar dengan kode itu (dicari
   `die`, `exit`, dan `return` berangka 10; `run` tetap meneruskan kode perintahnya). Kode 4 memakai arti §7.6:
   tidak dijalankan, bukan gagal.
 - Kontrak yang BERUBAH: `app push` sekarang juga dijalankan tanpa klik, oleh `update sync` (PRD K28 mengganti
   bagian K23). Perintahnya sendiri tidak berubah.
-- Env hanya untuk tes: `SIDEKICK_UPDATE_API` (alamat dasar API pengganti), `SIDEKICK_UPDATE_DL` (alamat dasar
-  unduhan pengganti), dan `SIDEKICK_APP` yang sudah ada (bundel tujuan).
+- Env hanya untuk tes: `SIDEKICK_UPDATE_API` (URL penuh pengganti untuk permintaan rilis), `SIDEKICK_UPDATE_DL` (alamat dasar
+  unduhan pengganti), dan `SIDEKICK_APP` yang sudah ada (bundel tujuan). K29 (PRD Q48): selama `SIDEKICK_UPDATE_API`
+  terpasang, rilis ber-`prerelease` true tidak diabaikan; host kedua alamat pengganti tetap harus ada di daftar izin
+  (§10.6).
 
 Pesan Telegram baru, lewat kotak keluar yang ada (§6.10), kelas `info`:
-- Versi baru terpasang di semua mesin (R104): versi dan nama mesin. Satu pesan per versi. Worker yang tertinggal:
-  PRD Q49. Kata final: DBD D-37.
+- Versi baru terpasang di semua mesin (R104): versi dan nama mesin. Satu pesan per versi. K29 (PRD Q49): dikirim
+  saat host dan semua worker yang sedang menyala selaras; worker yang tertinggal disebut namanya di pesan itu, dan
+  tidak ada pesan kedua saat ia menyusul. Kata final: DBD D-37.
 
 ### 10.6 Sumber luar (melengkapi §9.8)
 | Sumber | Akses | Dipakai untuk |
 |---|---|---|
 | `GET https://api.github.com/repos/<pemilik>/<repo>/releases/latest` | tanpa token; yang dibaca `tag_name`, `draft`, `prerelease`, `published_at`, `html_url`, `body`, dan `digest` aset zip | pengecekan |
-| `https://github.com/<pemilik>/<repo>/releases/download/v<versi>/Sidekick-<versi>.zip` dan `…/SHA256SUMS` | GET; dijawab 302 ke host aset (TRD §16.2 butir 3); daftar host yang diizinkan: PRD Q46 | pemasangan |
+| `https://github.com/<pemilik>/<repo>/releases/download/v<versi>/Sidekick-<versi>.zip` dan `…/SHA256SUMS` | GET; dijawab 302 ke host aset (TRD §16.2 butir 3) | pemasangan |
+Daftar host yang diizinkan (K29, PRD Q46): `api.github.com`, `github.com`, `release-assets.githubusercontent.com`,
+`objects.githubusercontent.com`. Hanya `https`, dan pengalihan hanya diikuti ke daftar itu.
 Nama aset `Sidekick-<versi>.zip` dan `SHA256SUMS`, serta bentuk baris `<64 hex>  <nama>`, sekarang kontrak dengan
 versi yang sudah terpasang di mesin pengguna: `tools/release.sh` yang mengubahnya mematahkan pembaru di versi lama.
 Begitu juga tag berbentuk `v<angka>.<angka>.<angka>` dan pengenal bundel `io.github.sidekick`. Dmg tidak dipakai
 pembaru.
+
+### 10.7 Warna kuota (PRD K30): tidak ada kontrak yang berubah
+- Tidak ada kunci config, field, berkas state, perintah, atau pesan baru. `quota.json` dan bagian `quota` di
+  `board.json` (§9.2) tetap; app dan halaman web menghitung warna dari `windows[].usedPct` yang sudah ada.
+- `quota.lowPct` (§9.1) tetap satu ambang untuk tanda di tampilan dan pesan Telegram. Warna pita tidak memakainya:
+  ambangnya tetap di kode, sisa di atas 70, 30 sampai 70, dan di bawah 30 (TRD U91).
+- Halaman web tetap satu berkas (`cli/web/index.html`); yang bertambah dua variabel warna dan kelas di sel jendela
+  (TRD U92). Server web dan `board.json` publik tidak berubah.

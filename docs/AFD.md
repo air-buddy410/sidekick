@@ -1,6 +1,6 @@
 # AFD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12), sumber `claude` di mesin pemilik lewat K26 (02-12), tidur worker mati secara bawaan lewat K27 (03-12), menyala lagi sejak 1.3.1; letak dan rupa: arah desainer 02-12 (DBD §14); bagian 1.3.1 sampai v1.3.3 (§18–§21): pembaruan app lewat K28 (04-12), rupanya menunggu DBD D-37; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12), sumber `claude` di mesin pemilik lewat K26 (02-12), tidur worker mati secara bawaan lewat K27 (03-12), menyala lagi sejak 1.3.1; letak dan rupa: arah desainer 02-12 (DBD §14); bagian 1.3.1 sampai v1.3.3 (§18–§21): pembaruan app lewat K28 (04-12), sepuluh pertanyaannya dijawab lewat K29 (04-12); rupa menunggu DBD D-37, kode boleh jalan lebih dulu (K29); warna kuota menurut sisa lewat K30 (04-12, §22), rupa akhirnya DBD D-38; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Desain visual: DBD.md.
 
 ## 1. Peran
@@ -222,7 +222,7 @@ menunggu induknya tidak ditampilkan: induknya sendiri tampil kalau diblokir atau
 ## 15. Layar tambahan v1.3 (kuota model dan worker)
 | ID | Layar | Isi | Kebutuhan |
 |---|---|---|---|
-| S15 | Kuota model (app host, app worker, web) | Per mesin, per sumber: paket, tiap jendela (nama, persen, waktu reset; persennya ditampilkan sebagai sisa, DBD D-22), saldo kredit, keadaan, jam data | R64–R73, R83, R84 |
+| S15 | Kuota model (app host, app worker, web) | Per mesin, per sumber: paket, tiap jendela (nama, persen, waktu reset; persennya ditampilkan sebagai sisa, DBD D-22; sejak K30 angka dan batangnya berwarna menurut sisa, §22), saldo kredit, keadaan, jam data | R64–R73, R83, R84, R106–R108 |
 | S16 | Kartu kesehatan worker (app host) | Per worker: tekanan suhu dan sumbernya, baterai dan daya, sisa disk, beban, restart terakhir, versi macOS, versi app, update otomatis, FileVault, terjaga atau tidak, tidur dimatikan atau tidak (R90); butir yang lewat ambang; Periksa update, Perbarui app | R74–R79, R81, R82, R90 |
 | S17 | Statistik worker (app host) | Per worker: jam terpakai per hari, job terlama, gagal dan berhasil, jumlah durasi job di worker | R80 |
 | S18 | Antrean job (app host, web) | Per job antre: urutan, label atau perintah, worker yang ditunggu, sejak kapan. Per worker: n dari `maxJobs` job berjalan dan jumlah yang menunggu | R78, R85–R87 |
@@ -405,10 +405,12 @@ Mengganti butir §15–§17 yang disebut; kode pada `d12986d`.
 ## 19. Layar tambahan v1.3.3 (pembaruan app)
 | ID | Layar | Isi | Kebutuhan |
 |---|---|---|---|
-| S20 | Pembaruan (app host dan app worker) | Versi terpasang, versi baru, tanggal rilis, catatan rilis singkat sebagai teks; Pasang, Nanti, tautan lihat semua rilis; selama memasang: tahap yang sedang jalan; sesudahnya: hasil atau sebab gagal | R93–R98, R103, R105 |
+| S20 | Pembaruan (app host dan app worker) | Versi terpasang, versi baru, tanggal rilis, catatan rilis singkat sebagai teks; Pasang, Nanti, tautan lihat semua rilis; selama memasang: tahap yang sedang jalan; sesudahnya: hasil atau sebab gagal. K29: di app worker tanpa Pasang, dengan kalimat bahwa host yang menyalin versinya (PRD Q54); di mesin yang CLI di PATH-nya dari repo, satu kalimat bahwa CLI itu tidak ikut diperbarui (PRD Q47) | R93–R98, R100, R103, R105 |
 
-Letak dan bentuk S20: DBD D-37. Tambahan di layar yang ada: S2 mendapat butir Periksa Pembaruan… (R93); S6
-Pengaturan mendapat pengecekan otomatis (R95), dan di host penyelarasan worker (PRD Q50); S16 kartu worker menulis
+Letak dan bentuk S20: DBD D-37, masih terbuka. K29: kode boleh jalan lebih dulu dengan kata di §19–§21 dan pola
+komponen yang sudah ada di app; desainer lalu meninjau build (DBD §16). Tambahan di layar yang ada: S2 mendapat
+butir Periksa Pembaruan… (R93); S6 Pengaturan mendapat pengecekan otomatis (R95, bawaan menyala, PRD Q53), dan di
+host penyelarasan worker (bawaan menyala, PRD Q50); S16 kartu worker menulis
 pembaruan app yang tertunda dan sebabnya (R99). Pembaruan tidak tampil di web.
 
 ## 20. Alur tambahan v1.3.3
@@ -421,20 +423,26 @@ permintaan.
 yang baru: S20 → gagal memeriksa: teks sebab dan jam, dan nilai terakhir tetap tampil.
 
 **A46 Pasang (R94, R96–R98).** S20 → Pasang → cek tujuan bisa ditulis → unduh zip dan `SHA256SUMS` → cocokkan
-sha256 → periksa bundel → bundel baru ditukar ke tempatnya dalam satu langkah, bundel lama tersimpan → app ditutup →
+sha256 → periksa bundel → (K29, PRD Q52: selama host menjalankan job `run`, menunggu dengan teks sebabnya; Batal
+tersedia) → bundel baru ditukar ke tempatnya dalam satu langkah, bundel lama tersimpan (K29, PRD Q55: di mesin yang
+tidak punya tukar satu langkah, dua pemindahan) → app ditutup →
 dibuka lagi dengan versi baru. Tiap tahap tampil sebagai teks. Gagal di tahap mana pun sebelum tukar: tidak ada yang berubah, S20 menulis
 sebabnya. App baru tidak mau jalan: bundel lama dikembalikan dan dibuka (TRD U86).
 
-**A47 Selaraskan worker (R99).** Host terbarui → tiap worker: menyala, kosong, dan app-nya lebih tua → `app push`
+**A47 Selaraskan worker (R99).** Host terbarui (K29, PRD Q50: lewat pembaru atau dipasang dengan tangan) → tiap worker: menyala, kosong, dan app-nya lebih tua → `app push`
 (A36) tanpa klik → S16 menulis versi baru. Worker sibuk, terkunci, atau mati → S16 menulis pembaruan app tertunda
 dan sebabnya → `watch`, sesudah tiap pembacaan kesehatan: coba lagi → sesudah kosong: `app push`. Worker yang
-app-nya lebih baru dari host tidak disentuh. Semua mesin selaras → satu pesan Telegram (R104; PRD Q49).
+app-nya lebih baru dari host tidak disentuh. Host dan semua worker yang sedang menyala selaras → satu pesan
+Telegram yang menyebut worker yang tertinggal (R104; K29, PRD Q49); worker itu diselaraskan saat kembali, tanpa
+pesan kedua. Penyelarasan dimatikan di Pengaturan host → tidak ada `app push` tanpa klik; tombol Perbarui app tetap.
 
-**A48 Worker memeriksa sendiri (R100).** App worker → A44 dan A45 seperti di host. Yang terjadi sesudah itu di
-worker: PRD Q54.
+**A48 Worker memeriksa sendiri (R100).** App worker → A44 dan A45 seperti di host. K29 (PRD Q54): S20 di worker
+hanya memberi tahu, tanpa Pasang, dengan kalimat bahwa host yang menyalin versinya. `sidekick update` di Terminal
+worker tetap memasang (A49), untuk worker yang host-nya tidak diperbarui.
 
 **A49 Dari Terminal (R101, R102).** `sidekick update --check` → versi sekarang dan terbaru, kode keluar 0 atau 10.
 `sidekick update` → A46 tanpa layar, lalu di host A47. CLI dari repo git → menolak dengan saran `git pull`.
+K29 (PRD Q52): ada job `run` → menunggu dengan teks sebabnya; `sidekick update --force` → tidak menunggu.
 
 **A50 Kembali ke versi sebelumnya.** Tidak ada tombol. Dengan tangan: tutup app → hapus `Sidekick.app` → kembalikan
 `Sidekick.app.old` ke nama itu → buka (IPD, jalan mundur). Hanya satu generasi.
@@ -451,11 +459,42 @@ worker: PRD Q54.
 | Sedang memasang (memuat) | Tahap yang sedang jalan sebagai teks; Pasang mati | menunggu |
 | Unduhan gagal atau sha256 tidak cocok (galat) | Teks sebab; app lama tetap jalan | coba lagi; tautan unduh manual |
 | Bundel unduhan ditolak pemeriksaan (galat) | Teks sebab (tanda tangan, versi, atau macOS terlalu lama) | tautan semua rilis |
-| Tujuan tidak bisa ditulis, atau tukar satu langkah tidak tersedia (PRD Q55) | Teks: Sidekick tidak bisa mengganti app di mesin ini, dan tautan unduh manual; tanpa jendela sandi | pasang dengan tangan |
-| CLI dari repo git | Di Terminal: menolak dengan saran `git pull`. Di app: PRD Q47 | `git pull` |
+| Tujuan tidak bisa ditulis | Teks: Sidekick tidak bisa mengganti app di mesin ini, dan tautan unduh manual; tanpa jendela sandi | pasang dengan tangan |
+| CLI dari repo git | Di Terminal: menolak dengan saran `git pull`. Di app (K29, PRD Q47): Pasang tetap ada, dengan satu kalimat bahwa CLI di PATH tidak ikut diperbarui | `git pull` |
 | App baru tidak mau jalan (galat) | App lama dibuka lagi; S20 menulis pembaruan dibatalkan dengan sebabnya | A46 lagi, atau menunggu rilis berikut |
-| Host sedang menjalankan job | PRD Q52 | menunggu job selesai |
+| Host sedang menjalankan job (K29, PRD Q52) | S20: teks menunggu job selesai dengan jumlah job; Batal tersedia; bundel belum berubah | otomatis saat job habis; dari Terminal `sidekick update --force` |
+| Peran worker (K29, PRD Q54) | S20 tanpa Pasang: versi baru, catatan rilis, dan kalimat bahwa host yang menyalin versinya | perbarui host (A46, A47); atau `sidekick update` di Terminal worker |
 | Worker tertunda | S16: pembaruan app tertunda, sebab (sibuk, terkunci, mati), sejak kapan | otomatis saat worker kosong (A47); tombol Perbarui app |
 | `app push` otomatis gagal (galat) | S16: tanda versi berbeda tetap ada, dengan teks gagal | putaran berikut mencoba lagi; tombol Perbarui app |
 | Worker lebih baru dari host | S16: kedua versi; tidak ada aksi otomatis | perbarui host (A46) |
-| Semua mesin selaras | Satu pesan Telegram; S16 tanpa tanda versi | (tidak perlu) |
+| Semua mesin selaras | Satu pesan Telegram; S16 tanpa tanda versi. K29 (PRD Q49): worker yang tidak menyala disebut tertinggal di pesan itu, dan S16-nya tetap menulis tertunda | (tidak perlu); worker tertinggal: otomatis saat kembali |
+
+## 22. Warna kuota menurut sisa (v1.3.3, PRD K30)
+Tidak ada layar atau alur baru. Yang berubah: warna angka persen dan isi batang tiap jendela di S15 (Kuota model),
+di app host, app worker, dan halaman web (S15 di S9). Pesan tugas K30 menyebut layar ini S19; di dokumen ini S19
+adalah About. Letak, ukuran, label sisa, simbol, dan teks keadaan tetap seperti §15–§17 dan DBD D-22 sampai D-25.
+
+| Sisa satu jendela | Angka persen | Isi batang | Yang lain |
+|---|---|---|---|
+| di atas 70 | `ok` (hijau) | `ok` | tidak berubah |
+| 30 sampai 70 | `caution` (kuning) | `caution` | tidak berubah |
+| di bawah 30, di atas 0 | `fail` (merah) | `fail` | ikon peringatan hanya kalau sisa di bawah `quota.lowPct` (A27) |
+| 0 | kata Habis / Used up, `fail` | kosong, bergaris `fail` | seperti sebelumnya (DBD D-22) |
+| sumber redup: data lama, gagal dibaca | `text2` (abu) | `text2` | tidak berubah; berapa pun sisanya |
+
+- Pita dihitung dari angka sisa yang tampil (sudah dibulatkan), jadi angka dan warnanya tidak pernah berselisih.
+- Sumber perlu login dan perlu izin tidak punya jendela (BSD §9.2), jadi tidak ada yang diwarnai di sana.
+- Saldo kredit (sumber tanpa jendela) tidak diwarnai.
+- A27 tidak berubah: hampir habis tetap ditentukan `quota.lowPct`, dengan tanda dan teks; pesan Telegram (A40)
+  tidak berubah. Akibatnya dengan bawaan 10 ada jendela merah tanpa tanda (sisa 10 sampai 29): merah berarti
+  sisanya sedikit, tanda berarti sudah di bawah ambang pemilik.
+- Ringkasan (S3) dan menu bar (S2) tidak berubah (PRD Q56). Lipatan di web tidak berubah (PRD Q57).
+- Warna bukan satu-satunya pembawa keadaan: angka sisa selalu tertulis, panjang batang mengikuti sisa, dan label
+  VoiceOver menyebut persen sisa atau Habis.
+
+Kondisi tambahan:
+| Kondisi | Tampilan | Pemulihan |
+|---|---|---|
+| Sisa di bawah 30 tetapi belum di bawah `quota.lowPct` | Angka dan batang `fail`; tanpa ikon, tanpa teks hampir habis, tanpa pesan | (tidak perlu); menunggu reset |
+| `quota.lowPct` diisi di atas 30 | Ikon peringatan di samping angka `caution` atau `ok` | turunkan `quota.lowPct` di Pengaturan |
+| Sumber redup dengan angka terakhir | Angka dan batang `text2`, apa pun pitanya | seperti §17 |
