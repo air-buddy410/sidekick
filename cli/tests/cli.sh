@@ -1525,5 +1525,46 @@ t "find-vpn <ip> with LAN down: alias added, saved, worker on over vpn" eval '[ 
 rm -f "$FAKE_ROOT/w1.down"
 unset -f tailscale
 
+# v1.3.5 T76 (AC86-AC88; TRD U99-U101, U108): one path record, one retry, ssh fixes, doctor and watch on the vpn path.
+PH="$T/pathhome"; mkdir -p "$PH/.ssh"; printf 'Host w1\n  HostName w1.local\n' > "$PH/.ssh/config"
+touch "$FAKE_ROOT/w1.noresolve"; HOME="$PH" "$SK" ssh-test w1 > "$T/sr.json"; rc=$?
+t "AC86 Host exists, name does not resolve: fix = find-vpn, no add Host, shape and exit kept" eval '[ $rc = 1 ] && [ "$(jq -c "keys" "$T/sr.json")" = "[\"alias\",\"error\",\"fix\",\"ok\"]" ] && jq -r .fix "$T/sr.json" | grep -q "w1.local does not resolve.*sidekick find-vpn" && ! jq -r .fix "$T/sr.json" | grep -q "add Host"'
+HOME="$T/nohost" "$SK" ssh-test w1 > "$T/sr2.json"; rc=$?
+t "AC86 no Host for the alias: fix still adds Host" eval '[ $rc = 1 ] && jq -r .fix "$T/sr2.json" | grep -q "add Host w1"'
+nc() { return 0; }; export -f nc
+HOME="$PH" "$SK" doctor --json > "$T/dp.json"
+t "AC86 doctor ssh row: same rule, worker name filled" eval 'jq -r ".checks[] | select(.target == \"w1\" and .check == \"ssh\") | .fix" "$T/dp.json" | grep -q "sidekick find-vpn w1$"'
+jq '.workers[0].vpn = "w1vpn"' "$SIDEKICK_HOME/config.json" > "$T/cp1.json"; touch "$FAKE_ROOT/w1vpn.down"
+SIDEKICK_CONFIG="$T/cp1.json" HOME="$PH" "$SK" doctor --json > "$T/dp2.json"
+t "U99 doctor: a worker with a vpn path down everywhere = off, asleep or Tailscale" eval 'jq -r ".checks[] | select(.target == \"w1\" and .check == \"ssh\") | .fix" "$T/dp2.json" | grep -q "asleep" && ! grep -q "add Host" "$T/dp2.json"'
+rm -f "$FAKE_ROOT/w1.noresolve" "$FAKE_ROOT/w1vpn.down"
+# AC87: w1 on vpn (LAN down), share not mounted (the test dataRoot is never a mount)
+jq '.workers = [.workers[0] + {vpn: "w1vpn"}] | .share.url = "smb://my-host.local/Work"' "$SIDEKICK_HOME/config.json" > "$T/cp2.json"
+tailscale() { case "$*" in "status --json") echo '{"Self":{"DNSName":"my-host.tail0.ts.net."}}' ;; "ip -4") echo 192.0.2.9 ;; *) return 1 ;; esac; }; export -f tailscale
+touch "$FAKE_ROOT/w1.down"; SIDEKICK_CONFIG="$T/cp2.json" "$SK" doctor --json > "$T/dp3.json"; rc=$?
+t "AC87 vpn path, share not mounted: mount = warn, no .local, doctor exits 0" eval '[ $rc = 0 ] && [ "$(jq -c "[.checks[] | select(.target == \"w1\" and (.check | startswith(\"mount\"))) | [.ok, .warn]]" "$T/dp3.json")" = "[[true,true]]" ] && ! jq -r ".checks[] | select(.target == \"w1\") | .fix // empty" "$T/dp3.json" | grep -q "\.local"'
+t "U101 vpn path: mount and port fixes name the host's Tailscale address" eval '[ "$(jq -r "[.checks[] | select(.target == \"w1\" and ((.check | startswith(\"mount\")) or (.check | startswith(\"port\")))) | .fix // \"\"] | map(select(contains(\"my-host.tail0.ts.net\"))) | length" "$T/dp3.json")" = 1 ]'
+tailscale() { return 1; }; SIDEKICK_CONFIG="$T/cp2.json" "$SK" doctor --json > "$T/dp4.json"
+t "U101 Tailscale unreadable: mount fix says when it is back on the LAN" eval 'jq -r ".checks[] | select(.target == \"w1\" and (.check | startswith(\"mount\"))) | .fix" "$T/dp4.json" | grep -q "back on the LAN"'
+rm -f "$FAKE_ROOT/w1.down"; SIDEKICK_CONFIG="$T/cp2.json" "$SK" doctor --json > "$T/dp5.json"; rc=$?
+t "AC87 same worker on lan: mount FAIL with the old fix, exit 1" eval '[ $rc = 1 ] && jq -e ".checks[] | select(.target == \"w1\" and (.check | startswith(\"mount\"))) | .ok == false and (.fix | contains(\"smb://my-host.local/Work\"))" "$T/dp5.json" > /dev/null'
+jq '.forwardPorts = []' "$T/cp2.json" > "$T/cp3.json"; touch "$FAKE_ROOT/w1.down"
+SIDEKICK_CONFIG="$T/cp3.json" "$SK" watch --once > /dev/null 2>&1
+t "AC87/Q63 watch: vpn worker with ssd false = no w1:ssd key" eval '! grep -qx w1:ssd "$SIDEKICK_HOME/state/watch/problems"'
+rm -f "$FAKE_ROOT/w1.down"; SIDEKICK_CONFIG="$T/cp3.json" "$SK" watch --once > /dev/null 2>&1
+t "AC87/Q63 watch: same worker on lan = w1:ssd key as before" grep -qx w1:ssd "$SIDEKICK_HOME/state/watch/problems"
+"$SK" watch --once > /dev/null 2>&1; unset -f tailscale nc
+# AC88: one failure on a path that just answered is retried once (ConnectTimeout 8); two in a row = off unreachable
+"$SK" check w1 > /dev/null; t "U100 state/path/<worker> holds the path that answered" eval '[ "$(cut -d" " -f1 "$SIDEKICK_HOME/state/path/w1")" = lan ]'
+: > "$FAKE_ROOT/ssh.log"; echo 1 > "$FAKE_ROOT/w1.flaky"; out=$("$SK" tools w1 2>&1)
+t "AC88 tools: one failure, worker not skipped, never unreachable" eval '! grep -q skipped <<< "$out" && ! grep -q unreachable "$SIDEKICK_HOME/state/switch/w1"'
+echo 1 > "$FAKE_ROOT/w1.flaky"; out=$("$SK" check w1)
+t "AC88 check: one failure = on, retried with ConnectTimeout 8" eval '[ "$out" = "w1 on lan" ] && grep -qx "w1 8" "$FAKE_ROOT/ssh.log" && ! grep -q unreachable "$SIDEKICK_HOME/state/switch/w1"'
+echo 1 > "$FAKE_ROOT/w1.flaky"; t "AC88 status: one failure = switch on" [ "$("$SK" status --json | jq -r '.workers[0].switch')" = on ]
+echo 2 > "$FAKE_ROOT/w1.flaky"; t "AC88 two failures in a row: off unreachable" [ "$("$SK" check w1 | cut -d' ' -f2-3)" = "off unreachable" ]
+rm -f "$FAKE_ROOT/w1.flaky"; "$SK" check w1 > /dev/null; : > "$FAKE_ROOT/ssh.log"; touch "$FAKE_ROOT/w1.locked"
+"$SK" check w1 > /dev/null; t "AC88 key refused: not retried" eval '! grep -q " 8$" "$FAKE_ROOT/ssh.log"'
+rm -f "$FAKE_ROOT/w1.locked" "$FAKE_ROOT/ssh.log"; "$SK" check w1 > /dev/null
+
 [ $fail = 0 ] && echo "all tests passed" || echo "SOME TESTS FAILED"
 exit $fail

@@ -119,7 +119,7 @@ load_conf() {
   while IFS= read -r x; do   # Mole's own rules for whitelist lines (TRD 13.4)
     [[ $x == /* || $x == "~/"* ]] && [[ $x != *..* ]] && [[ $x != *[[:cntrl:]]* ]] || die 2 "config: clean.whitelist entry must be an absolute or ~/ path without .."
   done < <(cfglist clean.whitelist)
-  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable" "$ST/watch/outbox" "$ST/clean" "$ST/queue" "$ST/health"
+  mkdir -p "$ST/switch" "$ST/lock" "$ST/running" "$ST/logs" "$ST/cable" "$ST/watch/outbox" "$ST/clean" "$ST/queue" "$ST/health" "$ST/path"
 }
 
 wname() { cfg "workers.$1.name"; }
@@ -131,21 +131,34 @@ excludes() { local x; x=$(cfglist syncExclude); printf '%s\n' "${x:-$(printf 'no
 # Find a live path to worker $1: cable, then LAN, then VPN. Sets W_PATH, W_HOST, W_OPT.
 # On failure REACH_ERR holds every path's ssh error: U64 reads "Permission denied" from it (no extra ssh call). All of
 # them, because at the FileVault screen the VPN path is down and would hide the LAN path's refusal.
+# U100 (R118): every success writes state/path/<worker> = "<path> <epoch>". check, status, doctor, run and claim try the
+# full order (a worker back home returns to cable or LAN); other commands try a young record first. A worker recorded
+# on within two polls that fails every path gets one retry on that path with ConnectTimeout 8; a refused key never.
 reach() {
-  local i=$1 p a ov e
+  local i=$1 p rp="" ra="" ps
   REACH_ERR=""
-  for p in cable lan vpn; do
-    a=$(cfg "workers.$i.$p") || continue
-    W_OPT=""
-    [ $p = cable ] && ov=$(cat "$ST/cable/$(wname "$i")" 2>/dev/null) && W_OPT="-o HostName=$ov"
-    # W_OPT is unquoted on purpose: empty must expand to nothing (bash 3.2 + set -u rejects empty arrays).
-    if e=$(ssh "${SSHO[@]}" $W_OPT "$a" true 2>&1); then
-      W_PATH=$p W_HOST=$a
-      [ $p = lan ] && recable "$i"
-      return 0
-    fi
-    REACH_ERR="$REACH_ERR$e"$'\n'
-  done
+  read -r rp ra < "$ST/path/$(wname "$i")" 2>/dev/null
+  ps=$(cfg pollSeconds); [[ $ps =~ ^[0-9]+$ ]] || ps=30
+  [[ $ra =~ ^[0-9]+$ ]] && [ $(($(date +%s) - ra)) -le $((2 * ps)) ] || rp=""
+  case ${CMD:-doctor} in check | status | doctor | run | claim) ;; *) [ -n "$rp" ] && ptry "$i" "$rp" && return 0 ;; esac
+  for p in cable lan vpn; do ptry "$i" $p && return 0; done
+  case $REACH_ERR in *"Permission denied"* | *"This system is locked"*) return 1 ;; esac
+  [ -n "$rp" ] && ptry "$i" "$rp" 8
+}
+# ptry <index> <path> [<ConnectTimeout>]: one path. ssh takes the first value of an option, so the longer one goes first.
+ptry() {
+  local i=$1 p=$2 a ov e
+  a=$(cfg "workers.$i.$p") || return 1
+  W_OPT=""
+  [ $p = cable ] && ov=$(cat "$ST/cable/$(wname "$i")" 2>/dev/null) && W_OPT="-o HostName=$ov"
+  # W_OPT is unquoted on purpose: empty must expand to nothing (bash 3.2 + set -u rejects empty arrays).
+  if e=$(ssh ${3:+-o ConnectTimeout=$3} "${SSHO[@]}" $W_OPT "$a" true 2>&1); then
+    W_PATH=$p W_HOST=$a
+    [ $p = lan ] && recable "$i"
+    echo "$W_PATH $(date +%s)" > "$ST/path/$(wname "$i")"
+    return 0
+  fi
+  REACH_ERR="$REACH_ERR$e"$'\n'
   return 1
 }
 
@@ -2226,7 +2239,7 @@ watch_problems() {
            (if $lang == "id" then "Ketik sandi di Mac itu. Job baru ke worker lain." else "Type the password on that Mac. New jobs go to other workers." end)] | join("\u001e"))
          else "\($n):off\u001f\($n) \($t.off) \(.since // "?")" + (if $sr[$n] == "on-battery" then "\u001e" + (if $lang == "id"
            then "Terakhir terlihat pakai baterai tanpa job, mungkin sedang tidur." else "Last seen on battery with no job, so it may be asleep." end) else "" end) end),
-      (select(.ssd == false) | "\($n):ssd\u001f\($n): \($t.ssd)"),
+      (select(.ssd == false and .path != "vpn") | "\($n):ssd\u001f\($n): \($t.ssd)"),   # K32 U108: no mount needed over vpn
       # U79: sleep released for the battery; same key as the health battery item, so one event = one message
       (select(.awake.reason? == "battery") | "\($n):health:battery\u001f" + ([(if $lang == "id" then "Kesehatan · \($n): baterai" else "Health · \($n): battery" end),
          (if $lang == "id" then "Baterai di bawah 20%, tidak dicolok: tidur dikembalikan" else "Battery below 20%, not plugged in: sleep is back on" end),
@@ -2588,7 +2601,11 @@ sshfix() {
   case $3 in
     *"Permission denied"*) echo "(user) ssh-copy-id $1" ;;
     *"Host key verification"*) echo "(user) ssh $1 true" ;;
-    *"Could not resolve"*) echo "(user) add Host $1 to ~/.ssh/config" ;;
+    # R116: a Host whose name does not resolve here (away from the LAN) needs the vpn path, not a new Host. ssh -G
+    # gives the alias itself back as hostname when there is no Host (shortcut: so does a Host without HostName).
+    *"Could not resolve"*) local hn; hn=$(ssh -G "$1" 2>/dev/null | awk '$1 == "hostname" {print $2; exit}')
+      if [ -n "$hn" ] && [ "$hn" != "$1" ]; then echo "(user) $hn does not resolve from this network; away from the LAN use the worker's Tailscale path: sidekick find-vpn ${4:-<worker>}"
+      else echo "(user) add Host $1 to ~/.ssh/config"; fi ;;
     *) echo "(user) on $2: System Settings > General > Sharing > Remote Login on" ;;
   esac
 }
@@ -2606,7 +2623,7 @@ cmd_ssh_test() {
 DOC=""
 dck() { DOC="$DOC$1	$2	$3	${4:-}"$'\n'; }
 cmd_doctor() {
-  local json=0 err i n lan e out p url f first=1 bad=0 ok tg ck fx inv="" d
+  local json=0 err i n lan e out p url f first=1 bad=0 ok tg ck fx inv="" d ts
   [ "${1:-}" = --json ] && json=1
   for p in rsync jq; do command -v $p >/dev/null; dck $? host "$p" "(user) update macOS to 15 or later"; done
   if err=$( (load_conf) 2>&1); then
@@ -2636,8 +2653,15 @@ cmd_doctor() {
     for ((i = 0; i < NW; i++)); do
       n=$(wname $i) lan=$(cfg "workers.$i.lan")
       if ! reach $i; then
-        dck 1 "$n" ssh "$(sshfix "$lan" "$n" "$(ssh "${SSHO[@]}" "$lan" true 2>&1)")"
+        if cfg "workers.$i.vpn" > /dev/null; then dck 1 "$n" ssh "(user) $n is off, asleep, or its Tailscale is down: open it, plug it in, or check Tailscale there"
+        else dck 1 "$n" ssh "$(sshfix "$lan" "$n" "$(ssh "${SSHO[@]}" "$lan" true 2>&1)" "$n")"; fi
         continue
+      fi
+      # R117 U101: away from the LAN the fixes use this Mac's Tailscale name, never .local; none readable = no address
+      ts=""; if [ "$W_PATH" = vpn ]; then
+        ts=$(tailscale status --json 2>/dev/null | plutil -extract Self.DNSName raw -o - - 2>/dev/null); ts=${ts%.}
+        [ -n "$ts" ] || ts=$(tailscale ip -4 2> /dev/null | head -1)
+        [[ $ts =~ ^[A-Za-z0-9.-]+$ ]] || ts=""
       fi
       dck 0 "$n" "ssh ($W_PATH)"
       # warn (2) passes: a worker without Tailscale still works, it just goes unreachable when cable and LAN drop
@@ -2646,12 +2670,17 @@ cmd_doctor() {
       out=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "for t in rsync caffeinate; do command -v \$t >/dev/null && echo has\$t=1; done; $(metrics_cmd)" 2>/dev/null)
       for p in rsync caffeinate; do [ "$(kv has$p "$out")" = 1 ]; dck $? "$n" "$p" "(user) update macOS on $n"; done
       if url=$(cfg share.url); then
-        [ "$(kv ssd "$out")" = 1 ]; dck $? "$n" "mount $DATA" "(user) ssh $W_HOST \"open '$url'\""
+        if [ "$(kv ssd "$out")" = 1 ]; then dck 0 "$n" "mount $DATA"
+        elif [ "$W_PATH" != vpn ]; then dck 1 "$n" "mount $DATA" "(user) ssh $W_HOST \"open '$url'\""
+        elif [ -n "$ts" ]; then dck 2 "$n" "mount $DATA" "(user) ssh $W_HOST \"open '$(sed -E "s#^([a-z]+://([^@/]*@)?)[^/]*#\1$ts#" <<< "$url")'\""
+        else dck 2 "$n" "mount $DATA" "(user) mount the shared drive on $n when it is back on the LAN; run uses rsync over vpn"; fi
       fi
       for p in $(cfglist forwardPorts); do
         case $p in *[!0-9]*) continue ;; esac
         [ "$(kv port$p "$out")" = 1 ]
-        dck $? "$n" "port $p" "ssh $W_HOST 'ssh -fN -L 127.0.0.1:$p:127.0.0.1:$p $(scutil --get LocalHostName 2>/dev/null || hostname -s).local'"
+        if [ "$W_PATH" != vpn ]; then dck $? "$n" "port $p" "ssh $W_HOST 'ssh -fN -L 127.0.0.1:$p:127.0.0.1:$p $(scutil --get LocalHostName 2>/dev/null || hostname -s).local'"
+        elif [ -n "$ts" ]; then dck $? "$n" "port $p" "ssh $W_HOST 'ssh -fN -L 127.0.0.1:$p:127.0.0.1:$p $ts'"
+        else dck $? "$n" "port $p" "forward port $p on $n when it is back on the LAN"; fi
       done
       # R28-R30: a newer brew/cask on the worker is only a warning (Homebrew has no old versions), so it passes.
       [ -n "$inv" ] || inv=$(bash -c "$INVENTORY")
