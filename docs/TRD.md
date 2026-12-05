@@ -1,6 +1,6 @@
 # TRD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), cara rilis dan bawaan U77 lewat K27 (03-12); hasil uji 02-12 di §15.3, catatan build di §15.7; susulan rilis 1.3.1 dan 1.3.2 dengan hasil uji 03-12 dan 04-12 di §15.8; bagian v1.3.3 (§16): pokoknya disetujui pemilik lewat PRD K28 (04-12), Q46–Q55 dijawab lewat PRD K29 (04-12), cara kerjanya rancangan penyusun; warna kuota (§17) lewat PRD K30 (04-12), hanya tampilan; keduanya dibangun dan dirilis di 1.3.3 pada 04-12; susulan 1.3.3 dan 1.3.4, hasil uji 04-12, dan rancangan v1.3.5 (PRD K31; Q58–Q65 dijawab lewat PRD K32, 05-12; belum ada kode) di §18; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), cara rilis dan bawaan U77 lewat K27 (03-12); hasil uji 02-12 di §15.3, catatan build di §15.7; susulan rilis 1.3.1 dan 1.3.2 dengan hasil uji 03-12 dan 04-12 di §15.8; bagian v1.3.3 (§16): pokoknya disetujui pemilik lewat PRD K28 (04-12), Q46–Q55 dijawab lewat PRD K29 (04-12), cara kerjanya rancangan penyusun; warna kuota (§17) lewat PRD K30 (04-12), hanya tampilan; keduanya dibangun dan dirilis di 1.3.3 pada 04-12; susulan 1.3.3 dan 1.3.4, hasil uji 04-12, dan rancangan v1.3.5 (PRD K31; Q58–Q65 dijawab lewat PRD K32, 05-12; belum ada kode) di §18; hasil uji nyata 05-12 dan perbaikan v1.3.6 (PRD K33, 05-12; U109) juga di §18; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Kebutuhan: lihat PRD.md §4.
 
 ## 1. Arsitektur
@@ -597,7 +597,7 @@ Worker:
   `worker.keepAwake` (bawaan false) menyala di config worker; mati bersama app. Batasnya: `-s` hanya berlaku saat
   charger terpasang (temuan 10); memakai baterai worker tidur seperti biasa. Tidak ada daemon, dan U62 sendiri
   tidak mengubah `pmset`. Kalimat tidak ada aturan sudo kedua (PRD K23) diganti PRD K25: jalan dengan sudo = U77;
-  hubungan keduanya = U78. Sejak K31 (v1.3.5): penahan kedua selama ada job di baterai (U95, §18.3). Efek `caffeinate -s` saat lid tertutup belum terbukti (T-25).
+  hubungan keduanya = U78. Sejak K31 (v1.3.5): penahan kedua selama ada job di baterai (U95, §18.3). Efek `caffeinate -s` saat lid tertutup belum terbukti (T-25). K33 (uji 05-12): di baterai terukur tidak menahan (§18.2 butir 21); saat dicolok tetap belum terukur.
 - U77 Tidur worker (R89–R91). Pokoknya disetujui pemilik (PRD K25): setelan otomatis atau mati, `disablesleep`
   mengikuti saklar, tiga pengaman, satu aturan sudo. Cara kerja di bawah tetap rancangan penyusun.
   Bawaan (PRD K27, 03-12; mengganti bawaan K25): mati; DIGANTI di 1.3.1: menyala (§15.8 butir 2). Config tanpa kunci `worker.disableSleep` dibaca `false`;
@@ -1484,6 +1484,9 @@ berubah. Rancangan di bawah usulan penyusun; belum ada kode. Dibangun dan dirili
 `a4b5500`. PRD K32 (05-12): Q58 sampai Q65 dijawab dengan usulnya (keputusan maintainer atas izin umum pemilik,
 bukan jawaban pemilik per butir). Yang dibangun usul itu, bukan bawaan amannya; butir yang berubah karena itu
 bertanda K32, dan rancangan barunya U105 sampai U108.
+K33 (05-12, PRD §42): v1.3.5 dibangun dan dirilis 05-12 (tag pada `25fa62c`), jadi kalimat belum ada kode di atas
+tidak lagi berlaku; selisih rancangan ini dengan build itu belum ditulis. Hasil uji nyata 05-12 ada di §18.2 butir
+19 sampai 22 dan §18.4, dan satu perbaikan untuk v1.3.6 di U109. Butir yang berubah karenanya bertanda K33.
 
 ### 18.1 Yang dirilis sesudah §16 dan §17 ditulis
 - 1.3.3 (tag pada `fecfbc1`): §16 dan §17 dibangun (T61–T63, T65, T66, T70, T71), lalu empat temuan wajib desainer
@@ -1559,6 +1562,35 @@ bertanda K32, dan rancangan barunya U105 sampai U108.
     yang hanya mengenai proses `run` baru berakibat sesudah job selesai. Ctrl-C mengenai seluruh grup proses,
     dan pemanggil MCP mengirim TERM ke grup (`:2722`). Komentar di kode itu sendiri (`:2717`) menyebut perintah di
     worker bisa terus jalan sesudah ssh-nya dimatikan.
+
+Temuan uji nyata 05-12 (K33; dari catatan uji di luar repo, tidak diukur ulang penyusun). Satu MacBook sebagai
+worker, di luar LAN, jalur `vpn`, memakai baterai. Jam = WITA.
+19. Sesudah job selesai di baterai dengan lid tertutup, worker tidak tidur. Lid ditutup sekitar 08:58 selagi job
+    5 menit jalan; job selesai 09:02:52. Pada 09:08:30 `awake.json` berisi `on-battery`,
+    `want` 0, dan `sleepDisabled` false, lid masih tertutup, dan log `pmset` tidak memuat baris masuk tidur sejak
+    08:56:50; `tailscale ping` dijawab 09:05:12 dan 09:08:20. Baterai 77% → 75% dalam kira-kira 20 menit.
+    Daftar penahan `pmset` pada 09:08:30 masih memuat penahan powerd bernama lidopen dan penahan selama layar
+    menyala, keduanya berumur 11 menit 42 dtk, jadi dibuat sebelum lid ditutup.
+    Penjelasan di catatan uji dan PRD K33: lid ditutup saat `disablesleep` 1, dan saat nilai kembali 0 macOS
+    tidak menilai ulang lid yang sudah tertutup. Yang terukur gejalanya, satu kali; nilai `disablesleep` pada
+    saat lid ditutup tidak dibaca, dan penjelasannya bacaan atas gejala itu, bukan dari dokumentasi Apple.
+20. `pmset sleepnow` tanpa sudo, dipanggil lewat ssh dalam keadaan butir 19 (09:23:06, lid tertutup, baterai 75%):
+    keluar 0 dengan `Sleeping now...`; `tailscale ping` 09:23:48 tidak dijawab. Satu percobaan.
+21. `caffeinate -s` milik `worker.keepAwake` tidak menahan tidur lid di baterai. Uji sunyi 08:48:44 sampai
+    08:51:44 (lid ditutup, baterai, tanpa job, app worker jalan dengan penahan `-s`, tanpa ssh dari penguji): tiga
+    `tailscale ping` tidak dijawab. Pembandingnya dengan app worker ditutup (08:42:54 sampai 08:45:54): sama, dan
+    log `pmset` 08:42:37 mencatat `Clamshell Sleep`. Dua pengamatan sebelumnya yang tampak sebaliknya (08:02 dan
+    08:18, worker tetap terjangkau) dibuat selagi penguji memanggil ssh berkala; catatan uji menyimpulkan itu dan
+    DarkWake dari sesi dicolok sebagai sebabnya. Kecurigaan bahwa `caffeinate -s` menahan gugur; cocok dengan
+    temuan 4.
+22. Bacaan penyusun, belum diuji: perpindahan `on` → `on-battery` dengan lid tertutup mungkin bergejala sama.
+    Pada pengamatan 08:18 di butir 21 lid ditutup 08:14:39 selagi dicolok (log: `Clamshell Sleep` masuk DarkWake,
+    jadi saat itu tidur belum ditahan), `disablesleep` terbaca 1 pada 08:15:25, charger dicabut, lalu 0 dan
+    `on-battery` pada 08:18:34. Menurut catatan uji DarkWake itu bertahan sampai lid dibuka 08:37:04 dan mencabut
+    charger tidak melanjutkannya ke tidur penuh. Selama itu penguji memanggil ssh (tercatat 08:18 sampai 08:21 dan
+    08:32 sampai 08:33), dan catatan uji menyebut ssh serta DarkWake itu sebagai sebabnya; pengaruh `disablesleep`
+    yang sempat 1 tidak terpisah dari keduanya. Kalau ikut berperan, worker yang dicabut dari charger lalu dibawa
+    tanpa membuka lid juga tetap bangun, dan U109 tidak menutupnya (PRD Q67; uji T-48 butir (c)).
 
 ### 18.3 Rancangan (usulan penyusun)
 - U94 Tidur menurut daya (R111, R113). Di `cmd_awake`, cabang terakhir menjadi, berurutan: `pmset -g batt` gagal
@@ -1661,6 +1693,18 @@ bertanda K32, dan rancangan barunya U105 sampai U108.
   (`app/Sources/App.swift:468`) melewati worker berjalur `vpn`; baris itu menulis tidak di-mount di jalur vpn (AFD
   §23). Field `ssd` di `status --json` tidak berubah. Worker yang pulang ke `cable` atau `lan` dengan share masih
   belum ter-mount → kunci dan pesan seperti sekarang.
+- U109 Tidur sesudah job di baterai dengan lid tertutup (R122; K33; v1.3.6). Di `cmd_awake`, sesudah nilai
+  `disablesleep` diterapkan: kalau `reason` siklus ini `on-battery`, `reason` di `awake.json` sebelumnya `job`, dan
+  `ioreg -r -k AppleClamshellState -d1` memuat `"AppleClamshellState" = Yes`, maka `awake.json` ditulis dan
+  keluaran dicetak seperti biasa, lalu `pmset sleepnow` dipanggil satu kali, tanpa sudo. `reason` tetap
+  `on-battery`: tidak ada nilai `reason`, field, kunci config, atau teks baru, jadi host dan app 1.3.5 membaca
+  worker 1.3.6 tanpa perubahan. Tidak dipanggil: saat tersambung listrik (`reason` `on`), saat lid terbuka, di
+  siklus berikutnya (`reason` sebelumnya sudah `on-battery`), saat pelepasan gagal (`failed`), dan di Mac tanpa
+  lid (kunci itu tidak ada; dibaca di host: nol baris). Dua yang terakhir bacaan kode, tanpa tes. Juga tidak
+  pernah dengan setelan mati atau tanpa aturan R91: alasan `job` dan `on-battery` hanya ada di jalur itu, dan
+  hanya di sana `disablesleep` pernah 1 oleh Sidekick. Kode keluar `awake` tidak bergantung pada hasil
+  `pmset sleepnow`. Dasar: temuan 19 dan 20. Tanpa perubahan di app: app worker sudah memanggil `awake` tiap
+  siklus (U77). Yang tidak ditutup: perpindahan lain dari 1 ke 0 dengan lid tertutup (§18.6, PRD Q67).
 
 ### 18.4 Butir uji
 Otomatis (`cli/tests/cli.sh`, pola yang ada): AC81, AC83 sampai AC89; sejak K32 juga AC92, AC93, dan tambahan di
@@ -1668,8 +1712,10 @@ AC84, AC85, dan AC87. Tiruan `rsync` diperluas supaya menjawab
 `--dry-run --stats` dalam kedua bentuk baris (temuan 9) dan bisa dibuat gagal di tengah kirim; tiruan `ssh` bisa
 dibuat gagal sekali lalu berhasil. Selftest app: teks sel Terjaga per alasan, penahan kedua, dan kalimat Kuota
 (AC82, AC90).
+K33: empat cek untuk U109 (AC94). Tiruan `pmset` mencatat tiap `sleepnow`, dan tiruan `ioreg` menjawab lid
+tertutup selama ada berkas penanda di worker tiruan. Di berkas tes keempatnya berlabel T-43, bukan AC94.
 Uji nyata, dengan tangan, tidak di CI. Mengubah daya, lid, atau setelan worker = izin pemilik per langkah:
-- TERBUKA T-42 (maintainer dan pemilik, di depan worker; setelan otomatis, aturan terpasang, saklar menyala).
+- LULUS T-42 (05-12; hasil di blok K33 di akhir bagian ini. Rancangan semula: maintainer dan pemilik, di depan worker; setelan otomatis, aturan terpasang, saklar menyala).
   (a) dicolok → `SleepDisabled` 1, `reason` `on`; (b) charger dicabut, tanpa job → 0 dan `on-battery` dalam dua
   siklus; lid ditutup 2 menit → worker tak terjangkau; lid dibuka → kembali `on`; (c) di baterai, job 5 menit
   dikirim → 1 dan `job` dalam satu siklus; lid ditutup selagi job → job selesai dan hasilnya kembali; (d) job
@@ -1678,11 +1724,11 @@ Uji nyata, dengan tangan, tidak di CI. Mengubah daya, lid, atau setelan worker =
   dijalankan di host (atau ditunggu 5 menit) supaya dokumen kesehatan memuat `on-battery`; pesan tak terjangkau
   diharapkan membawa baris kemungkinan tidur. Diulang sekali dengan lid ditutup langsung sesudah charger dicabut:
   pesan diharapkan tanpa baris itu (batasan §18.6).
-- TERBUKA T-43 (maintainer dan pemilik; melengkapi T-25): `caffeinate` dan lid. Setelan tidur worker mati,
+- SEBAGIAN T-43 (05-12; hasil di blok K33 di akhir bagian ini. Rancangan semula: maintainer dan pemilik; melengkapi T-25): `caffeinate` dan lid. Setelan tidur worker mati,
   `worker.keepAwake` menyala. Dengan lid ditutup 2 menit: dicolok; di baterai tanpa job; di baterai dengan job.
   Dicatat tidur atau tidak di tiap keadaan. Hasilnya menentukan teks kartu dan jawaban Q58. K32: Q58 sudah
   dijawab; hasil T-43 sekarang hanya menentukan teks kartu dan batasan yang ditulis di sana.
-- TERBUKA T-44 (maintainer; worker di luar, jalur `vpn`): (a) folder sekitar 5 MB → dikirim, hasil kembali;
+- SEBAGIAN T-44 (05-12: butir (a) dan (b) lulus, hasil di blok K33 di akhir bagian ini. Rancangan semula: maintainer; worker di luar, jalur `vpn`): (a) folder sekitar 5 MB → dikirim, hasil kembali;
   (b) sekitar 49 MB → dikirim; (c) sekitar 60 MB → job mulai di host dalam 5 dtk, `pick` `vpn-large`, satu baris
   pesan, slot kosong; (d) `run.vpnMaxMB` 100 → 60 MB dikirim; (e) worker di LAN, 60 MB → dikirim. Dicatat: lama
   kirim (a), (b), dan (d), dan keluaran `tailscale ping` (langsung atau relay), supaya laju punya konteks. Lama
@@ -1707,6 +1753,42 @@ Uji nyata, dengan tangan, tidak di CI. Mengubah daya, lid, atau setelan worker =
   kartu worker tak terjangkau dengan keterangan kemungkinan tidur (D-39g) dan baris SSD bersama untuk worker
   berjalur `vpn` (D-39i).
 
+Hasil uji nyata 05-12 (K33; catatan uji di luar repo, dan pesan tugas untuk kata lulusnya). Worker: satu MacBook
+dengan build 1.3.5, di luar LAN, jalur `vpn` dengan sambungan langsung (97 sampai 192 ms), setelan otomatis,
+aturan terpasang, baterai 80% di awal dan 75% di akhir. Jam = WITA.
+- T-42 LULUS. (b) di baterai tanpa job → terbaca 0 dan `on-battery` (07:55; lama perpindahannya sejak charger
+  dicabut tidak dicatat); lid ditutup 3 menit tanpa ssh dari
+  penguji (08:48:44) → tiga `tailscale ping` tidak dijawab. (c) job 5 menit di baterai (07:56) → 1 dan `job`
+  dalam satu siklus; selesai di worker 08:01:52, kode keluar 0. Bagian lid ditutup selagi job dijalankan terpisah
+  (08:57:52 sampai 09:02:52; di catatan uji bernama T-43): sepuluh detak tiap 30 dtk tanpa celah, lid tertutup di
+  akhir, kode keluar 0, hasil kembali ke host 09:02:56, baterai 78% → 77%. (d) job selesai → 0 dan `on-battery`
+  pada siklus yang sama (08:01:52). (e) dicolok lagi → 1, `on`, `ac` true (08:15:25); (a) isinya sama dan tidak
+  dicatat terpisah. Tidak ada di catatan uji: keadaan worker di host sesudah lid dibuka lagi di (b), teks kartu di host, dan pesan
+  Telegram, termasuk dua harapan K32 (Q59). Yang tidak tertangkap butir (d): sesudah job dengan lid tertutup
+  nilainya 0 tetapi worker tidak tidur (temuan 19).
+- T-43 SEBAGIAN. Yang dijalankan dengan nama itu: lid ditutup selagi job di baterai → job selesai dan hasil
+  kembali: LULUS (angkanya di T-42 butir (c)); sesudah job itu worker tidak tidur (temuan 19) → U109. Rancangan
+  di atas (setelan tidur worker mati, hanya `worker.keepAwake`) tidak dijalankan apa adanya: setelan tetap
+  otomatis dengan aturan terpasang, jadi selama job yang menahan `disablesleep` 1 dari R111, bukan `caffeinate`
+  saja. Yang terukur untuk `caffeinate`: di baterai tanpa job, dengan penahan `-s` jalan dan `disablesleep` 0 →
+  tidur (temuan 21). Dicolok → tidak terukur terpisah (lid ditutup 08:14:39, `disablesleep` terbaca 1 pada
+  08:15:25). Belum: ketiga keadaan dengan setelan mati dan tanpa aturan R91, jadi efek `caffeinate -i` saja saat
+  lid ditutup tetap belum terukur.
+- T-44 SEBAGIAN. (a) 5 MB: percobaan pertama putus di tengah kirim (`sync-failed`, job jalan di host, 57 dtk,
+  folder kerja bersih); diulang → jalan di worker, 32 dtk: LULUS. (b) 49 MB: dihentikan batas 120 dtk, `pick`
+  `vpn-slow`, pesan `vpn-slow` tercetak sesudah satu baris galat rsync, job jalan di host, total 143 dtk, folder
+  kerja worker kosong: LULUS menurut
+  harapan K32 (Q62). (c), (d), dan (e) tidak dijalankan. Pada percobaan pertama (a) dua baris tercetak untuk
+  `sync-failed` (temuan 6).
+- T-45, T-46, dan T-47: tidak ada di catatan uji itu.
+- TERBUKA T-48 (K33; maintainer dan pemilik; worker berversi 1.3.6, di baterai; mengubah daya dan lid = izin
+  pemilik per langkah). Selama menunggu penguji tidak memanggil ssh ke worker, hanya `tailscale ping` di akhir
+  (temuan 21). (a) job 5 menit, lid ditutup selagi job → job selesai dan hasil kembali; dua siklus sesudahnya
+  worker tidak menjawab; sesudah lid dibuka, log `pmset` memuat baris masuk tidur sesudah jam job selesai dan
+  `awake.json` ber-`reason` `on-battery`. (b) sama dengan lid terbuka → worker tetap bangun. (c) untuk PRD Q67:
+  dicolok, lid ditutup, tunggu `reason` `on`, charger dicabut tanpa membuka lid, 5 menit → dicatat tidur atau
+  tidak. Dicatat juga pesan Telegram yang terkirim sesudah (a) (batasan §18.6).
+
 ### 18.5 Keamanan
 1. Tidak ada sudo, tujuan jaringan, token, atau izin baru. `rsync --dry-run` jalan lokal.
 2. `state/cleanup/`: baris dijalankan sebagai `rm -rf` di worker hanya kalau berbentuk `.sidekick/work/<nama>`
@@ -1720,10 +1802,16 @@ Uji nyata, dengan tangan, tidak di CI. Mengubah daya, lid, atau setelan worker =
    yang ditulis ke `~/.ssh/config` tetap disaring, dengan cadangan).
 5. K31 memperpendek waktu `disablesleep` 1: worker di baterai tanpa job tidak lagi terjaga di tas (risiko panas
    yang dicatat T-25).
+6. K33 (U109): `pmset sleepnow` jalan tanpa sudo, jadi tidak ada hak baru; proses mana pun milik akun worker
+   sudah bisa memanggilnya. Aturan R91 tetap dua argv. `ioreg` hanya membaca. Akibat terburuk mengubah
+   `awake.json` dengan tangan: worker tidur sekali, di baterai dengan lid tertutup.
 
 ### 18.6 Batasan v1.3.5
 - Jeda satu siklus app worker (bawaan 30 dtk) antara job tiba dan `disablesleep` 1, dan antara job selesai dan 0.
-  Lid yang ditutup dalam jeda pertama memutus job.
+  Lid yang ditutup dalam jeda pertama memutus job. K33: sesudah job terakhir selesai dengan lid tertutup di
+  baterai, worker masih bangun paling lama satu siklus itu, lalu ditidurkan (U109). Deretan job berurutan dengan
+  jeda yang tertangkap satu siklus ikut terpotong: job berikutnya menemukan worker tidur dan jatuh ke worker lain
+  atau host.
 - Worker yang tertidur di baterai tidak dibangunkan oleh job; ia tak terjangkau sampai lid dibuka atau dicolok
   (PRD Q59). K32 (Q59): keterangan kemungkinan tidur hanya muncul kalau host sempat membaca kesehatan worker
   sesudah charger dicabut (tiap 5 menit). Charger dicabut lalu lid langsung ditutup → pesan 1.3.4 tanpa
@@ -1747,5 +1835,24 @@ Uji nyata, dengan tangan, tidak di CI. Mengubah daya, lid, atau setelan worker =
 - Sebab kegagalan sesaat belum terbukti (temuan 11). Percobaan ulang menambah paling lama 8 dtk saat worker yang
   baru saja menyala benar-benar mati.
 - Efek `caffeinate` saat lid ditutup belum terukur (T-43); sampai itu teks kartu untuk `worker.keepAwake` di
-  baterai berstatus dugaan.
+  baterai berstatus dugaan. K33 (uji 05-12) mengganti kalimat ini: `caffeinate -s` terukur tidak menahan tidur
+  lid di baterai (temuan 21), jadi teks kartu Tidur bila lid ditutup untuk `worker.keepAwake` di baterai tanpa
+  job bukan dugaan lagi. Tetap belum terukur: `caffeinate -i` saja (hanya `worker.keepAwake`, tanpa aturan R91)
+  saat lid ditutup selagi ada job di baterai, dan `caffeinate -s` saat dicolok dengan lid tertutup. Teks kartu
+  untuk yang pertama tetap berstatus dugaan.
 - Penghentian proses di worker menjangkau proses job dan anak langsungnya saja.
+- K33: U109 hanya menutup perpindahan `job` → `on-battery`. Perpindahan lain dari 1 ke 0 dengan lid tertutup
+  tidak ditidurkan: charger dicabut tanpa membuka lid (`on` → `on-battery`), pelepasan baterai rendah (`battery`),
+  saklar dimatikan, host diam 10 menit, dan app worker ditutup. Untuk yang pertama ada satu pengamatan yang cocok
+  tetapi tidak terpisah dari ssh penguji (temuan 22). PRD Q67.
+- K33: worker yang ditidurkan U109 menjadi tak terjangkau, jadi host mengirim satu pesan (R25) tiap job terakhir
+  yang selesai di baterai dengan lid tertutup. Keterangan kemungkinan tidur (U107) memakai `sleepReason` dari
+  pembacaan kesehatan terakhir (tiap 5 menit); kalau pembacaan itu jatuh selagi job jalan isinya `job`, dan pesan
+  serta kartu tanpa keterangan itu (bacaan kode, tidak dijalankan).
+- K33: `reason` sebelumnya dibaca `awake` dengan `jq`. Worker tanpa `/usr/bin/jq` (macOS 14) tidak pernah
+  ditidurkan U109 (bacaan kode).
+- K33: dasar U109 satu pengamatan di satu MacBook, dan `pmset sleepnow` dicoba sekali lewat ssh, bukan dari app
+  worker. Jalur utuhnya (app worker → `awake` → tidur) baru lulus dengan tiruan (AC94); uji nyata T-48 belum. Lid
+  tertutup dengan layar luar di baterai tidak diuji.
+- K33, campuran versi: worker 1.3.5 tetap berperilaku temuan 19 sampai diselaraskan (R99). Host 1.3.5 dengan
+  worker 1.3.6 tidak melihat perbedaan, karena tidak ada nilai baru.

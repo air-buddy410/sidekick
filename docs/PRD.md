@@ -1,7 +1,7 @@
 # PRD — Sidekick
 
 - Pemilik: pemilik proyek · Penyusun: maintainer
-- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); cara rilis v1.3 diputuskan pemilik 03-12 (K27: dirilis dengan tidur worker mati secara bawaan); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, 1.3.2 pada 04-12 (susulan di §37); bagian v1.3.3 (§38): pembaruan app disetujui pemilik 04-12 (K28), Q46–Q55 dijawab pemilik 04-12 (K29), DBD D-37 dijawab sebagian oleh desainer 04-12 (DBD §19); warna kuota (§39) disetujui pemilik 04-12 (K30), Q56 dan Q57 belum dijawab pemilik, DBD D-38 dijawab desainer 04-12; v1.3.3 dan 1.3.4 dirilis 04-12 (susulan di §40); bagian v1.3.5 (§41): dua usulan disetujui pemilik 04-12 (K31), butir lainnya usul penyusun, Q58 sampai Q65 dijawab maintainer atas izin umum pemilik (K32, 05-12), Q66 dan DBD D-39 terbuka, belum ada kode
+- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); cara rilis v1.3 diputuskan pemilik 03-12 (K27: dirilis dengan tidur worker mati secara bawaan); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, 1.3.2 pada 04-12 (susulan di §37); bagian v1.3.3 (§38): pembaruan app disetujui pemilik 04-12 (K28), Q46–Q55 dijawab pemilik 04-12 (K29), DBD D-37 dijawab sebagian oleh desainer 04-12 (DBD §19); warna kuota (§39) disetujui pemilik 04-12 (K30), Q56 dan Q57 belum dijawab pemilik, DBD D-38 dijawab desainer 04-12; v1.3.3 dan 1.3.4 dirilis 04-12 (susulan di §40); bagian v1.3.5 (§41): dua usulan disetujui pemilik 04-12 (K31), butir lainnya usul penyusun, Q58 sampai Q65 dijawab maintainer atas izin umum pemilik (K32, 05-12), Q66 dan DBD D-39 terbuka, belum ada kode; sesudah itu, 05-12: v1.3.5 dibangun dan dirilis (tag pada `25fa62c`) dan diuji nyata pada hari yang sama; bagian v1.3.6 (§42): satu perbaikan tidur worker disetujui pemilik 05-12 (K33), Q67 terbuka, belum dirilis
 - Disusun bersama agen LLM (Claude Fable 5.2); keputusan tetap dari pemilik.
 
 ## 1. Masalah
@@ -1181,7 +1181,7 @@ Bukti uji nyata 04-12 (catatan uji di luar repo; worker dibawa keluar, jalur `vp
 ### 41.2 Tujuan terukur dan keputusan pemilik
 | ID | Tujuan | Ukuran |
 |---|---|---|
-| G21 | Worker yang dibawa pergi tidak terjaga di tas, dan job lewat `vpn` tidak menggantung | di baterai tanpa job `disablesleep` 0 dalam dua siklus (T-42); job besar lewat `vpn` mulai di host dalam hitungan detik (T-44); nol folder kerja tertinggal sesudah run terputus (T-45; sejak K32 nama di `syncExclude` boleh tersisa, Q61) |
+| G21 | Worker yang dibawa pergi tidak terjaga di tas, dan job lewat `vpn` tidak menggantung | di baterai tanpa job `disablesleep` 0 dalam dua siklus (T-42); job besar lewat `vpn` mulai di host dalam hitungan detik (T-44); nol folder kerja tertinggal sesudah run terputus (T-45; sejak K32 nama di `syncExclude` boleh tersisa, Q61). K33 (v1.3.6, §42): `disablesleep` 0 belum berarti tidur; sesudah job terakhir selesai di baterai dengan lid tertutup worker tidak menjawab lagi dalam dua siklus (T-48) |
 
 - K31 (04-12) Atas dua usulan di bawah pemilik menjawab: "ikuti saran gas".
   Isi usulan yang disetujui, bukan kata pemilik:
@@ -1231,8 +1231,8 @@ Bukti uji nyata 04-12 (catatan uji di luar repo; worker dibawa keluar, jalur `vp
 ### 41.3 Kebutuhan (lanjutan §39.2 dan §40)
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
-| R111 | Tidur worker menurut daya (K31; mengubah R89): `disablesleep` 1 hanya selama saklar worker menyala DAN worker tersambung listrik. Memakai baterai → `disablesleep` 0, kecuali selama ada job berjalan di worker itu; job terakhir selesai di baterai → kembali 0. Syarat R89 lainnya tetap: setelan, aturan R91, app worker jalan, host terdengar dalam 10 menit | wajib |
-| R112 | `worker.keepAwake` mengikuti aturan yang sama (K31): saat tersambung listrik menahan seperti sekarang; di baterai tidak menahan, kecuali selama ada job berjalan di worker itu. Setelan ini memakai `caffeinate` dan tidak mengubah `disablesleep`; apa yang ditahannya saat lid ditutup belum terukur (T-43, Q58). K32 (Q58): caranya satu penahan `caffeinate -i` selama ada job di baterai | wajib |
+| R111 | Tidur worker menurut daya (K31; mengubah R89): `disablesleep` 1 hanya selama saklar worker menyala DAN worker tersambung listrik. Memakai baterai → `disablesleep` 0, kecuali selama ada job berjalan di worker itu; job terakhir selesai di baterai → kembali 0. Syarat R89 lainnya tetap: setelan, aturan R91, app worker jalan, host terdengar dalam 10 menit. K33 (v1.3.6): kembali 0 dengan lid tertutup juga berarti ditidurkan (R122, §42) | wajib |
+| R112 | `worker.keepAwake` mengikuti aturan yang sama (K31): saat tersambung listrik menahan seperti sekarang; di baterai tidak menahan, kecuali selama ada job berjalan di worker itu. Setelan ini memakai `caffeinate` dan tidak mengubah `disablesleep`; apa yang ditahannya saat lid ditutup belum terukur (T-43, Q58). K32 (Q58): caranya satu penahan `caffeinate -i` selama ada job di baterai. K33 (uji 05-12): `caffeinate -s` terukur tidak menahan tidur lid di baterai; `caffeinate -i` saja saat lid ditutup tetap belum terukur (TRD §18.6) | wajib |
 | R113 | Pengaman dan alasan (K31; R90 tetap): baterai di bawah 20% tanpa charger tetap melepas `disablesleep` dan mengirim satu Telegram, juga selagi ada job. Kartu worker di host dan `sidekick health` menunjukkan alasan keadaan tidur: ditahan karena dicolok, ditahan karena ada job, tidur biasa karena memakai baterai, dilepas karena baterai rendah. K32 (Q59): worker yang tak terjangkau dan pembacaan terakhirnya memakai baterai tanpa job mendapat keterangan kemungkinan tidur, di pesan dan di app; pesannya tetap satu per kejadian | wajib |
 | R114 | `run` lewat jalur `vpn` (K31): dikirim ke worker hanya kalau ukuran folder kirim sesudah `syncExclude` di bawah ambang; selain itu jalan di host dengan alasan tercatat `vpn-large` dan satu baris pesan. Ambang `run.vpnMaxMB`, bawaan 50. Jalur `cable` dan `lan` tidak berubah. K32: berlaku juga dengan `--on` dan `--tag` (Q60); kandidat lain yang bukan `vpn` dicoba dulu, host hanya kalau tidak ada (Q64); kiriman lewat `vpn` yang belum selesai dalam 120 dtk dihentikan dan job jalan di host dengan alasan `vpn-slow` (Q62) | wajib |
 | R115 | Folder kerja di worker (K31): `run` yang gagal kirim, diputus, atau terhenti, di jalur mana pun, tidak meninggalkan folder kerjanya di worker. Yang disimpan hanya folder yang hasilnya belum tertarik (`pull-failed`), dengan pesan seperti sekarang. K32: hasil sebagian job yang diputus ditarik dulu, baru folder dibersihkan (Q65); dibersihkan berarti seperti sesudah job sukses, nama di `syncExclude` ditinggal, jadi folder yang hanya berisi nama itu boleh tetap ada (Q61) | wajib |
@@ -1342,3 +1342,89 @@ apa adanya; itu keputusan maintainer atas izin umum pemilik, bukan jawaban pemil
 | Q64 | Lebih dari satu worker: kandidat terpilih berjalur `vpn` dan foldernya besar, sedangkan kandidat lain berjalur `cable` atau `lan` dan punya slot kosong. K31 hanya menyebut jalan di host | DIJAWAB (K32): usul ini berlaku. Usul: kandidat yang bukan `vpn` dicoba dulu; host hanya kalau tidak ada. Bawaan aman sebelum K32: K31 apa adanya, langsung ke host | maintainer atas izin umum pemilik (K32) |
 | Q65 | Job yang diputus selagi jalan sudah menulis hasil sebagian di worker. K31: folder kerjanya tidak ditinggal. Menghapusnya tanpa menarik berarti hasil sebagian itu hilang; hari ini folder itu tertinggal dan bisa diambil dengan tangan | DIJAWAB (K32): usul ini berlaku, dan sama dengan bawaan amannya. Usul dan bawaan aman: sesudah proses job dihentikan, hasil ditarik dulu seperti di akhir job biasa (tidak menimpa berkas host yang lebih baru), baru folder dihapus; tarik gagal atau diputus lagi → folder disimpan dengan pesan, seperti `pull-failed`. Pilihan lain: dihapus tanpa ditarik, keluar lebih cepat dan hasil sebagian hilang | maintainer atas izin umum pemilik (K32) |
 | Q66 | Batas waktu kirim 120 dtk (Q62, K32): usul Q62 tidak menyebut apakah batas itu bisa diubah atau dimatikan. Tanpa itu `run.vpnMaxMB` 0 tidak lagi mengembalikan perilaku 1.3.4, dan pada sambungan selambat 04-12 tidak ada cara mengirim job lewat `vpn` yang kirimannya butuh lebih dari 120 dtk | Usul: `run.vpnMaxMB` 0 mematikan keduanya, batas ukuran dan batas waktu; satu kunci, tanpa kunci baru. Bawaan aman: kata usul Q62 apa adanya, batas 120 dtk selalu berlaku di jalur `vpn` | pemilik |
+
+## 42. v1.3.6 (05-12): worker tidur sesudah job di baterai dengan lid tertutup (K33)
+Ditulis 05-12 dari catatan uji di luar repo, pesan tugas, dan kode di pohon kerja (belum di-commit, di atas
+`25fa62c`). Teks §41 tidak dihapus; yang berubah disebut di sini. v1.3.5 dibangun dan dirilis 05-12 (tag pada
+`25fa62c`), jadi kalimat belum ada kode di baris status §41 tidak lagi berlaku; selisih rancangan §41 dengan build
+itu belum ditulis.
+
+### 42.1 Masalah (dari uji nyata 05-12; rincian TRD §18.2 butir 19 sampai 22 dan §18.4)
+1. Worker 1.3.5 di luar, memakai baterai, jalur `vpn`. Lid ditutup selagi job 5 menit jalan: job selesai dan
+   hasilnya kembali (yang diminta K31). Sesudah itu `disablesleep` kembali 0 dan alasannya `on-battery`, tetapi
+   worker tidak tidur: masih menjawab ssh 20 menit kemudian (09:23) dengan lid tertutup, dan baterai turun dari
+   77% ke 75% selama itu. Itu keadaan yang mau dihindari G21: terjaga di dalam tas.
+2. Ukuran G21 dan butir (d) T-42 hanya membaca `disablesleep` 0, bukan tidur, jadi keduanya lulus dalam keadaan
+   ini.
+
+### 42.2 Keputusan pemilik
+- K33 (05-12, antara 09:20 dan 09:30 WITA menurut pesan tugas) Atas usul perbaikan di bawah pemilik menjawab:
+  "gas".
+  Isi usul yang disetujui, bukan kata pemilik: `awake` di worker, saat alasannya berpindah dari `job` ke
+  `on-battery` dan lid tertutup, menulis `awake.json` dulu lalu memanggil `pmset sleepnow` satu kali. Alasannya
+  tetap `on-battery`, tanpa nilai baru. Tidak saat tersambung listrik, tidak saat lid terbuka, dan tidak
+  berulang.
+
+  K33 MELENGKAPI K31 butir 1 (job selesai di baterai → dilepas): dilepas sekarang juga berarti ditidurkan, kalau
+  lid tertutup. Yang tetap: R111 sampai R113, aturan sudo R91, dan pengaman R90.
+
+  Catatan penyusun, bukan kata pemilik:
+  - Lembar jawaban aslinya tidak dilihat penyusun; kata dan isi di atas disalin dari pesan tugas. Catatan uji
+    memuat izin pemilik untuk percobaan `pmset sleepnow` pukul 09:23, dan baris terakhirnya masih menunggu
+    jawaban untuk dokumen dan kode.
+  - Kodenya sudah ada di pohon kerja saat dokumen ini ditulis, jadi dokumen ini mencatat yang dibangun, bukan
+    merancangnya.
+  - Menurut pesan tugas v1.3.6 rilis perbaikan dan fitur dibekukan sejak 05-12. Pembekuan itu tidak tertulis di
+    bahan lain yang dibaca penyusun.
+  - Sebab yang disebut pesan tugas (lid ditutup saat `disablesleep` 1, dan macOS tidak menilai ulang lid saat
+    nilainya kembali 0) adalah bacaan atas satu pengamatan di satu MacBook. Yang terukur gejalanya dan bahwa
+    `pmset sleepnow` tanpa sudo menidurkan worker itu, masing-masing sekali.
+  - Hasil lain dari uji yang sama, menurut pesan tugas: T-42 lulus seluruhnya; butir (a) dan (b) T-44 lulus (5 MB
+    dalam 32 dtk; 49 MB dihentikan di 120 dtk dengan `vpn-slow`, worker bersih); kecurigaan bahwa `caffeinate -s`
+    milik `worker.keepAwake` menahan tidur lid di baterai gugur. Yang tidak ada di catatan uji itu: TRD §18.4.
+
+### 42.3 Kebutuhan (lanjutan §41.3)
+| ID | Kebutuhan | Prioritas |
+|---|---|---|
+| R122 | Tidur sesudah job di baterai (K33; melengkapi R111): saat job terakhir selesai di worker yang memakai baterai dan lid-nya tertutup, worker ditidurkan satu kali, tanpa sudo. Tidak saat tersambung listrik, tidak saat lid terbuka, dan tidak diulang di siklus berikutnya. Alasan yang dilaporkan tetap `on-battery` | wajib |
+
+### 42.4 Lingkup
+- Masuk: R122, di rilis v1.3.6. Satu perintah luar baru di worker (`pmset sleepnow`, tanpa sudo) dan satu bacaan
+  baru (`ioreg`, keadaan lid). Tidak ada perintah, kunci config, field, nilai `reason`, teks, atau layar baru;
+  app tidak berubah selain nomor versinya.
+- Di luar: menidurkan worker pada perpindahan lain dari `disablesleep` 1 ke 0 (Q67); kunci untuk mematikan
+  perilaku ini; menidurkan saat tersambung listrik; teks kartu atau pesan khusus untuk worker yang ditidurkan;
+  Q66, D-39, dan sisa uji T-43 sampai T-47, yang tetap terbuka seperti di §41.
+- TERBUKA: Q67 (§42.7).
+
+### 42.5 Kriteria penerimaan
+- AC94 (R122): worker tiruan seperti AC81, baterai 80% tanpa charger, dengan tiruan `pmset` yang mencatat tiap
+  `sleepnow` dan tiruan pembaca lid. (a) job selesai dengan lid terbuka → nol `pmset sleepnow`; (b) alasan `job`,
+  lalu daftar job kosong dengan lid tertutup → tepat satu `pmset sleepnow`, dan `reason` `on-battery`; (c) siklus
+  `on-battery` berikutnya → tidak bertambah; (d) tersambung listrik dengan lid tertutup, satu job datang dan
+  selesai → tidak bertambah. Di mesin nyata: TRD T-48. Urutan tulis `awake.json` sebelum `pmset sleepnow` tidak
+  dicek tes (bacaan kode).
+
+### 42.6 Temuan penyusun (05-12; baca kode pohon kerja dan catatan uji; rincian TRD §18.6)
+1. Yang ditutup hanya perpindahan `job` → `on-battery`. Worker berlid tertutup yang kehilangan host selagi job
+   jalan (dibawa keluar jangkauan jaringan) tidak lewat perpindahan itu: keadaan saklar dari host menua paling
+   lambat bersamaan dengan daftar job dan diperiksa lebih dulu, jadi alasannya `stale`, bukan `on-battery`. Sama
+   halnya pelepasan
+   baterai rendah (`battery`, R90) dan charger yang dicabut tanpa membuka lid (`on` → `on-battery`). Kalau sebab
+   di §42.2 benar, di ketiganya `disablesleep` menjadi 0 tetapi worker tetap bangun; untuk R90 itu berarti
+   pengamannya melepas tanpa menidurkan. Bacaan kode; tidak satu pun diuji (Q67, T-48 butir (c)).
+2. Worker yang ditidurkan menjadi tak terjangkau, jadi host mengirim satu pesan (R25) tiap job terakhir yang
+   selesai di baterai dengan lid tertutup. Keterangan kemungkinan tidur (K32, Q59) hanya ikut kalau pembacaan
+   kesehatan terakhir sudah melihat `on-battery`.
+3. Deretan job berurutan terpotong: kalau jeda antara dua job tertangkap satu siklus worker, worker ditidurkan dan
+   job berikutnya jatuh ke worker lain atau host.
+4. Pengamatan itu dari satu mesin dan satu kali, dan `pmset sleepnow` dicoba lewat ssh, bukan dari app worker.
+   Jalur utuhnya di mesin nyata belum diuji (T-48).
+5. Worker 1.3.5 tetap berperilaku §42.1 sampai diselaraskan (R99). Tidak ada syarat urutan pembaruan: host 1.3.5
+   membaca worker 1.3.6 tanpa perbedaan.
+
+### 42.7 Pertanyaan terbuka K33
+Bawaan aman dipakai sampai dijawab. Kode tidak tertahan.
+| ID | Hal | Usul penyusun dan bawaan aman | Pemutus |
+|---|---|---|---|
+| Q67 | Perpindahan lain dari `disablesleep` 1 ke 0 selagi lid tertutup di baterai: host tidak terdengar 10 menit selagi job jalan (`stale`), baterai di bawah 20% (`battery`), charger dicabut tanpa membuka lid, saklar dimatikan. K33 hanya menyebut job selesai | Usul: T-48 butir (c) dijalankan dulu. Kalau worker terukur tetap bangun, `pmset sleepnow` yang sama dipanggil tiap kali `awake` baru saja menurunkan `disablesleep` dari 1 ke 0 di baterai dengan lid tertutup, apa pun alasannya. Bawaan aman: kata K33 apa adanya, hanya `job` → `on-battery` | pemilik |
