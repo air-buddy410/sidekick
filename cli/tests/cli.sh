@@ -972,9 +972,11 @@ pmset() {
     "-g") printf 'SleepDisabled\t%s\n' "$(cat "$HOME/.sleep" 2>/dev/null || echo 0)" ;;
     "-a disablesleep 0" | "-a disablesleep 1") [ "${FAKE_SUDO:-}" = 1 ] && { echo "${3}" > "$HOME/.sleep"; return 0; }
       echo "pmset $*" >> "$FAKE_TG/pmset-write"; return 1 ;;   # not root: real pmset refuses too
+    sleepnow) echo sleepnow >> "$HOME/.sleepnow"; echo "Sleeping now..." ;;
     *) echo "pmset $*" >> "$FAKE_TG/pmset-write"; return 1 ;;
   esac
 }
+ioreg() { [ -f "$HOME/.lid" ] && printf '      "AppleClamshellState" = Yes\n'; return 0; }
 fdesetup() { [ -f "$HOME/.nofv" ] && echo "FileVault is Off." || echo "FileVault is On."; }
 sw_vers() { [ "${1:-}" = -productVersion ] && echo 27.2.1; }
 defaults() {
@@ -987,7 +989,7 @@ defaults() {
   esac
 }
 softwareupdate() { echo "$*" >> "$HOME/.su"; printf 'Software Update Tool\n\nFinding available software\nNo new software available.\n'; }
-export -f pmset fdesetup sw_vers defaults softwareupdate
+export -f pmset ioreg fdesetup sw_vers defaults softwareupdate
 jq '.clean.thresholdGB = 1' "$C2" > "$T/ch2.json"   # 1 GB: the test machine's free disk is never a warning here
 skh() { HOME="$H" SIDEKICK_CONFIG="$T/ch2.json" "$SK" "$@"; }
 HS="$SIDEKICK_HOME/state/health"; HB=$(($(date +%s) - 100))
@@ -1172,6 +1174,22 @@ t "AC81 80% on battery, no job: want 0, on-battery, disablesleep 0 called" eval 
 rj '{"id":"a"}'; aw > /dev/null
 t "AC81 80% on battery, one job in a fresh running.json: want 1, reason job" eval '[ "$(aj "[.want, .reason, .jobs]")" = "[1,\"job\",1]" ] && [ "$(cat "$WH/.sleep")" = 1 ]'
 rj ''; aw > /dev/null; t "AC81 job list empty again: 0, on-battery" eval '[ "$(areason)" = on-battery ] && [ "$(cat "$WH/.sleep")" = 0 ]'
+# v1.3.6 T-43: lid closed on battery when the job ends -> one pmset sleepnow, reason still on-battery; not again
+nsl() { cat "$WH/.sleepnow" 2>/dev/null | wc -l | tr -d ' '; }
+t "T-43 lid open at job end: no sleepnow" [ "$(nsl)" = 0 ]
+rj '{"id":"a"}'; aw > /dev/null; touch "$WH/.lid"; rj ''; aw > /dev/null
+t "T-43 lid closed, job -> on-battery: one sleepnow, reason on-battery" eval '[ "$(nsl)" = 1 ] && [ "$(areason)" = on-battery ]'
+aw > /dev/null; t "T-43 next on-battery cycle: no second sleepnow" [ "$(nsl)" = 1 ]
+printf "Now drawing from 'AC Power'\n" > "$WH/.batt"; rj '{"id":"a"}'; aw > /dev/null; rj ''; aw > /dev/null
+t "T-43 on AC with the lid closed: no sleepnow" [ "$(nsl)" = 1 ]
+aw > /dev/null; touch "$WH/.lid"; rj ''; b80; aw > /dev/null
+t "Q67 charger pulled with the lid closed, no job: one more sleepnow" eval '[ "$(nsl)" = 2 ] && [ "$(areason)" = on-battery ]'
+rj '{"id":"a"}'; aw > /dev/null; swj off; aw > /dev/null
+t "Q67 switch off on battery, lid closed, job: one more sleepnow" eval '[ "$(nsl)" = 3 ] && [ "$(cat "$WH/.sleep")" = 0 ]'
+rm -f "$WH/.lid"; rj '{"id":"a"}'; swj on; aw > /dev/null; swj off; aw > /dev/null
+t "Q67 same release with the lid open: no sleepnow" [ "$(nsl)" = 3 ]
+swj on; rj ''
+b80; rm -f "$WH/.lid" "$WH/.sleepnow"
 rj '{"id":"a"}'; touch -t "$(date -v-11M +%Y%m%d%H%M)" "$WH/.sidekick/running.json"; aw > /dev/null
 t "AC81 running.json older than 10 min: no job, 0" eval '[ "$(aj "[.reason, .jobs]")" = "[\"on-battery\",0]" ] && [ "$(cat "$WH/.sleep")" = 0 ]'
 printf "Now drawing from 'AC Power'\n" > "$WH/.batt"; aw > /dev/null; t "AC81 Mac without a battery: on" [ "$(areason)" = on ]
