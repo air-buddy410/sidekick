@@ -1,6 +1,6 @@
 # BSD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), bawaan `worker.disableSleep` mati lewat K27 (03-12); selisih dengan build v1.3 dicatat di butirnya (§9); kontrak yang berubah di 1.3.1 dan 1.3.2 serta rancangan v1.3.3 (PRD K28; Q46–Q55 dijawab lewat PRD K29; dibangun di 1.3.3) di §10; warna kuota (PRD K30) tidak mengubah kontrak (§10.7); kontrak 1.3.4 dan rancangan v1.3.5 (PRD K31; Q58–Q65 dijawab lewat PRD K32, 05-12; belum ada kode) di §11; v1.3.6 (PRD K33, 05-12) tidak mengubah kontrak, catatannya di §9.8, §11.3, dan §11.6; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), bawaan `worker.disableSleep` mati lewat K27 (03-12); selisih dengan build v1.3 dicatat di butirnya (§9); kontrak yang berubah di 1.3.1 dan 1.3.2 serta rancangan v1.3.3 (PRD K28; Q46–Q55 dijawab lewat PRD K29; dibangun di 1.3.3) di §10; warna kuota (PRD K30) tidak mengubah kontrak (§10.7); kontrak 1.3.4 dan rancangan v1.3.5 (PRD K31; Q58–Q65 dijawab lewat PRD K32, 05-12; belum ada kode) di §11; v1.3.6 (PRD K33, 05-12; diperluas lewat PRD K34, 05-12) tidak mengubah kontrak, catatannya di §9.8, §11.3, dan §11.6; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2).
 
 ## 0. Tanpa backend
@@ -630,7 +630,7 @@ Pesan Telegram baru (isi; kata finalnya DBD D-31), lewat kotak keluar yang ada (
 | `pmset -g` dan `pmset -g batt` di worker | baca, tanpa sudo | `sleepDisabled`, pengaman baterai (R90) |
 | `/usr/bin/pmset -a disablesleep 0` dan `… 1` di worker | `sudo -n`, dua argv persis; hanya dari `sidekick awake` di worker itu | R89 |
 | K33 (v1.3.6). `ioreg -r -k AppleClamshellState -d1` di worker | baca, tanpa sudo; hanya dari `sidekick awake` | keadaan lid (R122) |
-| K33 (v1.3.6). `pmset sleepnow` di worker | tanpa sudo; hanya dari `sidekick awake`, satu kali per job terakhir yang selesai di baterai dengan lid tertutup (§11.3) | R122 |
+| K33 (v1.3.6). `pmset sleepnow` di worker | tanpa sudo; hanya dari `sidekick awake`, satu kali per job terakhir yang selesai di baterai dengan lid tertutup (§11.3). K34: satu kali per pelepasan `disablesleep` dari 1 ke 0 di baterai dengan lid tertutup, apa pun sebabnya | R122 |
 Sidekick tidak pernah menulis ke sumber kuota di atas, tidak membaca `refresh_token`, `id_token`, atau `OPENAI_API_KEY`, dan
 tidak membaca DB 9router untuk kuota. Keychain milik Sidekick (§6.9) menambah satu akun kalau pengguna mengisinya:
 layanan `io.github.sidekick`, akun `openrouter-api-key` (U49, PRD K23). Butir Keychain Claude Code untuk folder
@@ -826,6 +826,11 @@ tidak hilang di mesin yang app-nya belum diperbarui.
   `want` 0), lalu `awake` memanggil `pmset sleepnow` satu kali. Tidak ada nilai `reason`, field, pesan, atau kunci
   baru; host membaca worker itu seperti worker `on-battery` lain, dan sesudah ia tidur seperti worker tak
   terjangkau (kunci `<worker>:off`).
+- K34 (PRD Q67 dijawab; TRD U109): syaratnya bukan lagi urutan `reason`, melainkan nilai. Siklus `awake` yang
+  membaca `SleepDisabled` 1, menerapkan 0, dan mendapati `ac` false serta lid tertutup memanggil `pmset sleepnow`
+  satu kali sesudah `awake.json` ditulis. `reason` di berkas itu alasan siklus tersebut: `on-battery`, `battery`,
+  `stale`, `off`, atau `quit`. `ac` true atau null, lid terbuka, `failed`, dan `push` → tidak dipanggil. Bentuk
+  `awake.json`, dokumen kesehatan, dan `status --json` tetap; tidak ada nilai, field, pesan, atau kunci baru.
 
 ### 11.4 `run` lewat jalur `vpn` dan folder kerja
 - `jobs.jsonl` `pick` (§3) menambah `vpn-large`: kandidat yang terpilih berjalur `vpn` dan ukuran kiriman tidak di
@@ -869,7 +874,7 @@ Keduanya boleh dihapus kapan saja. Tidak masuk `board.json`.
 ### 11.6 Kontrak CLI yang berubah
 | Perintah | Yang berubah | Kode keluar |
 |---|---|---|
-| `sidekick awake [--json]` | `reason` baru `job` dan `on-battery`; field baru `ac` dan `jobs` (§11.3). K33 (v1.3.6): pada perpindahan `job` → `on-battery` dengan lid tertutup, sesudah menulis `awake.json` dan mencetak keluarannya, memanggil `pmset sleepnow` satu kali (tanpa sudo); keluaran tidak berubah. `awake off` tidak memanggilnya | tidak berubah: 0 termasuk dua nilai itu; 1 `failed`; 2 salah pakai atau peran host. Hasil `pmset sleepnow` tidak mengubah kode keluar |
+| `sidekick awake [--json]` | `reason` baru `job` dan `on-battery`; field baru `ac` dan `jobs` (§11.3). K33 (v1.3.6): pada perpindahan `job` → `on-battery` dengan lid tertutup, sesudah menulis `awake.json` dan mencetak keluarannya, memanggil `pmset sleepnow` satu kali (tanpa sudo); keluaran tidak berubah. `awake off` tidak memanggilnya. K34: berlaku pada setiap pelepasan `disablesleep` dari 1 ke 0 dengan `ac` false dan lid tertutup, apa pun `reason`-nya; `awake off` sekarang juga memanggilnya dalam keadaan itu, kecuali bertanda `push` | tidak berubah: 0 termasuk dua nilai itu; 1 `failed`; 2 salah pakai atau peran host. Hasil `pmset sleepnow` tidak mengubah kode keluar |
 | `sidekick health --json` | field `sleepReason` (§11.3) | tidak berubah |
 | `sidekick run …` | lewat `vpn`: ukur dulu, lalu worker atau host (§11.4); pembersihan folder kerja. K32: kandidat lain yang bukan `vpn` dicoba sebelum host, dan kiriman lewat `vpn` dibatasi 120 dtk (`vpn-slow`) | tidak berubah; `vpn-slow` bukan kegagalan |
 | `sidekick ssh-test <alias>` | `fix` saat nama tidak ter-resolve, kata kerja penyusun. Host ada → `(user) <hostname> does not resolve from this network; away from the LAN use the worker's Tailscale path: sidekick find-vpn <worker>`. `ssh-test` tidak membaca config, jadi `<worker>` tertulis apa adanya; `find-vpn` sendiri yang meminta alamat kalau semua jalur mati. Host tidak ada → saran menambah Host seperti sekarang. Bentuk `{"alias","ok","error","fix"}` tetap | tidak berubah: 0 tersambung, 1 gagal |

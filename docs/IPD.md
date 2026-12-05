@@ -1,6 +1,6 @@
 # IPD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12, 02-12, dan 03-12 (PRD K20–K27); T45 selesai 02-12 (sisa: DBD D-36); uji T41 sebagian jalan 02-12; tugas CLI, app, dan web v1.3 dibangun 02-12 dan 03-12, direview desainer 03-12 (sepuluh temuan, semuanya lulus cek ulang), dan digabung ke `main` 03-12; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, dan 1.3.2 pada 04-12 (T53 selesai); T56 selesai 03-12, T58 berjalan, sisa TRD T-35 terbuka; v1.3.3 (PRD K28 dan K29, 04-12): Q46–Q55 dijawab, T60 draft, T61–T68 belum mulai, T65 tidak lagi menunggu desainer; warna kuota (PRD K30, 04-12): T69 draft, T70–T72 belum mulai; sesudah itu, 04-12: 1.3.3 dan 1.3.4 dirilis, dan status T60–T72 yang berlaku ada di bagian v1.3.5; v1.3.5 (PRD K31, 04-12): T73 draft, T74–T84 belum mulai; PRD K32 (05-12): Q58–Q65 dijawab dengan usulnya, tugas T74–T78 dan uji disesuaikan, Q66 dan DBD D-39 terbuka; v1.3.5 bertag dan dirilis 05-12; v1.3.6 (PRD K33, 05-12): T85 draft, T86 ada di pohon kerja, T87 dan T88 belum
+- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12, 02-12, dan 03-12 (PRD K20–K27); T45 selesai 02-12 (sisa: DBD D-36); uji T41 sebagian jalan 02-12; tugas CLI, app, dan web v1.3 dibangun 02-12 dan 03-12, direview desainer 03-12 (sepuluh temuan, semuanya lulus cek ulang), dan digabung ke `main` 03-12; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, dan 1.3.2 pada 04-12 (T53 selesai); T56 selesai 03-12, T58 berjalan, sisa TRD T-35 terbuka; v1.3.3 (PRD K28 dan K29, 04-12): Q46–Q55 dijawab, T60 draft, T61–T68 belum mulai, T65 tidak lagi menunggu desainer; warna kuota (PRD K30, 04-12): T69 draft, T70–T72 belum mulai; sesudah itu, 04-12: 1.3.3 dan 1.3.4 dirilis, dan status T60–T72 yang berlaku ada di bagian v1.3.5; v1.3.5 (PRD K31, 04-12): T73 draft, T74–T84 belum mulai; PRD K32 (05-12): Q58–Q65 dijawab dengan usulnya, tugas T74–T78 dan uji disesuaikan, Q66 dan DBD D-39 terbuka; v1.3.5 bertag dan dirilis 05-12; v1.3.6 (PRD K33, 05-12): T85 draft, T86 ada di pohon kerja, T87 dan T88 belum; PRD K34 (05-12): Q67 dijawab, T85 dan T86 diperluas, bagian K33 di-commit pada `0ae23ea`, perluasan K34 di pohon kerja
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - Gerbang: T2–T9 selesai dan terkirim di v0.1.x. v1.0: T10 (revisi dokumen dan brief desain) jalan lebih dulu; T14
   mendapat cek pola privat yang sudah disetujui K9b; T16 dan T18 menunggu arah desainer untuk Papan dan halaman web.
@@ -787,7 +787,7 @@ dan T-43, dan worker di luar LAN untuk T-44.
 K32 menambah kira-kira 4 jam (perkiraan penyusun, belum dikunci): T74 +0,5 · T75 +1 · T76 +0,5 · T77 +2, jadi
 **±37 jam**. T78 tidak bertambah: pembersihannya memakai cara yang sudah ada di akhir job sukses.
 
-## v1.3.6 (05-12): tidur sesudah job di baterai, tugas T85–T88 (PRD K33)
+## v1.3.6 (05-12): tidur sesudah job di baterai, tugas T85–T88 (PRD K33; diperluas K34)
 ### Susulan status T73–T84 (05-12; tabel di atas tidak diubah selain T82 dan T84)
 Dari riwayat git dan halaman rilis, bukan dari catatan build:
 - T74 sampai T81 masing-masing punya commit bernomor tugas itu pada 05-12 (T79 dan T80 bersama); T83 punya commit
@@ -801,13 +801,17 @@ Kebutuhan R122 dan AC94: PRD §42. Gerbang: PRD K33. Menurut pesan tugas rilis i
 dibekukan sejak 05-12. Q67 terbuka dan punya bawaan aman, jadi tidak menahan kode. Langkah di mesin pemilik (daya
 dan lid di T87; memasang build) tetap butuh izin pemilik per langkah: K33 dibaca penyusun sebagai persetujuan atas
 perbaikan itu, bukan izin untuk langkah tersebut.
+K34 (05-12): Q67 dijawab pemilik ("sekalian", menurut pesan tugas), dan perbaikan diperluas ke setiap pelepasan
+`disablesleep` dari 1 ke 0 di baterai dengan lid tertutup (PRD §42.2, TRD U109). Tidak ada tugas baru: T85 dan T86
+melebar, T87 butir (c) mendapat harapan. Bagian K33 di-commit pada `0ae23ea` di cabang `v136`; perluasan K34 ada
+di pohon kerja di atasnya, belum di-commit. Izin per langkah di mesin pemilik tetap seperti di atas.
 
 | ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
 |---|---|---|---|---|---|---|
-| T85 | Revisi dokumen untuk K33: hasil uji nyata 05-12 dan perbaikan v1.3.6 | R122 | K33 | maintainer | draft 05-12 (dokumen ini); Q67 terbuka | enam dokumen memuat K33; PRD §42, TRD U109 dan T-48, AC94 |
-| T86 | CLI (TRD U109): di `awake`, sesudah `disablesleep` diterapkan, pada perpindahan `job` → `on-battery` dengan lid tertutup: tulis `awake.json`, lalu satu `pmset sleepnow`. Tiruan `pmset sleepnow` dan `ioreg` di tes. Nomor versi 1.3.6 di CLI dan app | R122 | K33 | maintainer | ada di pohon kerja 05-12, belum di-commit (dibangun di luar run dokumen ini) | AC94: empat cek berlabel T-43 lulus; seluruh `cli/tests/cli.sh` dijalankan penyusun pada pohon kerja itu 05-12: 556 cek, nol gagal |
-| T87 | Uji nyata TRD T-48 dengan worker 1.3.6: (a) lid ditutup selagi job, (b) lid terbuka, (c) charger dicabut dengan lid tertutup (bahan Q67) | R122 | T86 terpasang di worker; izin pemilik per langkah; worker di baterai | maintainer; hadir: **pemilik** | belum | catatan per butir di luar repo |
-| T88 | Rilis v1.3.6 | R122 | T86; usul penyusun: T-48 butir (a) dan (b) lulus dulu, butir (c) cukup tercatat | maintainer | belum | `releases/latest` menjawab 1.3.6; worker berversi 1.3.6 |
+| T85 | Revisi dokumen untuk K33: hasil uji nyata 05-12 dan perbaikan v1.3.6 | R122 | K33 | maintainer | draft 05-12 (dokumen ini); Q67 terbuka. K34: direvisi 05-12, Q67 dijawab | enam dokumen memuat K33; PRD §42, TRD U109 dan T-48, AC94. K34: enam dokumen memuat K34 |
+| T86 | CLI (TRD U109): di `awake`, sesudah `disablesleep` diterapkan, pada perpindahan `job` → `on-battery` dengan lid tertutup: tulis `awake.json`, lalu satu `pmset sleepnow`. Tiruan `pmset sleepnow` dan `ioreg` di tes. Nomor versi 1.3.6 di CLI dan app. K34: syaratnya diganti menjadi setiap pelepasan 1 ke 0 dengan `ac` false dan lid tertutup; tiga cek lagi di tes | R122 | K33; K34 | maintainer | ada di pohon kerja 05-12, belum di-commit (dibangun di luar run dokumen ini). K34: bagian K33 di-commit pada `0ae23ea`; perluasan K34 di pohon kerja 05-12, belum di-commit (juga dibangun di luar run dokumen ini) | AC94: empat cek berlabel T-43 lulus; seluruh `cli/tests/cli.sh` dijalankan penyusun pada pohon kerja itu 05-12: 556 cek, nol gagal. K34: tiga cek berlabel Q67 lulus; dijalankan ulang seluruhnya 05-12: 559 cek, nol gagal |
+| T87 | Uji nyata TRD T-48 dengan worker 1.3.6: (a) lid ditutup selagi job, (b) lid terbuka, (c) charger dicabut dengan lid tertutup (bahan Q67). K34: butir (c) sekarang punya harapan, tidur | R122 | T86 terpasang di worker; izin pemilik per langkah; worker di baterai | maintainer; hadir: **pemilik** | belum | catatan per butir di luar repo |
+| T88 | Rilis v1.3.6 | R122 | T86; usul penyusun: T-48 butir (a) dan (b) lulus dulu, butir (c) cukup tercatat. K34: butir (c) sekarang punya syarat lulus; usul penyusun: ketiganya lulus dulu | maintainer | belum | `releases/latest` menjawab 1.3.6; worker berversi 1.3.6 |
 
 ### Pengujian v1.3.6
 - Otomatis, di `cli/tests/cli.sh` sesudah blok AC81: tiruan `pmset` menulis satu baris per `sleepnow` ke berkas di
@@ -815,6 +819,11 @@ perbaikan itu, bukan izin untuk langkah tersebut.
   akhir job → nol; `job` → `on-battery` dengan lid tertutup → satu, `reason` `on-battery`; siklus berikutnya →
   tetap satu; dicolok dengan lid tertutup, job datang dan selesai → tetap satu. Tidak dicek: urutan tulis
   `awake.json` sebelum `sleepnow`, cabang `failed`, dan Mac tanpa lid.
+  K34: tiga cek lagi, berlabel Q67 (AC94 (e) sampai (g)): charger dicabut dengan lid tertutup tanpa job → satu
+  lagi; saklar dimatikan selagi job di baterai dengan lid tertutup → satu lagi; hal yang sama dengan lid terbuka
+  → tidak bertambah. Tidak dicek di repo: pelepasan baterai rendah, host tidak terdengar, `awake off`, `push`,
+  cabang `failed`, dan sumber daya tidak terbaca; penyusun menjalankannya sekali dengan tiruan di luar repo (TRD
+  §18.4). Tetap tidak dicek di mana pun: urutan tulis `awake.json` sebelum `sleepnow`, dan Mac tanpa lid.
 - Selftest app tidak bertambah: app tidak berubah selain nomor versinya. `app/build.sh` tidak dijalankan dalam
   revisi ini.
 - Uji nyata (T87), dengan tangan dan tidak di CI; rinciannya TRD §18.4, T-48. Penguji tidak memanggil ssh ke
@@ -823,12 +832,17 @@ perbaikan itu, bukan izin untuk langkah tersebut.
   Lulus T-48: (a) job selesai dan hasil kembali, lalu dalam dua siklus worker tidak menjawab dan log `pmset`
   memuat baris masuk tidur; (b) worker tetap bangun dengan lid terbuka. Butir (c) tidak punya syarat lulus:
   hasilnya bahan Q67.
+  K34: butir (c) sekarang punya syarat lulus: dalam dua siklus sesudah charger dicabut worker tidak menjawab, dan
+  log `pmset` memuat baris masuk tidur sesudah jam itu. Sebab pelepasan lain tidak punya butir uji nyata.
 - `tools/check-private.sh` wajib exit 0 sebelum setiap push.
 
 ### Rilis dan jalan mundur v1.3.6
 - Yang berubah bagi pengguna begitu worker diperbarui, tanpa menyetel apa pun: worker di baterai dengan lid
   tertutup ditidurkan sesudah job terakhirnya selesai. Worker itu lalu tampil tak terjangkau di host dan satu
   pesan terkirim, sampai lid dibuka atau charger dipasang.
+  K34: worker juga ditidurkan saat `disablesleep` dilepas karena sebab lain di baterai dengan lid tertutup: charger
+  dicabut, baterai di bawah 20%, host tidak terdengar 10 menit, saklar dimatikan, atau app worker ditutup. Job
+  yang masih jalan di worker itu terputus saat itu. Pesannya tidak sama untuk tiap sebab (TRD §18.6).
 - Perbaikannya ada di CLI yang ikut di dalam bundel app, jadi worker mendapatkannya lewat penyelarasan (R99)
   sesudah host diperbarui. Tidak ada syarat campuran versi: tidak ada nilai, field, atau berkas baru.
 - Tidak ada kunci untuk mematikan perilaku ini (di luar lingkup, PRD §42.4). Yang ada: colok worker itu, biarkan
@@ -837,6 +851,8 @@ perbaikan itu, bukan izin untuk langkah tersebut.
   dibersihkan. Akibatnya perilaku 1.3.5 kembali: sesudah job dengan lid tertutup di baterai worker tetap bangun.
 - Catatan rilis menyebut: worker di baterai dengan lid tertutup sekarang tidur sesudah job terakhirnya selesai,
   dan yang belum ditutup (PRD Q67).
+  K34: Q67 dijawab, jadi bagian yang belum ditutup gugur. Catatan rilis menyebut semua sebab pelepasan di atas,
+  bahwa job yang masih jalan terputus, dan yang tetap tidak ditidurkan: pelepasan saat tersambung listrik.
 - Rilis menurut wewenang PRD §34: sesudah tes lulus dan saat CI kosong.
 
 ### Perkiraan v1.3.6 (penyusun, belum dikunci)

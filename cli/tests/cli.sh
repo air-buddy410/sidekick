@@ -1182,6 +1182,13 @@ t "T-43 lid closed, job -> on-battery: one sleepnow, reason on-battery" eval '[ 
 aw > /dev/null; t "T-43 next on-battery cycle: no second sleepnow" [ "$(nsl)" = 1 ]
 printf "Now drawing from 'AC Power'\n" > "$WH/.batt"; rj '{"id":"a"}'; aw > /dev/null; rj ''; aw > /dev/null
 t "T-43 on AC with the lid closed: no sleepnow" [ "$(nsl)" = 1 ]
+aw > /dev/null; touch "$WH/.lid"; rj ''; b80; aw > /dev/null
+t "Q67 charger pulled with the lid closed, no job: one more sleepnow" eval '[ "$(nsl)" = 2 ] && [ "$(areason)" = on-battery ]'
+rj '{"id":"a"}'; aw > /dev/null; swj off; aw > /dev/null
+t "Q67 switch off on battery, lid closed, job: one more sleepnow" eval '[ "$(nsl)" = 3 ] && [ "$(cat "$WH/.sleep")" = 0 ]'
+rm -f "$WH/.lid"; rj '{"id":"a"}'; swj on; aw > /dev/null; swj off; aw > /dev/null
+t "Q67 same release with the lid open: no sleepnow" [ "$(nsl)" = 3 ]
+swj on; rj ''
 b80; rm -f "$WH/.lid" "$WH/.sleepnow"
 rj '{"id":"a"}'; touch -t "$(date -v-11M +%Y%m%d%H%M)" "$WH/.sidekick/running.json"; aw > /dev/null
 t "AC81 running.json older than 10 min: no job, 0" eval '[ "$(aj "[.reason, .jobs]")" = "[\"on-battery\",0]" ] && [ "$(cat "$WH/.sleep")" = 0 ]'
