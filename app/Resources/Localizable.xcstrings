@@ -11,6 +11,16 @@
         }
       }
     },
+    " setting that is off sends no board.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " yang mati tidak mengirim papan."
+          }
+        }
+      }
+    },
     " · %@ free": {
       "localizations": {
         "id": {
@@ -31,6 +41,16 @@
         }
       }
     },
+    " · auto": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · otomatis"
+          }
+        }
+      }
+    },
     " · it waits here when every worker is full": {
       "localizations": {
         "id": {
@@ -47,6 +67,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "#"
+          }
+        }
+      }
+    },
+    "%@ as worker": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sebagai worker"
           }
         }
       }
@@ -83,6 +113,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ tidak bisa membuka berkas di drive bersama sampai tersambung lagi."
+          }
+        }
+      }
+    },
+    "%@ cores · since %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ cores · since %2$@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ inti · sejak %@"
           }
         }
       }
@@ -395,6 +441,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@: 1 butir perlu dilihat"
+          }
+        }
+      }
+    },
+    "%lld agents working": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld agen sedang kerja"
           }
         }
       }
@@ -807,6 +863,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "+ %lld lainnya berjalan · antrean di Ringkasan"
+          }
+        }
+      }
+    },
+    "+%lld more jobs in the Working column": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%lld job lagi di kolom Sedang kerja"
+          }
+        }
+      }
+    },
+    "+1 more job in the Working column": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+1 job lagi di kolom Sedang kerja"
+          }
+        }
+      }
+    },
+    "1 agent working": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 agen sedang kerja"
           }
         }
       }
@@ -1314,6 +1400,16 @@
         }
       }
     },
+    "Background report stopped: heavy work is not marked.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laporan latar mati: kerja berat tidak ditandai."
+          }
+        }
+      }
+    },
     "Battery": {
       "localizations": {
         "id": {
@@ -1360,6 +1456,32 @@
           "stringUnit": {
             "state": "translated",
             "value": "Papan dan halaman web"
+          }
+        }
+      }
+    },
+    "Board from the main Mac at %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papan dari Mac utama pukul %@"
+          }
+        }
+      }
+    },
+    "Board from the main Mac at %@ · %lld min ago": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Board from the main Mac at %1$@ · %2$lld min ago"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papan dari Mac utama pukul %@ · %lld mnt lalu"
           }
         }
       }
@@ -2212,6 +2334,16 @@
         }
       }
     },
+    "Heavy work outside Sidekick": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kerja berat di luar Sidekick"
+          }
+        }
+      }
+    },
     "Hermes chat": {
       "localizations": {
         "id": {
@@ -2794,6 +2926,32 @@
         }
       }
     },
+    "Machine data from %@ · %lld min ago": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Machine data from %1$@ · %2$lld min ago"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data mesin pukul %@ · %lld mnt lalu"
+          }
+        }
+      }
+    },
+    "Machines": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mesin"
+          }
+        }
+      }
+    },
     "Made by Bruno + @Air_Buddy": {
       "localizations": {
         "id": {
@@ -2820,6 +2978,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Boleh tidur"
+          }
+        }
+      }
+    },
+    "Memory free": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RAM bebas"
           }
         }
       }
@@ -3044,6 +3212,16 @@
         }
       }
     },
+    "No Sidekick jobs": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada job Sidekick"
+          }
+        }
+      }
+    },
     "No agent or job is working.": {
       "localizations": {
         "id": {
@@ -3054,12 +3232,32 @@
         }
       }
     },
+    "No agent working": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada agen yang kerja"
+          }
+        }
+      }
+    },
     "No battery": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Tanpa baterai"
+          }
+        }
+      }
+    },
+    "No board from the main Mac yet.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum ada papan dari Mac utama."
           }
         }
       }
@@ -3080,6 +3278,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Belum ada data kesehatan. Pemeriksaan pertama dalam 5 mnt."
+          }
+        }
+      }
+    },
+    "No heavy work outside Sidekick.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada kerja berat di luar Sidekick."
           }
         }
       }
@@ -3877,6 +4085,26 @@
         }
       }
     },
+    "Read only on this worker. Answer cards and switch workers on the main Mac (%@).": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hanya-baca di worker ini. Jawab kartu dan saklar worker dari Mac utama (%@)."
+          }
+        }
+      }
+    },
+    "Read only on this worker. Answer cards and switch workers on the main Mac.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hanya-baca di worker ini. Jawab kartu dan saklar worker dari Mac utama."
+          }
+        }
+      }
+    },
     "Read only. Not the same as 9router usage on the Board, which counts today's requests.": {
       "localizations": {
         "id": {
@@ -3893,6 +4121,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Baca kuota otomatis"
+          }
+        }
+      }
+    },
+    "Reading machines…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Membaca mesin…"
           }
         }
       }
@@ -5010,6 +5248,16 @@
         }
       }
     },
+    "The board arrives once the main Mac reaches this Mac. An older main Mac version or a ": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papan datang begitu Mac utama menjangkau Mac ini. Mac utama versi lama atau setelan "
+          }
+        }
+      }
+    },
     "The board could not be read": {
       "localizations": {
         "id": {
@@ -5186,6 +5434,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nama akun ini tidak bisa masuk aturan sudo."
+          }
+        }
+      }
+    },
+    "This copy is cut short: some cards were not sent. Column counts only include cards that arrived; the full board is on the main Mac.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salinan ini terpotong: sebagian kartu tidak ikut terkirim. Angka kolom hanya menghitung kartu yang sampai; papan lengkap ada di Mac utama."
           }
         }
       }
@@ -5417,6 +5675,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sudah dibuka, bot belum mengambil · %@"
+          }
+        }
+      }
+    },
+    "Unreachable": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tak terjangkau"
+          }
+        }
+      }
+    },
+    "Unreachable since %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tak terjangkau sejak %@"
           }
         }
       }
@@ -5905,6 +6183,32 @@
         }
       }
     },
+    "and %lld other programs: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "and %1$lld other programs: %2$@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dan %lld program lain: %@"
+          }
+        }
+      }
+    },
+    "and 1 other program: %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dan 1 program lain: %@"
+          }
+        }
+      }
+    },
     "as far back as the history goes": {
       "localizations": {
         "id": {
@@ -6112,6 +6416,16 @@
         }
       }
     },
+    "main Mac": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac utama"
+          }
+        }
+      }
+    },
     "may sleep if the lid closes": {
       "localizations": {
         "id": {
@@ -6128,6 +6442,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "perlu restart"
+          }
+        }
+      }
+    },
+    "no numbers": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tanpa angka"
           }
         }
       }
@@ -6418,6 +6742,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "menunggu %@"
+          }
+        }
+      }
+    },
+    "worker · switched off": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "worker · dimatikan"
           }
         }
       }

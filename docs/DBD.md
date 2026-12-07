@@ -757,10 +757,34 @@ diisi). Isi: AFD §24 sampai §26. Yang sudah pasti secara teknis:
   host-lalu-worker menurut config bukan keputusan tata letak.
 - Token tidak bertambah kecuali desainer memintanya.
 
-## 21. [DESAINER] Tampilan v1.4: TERBUKA (D-40 sampai D-43)
-Belum ditanyakan ke desainer; brief belum memuatnya. Kata di AFD §25 adalah isi, bukan kata final. Fakta dari
-penyusun, tanpa usulan rupa. Urutan kerja (bangun dulu lalu review build, atau arah dulu) belum diputuskan:
-pemilik tidak menyebutnya di K35, dan IPD T90 mengusulkan arah dulu karena ini bagian baru di layar utama.
+## 21. [DESAINER] Tampilan v1.4: D-40 sampai D-43 dan D-39d DIJAWAB (08-12)
+Arah desainer 08-12 (spek, kata EN/ID, data contoh, dan 41 mockup di berkas desain v14 di luar
+repo). Urutan kerja: arah dulu (IPD T90), lalu bangun, lalu review build (TRD T-49, T-50). Token baru: 0. Kata
+final ada di spek desainer dan sudah masuk `Localizable.xcstrings` dan `T` web; kata kerja AFD §25 tidak berlaku lagi
+bila berbeda. Istilah: peran host ditulis Mac utama (EN main Mac), peran worker ditulis worker; kata `host` tidak
+tampil di blok Mesin dan S22.
+
+Putusan:
+| ID | Putusan desainer |
+|---|---|
+| D-40a | App: blok Mesin di atas empat kolom, sesudah kepala halaman. Satu panel (`surface`, garis `line` 1 pt, radius 8), sel per mesin dipisah garis tegak; sel ke-i selebar dan sejajar kolom papan ke-i; lebih dari 4 mesin turun baris. Kepala \"Machines\" / \"Mesin\" 15 semibold. Sel: gambar (host 36×24; worker = potongan kabel 18 + perangkat 36, saklar `Switch(big)` di kanan), nama 14 semibold, peran 12 `text2` (\"Mac utama\" / \"worker · <jalur> · <latensi>\"), tiga angka Beban · CPU · RAM bebas, slot (bar segmen `accent` + kalimat D-34) atau di host \"<n> agen sedang kerja\", lalu job dan tanda di bawah garis |
+| D-40b | Web (S9 dan web worker S22): baris per mesin yang ada; gambar 64×32; nama + \" · Mac utama\"/\" · worker\"; slot kanan (D-34); baris jalur atau keadaan; angka satu kalimat \"beban 5,2 · CPU 78% · RAM bebas 39%\"; job maks 3 + \"+n job lagi di tab Kerja\"; tanda D-41 di dalam baris host. ≥ 640 px dua kolom. Tanpa bar segmen dan TANPA saklar (teks keadaan saja; saklar dari HP = aksi baru, keputusan pemilik) |
+| D-40c | Keadaan: menganggur (segmen kosong, \"Tidak ada job\"); penuh (\"2 dari 2 job · penuh\" `text` medium); dimatikan (redup, garis `text2` utuh, \"worker · dimatikan\", \"Tidak menerima job\"); tak terjangkau (redup, garis `fail` bercelah, \"Tak terjangkau sejak <jam>\" `fail` medium); terkunci (redup, garis `warn` bercelah, `lock` + \"Terkunci · menunggu sandi\" `warn` medium, \"Tidak menerima job\"); memuat (\"–\"). \"–\" untuk angka kosong, VoiceOver \"tanpa angka\". Saklar = keinginan pemilik, bukan keadaan |
+| D-40d | Sel hanya label + lama (+ \" · otomatis\"); kartu Sedang kerja tetap utuh dan dikelompokkan per mesin; tanpa sorot silang; sel bukan kontrol |
+| D-40e | Data mesin > 3 mnt dari `machinesAt`: `clock` + \"Data mesin pukul <jam> · <n> mnt lalu\" 13 medium `warn` di kepala blok (web: di bawah judul bagian). Angka tidak diredupkan |
+| D-41a | Sel host di bawah garis: `gauge.with.dots.needle.67percent` + \"Kerja berat di luar Sidekick\" 12 semibold `warn`; per program nama SF Mono + \"1,8 inti · sejak <jam>\" `text2` (CPU program ditulis INTI = `cpuPct`/100, 1 desimal). Tanpa tanda: \"Tidak ada kerja berat di luar Sidekick.\"; `watch` mati: \"Laporan latar mati: kerja berat tidak ditandai.\" Bukan galat: tanpa `fail`, tanpa tombol |
+| D-41b | Urut CPU terbesar, tampil maks 3, sisanya \"dan <n> program lain: <nama>\". VoiceOver membaca semua; tanda baru diumumkan sekali; perubahan angka tidak |
+| D-42a | Di bawah judul Papan worker: `eye` + \"Hanya-baca di worker ini. Jawab kartu dan saklar worker dari Mac utama (<host.title>).\" 13 `text2`. Kepala kanan \"Papan dari Mac utama pukul <jam>\". Web worker: kalimat sama, kaki \"Hanya-baca. Jawab kartu dari Mac utama.\" |
+| D-42b | Kartu worker tanpa ikon buka, tanpa tombol, tanpa hover, tanpa cincin fokus, tidak masuk urutan Tab; VoiceOver satu teks per kartu tanpa sifat tombol. Sel Mesin tanpa saklar. Panel \"Menunggu giliran n\" di bawah kolom. Tanpa Kuota, Pemakaian 9router, isi pertanyaan bot |
+| D-42c | Kosong: `tray` 28 + \"Belum ada papan dari Mac utama.\" + sebab (`board.toWorkers` mono); berkas rusak = kosong. Data tua > 3 mnt: `clock` + \"Papan dari Mac utama pukul <jam> · <n> mnt lalu\" `warn` medium. Terpotong: catatan `warn` `rectangle.stack.badge.minus` + \"Salinan ini terpotong: …\" |
+| D-42d | Sidebar worker: Ringkasan · Papan · Kuota · Riwayat · Pengaturan; tanpa angka di samping Papan |
+| D-42e | Angka: Load / Beban, CPU, Memory free / RAM bebas. Job otomatis di Riwayat dan sel Mesin: \" · auto\" / \" · otomatis\" 12 `text2` sesudah label (bukan pil) |
+| D-43 | Dinilai: S21 app dan web dengan 1 dan 3 worker, katalog keadaan, S22 app dan web (isi, kosong, terpotong + tua); terang dan gelap, EN dan ID (TRD T-49, T-50) |
+| D-39d | B-8 web: gambar mesin 64×32 di semua baris; kabel x 2–26, perangkat mulai x 28; host tanpa kabel. Ruang kosong kiri 88 px hilang |
+
+Yang belum diputus (pemilik): saklar worker dari halaman web. `/action` hanya answer/resume/close (BSD §8); K35 A
+menyebut saklar di halaman web, jadi bila pemilik mau, itu aksi baru di PRD/BSD, bukan rupa. Sampai diputus, web
+tanpa saklar. Isi di bawah ini = pertanyaan asli sebelum dijawab, dibiarkan untuk jejak.
 | ID | Butir | Catatan fakta (bukan usulan) |
 |---|---|---|
 | D-40a | Letak dan bentuk blok Mesin di tab Papan app | sekarang tab itu langsung empat kolom; mesin hanya muncul sebagai kepala kelompok di kolom Sedang kerja dan di halaman Ringkasan (topologi) |

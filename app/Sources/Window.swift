@@ -15,13 +15,13 @@ struct MainWindow: View {
   @State private var page: Page?
   init(initial: String) { _page = State(initialValue: Page(rawValue: initial) ?? .ringkasan) }
   /// Worker mode (R15): no Tools page, a worker has nothing to compare against.
-  private var pages: [Page] { store.role == "worker" ? Page.allCases.filter { $0 != .alat && $0 != .papan && $0 != .worker } : Page.allCases }   // the board and watch live on the host
+  private var pages: [Page] { store.role == "worker" ? Page.allCases.filter { $0 != .alat && $0 != .worker } : Page.allCases }   // D-42d: the worker gets a read-only Board
 
   var body: some View {
     NavigationSplitView {
       List(pages, selection: $page) { p in
         // native .badge draws 2.99:1 and cannot be tinted, so the count is plain text2 text (review T6 A-5); gone once seen (#19)
-        let n = p == .riwayat && page != .riwayat ? store.unseenFailures : p == .papan ? store.decideCount : p == .kuota ? store.quotaProblems : p == .worker ? store.workerProblems : 0
+        let n = p == .riwayat && page != .riwayat ? store.unseenFailures : p == .papan ? (store.role == "worker" ? 0 : store.decideCount) : p == .kuota ? store.quotaProblems : p == .worker ? store.workerProblems : 0
         HStack {
           Text(p.title).font(.system(size: 14))
           Spacer()
@@ -196,7 +196,7 @@ struct JobTable: View {
         .frame(height: CGFloat(32 + s.jobs.count * 28))
         .scrollDisabled(true)
       }
-      if !s.isWorker && (!s.queue.isEmpty || perWorker != nil) { Hair(t: t); QueueTable(s: s, t: t) }
+      if !s.isWorker && (!s.queue.isEmpty || perWorker != nil) { Hair(t: t); QueueTable(queue: s.queue, title: store.title, t: t) }
       Hair(t: t)
       HStack {
         (Text("Send a job: ") + Text("sidekick run <command>").font(mono(13)) + (store.waitMinutes > 0 && !s.isWorker && perWorker != nil ? Text(" · it waits here when every worker is full") : Text(verbatim: "")))
@@ -210,13 +210,14 @@ struct JobTable: View {
 /// S18 queue (D-33): oldest first, read only; the panel grows with the list, the page scrolls.
 struct QueueTable: View {
   @Environment(Store.self) private var store
-  let s: Status, t: T
+  let queue: [Queued], title: (String?) -> String, t: T
+  var limit: Int? = nil, now: Date? = nil   // a worker's copy: the host's queue.waitMinutes, waiting counted to the copy's time
   var body: some View {
-    let lim = store.waitMinutes
+    let lim = limit ?? store.waitMinutes
     HStack(alignment: .firstTextBaseline, spacing: 8) {
       Image(systemName: "hourglass").font(.system(size: 12, weight: .medium)).foregroundStyle(t.text2).accessibilityHidden(true)
       Text("Waiting for a slot").font(.system(size: 13, weight: .semibold)).foregroundStyle(t.text)
-      Text(s.queue.count, format: .number).font(.system(size: 13).monospacedDigit()).foregroundStyle(t.text2)
+      Text(queue.count, format: .number).font(.system(size: 13).monospacedDigit()).foregroundStyle(t.text2)
       // C-6: the limit comes from queue.waitMinutes; 0 = no sentence about a limit
       Text(verbatim: "· " + String(localized: "oldest first") + (lim > 0 ? " · " + String(localized: "not run after \(lim) min") : ""))
         .font(.system(size: 12)).foregroundStyle(t.text2)
@@ -224,22 +225,22 @@ struct QueueTable: View {
     }
     .padding(.horizontal, 20).frame(height: 36).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
     Hair(t: t)
-    if s.queue.isEmpty {
+    if queue.isEmpty {
       HStack { Text("No jobs waiting.").font(.system(size: 13)).foregroundStyle(t.text2); Spacer() }.padding(.horizontal, 20).frame(height: 36)
     } else {
-      Table(s.queue) {
+      Table(queue) {
         TableColumn("#") { q in Text(q.pos, format: .number).monospacedDigit().foregroundStyle(t.text2) }.width(18).alignment(.trailing)
         TableColumn("Label") { q in Text(verbatim: q.label ?? "").lineLimit(1) }.width(116)
         TableColumn("Command") { q in Text(verbatim: q.cmd).font(mono(13)).lineLimit(1) }.width(210)
-        TableColumn("Waiting for") { q in Text(verbatim: q.workers.map(store.title).joined(separator: ", ")).foregroundStyle(t.text2).lineLimit(1).truncationMode(.middle) }.width(min: 120)
+        TableColumn("Waiting for") { q in Text(verbatim: q.workers.map(title).joined(separator: ", ")).foregroundStyle(t.text2).lineLimit(1).truncationMode(.middle) }.width(min: 120)
         TableColumn(Text(verbatim: "")) { _ in EmptyView() }.width(110)   // under Worker, so Since lines up with Started (B-1)
         TableColumn("Since") { q in Text(verbatim: hm(q.since)).font(mono(13)).foregroundStyle(t.text2) }.width(72)
-        TableColumn("Waiting") { q in Text(verbatim: fmtWait(store.now.timeIntervalSince(q.since))).monospacedDigit() }.width(94).alignment(.trailing)
+        TableColumn("Waiting") { q in Text(verbatim: fmtWait((now ?? store.now).timeIntervalSince(q.since))).monospacedDigit() }.width(94).alignment(.trailing)
       }
       .tableStyle(.inset(alternatesRowBackgrounds: false))
       .scrollContentBackground(.hidden)
       .font(.system(size: 13))
-      .frame(height: CGFloat(32 + s.queue.count * 28))
+      .frame(height: CGFloat(32 + queue.count * 28))
       .scrollDisabled(true)
     }
   }
@@ -332,7 +333,7 @@ struct History: View {
       } else {
         Table(rows, selection: $sel) {
           TableColumn("Result") { r in OutcomeLabel(r: r, t: t, selected: r.id == sel) }.width(120)
-          TableColumn("Label") { r in Text(verbatim: r.label ?? "").lineLimit(1).truncationMode(.tail) }.width(min: 90, ideal: 120)
+          TableColumn("Label") { r in (Text(verbatim: r.label ?? "") + Text(verbatim: r.auto ? String(localized: " · auto") : "").font(.system(size: 12)).foregroundColor(t.text2)).lineLimit(1).truncationMode(.tail) }.width(min: 90, ideal: 120)
           TableColumn("Command") { r in Text(verbatim: r.cmd).font(mono(13)).lineLimit(1).truncationMode(.tail) }.width(min: 160, ideal: 220)
           TableColumn("Folder") { r in Text(verbatim: shortDir(r.dir, root: store.status?.dataRoot)).rowTint(t.text2, selected: r.id == sel, t).lineLimit(1).truncationMode(.middle) }
             .width(min: 80)   // flexible, so Waited (v1.3) never falls off the right edge

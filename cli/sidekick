@@ -1342,9 +1342,9 @@ board_json() {
      machines: ((.jobs // []) as $J | def jobs($m): [$J[] | select((.machine // "host") == $m)
          | {id, label, cmd: ((.cmd // "")[0:120]), since: .startedAt, kind} + (if .auto then {auto: true} else {} end)];
        [(.host // {}) | {name: "host", title: (.kind // "Host"), kind: ((.kind // "") | dk), role: "host", up: "up", switch: null, reason: null,
-          path: null, load, cpuPct, memFreePct, running: null, maxJobs: null, waiting: null, jobs: jobs("host"), heavy: []}]
+          path: null, latencyMs: null, iface: null, since: null, load, cpuPct, memFreePct, running: null, maxJobs: null, waiting: null, jobs: jobs("host"), heavy: []}]
        + [.workers[]? | {name, title: (.kind // .name), kind: ((.kind // .name) | dk), role: "worker",
-          up: (if .switch == "on" then "up" elif .reason == "manual" then "off" else "down" end), switch, reason, path,
+          up: (if .switch == "on" then "up" elif .reason == "manual" then "off" else "down" end), switch, reason, path, latencyMs, iface, since,
           load, cpuPct, memFreePct, running, maxJobs, waiting, jobs: jobs(.name), heavy: []}])}' 2>/dev/null)
   [ -n "$mh" ] || mh='{"host":null,"workers":[],"queue":[],"machinesAt":null,"machines":[]}'
   # sources[].since = first failed read, carried over from the last board.json while the source keeps failing.
@@ -2710,19 +2710,25 @@ web_serve() {
   # Switching web.login restarts the server in the other mode on the next cycle.
   if [ -n "${WEB_PID:-}" ] && [ "${WEB_MODE:-}" != "$lg" ]; then kill "$WEB_PID" 2>/dev/null; wait "$WEB_PID" 2>/dev/null; WEB_PID=""; fi
   mkdir -p "$ST/web"
+  local src=$WEB_SRC
+  # D-42c: on a worker the page is marked, so no copy reads as the empty S22 state, not as an error
+  if [ "$ROLE" = worker ]; then
+    src="$ST/watch/index-worker.html"
+    sed 's/<html lang="en">/<html lang="en" data-role="worker">/' "$WEB_SRC" > "$src.tmp" && { cmp -s "$src.tmp" "$src" && rm -f "$src.tmp" || mv -f "$src.tmp" "$src"; }
+  fi
   if [ "$lg" = true ]; then
     # BSD 8.2: with login the board is only served to a session; no public copy is left behind.
     rm -f "$ST/web/board.json" "$ST/web/index.html"
     [ -n "${WEB_PID:-}" ] && kill -0 "$WEB_PID" 2>/dev/null && return
     # TRD 14.5: no Ruby = no page at all, never a silent fall back to the page without login.
     [ -x /usr/bin/ruby ] || { wlog "web.login is on but /usr/bin/ruby is missing; web page not served"; return; }
-    SIDEKICK_WEB_IDLE=$(cfg web.sessionMinutes || echo 30) /usr/bin/ruby "$(dirname "$WEB_SRC")/server.rb" "$WEB_PORT" "$ST" "$SELF" "$WEB_SRC" \
+    SIDEKICK_WEB_IDLE=$(cfg web.sessionMinutes || echo 30) /usr/bin/ruby "$(dirname "$WEB_SRC")/server.rb" "$WEB_PORT" "$ST" "$SELF" "$src" \
       >> "$ST/watch/web.log" 2>&1 &
     WEB_PID=$! WEB_MODE=$lg
     wlog "web page with login on 127.0.0.1:$WEB_PORT (pid $WEB_PID)"
     return
   fi
-  cmp -s "$WEB_SRC" "$ST/web/index.html" || cp -f "$WEB_SRC" "$ST/web/index.html"
+  cmp -s "$src" "$ST/web/index.html" || cp -f "$src" "$ST/web/index.html"
   # a copy, not a link: the server must never follow a path out of state/web/. AC41: no actions in the public copy.
   if [ -f "$ST/board.json" ]; then
     # U53: no quota in the public copy (it is only for a signed-in session, BSD 9.3).

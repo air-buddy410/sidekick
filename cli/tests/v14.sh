@@ -25,6 +25,8 @@ b=$("$SK" board --json 2>/dev/null)
 t "AC95 machines[]: host first, then workers in config order" [ "$(jq -c '[.machines[] | [.name, .role]]' <<< "$b")" = '[["host","host"],["w1","worker"],["w2","worker"]]' ]
 t "AC95 idle worker: load/cpuPct/memFreePct present, running 0, maxJobs, jobs []" \
   [ "$(jq -c '.machines[2] | [(.load | numbers | . >= 0), has("cpuPct"), has("memFreePct"), .running, .maxJobs, .jobs, .up]' <<< "$b")" = '[true,true,true,0,2,[],"up"]' ]
+t "D-40a role line data: latencyMs/iface/since on every machine (null on the host)" \
+  [ "$(jq -c '([.machines[] | has("latencyMs") and has("iface") and has("since")] | all), (.machines[0] | [.latencyMs, .iface, .since])' <<< "$b" | tr -d '\n')" = 'true[null,null,null]' ]
 t "AC95 machinesAt is the status ts; workers[] still written" eval '[ -n "$(jq -r ".machinesAt // empty" <<< "$b")" ] && [ "$(jq ".workers | length" <<< "$b")" = 2 ]'
 t "BSD 12.2 board --json: host heavy [] (only watch fills it)" [ "$(jq -c '.machines[0].heavy' <<< "$b")" = '[]' ]
 "$SK" run --label render sh -c 'sleep 3' > /dev/null 2>&1 & RP=$!
@@ -299,5 +301,6 @@ t "U113 worker web copy = the host's copy (static mode), never the local harness
   eval 'cmp -s <(jq -S "del(.ts)" "$WH/.sidekick/board.json") <(jq -S "del(.ts)" "$WS/state/web/board.json") && [ "$(jq .readOnly "$WS/state/board.json")" = true ]'
 rm -f "$WH/.sidekick/board.json"; skw watch --once > /dev/null 2>&1
 t "U115 copy removed by the host: worker web copy and state copy emptied" eval '[ ! -e "$WS/state/board.json" ] && [ ! -e "$WS/state/web/board.json" ]'
+t "D-42c worker page is marked data-role=worker, the host page is not" eval 'grep -q "<html lang=\"en\" data-role=\"worker\">" "$WS/state/web/index.html" && grep -q "^<html lang=\"en\">$" "$(dirname "$SK")/web/index.html"'
 [ $fail = 0 ] && echo "v14 tests passed" || echo "SOME v14 TESTS FAILED"
 exit $fail

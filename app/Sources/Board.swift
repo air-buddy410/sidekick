@@ -27,7 +27,9 @@ struct Board: Decodable {
   var workers: [W]?
   var usage: Usage?
   var quota: Quota?   // v1.3 BSD 9.3, written by watch
-  var staleDays: Int?, hermes: Bool?
+  var staleDays: Int?, hermes: Bool?, waitMinutes: Int?
+  var machines: [M]?, machinesAt: Date?, queue: [Queued]?   // v1.4 BSD 12.2
+  var readOnly: Bool?, truncated: Bool?                      // v1.4 BSD 12.3: the copy on a worker
 
   static func decode(_ d: Data) throws -> Board {
     let j = JSONDecoder(); j.dateDecodingStrategy = .iso8601
@@ -117,6 +119,10 @@ struct BoardPage: View {
   @State private var answering: Board.Card?
   @State private var closing: Board.Card?
   @State private var reason = ""
+  @State private var releasing: Worker?
+  @FocusState private var rfocus: Int?
+  /// S22 (D-42): a worker shows the host's copy, read only.
+  private var ro: Bool { store.role == "worker" }
 
   var body: some View {
     let t = T(scheme)
@@ -124,11 +130,17 @@ struct BoardPage: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
           header(t)
-          if let b = store.board {
+          if ro, b == nil { workerEmpty(t) }
+          else if let b = store.board {
             if let n = store.boardNote { NoteLine(n: n, t: t) }
             if showStale { stalePage(b, t) } else {
+            MachinesBlock(b: b, t: t, width: geo.size.width - 48, readOnly: ro, toggle: toggleWorker).padding(.bottom, 8)   // 16 + 8 = 24 to the columns (D-40a)
+            if let w = releasing {
+              ReleaseConfirm(w: w, t: t, focus: $rfocus, cancel: { releasing = nil }, release: { store.setWorker(w, on: false); releasing = nil })
+            }
             columns(b, t, width: geo.size.width - 48)
-            if let u = b.usage { Panel(t: t) { UsagePanel(u: u, t: t) } }
+            if ro { Panel(t: t) { VStack(spacing: 0) { QueueTable(queue: b.queue ?? [], title: b.title, t: t, limit: b.waitMinutes, now: b.ts) } } }   // D-42b
+            if !ro, let u = b.usage { Panel(t: t) { UsagePanel(u: u, t: t) } }
             Text(verbatim: "\(String(localized: "\(b.sourcesRead) sources read")) · \(String(localized: "omp, Codex and Antigravity outside Orca can only report working or done."))")
               .font(.system(size: 12)).foregroundStyle(t.text2)
             }
@@ -158,7 +170,57 @@ struct BoardPage: View {
     .toolbar { Button { Task { await store.loadBoard(direct: true) } } label: { Label("Refresh", systemImage: "arrow.clockwise") }.keyboardShortcut("r") }
   }
 
+  private var b: Board? { store.board }
+  private func toggleWorker(_ m: Board.M, _ on: Bool) {
+    guard let w = store.workers.first(where: { $0.name == m.name }) else { return }
+    if on { store.setWorker(w, on: true) } else { releasing = w }   // same confirm as Overview and the menu
+  }
+  /// D-42c: no copy yet, or a broken one; no guessing at the host's version.
+  private func workerEmpty(_ t: T) -> some View {
+    VStack(spacing: 10) {
+      Image(systemName: "tray").font(.system(size: 28)).foregroundStyle(t.text2).accessibilityHidden(true)
+      Text("No board from the main Mac yet.").font(.system(size: 15, weight: .semibold)).foregroundStyle(t.text)
+      (Text("The board arrives once the main Mac reaches this Mac. An older main Mac version or a ") + Text(verbatim: "board.toWorkers").font(mono(13))
+        + Text(" setting that is off sends no board."))
+        .font(.system(size: 13)).foregroundStyle(t.text2).multilineTextAlignment(.center).frame(maxWidth: 470).fixedSize(horizontal: false, vertical: true)
+    }
+    .frame(maxWidth: .infinity, minHeight: 380)
+    .accessibilityElement(children: .combine)
+  }
+
   @ViewBuilder private func header(_ t: T) -> some View {
+    if ro { roHeader(t) } else { hostHeader(t) }
+  }
+  /// D-42a/c: where the board came from and how old it is; one read-only line; the cut-short note.
+  @ViewBuilder private func roHeader(_ t: T) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(spacing: 12) {
+        Text("Board").font(.system(size: 22, weight: .semibold)).foregroundStyle(t.text)
+        Spacer()
+        if let b {
+          let ago = Int(store.now.timeIntervalSince(b.ts)) / 60
+          if ago > 3 {
+            Label { Text("Board from the main Mac at \(hm(b.ts)) · \(ago) min ago") } icon: { Image(systemName: "clock") }
+              .font(.system(size: 14, weight: .medium)).foregroundStyle(t.warn)
+          } else {
+            Text("Board from the main Mac at \(hm(b.ts))").font(.system(size: 14)).foregroundStyle(t.text)
+          }
+        }
+      }
+      .frame(minHeight: 32)
+      // host.title only comes with a copy; without one the sentence leaves the name out instead of guessing
+      Label { (b?.host?.title.map { Text("Read only on this worker. Answer cards and switch workers on the main Mac (\($0)).") }
+                ?? Text("Read only on this worker. Answer cards and switch workers on the main Mac.")).fixedSize(horizontal: false, vertical: true) }
+        icon: { Image(systemName: "eye") }
+        .font(.system(size: 13)).foregroundStyle(t.text2)
+      if b?.truncated == true {
+        Label { Text("This copy is cut short: some cards were not sent. Column counts only include cards that arrived; the full board is on the main Mac.").fixedSize(horizontal: false, vertical: true) }
+          icon: { Image(systemName: "rectangle.stack.badge.minus") }
+          .font(.system(size: 13, weight: .medium)).foregroundStyle(t.warn).padding(.top, 12)
+      }
+    }
+  }
+  @ViewBuilder private func hostHeader(_ t: T) -> some View {
     VStack(alignment: .leading, spacing: 4) {
       HStack(spacing: 12) {
         Text("Board").font(.system(size: 22, weight: .semibold)).foregroundStyle(t.text)
@@ -268,7 +330,7 @@ struct BoardPage: View {
 
   @ViewBuilder private func column(_ s: String, _ cs: [Board.Card], _ b: Board, _ t: T) -> some View {
     VStack(alignment: .leading, spacing: 8) {
-      if s == "decide", case let n = b.cards.filter({ $0.stale == true }).count, n > 0 {
+      if s == "decide", !ro, case let n = b.cards.filter({ $0.stale == true }).count, n > 0 {
         let d = b.staleDays ?? 7
         HStack(alignment: .firstTextBaseline, spacing: 6) {
           Image(systemName: "clock").foregroundStyle(t.warn).accessibilityHidden(true)
@@ -386,7 +448,7 @@ struct BoardPage: View {
         actionRow(c, t)
       }
     }
-    .focusable().focused($focus, equals: c.id)
+    .focusable(!ro).focused($focus, equals: c.id)
     .onTapGesture { if let o = c.open, store.demo == nil { openCard(o) } }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: a11y))

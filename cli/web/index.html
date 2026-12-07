@@ -46,20 +46,53 @@ section{margin-top:24px}
 .sh .meta{font-weight:400}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:8px}
 
-/* machines */
-.machines{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));column-gap:24px;padding:0 12px}
+/* machines (v1.4 D-40b): one row per machine; art 64x32, name line + slot right, path/state, numbers, jobs, marks */
+.machines{display:grid;grid-template-columns:minmax(0,1fr);column-gap:24px;padding:0 12px}
+@media (min-width:640px){.machines{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* row rules for any column count: the last row's bottom rule is clipped by overflow */
 .machines{overflow:hidden}
-.m{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line);margin-bottom:-1px}
-.m .t{min-width:0}
-.m .name{font-weight:600;line-height:1.25}
-.m .st{font-size:13px;color:var(--text2);line-height:1.3}
-.m .st.down{color:var(--fail)}
+.m{display:grid;grid-template-columns:64px minmax(0,1fr) auto;grid-template-areas:"art l1 l1" "art l2 slot" ". l3 l3" ". x x" ". hv hv";column-gap:10px;row-gap:2px;align-content:start;padding:12px 0;border-bottom:1px solid var(--line);margin-bottom:-1px}
+.m .art{grid-area:art;align-self:start}
+.m .l1{grid-area:l1;min-width:0;line-height:1.25}
+.m .name{font-weight:600}
+.m .role{font-size:13px;color:var(--text2);white-space:nowrap}
+.m .slot{grid-area:slot;font-size:13px;color:var(--text2);text-align:right;line-height:1.3;white-space:nowrap}
+.m .slot .fu{color:var(--text);font-weight:500}
+.m .st{grid-area:l2;font-size:13px;color:var(--text2);line-height:1.3}
+.m .st.down{color:var(--fail);font-weight:500}
+.m .nums{grid-area:l3;font-size:13px;color:var(--text2);line-height:1.3;margin-top:2px}
+.m .x{grid-area:x;min-width:0}
+.m .mt{margin-top:6px;font-size:13px;color:var(--text2)}
 .m.off .name{color:var(--text2)}
+.mjobs{margin-top:6px;display:grid;gap:2px}
+.mjobs li{display:flex;align-items:baseline;gap:6px;min-width:0}
+.mjobs .jl{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mjobs .au{font-size:13px;color:var(--text2)}
+.mjobs .jd{margin-left:auto;font-size:13px;color:var(--text2);white-space:nowrap;flex:none}
+.heavy{grid-area:hv;margin-top:8px;font-size:13px;color:var(--text2);line-height:1.35;min-width:0}
+.heavy .hh{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--warn);margin-bottom:2px}
+.heavy ul{display:grid;row-gap:2px;padding-left:22px}
+/* one line per program when it fits; otherwise the numbers wrap under the name, right-aligned */
+.heavy li{display:flex;flex-wrap:wrap;column-gap:8px;min-width:0}
+.heavy li>span{white-space:nowrap}
+.heavy li>span:first-child{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.heavy li>span+span{margin-left:auto}
+.heavy li .mono{color:var(--text)}
+.heavy li.rest{display:block;grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mstale{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--warn);margin:-2px 0 8px}
+/* v1.4 S22 worker copy (D-42): read-only line, cut-short note, empty state */
+.ro,.trunc{display:flex;gap:6px;align-items:flex-start;font-size:13px;color:var(--text2)}
+.ro svg,.trunc svg{margin-top:2px}
+.trunc{color:var(--warn);margin-top:8px}
+.top .meta.w{color:var(--warn);font-weight:500;text-align:right}
+.top .meta.w svg{display:inline-block;vertical-align:-3px;margin-right:4px}
+.roempty{text-align:center;padding:56px 8px 32px;display:grid;justify-items:center;gap:8px}
+.roempty h2{font-size:15px;font-weight:600}
+.roempty p{font-size:13px;color:var(--text2);max-width:320px;text-wrap:pretty}
 .dev{flex:none;display:block;color:var(--text);--led:var(--accent);--scr:var(--accent);--scro:.3}
 .dev.dim{color:var(--text2);--led:var(--text2);--scro:0}
 .dev.down{--led:var(--text2);--scro:0}
-.lk-up{stroke:var(--accent);fill:var(--accent)}.lk-off{stroke:var(--text2);fill:var(--text2)}.lk-down{stroke:var(--fail);fill:var(--fail)}
+.lk-up{stroke:var(--accent);fill:var(--accent)}.lk-off{stroke:var(--text2);fill:var(--text2)}.lk-down{stroke:var(--fail);fill:var(--fail)}.lk-lock{stroke:var(--warn);fill:var(--warn)}
 
 /* tab segments */
 .sticky{position:sticky;top:0;z-index:2;background:var(--canvas);margin:16px calc(-1*var(--pad)) 0;padding:8px var(--pad);border-bottom:1px solid var(--line)}
@@ -110,8 +143,6 @@ section{margin-top:24px}
 .qrows .q .o{font-size:13px;color:var(--text2)}
 .qrows .tm{text-align:right;flex:none}
 .qrows .tm .s{font-size:12px;color:var(--text2)}
-.m .jobs{margin-left:auto;font-size:13px;color:var(--text2);text-align:right;white-space:pre-line}
-.m .jobs.full{color:var(--text);font-weight:500}
 .m .st.lock{color:var(--warn);font-weight:500;display:flex;align-items:center;gap:4px}
 
 /* v1.3 quota (D-21, D-22): signed-in sessions only */
@@ -277,6 +308,20 @@ footer .btn{padding-left:0}
     <symbol id="s-wait" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
       <path d="M4 1.5h8M4 14.5h8M5 1.5v2.2c0 1.2 3 2.4 3 4.3s-3 3.1-3 4.3v2.2M11 1.5v2.2c0 1.2-3 2.4-3 4.3s3 3.1 3 4.3v2.2"/>
     </symbol>
+    <!-- v1.4: gauge (D-41; SF gauge.with.dots.needle.67percent has no web twin), clock (D-40e), tray (D-42c), cut-short stack (D-42c) -->
+    <symbol id="s-gauge" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2.25 11.75a5.75 5.75 0 0 1 11.5 0"/><path d="M8 11.75 10.6 7.6"/><circle cx="8" cy="11.75" r="1.1" fill="currentColor" stroke="none"/>
+      <circle cx="4.1" cy="9.4" r=".6" fill="currentColor" stroke="none"/><circle cx="8" cy="7.6" r=".6" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="s-clock" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="8" cy="8" r="6.25"/><path d="M8 4.6V8l2.3 1.5"/>
+    </symbol>
+    <symbol id="s-tray" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M1.75 9.25 3.9 3.25h8.2l2.15 6v3.5a1 1 0 0 1-1 1H2.75a1 1 0 0 1-1-1Z"/><path d="M1.75 9.25H5.5l.9 1.6h3.2l.9-1.6h3.75"/>
+    </symbol>
+    <symbol id="s-cut" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 2.25h8"/><rect x="1.75" y="4.75" width="12.5" height="8.5" rx="1.5"/><path d="M5.5 9h5"/>
+    </symbol>
   </defs>
 </svg>
 <div class="wrap" id="app"></div>
@@ -288,7 +333,7 @@ const T = {
   en: {
     updated: 'Updated', data: 'Data',
     stale: (t, ago) => `Data from ${t}, ${ago} ago. The background report on the host may have stopped.`,
-    machines: 'Machines', host: 'Host', nWorking: n => `${n} working`, idle: 'idle', off: 'Switched off', down: 'Unreachable',
+    machines: 'Machines', host: 'Host', nWorking: n => n === 1 ? '1 agent working' : `${n} agents working`, idle: 'No agent working', off: 'Switched off', down: 'Unreachable',
     col: {decide: 'Needs your decision', working: 'Working', done: 'Done today', stuck: 'Stuck or missed'},
     jump: {decide: 'Decide', working: 'Working', done: 'Done', stuck: 'Stuck'},
     empty: {decide: 'Nothing is waiting for you.', working: 'No agent or job is working.', done: 'Nothing finished today yet.', stuck: 'Nothing is stuck.'},
@@ -339,11 +384,26 @@ const T = {
     blocked: (s, t) => `${s} cannot be used until ${t}.`, credit: b => `Credit balance ${b}`,
     fold: (list, n) => n > 0 ? `${list}: all above ${n}%.` : `${list}: no problems.`, oldFold: list => `${list}: old data.`, srcOn: (s, m) => `${s} on ${m}`, and: 'and', and3: ' and ',
     noLogin: 'Quota and worker health show only after you sign in on a page with login turned on.',
+    // v1.4 (D-40 to D-42)
+    mainMac: 'main Mac', worker: 'worker', s: 's', auto: ' · auto', noNums: 'no numbers',
+    nums: (l, c, m) => `load ${l} · CPU ${c} · ${m} memory free`,
+    noJobs: 'No jobs', notTaking: 'Not taking jobs', locked: 'Locked · waiting for password',
+    moreJobs: n => `+${n} more ${n === 1 ? 'job' : 'jobs'} in the Working tab`,
+    mStale: (t, ago) => `Machine data from ${t} · ${ago} ago`,
+    heavy: 'Heavy work outside Sidekick', heavyRow: (c, t) => `${c} cores · since ${t}`,
+    heavyNone: 'No heavy work outside Sidekick.',
+    heavyRest: (n, l) => `and ${n} more ${n === 1 ? 'program' : 'programs'}: ${l}`,
+    ro: m => `Read only on this worker. Answer cards and switch workers on the main Mac${m ? ` (${m})` : ''}.`,
+    roFrom: t => `Board from the main Mac at ${t}`, roStale: (t, ago) => `Board from the main Mac at ${t} · ${ago} ago`,
+    roFoot: 'Read only. Answer cards on the main Mac.',
+    roTrunc: 'This copy was cut short: some cards were not sent. Column counts only include the cards that arrived; the full board is on the main Mac.',
+    roEmpty: 'No board from the main Mac yet.',
+    roEmptySub: ['The board arrives as soon as the main Mac reaches this Mac. An older main Mac, or the setting ', ' turned off, sends no board.'],
   },
   id: {
     updated: 'Diperbarui', data: 'Data',
     stale: (t, ago) => `Data dari ${t}, ${ago} lalu. Laporan latar di host mungkin berhenti.`,
-    machines: 'Mesin', host: 'Host', nWorking: n => `${n} kerja`, idle: 'menganggur', off: 'Dimatikan', down: 'Tak terjangkau',
+    machines: 'Mesin', host: 'Host', nWorking: n => `${n} agen sedang kerja`, idle: 'Tidak ada agen yang kerja', off: 'Dimatikan', down: 'Tak terjangkau',
     col: {decide: 'Perlu keputusanmu', working: 'Sedang kerja', done: 'Selesai hari ini', stuck: 'Macet atau terlewat'},
     jump: {decide: 'Keputusan', working: 'Kerja', done: 'Selesai', stuck: 'Macet'},
     empty: {decide: 'Tidak ada yang menunggumu.', working: 'Tidak ada agen atau job yang sedang kerja.', done: 'Belum ada yang selesai hari ini.', stuck: 'Tidak ada yang macet.'},
@@ -394,6 +454,21 @@ const T = {
     blocked: (s, t) => `${s} tidak bisa dipakai sampai ${t}.`, credit: b => `Saldo kredit ${b}`,
     fold: (list, n) => n > 0 ? `${list}: semua di atas ${n}%.` : `${list}: tidak ada masalah.`, oldFold: list => `${list}: data lama.`, srcOn: (s, m) => `${s} di ${m}`, and: 'dan', and3: ', dan ',
     noLogin: 'Kuota dan kesehatan worker hanya tampil sesudah masuk, di halaman yang login-nya menyala.',
+    // v1.4 (D-40 sampai D-42)
+    mainMac: 'Mac utama', worker: 'worker', s: 'dtk', auto: ' · otomatis', noNums: 'tanpa angka',
+    nums: (l, c, m) => `beban ${l} · CPU ${c} · RAM bebas ${m}`,
+    noJobs: 'Tidak ada job', notTaking: 'Tidak menerima job', locked: 'Terkunci · menunggu sandi',
+    moreJobs: n => `+${n} job lagi di tab Kerja`,
+    mStale: (t, ago) => `Data mesin pukul ${t} · ${ago} lalu`,
+    heavy: 'Kerja berat di luar Sidekick', heavyRow: (c, t) => `${c} inti · sejak ${t}`,
+    heavyNone: 'Tidak ada kerja berat di luar Sidekick.',
+    heavyRest: (n, l) => `dan ${n} program lain: ${l}`,
+    ro: m => `Hanya-baca di worker ini. Jawab kartu dan saklar worker dari Mac utama${m ? ` (${m})` : ''}.`,
+    roFrom: t => `Papan dari Mac utama pukul ${t}`, roStale: (t, ago) => `Papan dari Mac utama pukul ${t} · ${ago} lalu`,
+    roFoot: 'Hanya-baca. Jawab kartu dari Mac utama.',
+    roTrunc: 'Salinan ini terpotong: sebagian kartu tidak ikut terkirim. Angka kolom hanya menghitung kartu yang sampai; papan lengkap ada di Mac utama.',
+    roEmpty: 'Belum ada papan dari Mac utama.',
+    roEmptySub: ['Papan datang begitu Mac utama menjangkau Mac ini. Mac utama versi lama atau setelan ', ' yang mati tidak mengirim papan.'],
   },
 };
 // language: the app setting wins (board.json lang), else the browser; setLang() swaps it at runtime.
@@ -407,7 +482,9 @@ const COLS = ['decide', 'working', 'done', 'stuck'];
 const NS = 'http://www.w3.org/2000/svg';
 document.documentElement.lang = LANG;
 
-let data = null, failed = false, prevDecide = null, moreOpen = false;
+let data = null, failed = false, prevDecide = null, moreOpen = false, roNone = false;
+// a worker's watch serves this page marked data-role="worker" (cli web_serve), so a missing copy reads as empty (D-42c)
+const WORKER = document.documentElement.dataset.role === 'worker';
 let auth, staleView = false, flash = null; // auth: undefined = booting, false = no login server, {user, csrf} = signed in
 let tab = ['working', 'done', 'stuck'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'decide'; // DBD §8: a load opens Decide (#working etc. for review links); a refresh keeps the tab
 
@@ -434,6 +511,8 @@ const state = k => sym('s-' + k, 'c-' + k);
 const pad = n => String(n).padStart(2, '0');
 const toDate = iso => { const d = new Date(iso); return isNaN(d) ? null : d; };
 const hm = iso => { const d = toDate(iso); return d ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : ''; };
+// v1.4 strings use the clock of the language (DATA-CONTOH): EN "2:32 PM", ID "14.32"
+const clock = hm; // web keeps the 1.3.6 HH:MM format so new lines match "Updated 14:32"
 function dur(ms) {
   const m = Math.max(0, Math.floor(ms / 60000)), hh = Math.floor(m / 60), mm = m % 60;
   return hh ? (mm ? `${hh} ${S.h} ${mm} ${S.min}` : `${hh} ${S.h}`) : `${mm} ${S.min}`;
@@ -469,20 +548,75 @@ function dev(kind, w, hh, cls) {
 // Short link line: style = path, colour = state, gap in the middle = not connected.
 const DASH = {cable: null, lan: '8 3', wifi: '0.01 4', vpn: '8 3 2 3'};
 const EDGE = {mini: [1.25, 14.4], laptop: [1, 20], studio: [6.25, 14]}; // left outer edge of the drawing, plug height
+// v1.4 D-39d/D-40b (B-8): 64x32 for every row; cable x 2-26, device box from x 28; host has no cable (empty 26 px = no path).
+// The quota band still calls this with path null, so it gets the same 64 px drawing.
 function machineArt(kind, path, st) {
-  const s = sv('svg', {width: 88, height: 32, viewBox: '0 0 88 32', 'aria-hidden': 'true', focusable: 'false', class: 'sym'});
+  const s = sv('svg', {width: 64, height: 32, viewBox: '0 0 64 32', 'aria-hidden': 'true', focusable: 'false', class: 'sym art'});
   if (path) {
-    const [ex, ey] = EDGE[kind], x2 = 48 + ex - 6, y = 4 + ey, x1 = 5;
+    const y = 4 + EDGE[kind][1], x1 = 5.5, x2 = 22.5;
     const g = sv('g', {class: 'lk-' + st, 'stroke-width': 2, 'stroke-linecap': path === 'wifi' ? 'round' : 'butt'});
     const seg = (a, b) => { const l = sv('line', {x1: a, y1: y, x2: b, y2: y, fill: 'none'}); if (DASH[path]) l.setAttribute('stroke-dasharray', DASH[path]); g.append(l); };
-    // S9: switched off = solid text2 line + dim device; unreachable = fail + gap in the middle
-    if (st !== 'down') seg(x1, x2); else { const m = (x1 + x2) / 2; seg(x1, m - 4); seg(m + 4, x2); }
-    g.append(sv('rect', {x: 1.5, y: y - 3, width: 3.5, height: 6, rx: 1, stroke: 'none'}), sv('rect', {x: x2, y: y - 3, width: 3.5, height: 6, rx: 1, stroke: 'none'}));
+    // switched off = solid text2 line + dim device; unreachable = fail + gap in the middle + dim device
+    if (st !== 'down' && st !== 'lock') seg(x1, x2); else { const m = (x1 + x2) / 2; seg(x1, m - 3); seg(m + 3, x2); }
+    g.append(sv('rect', {x: 2, y: y - 3, width: 3.5, height: 6, rx: 1, stroke: 'none'}), sv('rect', {x: x2, y: y - 3, width: 3.5, height: 6, rx: 1, stroke: 'none'}));
     s.append(g);
   }
-  const cls = st === 'off' ? 'dim' : st === 'down' ? 'down' : '';
-  s.append(sv('g', {class: 'dev ' + cls}, sv('use', {href: '#d-' + kind, x: 48, y: 4, width: 36, height: 24})));
+  const cls = st === 'off' || st === 'lock' ? 'dim' : st === 'down' ? 'dim down' : '';
+  s.append(sv('g', {class: 'dev ' + cls}, sv('use', {href: '#d-' + kind, x: 28, y: 4, width: 36, height: 24})));
   return s;
+}
+// v1.4 numbers: load 1 decimal, CPU and memory whole percent, locale decimal mark; null = "–"
+const dec1 = v => v == null ? '–' : new Intl.NumberFormat(S.loc, {minimumFractionDigits: 1, maximumFractionDigits: 1}).format(v);
+const pct = v => v == null ? '–' : `${Math.round(v)}%`;
+// app wrapAtLastDot: a sentence too long for one line breaks at its last " · ", never right after the dot
+const wrapDot = s => { const i = s.lastIndexOf(' · '); return i < 0 ? [s] : [s.slice(0, i), h('br'), s.slice(i + 3)]; };
+function jobDur(ms) { // DBD §4 in words: "40 min 12 s" / "40 mnt 12 dtk", hours as in dur()
+  const s = Math.max(0, Math.floor(ms / 1000)), m = Math.floor(s / 60);
+  return m >= 60 ? dur(ms) : `${m} ${S.min} ${s % 60} ${S.s}`;
+}
+// machines[] (BSD §12.2); a pre-1.4 board.json falls back to host + workers[] with no numbers
+function machineList() {
+  if (Array.isArray(data.machines) && data.machines.length) return data.machines;
+  return [{name: 'host', role: 'host', up: 'up', kind: kindOf('host')}, ...workers().map(w => ({...w, role: 'worker'}))];
+}
+function machineRow(m, busy) {
+  const host = m.role === 'host', kind = host ? kindOf('host') : ['mini', 'laptop', 'studio'].includes(m.kind) ? m.kind : kindOf(m.name);
+  const lock = m.reason === 'locked';
+  const st = host ? 'up' : lock ? 'off' : m.switch === 'off' || m.up === 'off' ? 'off' : m.up === 'down' ? 'down' : 'up';
+  const path = Object.hasOwn(S.paths, m.path) ? m.path : 'cable';
+  const slots = !host && st === 'up' && typeof m.maxJobs === 'number';
+  const run = Number(m.running) || 0, wait = Number(m.waiting) || 0, full = slots && run >= m.maxJobs;
+  // D-34 sentence, wrapped at its last dot (wrapAtLastDot): "2 of 2 jobs · full" / "3 waiting"
+  const slot = slots ? [h('span', {class: full ? 'fu' : null}, S.jobsOf(run, m.maxJobs) + (full ? ` · ${S.full}` : '')), wait ? h('br') : null, wait ? S.nWaiting(wait) : null]
+    : !host && st === 'down' ? ['–'] : null;
+  const line2 = host ? h('p', {class: 'st'}, busy ? S.nWorking(busy) : S.idle)
+    : lock ? h('p', {class: 'st lock'}, sym('s-lock', '', 12, 12), S.locked)
+    : h('p', {class: 'st' + (st === 'down' ? ' down' : '')}, st === 'off' ? S.off : st === 'down' ? S.down : S.paths[path]);
+  const noNums = m.load == null && m.cpuPct == null && m.memFreePct == null;
+  const jobs = Array.isArray(m.jobs) ? m.jobs : [], ref = toDate(data.machinesAt || data.ts) || now();
+  const x = [];
+  let hvEl = null;
+  if (!host && (st === 'off' || lock)) x.push(h('p', {class: 'mt'}, S.notTaking));
+  else if (jobs.length) x.push(h('ul', {class: 'mjobs'}, jobs.slice(0, 3).map(j => h('li', {},
+      h('span', {class: 'jl'}, str(j.label || j.cmd), j.auto ? h('span', {class: 'au'}, S.auto) : null),
+      h('span', {class: 'jd'}, jobDur(ref - (toDate(j.since) || ref)))))),
+    jobs.length > 3 ? h('p', {class: 'mt'}, S.moreJobs(jobs.length - 3)) : null);
+  else if (!host && st === 'up') x.push(h('p', {class: 'mt'}, S.noJobs));
+  // D-41: heavy-work marks under the host row only; biggest CPU first, 3 shown, the rest named on one line
+  if (host && Array.isArray(m.heavy)) {
+    const hv = [...m.heavy].sort((a, b) => (Number(b.cpuPct) || 0) - (Number(a.cpuPct) || 0));
+    hvEl = hv.length ? h('div', {class: 'heavy'},
+      h('p', {class: 'hh'}, sym('s-gauge', '', 16, 16), S.heavy),
+      h('ul', {}, hv.slice(0, 3).map(p => h('li', {}, h('span', {class: 'mono'}, str(p.name)), h('span', {}, S.heavyRow(dec1((Number(p.cpuPct) || 0) / 100), clock(p.since))))),
+        hv.length > 3 ? h('li', {class: 'rest'}, S.heavyRest(hv.length - 3, hv.slice(3).map(p => str(p.name)).join(', '))) : null))
+      : h('p', {class: 'heavy'}, S.heavyNone);
+  }
+  return h('li', {class: 'm' + (st === 'off' ? ' off' : '')},
+    machineArt(kind, host ? null : path, lock ? 'lock' : st),
+    h('p', {class: 'l1'}, h('span', {class: 'name'}, host ? mTitle('host') : str(m.title || m.name)), h('span', {class: 'role'}, ` · ${host ? S.mainMac : S.worker}`)),
+    slot ? h('p', {class: 'slot'}, slot) : null, line2,
+    h('p', {class: 'nums', 'aria-label': noNums ? S.noNums : null}, S.nums(dec1(m.load), pct(m.cpuPct), pct(m.memFreePct))),
+    x.length ? h('div', {class: 'x'}, x) : null, hvEl);
 }
 
 function cardsBy(st) {
@@ -520,7 +654,7 @@ function card(c, showMachine) {
     h('p', {class: 'r1'}, h('span', {class: 'a'}, str(c.agent)), h('span', {class: 'h'}, str(c.harness))),
     h('p', {class: sk ? 'r2 mono' : 'r2'}, str(c.title)),
     h('p', {class: 'r3'}, showMachine ? [dev(kindOf(c.machine), 18, 12), h('span', {}, mTitle(c.machine)), h('span', {'aria-hidden': 'true'}, '·')] : null, when(c)),
-    acts.length || c.chat ? actionRow(c) : null);
+    (acts.length || c.chat) && data.readOnly !== true ? actionRow(c) : null); // D-42b: no action row on a worker copy
 }
 
 function colBody(k, cs) {
@@ -645,42 +779,40 @@ function quotaSection(q) {
 
 function build() {
   const out = [];
+  const ro = roNone || (data && data.readOnly === true); // v1.4 S22: the board copy on a worker
+  // D-42a: one read-only line under the title; host name from host.title
+  const roLine = () => h('p', {class: 'ro'}, sym('s-pw', 'c-done', 14, 14), h('span', {}, S.ro(data ? mTitle('host') : '')));
   if (!data) {
     out.push(h('header', {class: 'top'}, h('h1', {}, 'Sidekick')));
+    if (roNone) { // D-42c empty: no copy yet, or a broken one (AFD §26); no guessing at versions
+      out.push(roLine(), h('div', {class: 'roempty', role: 'status'}, sym('s-tray', 'c-done', 28, 28), h('h2', {}, S.roEmpty),
+        h('p', {}, S.roEmptySub[0], h('span', {class: 'mono'}, 'board.toWorkers'), S.roEmptySub[1])), footer());
+      return out;
+    }
     out.push(failed ? h('div', {class: 'banner', role: 'alert'}, sym('s-stuck', 'c-warn'), h('p', {}, S.error)) : h('p', {class: 'meta', role: 'status'}, S.loading));
     out.push(h('footer', {}, h('p', {class: 'meta'}, S.foot)));
     return out;
   }
   const ts = toDate(data.ts), n = now(), stale = ts && n - ts > 3 * 60000, t = hm(data.ts);
-  out.push(h('header', {class: 'top'}, h('h1', {}, 'Sidekick'), h('p', {class: 'meta'}, `${stale ? S.data : S.updated} ${t}`)));
-  if (stale) out.push(h('div', {class: 'banner', role: 'status'}, sym('s-stuck', 'c-warn'), h('p', {}, S.stale(t, dur(n - ts)))));
+  // D-42a/c: on a worker the header names where the board came from; old = clock + warn instead of the host banner
+  const meta = !ro ? h('p', {class: 'meta'}, `${stale ? S.data : S.updated} ${t}`)
+    : stale ? h('p', {class: 'meta w'}, sym('s-clock', '', 14, 14), wrapDot(S.roStale(clock(data.ts), dur(n - ts)))) : h('p', {class: 'meta'}, S.roFrom(clock(data.ts)));
+  out.push(h('header', {class: 'top'}, h('h1', {}, 'Sidekick'), meta));
+  if (ro) out.push(roLine());
+  if (ro && data.truncated === true) out.push(h('p', {class: 'trunc'}, sym('s-cut', '', 14, 14), h('span', {}, S.roTrunc)));
+  if (stale && !ro) out.push(h('div', {class: 'banner', role: 'status'}, sym('s-stuck', 'c-warn'), h('p', {}, S.stale(t, dur(n - ts)))));
   if (flash) out.push(h('div', {class: 'banner', role: 'status'}, sym(flash.kind === 'fail' ? 's-stuck' : 's-done', flash.kind === 'fail' ? 'c-stuck' : 'c-done'), h('p', {}, flash.text)));
-  if (data.hermes === false) out.push(h('p', {class: 'meta', style: 'margin-top:8px'}, S.actOff));
+  if (data.hermes === false && !ro) out.push(h('p', {class: 'meta', style: 'margin-top:8px'}, S.actOff));
   if (staleView) { out.push(stalePage()); out.push(footer()); return out; }
 
-  // Machines
+  // Machines (v1.4 D-40b): machines[] rows; D-40e old data = clock line under the title
   const by = COLS.reduce((o, k) => (o[k] = cardsBy(k), o), {});
   const busy = m => by.working.filter(c => c.machine === m).length;
-  const rows = [];
-  const hn = busy('host');
-  rows.push(h('li', {class: 'm'}, machineArt(kindOf('host'), null, 'up'),
-    h('div', {class: 't'}, h('p', {class: 'name'}, mTitle('host')), h('p', {class: 'st'}, `${S.host} · ${hn ? S.nWorking(hn) : S.idle}`))));
-  for (const w of workers()) {
-    const lock = w.reason === 'locked';
-    const st = lock ? 'off' : w.switch === 'off' || w.up === 'off' ? 'off' : w.up === 'down' ? 'down' : 'up';
-    const path = Object.hasOwn(S.paths, w.path) ? w.path : 'cable';
-    const bn = busy(w.name);
-    // v1.3 D-34: with maxJobs the line is the path, and the job count sits right, "full" in words
-    const slots = st === 'up' && typeof w.maxJobs === 'number';
-    const txt = st === 'off' ? S.off : st === 'down' ? S.down : slots ? S.paths[path] : `${S.paths[path]} · ${bn ? S.nWorking(bn) : S.idle}`;
-    const run = Number(w.running) || 0, wait = Number(w.waiting) || 0, full = slots && run >= w.maxJobs;
-    const jobs = slots && (run || wait) ? [S.jobsOf(run, w.maxJobs) + (full ? ` · ${S.full}` : ''), wait ? S.nWaiting(wait) : null].filter(Boolean).join('\n') : '';
-    rows.push(h('li', {class: 'm' + (st === 'off' ? ' off' : '')}, machineArt(kindOf(w.name), lock ? null : path, st),
-      h('div', {class: 't'}, h('p', {class: 'name'}, mTitle(w.name)),
-        lock ? h('p', {class: 'st lock'}, sym('s-lock', '', 12, 12), S.lock) : h('p', {class: 'st' + (st === 'down' ? ' down' : '')}, txt)),
-      jobs ? h('p', {class: 'jobs' + (full ? ' full' : '')}, jobs) : null));
-  }
-  out.push(h('section', {'aria-labelledby': 'h-m'}, h('h2', {class: 'sh', id: 'h-m'}, S.machines), h('ul', {class: 'panel machines'}, rows)));
+  // S22: the header already gives the board time; repeat it for machines only when the machine data is older still
+  const mAt = toDate(data.machinesAt), mOld = mAt && n - mAt > 3 * 60000 && !(data.readOnly && ts && Math.abs(ts - mAt) < 60000);
+  out.push(h('section', {'aria-labelledby': 'h-m'}, h('h2', {class: 'sh', id: 'h-m'}, S.machines),
+    mOld ? h('p', {class: 'mstale'}, sym('s-clock', '', 14, 14), S.mStale(clock(data.machinesAt), dur(n - mAt))) : null,
+    h('ul', {class: 'panel machines'}, machineList().map(m => machineRow(m, busy(m.role === 'host' ? 'host' : m.name))))));
 
   // Column tabs
   // DBD §8: a Stuck count above 0 is fail so it is not missed; every other count stays text.
@@ -708,11 +840,11 @@ function build() {
       colBody(k, by[k]), k === 'working' ? queueList() : null);
   })));
 
-  // v1.3 D-21: quota under the queue, above usage, only in a signed-in session (the public copy has no .quota)
-  if (auth && data.quota && Array.isArray(data.quota.machines)) out.push(quotaSection(data.quota));
+  // v1.3 D-21: quota under the queue, above usage, only in a signed-in session (the public copy has no .quota); never on a worker copy (D-42b)
+  if (auth && !ro && data.quota && Array.isArray(data.quota.machines)) out.push(quotaSection(data.quota));
 
   // Usage (gone without 9router, "not available" on a failed read)
-  const u = data.usage;
+  const u = ro ? null : data.usage;
   if (u && !Array.isArray(u.rows)) out.push(h('section', {'aria-labelledby': 'h-u'},
     h('h2', {class: 'sh', id: 'h-u'}, h('span', {}, S.usage)), h('p', {class: 'meta'}, S.usageNa)));
   if (u && Array.isArray(u.rows) && u.rows.length) {
@@ -733,7 +865,7 @@ function build() {
   // Sources + footer
   const ok = (data.sources || []).filter(s => s && s.ok).length;
   out.push(h('div', {class: 'src'}, h('p', {class: 'meta'}, `${S.srcRead(ok)} · ${S.srcNote}`)));
-  if (auth === false) out.push(h('p', {class: 'meta', style: 'margin-top:6px'}, S.noLogin));
+  if (auth === false && !ro) out.push(h('p', {class: 'meta', style: 'margin-top:6px'}, S.noLogin));
   out.push(footer());
 
   // aria-live: only when the decide count grows
@@ -766,9 +898,10 @@ async function refresh() {
     if (!r.ok) throw new Error(r.status);
     data = await r.json();
     if (data && (data.lang === 'en' || data.lang === 'id')) setLang(data.lang);
-    failed = false;
+    failed = false; roNone = false;
   } catch (e) {
     failed = true; // keep the last data: the stale banner shows its age; no data yet = error state
+    roNone = WORKER && !data; // D-42c: on a worker, no copy or a broken copy = empty, not an error
   }
   render();
 }
@@ -886,6 +1019,7 @@ function stalePage() {
       })) : h('p', {class: 'empty'}, S.staleCards.empty)));
 }
 function footer() {
+  if (roNone || (data && data.readOnly === true)) return h('footer', {}, h('p', {class: 'meta'}, S.roFoot)); // D-42a
   if (!auth) return h('footer', {}, h('p', {class: 'meta'}, S.foot));
   return h('footer', {}, h('p', {class: 'meta'}, S.login.who(auth.user)),
     h('button', {type: 'button', class: 'btn plain', 'data-k': 'out', onclick: signOut}, S.login.out));

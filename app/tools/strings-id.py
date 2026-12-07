@@ -267,6 +267,26 @@ ID.update({
  "Left of each window: green above 70%, yellow 30 to 70%, red below 30%.": "Sisa jatah: hijau di atas 70%, kuning 30 sampai 70%, merah di bawah 30%.",
  "Warning icon below %lld%%.": "Ikon peringatan di bawah %lld%%.", "Warning icon off.": "Ikon peringatan mati.",
 })
+# v1.4 S21/S22 (DBD §21 D-40..D-42, words from the designer's spec 08-12)
+ID |= {"Machines": "Mesin", "main Mac": "Mac utama", "Memory free": "RAM bebas", "no numbers": "tanpa angka",
+       "worker · switched off": "worker · dimatikan", "Unreachable": "Tak terjangkau", "Unreachable since %@": "Tak terjangkau sejak %@",
+       "No agent working": "Tidak ada agen yang kerja", "1 agent working": "1 agen sedang kerja", "%lld agents working": "%lld agen sedang kerja",
+       "No Sidekick jobs": "Tidak ada job Sidekick", " · auto": " · otomatis",
+       "+1 more job in the Working column": "+1 job lagi di kolom Sedang kerja", "+%lld more jobs in the Working column": "+%lld job lagi di kolom Sedang kerja",
+       "Machine data from %@ · %lld min ago": "Data mesin pukul %@ · %lld mnt lalu", "Reading machines…": "Membaca mesin…",
+       "Heavy work outside Sidekick": "Kerja berat di luar Sidekick", "%@ cores · since %@": "%@ inti · sejak %@",
+       "No heavy work outside Sidekick.": "Tidak ada kerja berat di luar Sidekick.",
+       "Background report stopped: heavy work is not marked.": "Laporan latar mati: kerja berat tidak ditandai.",
+       "and 1 other program: %@": "dan 1 program lain: %@", "and %lld other programs: %@": "dan %lld program lain: %@",
+       "%@ as worker": "%@ sebagai worker",
+       "Board from the main Mac at %@": "Papan dari Mac utama pukul %@", "Board from the main Mac at %@ · %lld min ago": "Papan dari Mac utama pukul %@ · %lld mnt lalu",
+       "Read only on this worker. Answer cards and switch workers on the main Mac (%@).": "Hanya-baca di worker ini. Jawab kartu dan saklar worker dari Mac utama (%@).",
+       "This copy is cut short: some cards were not sent. Column counts only include cards that arrived; the full board is on the main Mac.":
+         "Salinan ini terpotong: sebagian kartu tidak ikut terkirim. Angka kolom hanya menghitung kartu yang sampai; papan lengkap ada di Mac utama.",
+       "No board from the main Mac yet.": "Belum ada papan dari Mac utama.",
+       "Read only on this worker. Answer cards and switch workers on the main Mac.": "Hanya-baca di worker ini. Jawab kartu dan saklar worker dari Mac utama.",
+       "The board arrives once the main Mac reaches this Mac. An older main Mac version or a ": "Papan datang begitu Mac utama menjangkau Mac ini. Mac utama versi lama atau setelan ",
+       " setting that is off sends no board.": " yang mati tidak mengirim papan."}
 # English plurals: "1 job running", not "1 jobs running".
 PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs"),
              "Waiting for %lld jobs to finish. Installing starts by itself after that.": ("Waiting for %lld job to finish. Installing starts by itself after that.", "Waiting for %lld jobs to finish. Installing starts by itself after that.")}

@@ -5,7 +5,9 @@ import Foundation
 enum Demo {
   /// v1.3 scenes (`v13…`) use the brief's moment, Wed 2 Dec 2026 14:32 (BRIEF-DESAIN-v1.3 Prinsip 4).
   static let v13 = UserDefaults.standard.string(forKey: "demo")?.hasPrefix("v13") == true
-  static let now = v13 ? d13("14:32:00") : d("27T14:32:00")
+  /// v1.4 scenes (`v14…`): DATA-CONTOH-v14, Mon 7 Dec 2026 14:32; the board comes from `-demoBoardFile <board.json>`.
+  static let v14 = UserDefaults.standard.string(forKey: "demo")?.hasPrefix("v14") == true
+  static let now = v14 ? d13("14:32:30", day: "07") : v13 ? d13("14:32:00") : d("27T14:32:00")
   static let ssdLost = d("27T14:30:00")
   static let seenFailuresAt = d("27T09:00:00")
   static func d(_ s: String) -> Date { try! Date("2026-11-\(s)+08:00", strategy: .iso8601) }
@@ -63,7 +65,8 @@ enum Demo {
     case "3w-normal": return s([mbp, studio, air], [jHF, jUV, jBL])
     case "3w-masalah": return s([mbp, off(studio, "manual", "27T13:40:00"), off(air, "unreachable", "27T14:21:00")], [jHF, jUV])
     case "3w-ssd": return s([ssdOff, studio, air], [jHF, jUV, jBL])
-    case "v13": return v13Status
+    case "v13", "v14": return v13Status
+    case "v14-worker": return status("v13-worker")
     case "v13-worker":
       return Status(ts: now, role: "worker", dataRoot: nil, dataFreeBytes: nil,
                     host: Metrics(kind: "MacBook Pro", ssd: true, ports: [:], cpuPct: 78, memFreeBytes: 6_200_000_000, diskFreeBytes: 398_000_000_000), workers: [], jobs: [])
@@ -283,7 +286,25 @@ enum Demo {
     "No test API key yet": "Kunci API uji belum ada",
     "Translate the user guide": "Terjemahkan panduan pengguna",
   ]
+  /// `-demoBoardFile`: a review board (tools/v14-*.json); `_mock.id` holds Indonesian titles for its made-up cards.
+  static func fileBoard() -> Board? {
+    guard let f = UserDefaults.standard.string(forKey: "demoBoardFile"), let d = FileManager.default.contents(atPath: f) else { return nil }
+    var b: Board
+    do { b = try Board.decode(d) } catch { FileHandle.standardError.write(Data("demoBoardFile: \(error)\n".utf8)); return nil }
+    let tr = ((try? JSONSerialization.jsonObject(with: d)) as? [String: Any]).flatMap { ($0["_mock"] as? [String: Any])?["id"] as? [String: String] } ?? [:]
+    if Locale.preferredLanguages.first?.hasPrefix("id") == true {
+      for i in b.cards.indices { b.cards[i].title = b.cards[i].title.map { tr[$0] ?? $0 }; b.cards[i].agent = b.cards[i].agent.map { tr[$0] ?? $0 } }
+    }
+    return b
+  }
+  /// S22 review: the file must be a worker copy (readOnly), like ~/.sidekick/board.json; no file = the empty state.
+  static func workerBoard() -> Board? {
+    guard let f = UserDefaults.standard.string(forKey: "demoBoardFile"), var b = Board.workerCopy(FileManager.default.contents(atPath: f)) else { return nil }
+    b.cards = zip(b.cards, fileBoard()?.cards ?? b.cards).map { var c = $0; c.title = $1.title; c.agent = $1.agent; return c }   // ID titles
+    return b
+  }
   static func board() -> Board? {
+    if v14 { return fileBoard() }
     guard var b = try? Board.decode(Data(boardJSON.utf8)) else { return nil }
     if v13 {   // S4-S8: the expired job on top of the Stuck column (BSD 9.3 reason expired)
       b.cards.insert(Board.Card(id: "sidekick:e2", source: "sidekick", harness: "Sidekick", agent: "export audio", machine: "macbook-pro",

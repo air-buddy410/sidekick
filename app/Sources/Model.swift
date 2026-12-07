@@ -176,6 +176,7 @@ struct JobRecord: Identifiable, Hashable {
   var exit: Int?, durationMs: Int?, status: String?
   var label: String? = nil, kind: String? = nil, quiet = false
   var waitMs: Int? = nil, workers: [String]? = nil   // v1.3: time in the queue; expired = the workers it waited for
+  var auto = false                                     // v1.4 BSD 12.4: sent by `run --auto` (D-42e)
 
   /// R20: label, else the first 80 characters of the command (same as `watch`).
   var name: String { label ?? String(cmd.prefix(80)) }
@@ -203,6 +204,7 @@ struct JobRecord: Identifiable, Hashable {
     let exit: Int?, durationMs: Int?, status: String?
     let label: String?, kind: String?, quiet: Bool?
     let waitMs: Int?, workers: [String]?
+    let auto: Bool?
   }
 
   /// Merges the start/end lines of each id (BSD §3), newest first.
@@ -222,6 +224,7 @@ struct JobRecord: Identifiable, Hashable {
       if let v = l.quiet { r.quiet = v }
       if let v = l.waitMs { r.waitMs = v }
       if let v = l.workers { r.workers = v }
+      if l.auto == true { r.auto = true }
       if l.event == "start" { r.start = l.ts } else {
         r.exit = l.exit; r.durationMs = l.durationMs; r.status = l.status ?? "failed"
         if r.start == .distantPast { r.start = l.ts.addingTimeInterval(-Double(l.durationMs ?? 0) / 1000) }
@@ -265,6 +268,7 @@ enum Paths {
   static let jobs = home.appending(path: "state/jobs.jsonl")
   static let config = home.appending(path: "config.json")
   static let board = home.appending(path: "state/board.json")
+  static let workerBoard = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".sidekick/board.json")   // BSD 12.3, written by the host
   static let watchPid = home.appending(path: "state/watch/pid")
   static func log(_ id: String) -> URL { home.appending(path: "state/logs/\(id).log") }
   static var cli: String? {
@@ -566,6 +570,11 @@ struct Problem: Equatable {
 
   /// board.json from `watch` when it runs; otherwise (R34) the CLI directly, but only when the Board tab asks (`direct`).
   func loadBoard(direct: Bool, fresh: Bool = false) async {
+    // S22 (U113-U115): a worker only ever shows the host's filtered copy, never its own harnesses; no copy = empty
+    if role == "worker" {
+      if demo != nil { board = Demo.workerBoard(); return }
+      board = Board.workerCopy(try? Data(contentsOf: Paths.workerBoard)); boardError = nil; return
+    }
     if demo != nil {   // review: `-demoBoard stopped` = background report off, `-demoBoard empty` = every column empty
       let k = UserDefaults.standard.string(forKey: "demoBoard")
       board = Demo.board(); reportRunning = k != "stopped"
@@ -1080,6 +1089,22 @@ enum SelfCheck {
     precondition(lookCount(4, SyncW(name: "s", app: nil, state: "failed", reason: nil, since: nil)) == 5 && lookCount(0, nil) == 0)
     precondition(fixTint("clock.arrow.circlepath", T(.light)) == T(.light).text2 && fixTint("network.slash", T(.light)) == T(.light).fail
                  && fixTint("internaldrive", T(.light)) == T(.light).warn)
+    // v1.4 T92/T94 (AC97, AC98; BSD 12.2-12.3): machines[] states, cores, worker copy only when readOnly, actions dropped again
+    let b14 = #"""
+    {"ts":"2026-12-07T14:32:00+08:00","sources":[],"readOnly":true,"truncated":true,"machinesAt":"2026-12-07T14:32:00+08:00",
+     "cards":[{"id":"hermes-kanban:t_1","source":"hermes-kanban","harness":"Hermes","state":"decide","open":["hermes"],"actions":["answer"],"ask":"?","chat":"https://t.me/x"}],
+     "machines":[{"name":"host","role":"host","load":4.1,"cpuPct":41,"memFreePct":38,"heavy":[{"name":"node","cpuPct":180}]},
+      {"name":"a","role":"worker","up":"off","switch":"on","reason":"locked","path":"wifi"},{"name":"b","role":"worker","up":"off","switch":"off","reason":"manual"},
+      {"name":"c","role":"worker","up":"down","switch":"on","reason":"unreachable","path":"lan","iface":"Wi-Fi"},{"name":"d","role":"worker","up":"up","switch":"on","path":"cable"}]}
+    """#
+    let wc = Board.workerCopy(Data(b14.utf8))!
+    precondition(wc.cards[0].open == nil && wc.cards[0].acts.isEmpty && wc.cards[0].ask == nil && wc.cards[0].chatURL == nil && wc.truncated == true)
+    precondition(wc.cells.map(\.st) == [.up, .locked, .off, .down, .up] && wc.cells.map(\.wanted) == [true, true, false, true, true])
+    precondition(wc.cells[1].link == .wifi && wc.cells[3].link == .wifi && wc.cells[4].link == .cable && wc.cells[0].host && !wc.cells[4].host)
+    precondition(Board.workerCopy(Data(b14.replacingOccurrences(of: #""readOnly":true,"#, with: "").utf8)) == nil && Board.workerCopy(nil) == nil && Board.workerCopy(Data("{".utf8)) == nil)
+    precondition(fmtCores(180).replacingOccurrences(of: ",", with: ".") == "1.8" && fmtPct(38.6) == "39" && fmtLoad(nil) == nil)
+    let old14 = try! Board.decode(Data(#"{"ts":"2026-12-07T14:32:00+08:00","sources":[],"cards":[],"host":{"title":"Mac mini"},"workers":[{"name":"w","up":"up"}]}"#.utf8))
+    precondition(old14.cells.map(\.name) == ["host", "w"] && old14.machinesAt == nil)   // 1.3 board: cells without numbers, "Reading machines…"
     print("selftest ok")
   }
 }
