@@ -1,6 +1,6 @@
 # BSD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), bawaan `worker.disableSleep` mati lewat K27 (03-12); selisih dengan build v1.3 dicatat di butirnya (§9); kontrak yang berubah di 1.3.1 dan 1.3.2 serta rancangan v1.3.3 (PRD K28; Q46–Q55 dijawab lewat PRD K29; dibangun di 1.3.3) di §10; warna kuota (PRD K30) tidak mengubah kontrak (§10.7); kontrak 1.3.4 dan rancangan v1.3.5 (PRD K31; Q58–Q65 dijawab lewat PRD K32, 05-12; belum ada kode) di §11; v1.3.6 (PRD K33, 05-12; diperluas lewat PRD K34, 05-12) tidak mengubah kontrak, catatannya di §9.8, §11.3, dan §11.6; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§9): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), bawaan `worker.disableSleep` mati lewat K27 (03-12); selisih dengan build v1.3 dicatat di butirnya (§9); kontrak yang berubah di 1.3.1 dan 1.3.2 serta rancangan v1.3.3 (PRD K28; Q46–Q55 dijawab lewat PRD K29; dibangun di 1.3.3) di §10; warna kuota (PRD K30) tidak mengubah kontrak (§10.7); kontrak 1.3.4 dan rancangan v1.3.5 (PRD K31; Q58–Q65 dijawab lewat PRD K32, 05-12; belum ada kode) di §11; v1.3.6 (PRD K33, 05-12; diperluas lewat PRD K34, 05-12) tidak mengubah kontrak, catatannya di §9.8, §11.3, dan §11.6; rancangan kontrak v1.4 (PRD K35, 07-12: lingkup disetujui pemilik; PRD K36, 07-12 ±18:3x WITA: Q68–Q73 dijawab pemilik; rincian teknis tetap usul penyusun sampai ringkasan disetujui; nama kunci, field, berkas, dan perintah usul penyusun, belum ditinjau, belum ada kode) di §12; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2).
 
 ## 0. Tanpa backend
@@ -884,3 +884,117 @@ Keduanya boleh dihapus kapan saja. Tidak masuk `board.json`.
 | `sidekick usage` | baris judul dicetak di luar perataan tabel, jadi lebar kolom mengikuti isi. `--json` tidak berubah | tidak berubah |
 `fix` yang berawalan `(user)` tetap berarti butuh tangan pemilik. `state/switch/<nama>` (§2) tidak berubah
 bentuk; `unreachable` baru ditulis sesudah percobaan ulang gagal.
+
+## 12. Perubahan v1.4 (mesin di papan, papan di worker, kirim otomatis, kerja berat)
+Rancangan penyusun untuk lingkup PRD K35; Q68–Q73 dijawab pemilik 07-12 lewat PRD K36, dan bagian yang
+terdampak di bawah mengikuti jawaban itu. Cara kerjanya TRD §19.3. Belum ada kode (baseline `55525a4`). Semua
+nama kunci, field, berkas, dan perintah di bagian ini usul penyusun, belum ditinjau pemilik. §0 tetap berlaku.
+Peta kebutuhan → kontrak: U110, U111, U112 §12.2; U113 §12.2–§12.3, §12.6; U114, U115 §12.3, §12.6; U116
+§12.5 (tidak ada data baru; isinya kontrak tim di luar repo); U117 §12.5; U118, U119, U120, U121 §12.1,
+§12.3–§12.5; U122, U123, U124 §12.1, §12.3, §12.5.
+
+### 12.1 `config.json`, kunci baru (semua opsional, `version` tetap 1)
+| Kunci | Tipe | Bawaan | Kebutuhan | Catatan |
+|---|---|---|---|---|
+| `board.toWorkers` | bool | `true` | U113 | host; false = papan tidak disalin ke worker (PRD Q71) |
+| `auto.patterns` | string[] | `npx hyperframes render`, `npx remotion render`, `ffmpeg`, `blender -b` (PRD K36 Q70) | U118 | subset empat pola bawaan untuk seluruh proyek; pola lain hanya lewat `auto.projects`, bukan ditebak apakah tes/render. Nama program literal tanpa wildcard, lalu kata argumen awal. `*` hanya di akhir kata argumen proyek; karakter lain: huruf, angka, titik, garis bawah, tanda hubung, titik dua, spasi. Maksimum 50 pola; ditanam saat `auto on` |
+| `auto.projects` | object | `{}` | U118 | tambahan pola per direktori proyek fisik dalam `dataRoot`, termasuk tes/build/e2e (`npm test`, `npm run build`, `npx playwright test`). Kunci path mutlak valid, nilai string[] dengan aturan pola yang sama; maksimum 50 proyek. Berlaku pada proyek dan turunannya (pilih root paling dalam), bukan proyek lain. Jalankan `auto on` ulang setelah perubahan |
+| `heavy.cpuPct` | int 10–3200 | 100 | U124 | 100 = satu inti penuh (PRD Q69) |
+| `heavy.minutes` | int 0–1440 | 5 | U124 | 0 = mati |
+| `heavy.exclude` | string[] | kosong | U124 | nama program persis, tanpa jalur |
+Nilai di luar tipe atau rentang → `config set` keluar 2, berkas lama tidak disentuh (pola §8.1). Tidak ada rahasia
+di kunci ini. Nyala atau matinya kirim otomatis bukan kunci config: penanda di §12.3 (PRD Q68).
+
+### 12.2 `state/board.json` dan `board --json`, field baru (opsional; app dan halaman 1.3.x mengabaikannya)
+Perubahan di §12.2 dan §12.4 bersifat ADITIF: tidak ada field lama yang berubah arti, dihapus, atau diwajibkan.
+`workers[]`, `host`, `cards`, `sources`, `queue`, `usage`, dan `quota` tetap seperti §6.4 dan §9.3; `machines[]`
+dan `machinesAt` baru, dan pembaca lama mengabaikan kunci yang tidak ia kenal. Objek utuh di bawah ini adalah
+contoh `state/board.json` yang valid sebagai satu JSON (bukan fragmen); `sidekick board --json` mengeluarkan objek
+yang sama tanpa `usage` dan `quota`:
+```json
+{"ts":"2026-12-07T17:06:07+08:00","lang":"id","staleDays":7,"waitMinutes":60,
+ "host":{"title":"Mac mini","kind":"mini"},
+ "sources":[{"name":"claude-code","ok":true,"error":null,"cards":0,"since":null}],
+ "cards":[],
+ "workers":[{"name":"macbook","title":"MacBook Air","kind":"laptop","switch":"on","reason":null,"path":"cable",
+   "busy":true,"running":1,"maxJobs":2,"waiting":0,"up":"up"}],
+ "queue":[],
+ "usage":null,"quota":null,
+ "machinesAt":"2026-12-07T17:06:07+08:00",
+ "truncated":false,
+ "machines":[
+  {"name":"host","title":"Mac mini","kind":"mini","role":"host","up":"up","switch":null,"reason":null,"path":null,
+   "load":3.88,"cpuPct":27,"memFreePct":50,"running":null,"maxJobs":null,"waiting":null,
+   "jobs":[],"heavy":[{"name":"node","cpuPct":180,"since":"2026-12-07T16:40:00+08:00","pgid":4122}]},
+  {"name":"macbook","title":"MacBook Air","kind":"laptop","role":"worker","up":"up","switch":"on","reason":null,
+   "path":"cable","load":3.26,"cpuPct":10,"memFreePct":68,"running":1,"maxJobs":2,"waiting":0,
+   "jobs":[{"id":"8f0c…","label":"render","cmd":"npx hyperframes render .","since":"2026-12-07T17:04:12+08:00",
+     "kind":"run","auto":true}],"heavy":[]}]}
+```
+- Host selalu indeks 0, lalu worker menurut config. `up`, `switch`, `reason`, `path`, `running`, `maxJobs`,
+  `waiting` sama artinya dengan `workers[]` (§6.4, §9.3). Angka null untuk mesin yang tidak terbaca.
+- `jobs[]`: job berjalan di mesin itu dari `status --json`; `cmd` dipotong 120 huruf.
+- `heavy[]`: hanya di host dan hanya dari `watch`; `board --json` yang dipanggil langsung menulis `[]`. `name`
+  tanpa jalur dan tanpa argumen; `pgid` untuk membedakan kelompok.
+- `truncated`: true bila kartu dipotong karena batas ukuran kiriman (TRD U113); pembaca lama mengabaikannya.
+- `workers[]` dan `host` lama tetap ditulis tanpa perubahan. `status --json` berubah ADITIF: `jobs[].auto`
+  opsional; job host juga boleh memuat `pid`/`pgid` opsional untuk atribusi C3 (§12.4). Field lama tetap.
+- Salinan publik `state/web/board.json` (tanpa `web.login`) ikut memuat `machines[]`, termasuk `heavy`: isinya
+  sekelas dengan kartu `working` yang sudah ada di sana.
+
+### 12.3 Berkas baru
+| Berkas | Di | Isi |
+|---|---|---|
+| `state/board-worker.json` | host | `board.json` tanpa `quota`, `usage`, dan tanpa `ask`, `actions`, `chat`, `open` per kartu; `readOnly:true`. Maksimum 512 kartu dan min(262144 byte, ARG_MAX/4) sesudah escaping; potong ujung urutan papan, `truncated:true`. Mesin/antrean tetap utuh; bagian wajib tak muat → gagal kirim, log. Mode 600, direktori 700, tulis utuh lalu rename; dihapus saat `board.toWorkers:false` |
+| `state/board-sent/<worker>` | host | penanda waktu kiriman terakhir ke worker itu |
+| `~/.sidekick/board.json` | worker | salinan tersaring, mode 600 di direktori 700; ssh status yang sama dibatasi `cap 20`, penanda sukses hanya setelah pengakuan. Dibaca app DAN web worker (statis/login), tanpa aksi; `board.toWorkers:false` mencabut pada kontak berikut untuk worker 1.3.x/1.4, termasuk salinan web 1.4 |
+| `state/heavy/<pgid>` | host | identitas UID/PID/PGID, nama, epoch pertama/terakhir tinggi, CPU, hitungan sampel berturut/rendah; aturan reset/penggunaan ulang PID TRD U122 |
+| `state/heavy.jsonl` | host | objek JSON per interval selesai: `name`, `since`, `until`, `seconds`, `cpuPct`, `uid`, `pid`, `pgid`; kelompok aktif dibaca dari `state/heavy/` juga. Retensi minimal 8 hari, tidak dipotong 2000 baris yang dapat menghilangkan minggu berjalan |
+| `~/.sidekick/shims/<program>` | host | skrip `sh` buatan `auto on`, mode 755, pemilik akun itu; memuat pola dan jalur MUTLAK `sidekick` serta jalur MUTLAK program asli yang dicari saat itu |
+| `~/.sidekick/shims/.on` | host | penanda kosong: ada = kirim otomatis menyala. Dibuat `auto on` paling akhir, dihapus `auto off` |
+Semua boleh dihapus kapan saja, kecuali shim selagi foldernya masih di PATH shell yang sedang jalan (TRD §19.8).
+Akibat menghapus `heavy.jsonl`: laporan mingguan kehilangan riwayatnya.
+
+### 12.4 `jobs.jsonl`
+Baris mulai menambah `auto` (bool, opsional): true untuk job dari `run --auto`. Baris tanpa field itu = false.
+`pick` tidak mendapat nilai baru: job otomatis yang mulai memakai `idle-load`, `on`, `tag:<t>` atau `all-off`;
+`all-busy` hanya memicu antre, kegagalan kirim/VPN tidak mulai di host. `status --json` → `jobs[]` membawa `auto`.
+Dengan PRD K36 Q72: job otomatis yang menemukan semua slot terisi ANTRE seperti `run` — tiket di `state/queue/`,
+`queuedAt` dan `waitMs` ditulis saat mulai, `pick` hasil pemilihan akhir (`idle-load`/`on`/`tag:<t>`), bukan
+`all-busy` yang hanya alasan masuk antrean; `fallback:false`. Habis waktu → exit 4, stderr
+`sidekick: queue expired`, event end `status:expired` melalui `qexpired`, TANPA event start. Antrean 0 →
+langsung 4 (`sidekick: queue disabled`), tanpa event start/end karena tidak pernah antre. Program sendiri bisa
+keluar 3/4: kode saja tidak membedakan. Semua worker mati/off → host `all-off`, `fallback:true`; kegagalan
+kirim/VPN saat worker hidup → exit 1 tanpa mulai, BUKAN host (TRD U119). `run` manual tetap seperti sebelumnya.
+T98 menambah `pid`/`pgid` opsional untuk job host di start/end dan `state/running/`, diteruskan status; field
+lama tetap. Retensi job minimal 8 hari dan pasangan start untuk job yang beririsan jendela dipertahankan agar
+laporan mingguan tidak kehilangan data akibat batas 2000 baris lama; data hilang/rusak dilaporkan sebagai
+`skipped`/cakupan tak lengkap, bukan nol pekerjaan. Lokasi/bentuk tiket tetap `state/queue/` (R85).
+
+### 12.5 Kontrak CLI
+| Perintah | Keluaran | Kode keluar |
+|---|---|---|
+| `sidekick auto on` | validasi `auto.patterns`/`auto.projects`, cari jalur mutlak asli, siapkan generasi shim lalu cabut `.on` sebelum publikasi; penanda dibuat atomik paling akhir. Gagal publikasi → pulihkan shim dan biarkan C2 off (TRD U118); program tak ditemukan dilewati dengan peringatan | 0; 1 gagal tulis/publikasi atau kunci operasi sibuk; 2 bukan host atau pola tidak valid |
+| `sidekick auto off` | serialkan dengan `auto on`, hapus penanda atomik; shim tetap meneruskan program asli, termasuk shell yang sudah meng-cache jalurnya. Job yang sudah mulai tidak dibatalkan | 0; 1 gagal hapus/kunci sibuk; 2 bukan host |
+| `sidekick auto status [--json]` | field `enabled`, `patterns`, `projects`, `shimDir`, `onPath`, `shims` (array objek `name`,`path`,`state`); `enabled` = penanda ada; state `ok`, `missing` (program asli hilang/tak ditemukan), `stale` (shim tak cocok pola/jalur sekarang) | 0 |
+| `sidekick run --auto [--label <t>] -- <perintah>` | antrean §12.4; folder di luar `dataRoot`/ber-`.sidekick-local` menjalankan program asli jalur mutlak di tempat, tanpa log. `--auto` menerima nama program, resolusi lokal dari shim; argv remote tidak memakai jalur host | kode program; 1 gagal kirim/VPN (tanpa mulai/host); 2 argumen/config; 4 antrean expired/disabled (program belum jalan). Kode 3/4 program diteruskan; bedakan stderr dan event per ID, bukan kode saja |
+| `sidekick run …` | memasang `SIDEKICK_JOB=<id>` di lingkungan perintah, di host dan worker | tidak berubah |
+| `sidekick board [--json]` | menambah `machines[]`, `machinesAt`, `truncated` (§12.2) | tidak berubah |
+| `sidekick board answer\|resume\|close` di peran worker | tidak berubah: ditolak | 2 |
+| `sidekick stats [--json]` | objek `week` berfield `since`, `until`, `sidekickSeconds`, `hostHeavySeconds`, `heavyOverlapSeconds`, `sharePct`, `autoJobs`, `jobs`, `runningJobs`, `skipped`; aturan interval TRD U117, bukan jumlah baris. `sharePct` = 100×sidekickSeconds/(sidekickSeconds+hostHeavySeconds), null bila penyebut nol; teks menyebut job/group-seconds dan cakupan tak lengkap | tidak berubah |
+Variabel lingkungan yang dibaca shim: `SIDEKICK_AUTO` (`0` = lewati) dan `SIDEKICK_JOB` (terisi = lewati). Berkas
+penanda per proyek, dibaca `run --auto`: `.sidekick-local` di folder kerja, isi diabaikan.
+
+### 12.6 Kompatibilitas mundur
+- `board.json` 1.4 dibaca app dan halaman 1.3.x tanpa perubahan; `board.json` 1.3.x dibaca app 1.4 sebagai tanpa
+  `machines[]`, dan blok Mesin dirakit dari `workers[]` tanpa angka.
+- Worker 1.3.x mengabaikan cache di app lama, tetapi shell-nya menerima tulis/hapus dari host 1.4. Host 1.3.x
+  tidak menulis/mencabut cache: app worker 1.4 kosong bila belum ada, atau menampilkan cache lama dengan umur.
+- `board.toWorkers:false`: host 1.4 mencabut cache pada kontak ssh berikut, baik worker 1.3.x maupun 1.4;
+  worker offline menunggu terjangkau. Salinan web/UI 1.4 ikut dikosongkan. Downgrade host wajib membersihkan
+  cache/salinan web lebih dulu bila data harus dicabut; host lama tidak menghapusnya otomatis.
+- CLI 1.3.6 tidak mengenal `run --auto` dan `auto`: dengan penanda masih ada, perintah yang cocok pola gagal
+  sesudah mundur, jadi `auto off` wajib sebelum mundur (IPD). Kalau terlewat, hapus `~/.sidekick/shims/.on`.
+- Kunci `auto` dan `heavy` diabaikan CLI 1.3.6 dan dipertahankan app 1.3.6 saat menyimpan Pengaturan.
+- `jobs.jsonl` dengan `auto` dibaca 1.3.x tanpa perubahan. Antrean job otomatis memakai `state/queue/` yang sudah
+  dikenal 1.3.x; host 1.3.x tidak pernah menulis tiket dari jalur otomatis karena tidak punya jalur itu.

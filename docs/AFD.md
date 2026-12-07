@@ -1,6 +1,6 @@
 # AFD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12), sumber `claude` di mesin pemilik lewat K26 (02-12), tidur worker mati secara bawaan lewat K27 (03-12), menyala lagi sejak 1.3.1; letak dan rupa: arah desainer 02-12 (DBD §14); bagian 1.3.1 sampai v1.3.3 (§18–§21): pembaruan app lewat K28 (04-12), sepuluh pertanyaannya dijawab lewat K29 (04-12); rupa menunggu DBD D-37, kode boleh jalan lebih dulu (K29); warna kuota menurut sisa lewat K30 (04-12, §22), rupa akhirnya DBD D-38 (dijawab desainer 04-12, DBD §19); susulan 1.3.4 dan v1.3.5 lewat K31 (04-12, §23), kata barunya menunggu DBD D-39; PRD Q58–Q65 dijawab lewat PRD K32 (05-12), alur dan teks tambahannya di §23, D-39 tetap terbuka; v1.3.6 (PRD K33, 05-12): satu langkah di A51, dua kondisi, dan satu catatan status teks di §23, tanpa teks baru; PRD K34 (05-12): langkah itu berlaku untuk setiap pelepasan di baterai dengan lid tertutup, satu kondisi lagi di §23; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15–§17): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12), sumber `claude` di mesin pemilik lewat K26 (02-12), tidur worker mati secara bawaan lewat K27 (03-12), menyala lagi sejak 1.3.1; letak dan rupa: arah desainer 02-12 (DBD §14); bagian 1.3.1 sampai v1.3.3 (§18–§21): pembaruan app lewat K28 (04-12), sepuluh pertanyaannya dijawab lewat K29 (04-12); rupa menunggu DBD D-37, kode boleh jalan lebih dulu (K29); warna kuota menurut sisa lewat K30 (04-12, §22), rupa akhirnya DBD D-38 (dijawab desainer 04-12, DBD §19); susulan 1.3.4 dan v1.3.5 lewat K31 (04-12, §23), kata barunya menunggu DBD D-39; PRD Q58–Q65 dijawab lewat PRD K32 (05-12), alur dan teks tambahannya di §23, D-39 tetap terbuka; v1.3.6 (PRD K33, 05-12): satu langkah di A51, dua kondisi, dan satu catatan status teks di §23, tanpa teks baru; PRD K34 (05-12): langkah itu berlaku untuk setiap pelepasan di baterai dengan lid tertutup, satu kondisi lagi di §23; v1.4 (PRD K35, 07-12): lingkup disetujui pemilik, Q68–Q73 dijawab pemilik 07-12 lewat K36, layar S21 dan S22, alur A55–A59, dan kondisinya di §24–§26 usul penyusun, belum ditinjau, rincian teknis tetap usul penyusun sampai ringkasan disetujui, rupa dan kata menunggu DBD D-40–D-43; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Desain visual: DBD.md.
 
 ## 1. Peran
@@ -235,7 +235,7 @@ dengan tombol pasang
 aturannya (R91), tombol izin Keychain, dan tombol Aktifkan pembacaan suhu.
 S9 menampilkan S15 hanya untuk sesi yang sudah masuk (U53, PRD K23); S18 tampil di S9 dengan atau tanpa
 login, seperti kartu Sedang kerja. Kesehatan dan statistik tidak tampil di web. App worker tidak menampilkan S18:
-antrean hanya diketahui host.
+antrean hanya diketahui host. K35 (v1.4) mengganti kalimat terakhir ini: §24.
 
 ## 16. Alur tambahan v1.3
 **A24 Kuota di host.** `watch` tiap `quota.minutes` → `sidekick quota`, dilepas ke latar → per sumber: login ada di
@@ -592,3 +592,91 @@ Kondisi tambahan:
 | K33 (R122). Job terakhir selesai di baterai dengan lid tertutup | hasil job kembali ke host; dalam satu siklus worker tidur, lalu S1 dan S16 seperti worker tak terjangkau; satu pesan (R25), dengan keterangan kemungkinan tidur hanya kalau pembacaan kesehatan terakhir sudah melihat `on-battery` (TRD §18.6). Tanpa teks baru | buka lid atau colok; job baru ke worker lain atau host |
 | K33. Worker 1.3.5, keadaan yang sama | `disablesleep` 0 dan `reason` `on-battery`, jadi sel Terjaga menulis Tidur seperti biasa (menurut alasan itu; kartunya tidak dicatat uji), tetapi worker tetap bangun dan terjangkau (teramati 05-12) | perbarui worker ke 1.3.6; sementara itu buka lalu tutup lid (tidak diuji), atau colok supaya baterai tidak terkuras |
 | K34 (R122). `disablesleep` dilepas di baterai dengan lid tertutup karena sebab lain: charger dicabut, baterai rendah, host tidak terdengar 10 menit, saklar dimatikan, app worker ditutup | pada siklus pelepasan itu worker tidur. Charger dicabut, baterai rendah, app ditutup: S1 dan S16 seperti worker tak terjangkau dan satu pesan (R25). Host tidak terdengar: tanpa pesan tambahan (worker itu sudah tak terjangkau, atau host tidak jalan). Saklar dimatikan: worker tampil mati seperti biasa, tanpa pesan. Baterai rendah: pesan baterai (A42) lebih dulu, kalau host sempat membacanya dalam satu siklus itu. Job yang masih jalan di worker itu terputus (TRD §15.6). Tanpa teks baru. Bacaan kode, tidak dijalankan | buka lid atau colok; job baru ke worker lain atau host |
+
+## 24. Layar tambahan v1.4 (PRD §43, K35)
+Lingkup disetujui pemilik (K35); Q68–Q73 dijawab pemilik 07-12 lewat K36 (C2 mati bawaan, pola render saja,
+slot penuh antre, ambang C3 1 inti/5 menit, isi papan worker, tanpa sasaran angka). Isi, alur, dan kata di §24
+sampai §26 usul penyusun, belum ditinjau. Rupa dan kata final: DBD D-40 sampai D-43.
+| ID | Layar | Isi | Kebutuhan |
+|---|---|---|---|
+| S21 | Blok Mesin (bagian S8 di app host dan worker; perluasan bagian Mesin S9) | Host lalu tiap worker: nama dan jenis, keadaan, beban, CPU, RAM bebas, slot n dari maks dan menunggu, job berjalan dengan label dan lama. Di host: tanda kerja berat di luar Sidekick | U110, U111, U112, U123 |
+| S22 | Papan di app worker (dan halaman web worker bila `web.port` diisi) | S8 dengan S21 dan S18, hanya-baca: tanpa tombol aksi, tanpa saklar, kartu tidak membuka harness; satu kalimat bahwa aksi dilakukan di host; jam data. Halaman web worker menyajikan salinan yang sama | U113, U114, U115 |
+
+S8 berubah: S21 selalu tampil, juga saat semua kolom kosong; letak di atas empat kolom hanya USUL, menunggu
+D-40. Urutan visual/fokus final tetap desainer. Empat kolom dan kartunya tidak berubah. S9: bagian Mesin yang
+ada mendapat angka, job, dan tanda S21. App worker menambah butir Papan di sidebar;
+kalau `web.port` diisi di worker, halaman web worker menyajikan S22 yang sama dari salinan papan host.
+Kalimat §15 bahwa app worker tidak menampilkan S18 tidak berlaku lagi (K35). Kuota, kesehatan, dan statistik
+tetap seperti §15. C2 tidak punya layar: perintah `sidekick auto` dan Riwayat.
+
+## 25. Alur tambahan v1.4
+**A55 Lihat mesin (U110–U112).** `watch` tiap siklus → `status --json` → keadaan mesin berubah atau 60 dtk lewat →
+`board.json` ditulis dengan `machines[]` → app host dan web membaca seperti A6 → S21. Worker dinyalakan → paling
+lama anggaran bersyarat TRD U112 kemudian barisnya menulis menyala, jalur, dan 0 dari n. T-49/T-50 mengukur
+siklus nyata, adaptor, publikasi dan refresh; bukan janji tetap 120/210 dtk. Job mulai → label tampil di mesin
+itu dan kartu Sedang kerja. Angka >3 menit memakai umur `machinesAt`, bukan waktu refresh UI.
+
+**A56 Papan di worker (U113–U115).** Host menulis `board.json` → salinan tersaring → siklus status berikut: dikirim
+ke worker lewat ssh yang sama → app worker membaca `~/.sidekick/board.json` tiap 60 dtk selama halaman Papan
+terbuka; halaman web worker (bila `web.port` diisi) menyajikan salinan yang sama → S22. Klik kartu: tidak ada yang
+terjadi. Pemilik mau menjawab → membuka app host atau halaman web host (A17). `board.toWorkers:false` → cache
+dicabut di worker terjangkau pada kontak ssh berikut, termasuk 1.3.x; S22/web 1.4 mengosongkan pada refresh
+berikut. Worker offline menunggu kontak. Kartu terpotong → tanda `truncated`, bukan mengklaim papan lengkap.
+
+**A57 Job otomatis (U118, U119, U120, U121).** Sekali: `sidekick auto on` di host → folder shim ditaruh di depan PATH agen.
+Lalu (pola `npm test` sudah diaktifkan eksplisit di `auto.projects` proyek itu; bawaan hanya render): agen
+menjalankan `npm test` → shim → tidak ada pengecualian dan argv cocok pola proyek →
+`sidekick run --auto` → A3 (pilih worker, kirim, jalan, tarik) → kode keluar job dikembalikan ke agen → Riwayat
+bertanda otomatis. Ada pengecualian atau di luar pola → program asli jalan di tempat, tanpa jejak di Sidekick.
+Semua slot terisi → job antre seperti `run`; slot bebas → mulai; `queue.waitMinutes` habis → perintah keluar 4
+tanpa dijalankan (event end `expired`, tanpa start). Semua worker mati/off → host, tercatat fallback;
+gagal kirim/VPN saat worker hidup → exit 1, bukan host. Mematikan: `sidekick auto off` (job berjalan tetap jalan).
+
+**A58 Tanda kerja berat (U122–U124).** `watch` → `ps` UID/PID/PPID/PGID/%CPU/nama → keluarkan PID job host dan
+turunannya, UID lain, serta pengecualian → sampel berturut ≥ambang selama `heavy.minutes` → tanda nama/CPU/sejak
+pada S21 host. Sampel rendah/gagal memutus hitungan; dua siklus rendah/hilang menghapus tanda dan menutup interval
+pada sampel tinggi terakhir ke `heavy.jsonl`. Kelompok aktif juga ikut `stats`; tidak ada tombol atau sinyal.
+
+**A59 Laporan kepatuhan (U116, U117).** Tiap minggu maintainer menjalankan `sidekick stats` → bagian mingguan
+(jendela 7×24 jam, `since`/`until`): process-seconds job lewat Sidekick, process-seconds kerja berat host yang
+terdeteksi C3; interval dipangkas, hanya overlap beridentitas job host dibuang (TRD U117), persen bila penyebut
+tidak nol → dicatat di luar repo. Angka job/group-seconds bukan CPU-seconds/wall-clock atau kepatuhan lengkap.
+
+Teks baru (isi dan kata kerja penyusun, EN lalu ID; kata final DBD D-42):
+| Tempat | Teks |
+|---|---|
+| S21, judul | "Machines" / "Mesin" (sudah ada di web) |
+| S21, mesin menganggur | "idle" / "menganggur" (sudah ada di web) |
+| S21, angka | "load <n> · CPU <n>% · <n>% memory free" / "beban <n> · CPU <n>% · RAM bebas <n>%" |
+| S21, tanda host | "<program> at <n>% CPU since <jam>, not through Sidekick" / "<program> memakai CPU <n>% sejak <jam>, tidak lewat Sidekick" |
+| S21, data tua | "Machine data from <jam>" / "Data mesin pukul <jam>" |
+| S22, kalimat kepala | "Read only on this Mac. Answer and switch from the host." / "Hanya-baca di Mac ini. Jawab dan saklar dari host." |
+| S22, data tua | "Board from the host at <jam>" / "Papan dari host pukul <jam>" |
+| S22, kosong | "No board from the host yet. It arrives once the host reaches this Mac." / "Belum ada papan dari host. Datang begitu host menjangkau Mac ini." |
+| S4 Riwayat, job otomatis | tanda "auto" / "otomatis" di baris job |
+| Terminal, `auto on` | satu baris berisi folder shim dan cara menaruhnya di PATH (BSD §12.5) |
+
+## 26. Kondisi tambahan v1.4
+| Kondisi | Tampilan | Pemulihan |
+|---|---|---|
+| Memuat (siklus pertama) | S21 dengan nama mesin dari config dan angka kosong; S22 seperti kondisi Memeriksa §4 | otomatis |
+| Semua mesin menganggur, kolom kosong | S21 penuh; tiap kolom menulis teks kosongnya seperti sekarang | (tidak perlu) |
+| Worker dimatikan, tak terjangkau, atau terkunci | tetap di S21 dengan keadaannya dan tanpa angka | seperti §4 dan §17 |
+| Angka mesin lebih tua dari 3 menit | S21 menulis jam datanya; kartu tetap tampil | `watch` dijalankan lagi |
+| `watch` tidak jalan | app host: S21 dari `board --json`, tanpa tanda kerja berat; kondisi §8 tetap | tombol pasang `watch` |
+| Host tak terjangkau dari worker | S22 menampilkan papan terakhir dengan jamnya | otomatis saat host kembali |
+| Belum ada kiriman atau cache sudah dicabut | S22 kosong dengan sebab yang diketahui; jangan menebak versi host dari berkas yang tidak ada | perbarui host, atau nyalakan kuncinya |
+| Host 1.3.x/downgrade atau worker offline saat pencabutan | cache lama bisa tetap tampil dengan jamnya; `board.toWorkers:false` mencabut worker 1.3.x/1.4 saat kontak kembali, web/UI 1.4 kosong pada refresh berikut | bersihkan cache saat downgrade; tunggu kontak bila offline |
+| Berkas papan di worker rusak | sama dengan belum ada | otomatis pada kiriman berikut |
+| Worker 1.3.x dengan host 1.4 | app worker tanpa halaman Papan, seperti sekarang | selaraskan worker (R99) |
+| Akses ditolak: aksi papan dari worker | CLI keluar 2 dengan pesan hanya di host; app tidak punya tombolnya | lakukan di host atau web |
+| C2 mati (bawaan) | perintah tanpa awalan jalan di tempat | `sidekick auto on` |
+| C2: folder di luar `dataRoot`, perintah interaktif, folder bertanda lokal, di luar pola | jalan di tempat, tanpa pesan | pindahkan proyek, atau pakai `sidekick run` |
+| C2: semua slot worker terisi | perintah ANTRE seperti `run`; sesudah slot bebas ia mulai; `queue.waitMinutes` habis → keluar 4 dengan `sidekick: queue expired`, perintah tidak dijalankan; `queue.waitMinutes` 0 → langsung 4 (`sidekick: queue disabled`), tidak pindah ke host | tunggu, atau jalankan `sidekick run` sendiri dengan `--on` |
+| C2: semua worker mati | jalan di host; satu baris stderr `no worker available` seperti `run`; Riwayat bertanda fallback dan otomatis | nyalakan worker |
+| C2: kirim gagal atau batas VPN dengan worker masih hidup | exit 1 dengan sebab, program tidak mulai dan tidak jatuh ke host | perbaiki kiriman, atau pilih `sidekick run` manual |
+| C2: hasil tidak tertarik | pesan letak hasil di worker (kondisi §23) | tarik dengan tangan |
+| C2: perintah butuh layanan atau lingkungan host | job gagal di worker; Riwayat gagal | `.sidekick-local` di folder itu, atau keluarkan polanya |
+| C3 mati (`heavy.minutes` 0) | tidak ada tanda | setel kuncinya |
+| C3: proses berat selesai | tanda hilang paling lama dua siklus kemudian | (tidak perlu) |
+| C3: program yang memang selalu sibuk | ditandai terus | tambahkan ke `heavy.exclude` |

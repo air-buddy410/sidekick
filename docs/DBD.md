@@ -1,6 +1,6 @@
 # DBD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya dijawab lewat tambahan brief pada hari yang sama (§14); review desainer atas build 03-12: sepuluh temuan (B-1 sampai B-10), semuanya diperbaiki dan lulus cek ulang, build digabung ke `main` 03-12; TERBUKA: D-36 (sesudah PRD K25; bawaan setelannya mati di 1.3.0, menyala sejak 1.3.1) dan bagian build yang belum dinilai desainer (§14); D-37 (pembaruan app, PRD K28, dan panel About 1.3.1; §15–§16; terbuka, dan menurut PRD K29 kode boleh jalan lebih dulu lalu desainer meninjau build); D-38 (warna kuota menurut sisa, PRD K30; §17–§18; terbuka, build boleh jalan dengan token usulan maintainer). Sesudah review desainer atas build 1.3.3 (04-12, §19): D-38 dijawab; D-37 dijawab sebagian; enam temuan ditunda ke v1.3.5 (B-5 sampai B-10 milik review itu); D-39 (kata baru PRD K31) terbuka; PRD K32 (05-12) menambah dua butir kata ke D-39 (g dan i), D-39 tetap terbuka; PRD K33 dan K34 (05-12, v1.3.6) tidak menambah kata atau rupa
+- Pemilik: pemilik proyek · Penyusun awal: maintainer · **Arah visual: desainer** · Versi 1.3 · 2026-12-01 · Status: draft 1.3; ikon v5B dan glyph v4 FINAL dan terpasang; arah tampilan clean (§10), tampilan v1.2 (§12) menunggu desainer; tampilan v1.3 (§14) dijawab desainer 02-12, sisanya dijawab lewat tambahan brief pada hari yang sama (§14); review desainer atas build 03-12: sepuluh temuan (B-1 sampai B-10), semuanya diperbaiki dan lulus cek ulang, build digabung ke `main` 03-12; TERBUKA: D-36 (sesudah PRD K25; bawaan setelannya mati di 1.3.0, menyala sejak 1.3.1) dan bagian build yang belum dinilai desainer (§14); D-37 (pembaruan app, PRD K28, dan panel About 1.3.1; §15–§16; terbuka, dan menurut PRD K29 kode boleh jalan lebih dulu lalu desainer meninjau build); D-38 (warna kuota menurut sisa, PRD K30; §17–§18; terbuka, build boleh jalan dengan token usulan maintainer). Sesudah review desainer atas build 1.3.3 (04-12, §19): D-38 dijawab; D-37 dijawab sebagian; enam temuan ditunda ke v1.3.5 (B-5 sampai B-10 milik review itu); D-39 (kata baru PRD K31) terbuka; PRD K32 (05-12) menambah dua butir kata ke D-39 (g dan i), D-39 tetap terbuka; PRD K33 dan K34 (05-12, v1.3.6) tidak menambah kata atau rupa; v1.4 (PRD K35, 07-12): lingkup disetujui pemilik, batas teknis di §20, D-40 sampai D-43 terbuka dan belum ditanyakan ke desainer (§21); PRD K36 (07-12 ±18:3x WITA) menjawab Q68–Q73 dan membatasi isi papan worker, tanpa menambah kata atau rupa final; rincian teknis tetap usul penyusun sampai ringkasan disetujui
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - 2026-11-27: arah v1 "panel instrumen yang diam" (monokrom sistem, ikon grafit + kotak hijau) DITOLAK pemilik ("masih AI-SLOP",
   "icon aku kurang suka", "color palete terlalu basic"). §3–6 di bawah = v2 dan sesudahnya. Arsip v1 dan bahan desain
@@ -273,7 +273,8 @@ berlaku: §3–§5, batas keterbacaan §7, keputusan
 - Kuota hanya-baca. Satu-satunya tombol di S15 adalah izin Keychain, dan hanya di mesin tempat butir itu berada.
 - App worker tidak punya tab Papan dan Alat (`app/Sources/Window.swift:18`), sedangkan panel pemakaian di host ada
   di bawah papan (`app/Sources/Board.swift:128`): di worker kuota butuh tempat lain. Menu mode worker sekarang
-  berisi job dan layanan (`app/Sources/App.swift:130`).
+  berisi job dan layanan (`app/Sources/App.swift:130`). PRD K35 (v1.4): app worker mendapat Papan hanya-baca
+  (§20).
 - Web: lebar 360–430 px (§7), sasaran sentuh 44 × 44 px (§11). Bagian yang ada sekarang, urut dari atas: Mesin, tab
   kolom, Pemakaian 9router, Sumber (`cli/web/index.html:492`, `535`). Kuota hanya tampil untuk sesi yang masuk
   (PRD K23).
@@ -726,3 +727,58 @@ tidak terdengar, saklar dimatikan, app ditutup) juga tampil dengan teks yang sud
 | D-39g | Teks tambahan kalau PRD Q59 dijawab dengan usulnya: worker tak terjangkau yang keadaan terakhirnya memakai baterai tanpa job | di pesan Telegram dan di kartu S16. K32: Q59 dijawab dengan usulnya, jadi teks ini dibangun; kata kerjanya di AFD §23 (satu kalimat, dipakai di kedua tempat). Di kartu ia berada di baris petunjuk masalah, bukan di sel Terjaga |
 | D-39h | Tangkapan yang dinilai | TRD T-47 |
 | D-39i | K32 (PRD Q63): teks baris SSD bersama di S2 dan S3 untuk worker berjalur `vpn` yang share-nya tidak ter-mount | sekarang baris itu menulis terputus dengan jam, berwarna `fail`. Kata kerja di AFD §23 memakai `text2` tanpa jam, karena sejak K32 keadaan itu bukan masalah; warna dan kata itu pilihan penyusun, belum dilihat desainer |
+
+## 20. Batas teknis tampilan v1.4 (PRD K35; bukan selera, jangan diubah)
+Permukaan baru: blok Mesin (S21) di tab Papan app host dan worker serta di halaman web, tanda kerja berat host,
+dan Papan hanya-baca di app worker (S22; halaman web worker memakai tampilan S22 yang sama bila `web.port`
+diisi). Isi: AFD §24 sampai §26. Yang sudah pasti secara teknis:
+- Blok Mesin selalu ada, juga saat semua kolom kosong. Urutan DATA host-lalu-worker menurut config (sama
+  dengan §13); urutan visual/fokus masih USUL untuk D-40, bukan batas teknis final.
+- Jumlah worker 1 sampai N, dirancang sampai 3 (AFD §2). Tiap mesin bisa memuat nol sampai `maxJobs` job (paling
+  banyak 8); label sampai 80 huruf (`cli/sidekick:70`–`72`), potongan perintah sampai 120 huruf.
+- Angka per mesin: beban (desimal), CPU (persen), RAM bebas (persen), slot n dari maks, menunggu. Worker yang
+  mati, tak terjangkau, atau terkunci tidak punya angka. Host tidak punya slot dan saklar.
+- Web sudah punya bagian Mesin dengan gambar perangkat, jalur, dan n dari maks (D-34); B-8 (D-39d) masih terbuka
+  di bagian yang sama. Lebar 360 sampai 430 px (§7), sasaran sentuh 44 × 44 px (§11).
+- Tanda kerja berat hanya di baris host, bisa lebih dari satu sekaligus, dan bukan galat: tidak ada yang rusak
+  dan tidak ada aksi. Isinya nama program, persen CPU, dan jam.
+- Papan di worker memakai data yang sama tanpa tombol. Tidak ada elemen yang tampak bisa diklik tetapi tidak
+  berbuat apa-apa: kartu di worker tidak membuka apa pun.
+- Data bisa tua: jam data wajib bisa ditulis di blok Mesin dan di kepala Papan worker.
+- Kuota, pemakaian, kesehatan, dan statistik tidak ikut ke Papan worker.
+- Aksesibilitas seperti §13 dan §15: kontras teks ≥ 4,5:1; keadaan mesin dan tanda kerja berat tidak hanya
+  dibedakan warna; di host, tiap mesin satu elemen VoiceOver untuk nama, keadaan, angka, dan jumlah job, TETAPI
+  saklar worker tetap kontrol fokus sendiri di luar elemen itu (tidak disatukan dan tidak disembunyikan); di
+  worker (hanya-baca) elemen itu boleh memuat seluruh baris karena tidak ada saklar. Tanda kerja berat yang baru
+  muncul diumumkan satu kali, perubahan angka tidak; Reduce Motion dihormati. Fokus mengikuti urutan visual
+  desainer; blok Mesin lalu kolom hanya USUL, semua saklar wajib terjangkau. Dua bahasa; muat teks ID ±30% lebih panjang.
+- Letak, bentuk, urutan visual, dan rupa (termasuk apakah blok Mesin di atas kolom, di samping, atau di lipatan)
+  tetap keputusan desainer di D-40a sampai D-40e; yang mengikat hanya isi dan data di AFD §24–§26. Urutan DATA
+  host-lalu-worker menurut config bukan keputusan tata letak.
+- Token tidak bertambah kecuali desainer memintanya.
+
+## 21. [DESAINER] Tampilan v1.4: TERBUKA (D-40 sampai D-43)
+Belum ditanyakan ke desainer; brief belum memuatnya. Kata di AFD §25 adalah isi, bukan kata final. Fakta dari
+penyusun, tanpa usulan rupa. Urutan kerja (bangun dulu lalu review build, atau arah dulu) belum diputuskan:
+pemilik tidak menyebutnya di K35, dan IPD T90 mengusulkan arah dulu karena ini bagian baru di layar utama.
+| ID | Butir | Catatan fakta (bukan usulan) |
+|---|---|---|
+| D-40a | Letak dan bentuk blok Mesin di tab Papan app | sekarang tab itu langsung empat kolom; mesin hanya muncul sebagai kepala kelompok di kolom Sedang kerja dan di halaman Ringkasan (topologi) |
+| D-40b | Blok Mesin di web: tempat angka dan job di bagian yang sudah ada, termasuk halaman web worker (S22) | bagian itu sekarang dua baris teks per mesin dengan gambar perangkat |
+| D-40c | Rupa mesin menganggur, mati, tak terjangkau, terkunci, dan penuh | teks yang ada: D-34 dan §8 |
+| D-40d | Rupa daftar job per mesin dan hubungannya dengan kartu yang sama di kolom Sedang kerja | job Sidekick akan tampil di dua tempat |
+| D-40e | Jam data saat angka tua | ambang 3 menit, sama dengan web sekarang |
+| D-41a | Tanda kerja berat di baris host: simbol, warna, kata | bukan galat; token yang ada `warn`, `caution`, `text2` |
+| D-41b | Lebih dari satu tanda sekaligus | jumlahnya tidak dibatasi data |
+| D-42a | Kalimat hanya-baca di Papan worker dan letaknya, EN dan ID | kata kerja di AFD §25 |
+| D-42b | Rupa kartu yang tidak bisa dibuka dan tidak punya tombol | di host kartu yang sama bisa diklik |
+| D-42c | Keadaan kosong, data tua, dan salinan terpotong di Papan worker | sebab dan batas cache di AFD §26; tanda truncation A56 |
+| D-42d | Nama dan urutan butir Papan di sidebar app worker | sidebar worker sekarang: Ringkasan, Kuota, Riwayat, Pengaturan (D-20) |
+| D-42e | Kata EN dan ID untuk angka mesin dan tanda otomatis di Riwayat | kata kerja di AFD §25 |
+| D-43 | Mockup dan tangkapan yang dinilai | S21 di app dan web dengan 1 dan 3 worker; S22; terang dan gelap, EN dan ID (TRD T-49, T-50) |
+
+Isi yang boleh tampil di papan worker sudah dibatasi pemilik (K36 Q71): kartu dengan judul, blok Mesin, dan
+antrean; tanpa isi pertanyaan bot, aksi, kuota, dan pemakaian. Letak, urutan, rupa, dan kata tetap milik desainer
+di D-40 sampai D-43; desainer tidak menambah data baru di luar batas itu tanpa keputusan pemilik.
+
+Temuan review: belum ada. Nomor berikutnya B-20.

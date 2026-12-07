@@ -1,7 +1,7 @@
 # PRD — Sidekick
 
 - Pemilik: pemilik proyek · Penyusun: maintainer
-- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); cara rilis v1.3 diputuskan pemilik 03-12 (K27: dirilis dengan tidur worker mati secara bawaan); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, 1.3.2 pada 04-12 (susulan di §37); bagian v1.3.3 (§38): pembaruan app disetujui pemilik 04-12 (K28), Q46–Q55 dijawab pemilik 04-12 (K29), DBD D-37 dijawab sebagian oleh desainer 04-12 (DBD §19); warna kuota (§39) disetujui pemilik 04-12 (K30), Q56 dan Q57 belum dijawab pemilik, DBD D-38 dijawab desainer 04-12; v1.3.3 dan 1.3.4 dirilis 04-12 (susulan di §40); bagian v1.3.5 (§41): dua usulan disetujui pemilik 04-12 (K31), butir lainnya usul penyusun, Q58 sampai Q65 dijawab maintainer atas izin umum pemilik (K32, 05-12), Q66 dan DBD D-39 terbuka, belum ada kode; sesudah itu, 05-12: v1.3.5 dibangun dan dirilis (tag pada `25fa62c`) dan diuji nyata pada hari yang sama; bagian v1.3.6 (§42): satu perbaikan tidur worker disetujui pemilik 05-12 (K33), Q67 dijawab pemilik 05-12 dan perbaikan itu diperluas ke setiap pelepasan di baterai dengan lid tertutup (K34), belum dirilis
+- Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); cara rilis v1.3 diputuskan pemilik 03-12 (K27: dirilis dengan tidur worker mati secara bawaan); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, 1.3.2 pada 04-12 (susulan di §37); bagian v1.3.3 (§38): pembaruan app disetujui pemilik 04-12 (K28), Q46–Q55 dijawab pemilik 04-12 (K29), DBD D-37 dijawab sebagian oleh desainer 04-12 (DBD §19); warna kuota (§39) disetujui pemilik 04-12 (K30), Q56 dan Q57 belum dijawab pemilik, DBD D-38 dijawab desainer 04-12; v1.3.3 dan 1.3.4 dirilis 04-12 (susulan di §40); bagian v1.3.5 (§41): dua usulan disetujui pemilik 04-12 (K31), butir lainnya usul penyusun, Q58 sampai Q65 dijawab maintainer atas izin umum pemilik (K32, 05-12), Q66 dan DBD D-39 terbuka, belum ada kode; sesudah itu, 05-12: v1.3.5 dibangun dan dirilis (tag pada `25fa62c`) dan diuji nyata pada hari yang sama; bagian v1.3.6 (§42): satu perbaikan tidur worker disetujui pemilik 05-12 (K33), Q67 dijawab pemilik 05-12 dan perbaikan itu diperluas ke setiap pelepasan di baterai dengan lid tertutup (K34), belum dirilis; sesudah itu, 05-12: v1.3.6 dirilis (tag pada `55525a4`); bagian v1.4 (§43): lingkup lima butir disetujui pemilik 07-12 (K35); Q68–Q73 dijawab pemilik pada 07-12 ±18:3x WITA (K36); rincian teknis tetap usul penyusun sampai ringkasan disetujui; DBD D-40–D-43 terbuka; belum ada kode
 - Disusun bersama agen LLM (Claude Fable 5.2); keputusan tetap dari pemilik.
 
 ## 1. Masalah
@@ -1481,3 +1481,186 @@ usulnya, bukan bawaan amannya, dan tanpa syarat ukur di kolom usul (§42.2).
 | ID | Hal | Usul penyusun dan bawaan aman | Pemutus |
 |---|---|---|---|
 | Q67 | Perpindahan lain dari `disablesleep` 1 ke 0 selagi lid tertutup di baterai: host tidak terdengar 10 menit selagi job jalan (`stale`), baterai di bawah 20% (`battery`), charger dicabut tanpa membuka lid, saklar dimatikan. K33 hanya menyebut job selesai | DIJAWAB (K34, 05-12): pemilik menjawab "sekalian". Yang berlaku: `pmset sleepnow` yang sama pada setiap pelepasan `disablesleep` dari 1 ke 0 di baterai dengan lid tertutup, apa pun alasannya, tanpa menunggu T-48 butir (c) (§42.2, R122). Usul semula: T-48 butir (c) dijalankan dulu. Kalau worker terukur tetap bangun, `pmset sleepnow` yang sama dipanggil tiap kali `awake` baru saja menurunkan `disablesleep` dari 1 ke 0 di baterai dengan lid tertutup, apa pun alasannya. Bawaan aman: kata K33 apa adanya, hanya `job` → `on-battery` | pemilik (K34) |
+
+## 43. v1.4 (07-12): mesin terlihat di papan, papan di worker, dan kerja berat dibagi (K35)
+Ditulis 07-12 dari pesan tugas, baca kode pada `55525a4` (rilis 1.3.6), dan bacaan baca-saja atas state host pada
+hari itu. Belum ada kode. Nomor kebutuhan bagian ini U110 sampai U124, menurut pesan tugas; bagian sebelumnya
+memakai R untuk kebutuhan dan U untuk rancangan TRD. Di v1.4 satu nomor U dipakai untuk kebutuhan di sini dan
+rancangannya di TRD §19.3.
+
+### 43.1 Masalah
+Tiga keluhan pemilik (kutipan di §43.2):
+1. Papan di host dan di worker tidak sama; app di worker tidak memuat rincian yang ada di host.
+2. Semua pekerjaan terlihat dikerjakan host, padahal beban harus dibagi.
+3. Di papan hanya host yang tampil sedang kerja; tidak ada keterangan tentang worker.
+
+Temuan maintainer menurut pesan tugas (07-12, 16:14 sampai 16:20 WITA; fakta, bukan keputusan):
+4. `jobs.jsonl` hari itu: 19 job `run` dan `claim`, semuanya di worker, nol fallback ke host. `sidekick stats`:
+   381 job di worker sejak 27-11, 369 berhasil.
+5. `board --json`: kartu `working` di host = 5 sesi chat Hermes, 2 tugas Kanban, 1 agen Orca. Itu sesi agen, bukan
+   job. Kartu worker hanya job Sidekick (17 selesai, 1 macet).
+6. `status`: worker beban 1,69, CPU 7%, 0 dari 2 slot terisi, menganggur. Papan tidak punya tampilan mesin, jadi
+   worker yang menganggur tidak terlihat sama sekali (untuk halaman web: temuan 10).
+7. Kerja berat yang tidak dibungkus `sidekick run` jalan di host: satu e2e Playwright 17,8 menit pada 07-12, dan
+   build serta tes agen lain. Itu sumber kesan butir 2.
+8. App berperan worker hanya membaca metriknya sendiri (`app/Sources/Model.swift:99`, `:108`).
+9. Sesi agen jalan di host karena gateway-nya di sana.
+
+Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
+10. Halaman web sudah punya bagian Mesin yang menulis host dan tiap worker, juga saat menganggur
+    (`cli/web/index.html:661`–`683`): nama, jalur, n dari maks job, menunggu. Yang tidak ada di sana: beban, CPU,
+    RAM, dan label job. Tab Papan di app Mac tidak punya bagian itu, dan di kolom Sedang kerja mesin tanpa kartu
+    tidak ditulis (`app/Sources/Board.swift:305`).
+11. `board.json` sudah membawa `switch`, `running`, `maxJobs`, dan `waiting` per worker (`cli/sidekick:1305`),
+    tetapi tidak beban, CPU, atau RAM; angka itu ada di `status --json`.
+12. App worker tidak punya halaman Papan, Alat, dan Worker (`app/Sources/Window.swift:18`).
+13. `run` tidak membawa variabel lingkungan pemanggil ke worker: perintah di worker hanya mendapat PATH Homebrew
+    dan `~/.local/bin` (`cli/sidekick:15`, `:535`).
+14. Bacaan penyusun atas `jobs.jsonl` pukul ±17:00 berbeda dari butir 4: 19 job mulai hari itu, 18 di worker (15
+    `claim`, 3 `run`) dan 1 `claim` di host (154 dtk, gagal). Nol fallback tetap benar.
+
+### 43.2 Keputusan pemilik
+- K35 (07-12, ±16:10 WITA menurut pesan tugas) Pemilik, sambil mengirim tangkapan papan host (kolom Sedang kerja
+  berisi 8 kartu, semuanya host):
+  "di 1.4 perbaiki juga di host dan worker kelihatan dashboard ini. di worker tidak ada informasi se detail di host"
+  "dan 1 lagi seprtinya apps masih bug, semua pekerjaan masih di handle mac mini, harusnya dibagi bebannya, biarpun macmini sanggup, tapi beban tetap harus dibagi"
+  "di dashboard masih mac mini saja yang muncul running, informasi unutk worker tidak ada, jadi bingung"
+  Atas usul lingkup lima butir di bawah pemilik menjawab (±16:30): "gas".
+  Isi usul yang disetujui, bukan kata pemilik:
+  - A. Papan selalu menampilkan host dan tiap worker (beban, CPU dan RAM, slot n dari maks, job berjalan dengan
+    labelnya, saklar), juga saat menganggur. Di app Mac dan di halaman web.
+  - B. App di worker menampilkan papan, mesin, dan antrean yang sama dengan host, hanya-baca. Aksi Jawab, Tutup,
+    dan saklar tetap di host.
+  - C1. Aturan tim: semua bot memakai `sidekick run` untuk build, tes, render, dan e2e, dengan cara mengukur
+    kepatuhannya tiap minggu.
+  - C2. Perintah berat otomatis dikirim ke worker.
+  - C3. Papan menandai kerja berat di host yang tidak lewat Sidekick, dengan ambang yang bisa diatur, tanpa
+    menghentikan prosesnya.
+
+  K35 MENGGANTI kalimat AFD §15 bahwa app worker tidak menampilkan antrean, dan bagian DBD §13 bahwa app worker
+  tidak punya Papan. Yang tetap: aksi papan R50 sampai R62 hanya di host dan halaman web-nya, U53 (kuota di web
+  hanya untuk sesi yang masuk), R12 (penjaga `dataRoot`), dan aturan antre R85 untuk `run` yang diketik.
+
+  Catatan penyusun, bukan kata pemilik:
+  - Lembar jawaban dan tangkapan aslinya tidak dilihat penyusun; kata dan isi di atas disalin dari pesan tugas.
+  - K35 menyetujui lingkup. K36 di bawah menjawab enam pilihan; rincian teknis lainnya di §43.4 sampai §43.6
+    dan lima dokumen lain tetap usul penyusun sampai ringkasan disetujui, bukan izin implementasi.
+  - Kata pemilik menyebut bug. Menurut temuan 4 sampai 7 pembagian job Sidekick sendiri berjalan; yang tidak
+    terbagi adalah kerja yang tidak lewat Sidekick, dan yang kurang adalah tampilannya.
+
+- K36 (07-12, ±18:3x WITA, Telegram; sumber: tugas pemilik Run 2b). Jawaban pemilik atas daftar usulan
+  maintainer: "ikut saran mu boleh?". Yang disetujui adalah keenam pilihan berikut, bukan seluruh rancangan:
+  - Q68: C2 MATI sesudah update ke 1.4; dinyalakan (`sidekick auto on`) sesudah uji nyata di dua Mac (T-52) lulus.
+  - Q70: pola bawaan hanya `npx hyperframes render`, `npx remotion render`, `ffmpeg`, `blender -b`.
+    Dukungan tes/build/e2e tetap dibangun, tetapi mati secara bawaan dan diaktifkan eksplisit per proyek.
+  - Q72: semua slot worker penuh → ANTRE seperti `run`, memakai `queue.waitMinutes`, keluar 4 bila habis
+    waktu tanpa menjalankan program; bukan alasan jalan di host. Ini MENGGANTI usul Run 1 all-busy ke host.
+    Host dipakai bila semua worker mati/saklar off menurut perilaku `run` lama, bukan pembagian menurut daya host.
+    Alasan pemilik (pesan tugas Run 2b): "beban tetap harus dibagi walau Mac mini sanggup".
+  - Q69: ambang C3 CPU setara satu inti penuh (100%) selama 5 menit; bisa diatur di config.
+  - Q71: app/web di worker memuat semua kartu dengan judul, blok Mesin, dan antrean; TANPA isi pertanyaan bot,
+    aksi, kuota, atau pemakaian 9router. `board.toWorkers` mematikannya.
+  - Q73: tanpa angka sasaran kepatuhan di 1.4; kumpulkan laporan empat minggu, baru tetapkan sasaran dari data.
+  K36 tidak menyetujui nama field, cara shim/cache/sampling, desain, pemasangan, atau hasil uji yang belum ada.
+  Aktivasi sementara untuk menjalankan T-52 adalah usul prosedur uji, dengan izin per langkah; bukan tambahan
+  keputusan pemilik pada Q68.
+
+### 43.3 Tujuan terukur
+| ID | Tujuan | Ukuran |
+|---|---|---|
+| G22 | Pemilik melihat tiap mesin dan pembagian bebannya tanpa bertanya | T-49/T-50 mengukur jalur penuh dan lulus anggaran bersyarat TRD U112 (siklus nyata, adaptor, publikasi board/web, baca UI), bukan janji 60/120/210 dtk; laporan mingguan membedakan job Sidekick dan kerja berat host yang terdeteksi, bukan mengklaim semua kerja terukur (T-53) |
+
+### 43.4 Kebutuhan (lanjutan §42.3; semua rincian usul penyusun)
+| ID | Butir | Kebutuhan | Prioritas |
+|---|---|---|---|
+| U110 | A | Papan (S8 di app, S9 di web) memuat blok Mesin: host lalu tiap worker menurut urutan config, selalu, juga saat tidak ada kartu atau job | wajib |
+| U111 | A | Isi tiap mesin: nama dan jenis, keadaan (menyala dengan jalurnya, dimatikan, tak terjangkau, terkunci), beban 1 menit, CPU, RAM bebas, slot n dari maks dan jumlah menunggu (worker), job berjalan dengan label dan lamanya. Host tidak punya slot dan saklar | wajib |
+| U112 | A | Status dibaca tiap siklus `watch` (kerja + tidur `pollSeconds`, bawaan 30 dtk); board ditulis saat ringkasan mesin/job/heavy berubah atau 60 dtk lewat. Umur snapshot dari `machinesAt`, >3 menit tertulis di app/web; anggaran jalur penuh bersyarat di TRD U112 | wajib |
+| U113 | B | App/web worker punya Papan dengan empat kolom, blok Mesin, dan antrean; kartu memuat judul, tanpa isi pertanyaan bot, aksi, kuota, dan pemakaian (K36 Q71); salinan yang terpotong karena batas kiriman ditandai jelas | wajib |
+| U114 | B | Papan di worker hanya-baca: tanpa Jawab, Lanjut, Tutup, saklar, dan tanpa membuka harness. Satu kalimat menyebut aksi dilakukan di host | wajib |
+| U115 | B | Host tak terjangkau atau belum mengirim: app worker menampilkan data terakhir dengan umurnya, atau keadaan kosong dengan sebabnya | wajib |
+| U116 | C1 | Kontrak tim tertulis: perintah build, tes, render, dan e2e di folder dalam `dataRoot` dijalankan lewat `sidekick run`; pengecualiannya disebut | wajib |
+| U117 | C1 | Laporan kepatuhan mingguan dari satu perintah: job/group-seconds lewat Sidekick (jendela 7×24 jam, `since`/`until`) dibanding kerja berat host terdeteksi (U122); hanya overlap beridentitas job host dibuang, penyebut nol → null; bukan CPU-seconds/wall-clock atau ukuran lengkap (TRD U117) | wajib |
+| U118 | C2 | Kirim otomatis, opt-in: perintah yang cocok dengan daftar pola dan dijalankan tanpa awalan di folder dalam `dataRoot` berjalan lewat `sidekick run` | wajib |
+| U119 | C2 | Pengecualian, jalan di tempat seperti tanpa Sidekick: folder di luar `dataRoot`, perintah interaktif, sudah di dalam job Sidekick, folder bertanda lokal, dan dimatikan lewat lingkungan. Semua slot worker terisi: ANTRE lewat antrean `run` yang ada (`queue.waitMinutes`, keluar 4 bila habis waktu), bukan pindah ke host. Semua worker mati: jalan di host lewat `run`, tercatat sebagai fallback | wajib |
+| U120 | C2 | Tidak ada variabel lingkungan pemanggil yang dikirim ke worker, dan job otomatis tercatat sebagai otomatis | wajib |
+| U121 | C2 | Bisa dimatikan dengan satu perintah, dan mati secara bawaan (Q68) | wajib |
+| U122 | C3 | Host mencatat kerja berat yang bukan job Sidekick: kelompok proses milik akun itu dengan CPU di atas ambang selama N menit | wajib |
+| U123 | C3 | Papan menandainya di blok Mesin host: nama program, CPU, sejak kapan. Tidak ada proses yang dihentikan, dan argumen perintah tidak dibawa | wajib |
+| U124 | C3 | Ambang CPU, lamanya, dan daftar kecuali bisa diatur; 0 mematikan | wajib |
+
+### 43.5 Lingkup
+- Masuk: U110 sampai U124, di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
+- Di luar: memindahkan sesi agen atau gateway ke worker; aksi apa pun dari worker (jawab, tutup, saklar, kirim
+  job); menghentikan atau memindahkan proses berat yang sedang jalan; membagi beban ke host menurut angka
+  (host tetap hanya dipakai saat semua worker mati); mengirim variabel lingkungan atau rahasia ke worker; kirim
+  otomatis untuk perintah di luar daftar pola; kuota, kesehatan, dan statistik di papan worker; notifikasi
+  Telegram untuk kerja berat di host; isian C2 dan C3 di Pengaturan app (kunci config saja).
+- TERBUKA: DBD D-40 sampai D-43 (desainer) dan persetujuan ringkasan (pemilik). Q68 sampai Q73 dijawab pemilik
+  lewat K36 (07-12).
+
+### 43.6 Kriteria penerimaan
+Dengan tiruan, di `cli/tests/cli.sh` dan selftest app, kecuali disebut lain. Uji di dua Mac: TRD §19.4.
+- AC95 (U110, U111): host tiruan dengan satu worker menyala tanpa job → `board --json` memuat `machines[]` berisi
+  host dan worker itu, dengan `load`, `cpuPct`, `memFreePct`, `running` 0, `maxJobs`, dan `jobs` kosong. Satu job
+  berlabel jalan di worker → `jobs` worker itu memuat labelnya. Worker dimatikan → tetap ada, `up` `off`.
+- AC96 (U112): `board.json` yang `machinesAt`-nya lebih tua dari 3 menit → app dan web menulis jam datanya.
+- AC97 (U113, U114): app berperan worker dengan `~/.sidekick/board.json` tiruan → halaman Papan ada, jumlah kartu
+  per kolom sama dengan berkas itu, tidak ada tombol aksi, dan kalimat hanya-baca tampil. CLI: `board answer` di
+  peran worker tetap keluar 2.
+- AC98 (U115): berkas itu tidak ada → keadaan kosong dengan sebab; berkas berumur 10 menit → isi tampil dengan
+  umurnya.
+- AC99 (U113): salinan untuk worker tidak memuat `ask`, `actions`, `chat`, `open`, `quota`, dan `usage`; ditulis
+  utuh lalu diganti nama.
+- AC100 (U117): data karangan start/end dipasangkan menurut ID; interval job/heavy aktif dan selesai dipangkas
+  ke [since, until) 7×24 jam. Uji lintas batas minggu, job paralel, rekaman yatim, kelompok sama beririsan, dan
+  kerja berat tak terkait yang bersamaan dengan job host (tetap dihitung). Hanya irisan PID/PGID milik job host
+  dibuang ke `heavyOverlapSeconds`; penyebut nol → `sharePct:null`. Detik job/group-seconds bukan CPU-seconds,
+  bukan wall-clock, bukan kepatuhan lengkap (aturan TRD U117); `runningJobs` dan `skipped` diuji.
+- AC101 (U118): dengan `auto.projects` proyek uji ditambah eksplisit `npm test` (karena bawaan K36 tidak
+  memuatnya), sesudah `auto on`, folder di dalam `dataRoot`, worker tiruan menyala, perintah dijalankan tanpa
+  terminal → `npm test` lewat shim menghasilkan satu job `run` dengan `auto` true di `jobs.jsonl`, `machine`
+  worker itu. Pola bawaan diuji terpisah: `npx remotion render` dan `ffmpeg` terkirim, `npm test` dan
+  `npm run build` tidak sebelum tambahan proyek diaktifkan; proyek lain tetap tidak otomatis.
+- AC102 (U119): keadaan yang sama, masing-masing: folder di luar `dataRoot`; `SIDEKICK_AUTO=0`; berkas
+  `.sidekick-local` di folder; `npm install` (di luar pola); dipanggil dari dalam job → program aslinya
+  dijalankan di tempat, nol baris baru di `jobs.jsonl`, kode keluar program itu diteruskan. Semua worker mati →
+  satu job di host dengan `fallback` true dan `auto` true. Semua slot terisi (K36 Q72) → satu tiket antre di
+  `state/queue/` dan program baru mulai sesudah slot bebas; `queue.waitMinutes` 0 → keluar 4 tanpa menjalankan
+  program dan tanpa baris mulai, bukan pindah ke host.
+  Habis waktu → event end `expired` tanpa start; gagal kirim/VPN dengan worker hidup → exit 1, tanpa mulai di host.
+- AC103 (U120): variabel lingkungan karangan di pemanggil tidak muncul di baris perintah ssh tiruan.
+- AC104 (U121): sebelum `auto on` tidak ada shim. Sesudah `auto off` shim masih ada, meneruskan ke program asli
+  tanpa memanggil `sidekick`, dan `auto status` melapor mati.
+- AC105 (U122, U123): tiruan `ps` UID/PID/PPID/PGID/`%cpu`/`comm` dengan sampel berturut ≥ambang sepanjang
+  `heavy.minutes` → `machines[0].heavy` memuat nama/CPU/sejak/PGID, tanpa argumen; sampel rendah/gagal atau jeda
+  memutus hitungan. UID lain dan PID job host beserta turunannya dikecualikan, proses tak terkait pada PGID sama
+  tetap dihitung; PID/PGID dipakai ulang tidak menyambung interval. Tidak ada sinyal ke proses pengguna.
+- AC106 (U124): `heavy.minutes` 0 → `heavy` kosong dan `ps` tidak dipanggil; nama di `heavy.exclude` tidak masuk;
+  nilai di luar rentang ditolak `config set`.
+
+### 43.7 Temuan penyusun yang mengubah rancangan (rincian TRD §19.2)
+1. Karena temuan 10, butir A di web berarti menambah angka dan job ke bagian yang sudah ada; di app berarti bagian
+   baru.
+2. Worker tidak punya jalan masuk ke host selain kunci tunnel yang tanpa shell, dan share hanya memuat
+   `dataRoot`. Jadi papan untuk worker dikirim host lewat ssh status yang sudah ada, bukan ditarik worker.
+3. Tes dan e2e yang memakai layanan di host (database, server lokal, port) gagal atau berbeda hasil di worker.
+   Karena itu pola tes/build/e2e TIDAK ikut bawaan C2 (K36 jawab Q70): dukungannya dibangun dan diaktifkan per
+   proyek. Folder bertanda lokal (U119) tetap jalan keluarnya.
+4. Job otomatis yang cocok pola saat semua slot terisi ANTRE menurut antrean `run` yang ada (K36 jawab Q72),
+   paling lama `queue.waitMinutes`, lalu keluar 4 tanpa menjalankan program. Ini berbeda dari perilaku lama
+   perintah tanpa awalan, yang tidak pernah antre; bedanya disebut di catatan rilis dan AFD.
+5. Judul sesi dan tugas semua agen akan tersalin ke tiap worker. Hari ini isinya hanya ada di host dan di sesi
+   web yang masuk (Q71).
+
+### 43.8 Pertanyaan K35 yang dijawab K36 (pemilik, 07-12)
+Semua dijawab pemilik 07-12 lewat K36. Kolom keputusan mengutip pilihan yang disetujui; rincian penerapannya
+tetap di TRD/BSD, bukan keputusan pemilik.
+| ID | Hal | Keputusan (dijawab K36) |
+|---|---|---|
+| Q68 | Kirim otomatis (C2) menyala atau mati sesudah diperbarui | MATI sesudah update; dinyalakan `sidekick auto on` sesudah uji T-52 dua Mac lulus |
+| Q69 | Ambang C3 | CPU setara 1 inti penuh (100%) selama 5 menit; bisa diatur di config |
+| Q70 | Cakupan pola C2 bawaan | Bawaan hanya `npx hyperframes render`, `npx remotion render`, `ffmpeg`, `blender -b`. Tes/build/e2e tidak otomatis; dukungannya tetap dibangun dan dinyalakan per proyek |
+| Q71 | Isi papan yang disalin ke worker | Semua kartu dengan judul, blok Mesin, dan antrean; tanpa isi pertanyaan bot, aksi, kuota, pemakaian 9router. Kunci `board.toWorkers` mematikan |
+| Q72 | Job otomatis saat semua slot worker terisi | ANTRE menurut antrean `run` (`queue.waitMinutes`, keluar 4); host hanya bila semua worker mati. Mengganti usul Run 1 all-busy ke host |
+| Q73 | Angka sasaran kepatuhan C1 | Tanpa angka sasaran di 1.4; laporan empat minggu dulu, sasaran dari data itu |

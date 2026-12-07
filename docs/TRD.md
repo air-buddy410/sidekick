@@ -1,6 +1,6 @@
 # TRD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), cara rilis dan bawaan U77 lewat K27 (03-12); hasil uji 02-12 di §15.3, catatan build di §15.7; susulan rilis 1.3.1 dan 1.3.2 dengan hasil uji 03-12 dan 04-12 di §15.8; bagian v1.3.3 (§16): pokoknya disetujui pemilik lewat PRD K28 (04-12), Q46–Q55 dijawab lewat PRD K29 (04-12), cara kerjanya rancangan penyusun; warna kuota (§17) lewat PRD K30 (04-12), hanya tampilan; keduanya dibangun dan dirilis di 1.3.3 pada 04-12; susulan 1.3.3 dan 1.3.4, hasil uji 04-12, dan rancangan v1.3.5 (PRD K31; Q58–Q65 dijawab lewat PRD K32, 05-12; belum ada kode) di §18; hasil uji nyata 05-12 dan perbaikan v1.3.6 (PRD K33, 05-12; U109, diperluas lewat PRD K34, 05-12) juga di §18; usulan yang tidak ditanyakan belum ditinjau pemilik
+- Pemilik: pemilik proyek · Penyusun: maintainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; bagian v1.3 (§15): tujuh butir dijawab pemilik 01-12 (PRD K20, K21), rincian `claim` dan batasan job CI disetujui (K22), sembilan butir lagi lewat K23, U62, U64, U75, dan U76 lewat K24 (02-12), U77 lewat K25 (02-12), PRD Q45 lewat K26 (02-12), cara rilis dan bawaan U77 lewat K27 (03-12); hasil uji 02-12 di §15.3, catatan build di §15.7; susulan rilis 1.3.1 dan 1.3.2 dengan hasil uji 03-12 dan 04-12 di §15.8; bagian v1.3.3 (§16): pokoknya disetujui pemilik lewat PRD K28 (04-12), Q46–Q55 dijawab lewat PRD K29 (04-12), cara kerjanya rancangan penyusun; warna kuota (§17) lewat PRD K30 (04-12), hanya tampilan; keduanya dibangun dan dirilis di 1.3.3 pada 04-12; susulan 1.3.3 dan 1.3.4, hasil uji 04-12, dan rancangan v1.3.5 (PRD K31; Q58–Q65 dijawab lewat PRD K32, 05-12; belum ada kode) di §18; hasil uji nyata 05-12 dan perbaikan v1.3.6 (PRD K33, 05-12; U109, diperluas lewat PRD K34, 05-12) juga di §18; rancangan v1.4 (PRD K35, 07-12: lingkup disetujui pemilik; PRD K36, 07-12 ±18:3x WITA: Q68–Q73 dijawab pemilik; rincian teknis tetap usul penyusun sampai ringkasan disetujui; belum ada kode) di §19; usulan yang tidak ditanyakan belum ditinjau pemilik
 - Disusun bersama agen LLM (Claude Fable 5.2). Kebutuhan: lihat PRD.md §4.
 
 ## 1. Arsitektur
@@ -1925,3 +1925,322 @@ aturan terpasang, baterai 80% di awal dan 75% di akhir. Jam = WITA.
   ditidurkan pada tiap pelepasan di baterai, misalnya saat charger dicabut. Tidak diuji.
 - K33, campuran versi: worker 1.3.5 tetap berperilaku temuan 19 sampai diselaraskan (R99). Host 1.3.5 dengan
   worker 1.3.6 tidak melihat perbedaan, karena tidak ada nilai baru.
+
+## 19. v1.4: mesin di papan, papan di worker, kerja berat dibagi (U110–U124)
+PRD K35 (07-12) menyetujui lingkup lima butir (A, B, C1, C2, C3); K36 menjawab Q68–Q73. Di luar keputusan itu,
+bagian ini rancangan penyusun, belum ditinjau pemilik, belum ada kode. Rujukan baris pada baseline `55525a4`.
+
+### 19.1 Arsitektur
+```
+Host                                                    Worker
+watch, tiap siklus (kerja + tidur pollSeconds, bawaan 30 dtk)
+ ├ status --json ──────────────┐
+ ├ ps → state/heavy/ (C3)      ├→ board.json: machines[], machinesAt
+ └ board_json                  ┘        │
+                                        ├→ app host (S8), web (S9)
+                                        └→ state/board-worker.json (tersaring)
+ssh status yang sudah ada (wjson) ──── board-worker.json ───▶ ~/.sidekick/board.json → app worker (S8, hanya-baca)
+~/.sidekick/shims/<nama> / .on (C2) → sidekick run --auto → jalur run + antrean yang ada
+```
+Tidak ada proses, port, kunci ssh, atau arah sambungan baru. Penulis `board.json` tetap satu, yaitu `watch`.
+Antrean job otomatis memakai antrean `run` yang sudah ada (`state/queue/`, `queue.waitMinutes`, keluar 4), bukan
+jalur baru ke host: itu isi K36 untuk Q72.
+
+### 19.2 Temuan penyusun (07-12; baca kode, bacaan baca-saja atas state host, dan spike lokal di folder sementara)
+1. `board_json` (`:1276`) menerima `status --json` dan hanya meneruskan nama, jenis, `switch`, `reason`, `path`,
+   `busy`, `running`, `maxJobs`, `waiting`, dan `up` per worker (`:1303`–`:1306`); untuk host hanya judul dan
+   jenis. Beban, CPU, dan RAM ada di masukan itu (`metrics_json`, `:679`) dan dibuang.
+2. `board.json` ditulis paling sering tiap 60 dtk (`:2483`), sedangkan `status` dibaca tiap siklus (`:2470`).
+   Worker yang baru menyala bisa baru tampil sesudah 60 dtk ditambah satu siklus.
+3. Web: bagian Mesin sudah ada (`cli/web/index.html:661`–`683`) dan halaman dibaca ulang tiap 30 dtk
+   (`cli/web/index.html:967`). App: kolom
+   Sedang kerja hanya menulis mesin yang punya kartu (`app/Sources/Board.swift:305`–`307`), dan struct `Board.W`
+   hanya membaca `name`, `title`, `kind`, `up` (`app/Sources/Board.swift:18`).
+4. App worker menyaring halaman Papan, Alat, dan Worker (`app/Sources/Window.swift:18`); `board` di peran worker
+   diizinkan CLI (`:2893`) tetapi hanya membaca harness di mesin itu.
+5. Host sudah menulis dua berkas ke worker tiap siklus status dalam satu ssh: `switch.json` dan `running.json`
+   (`:705`, `sput`, `wput`). Worker tidak punya kunci ke shell host: kunci tunnel dibatasi satu port tanpa shell
+   (§3). Share hanya memuat `dataRoot`, dan di jalur `vpn` bisa tidak ter-mount (§18).
+6. Ukuran terukur 07-12: `board.json` host 16,6 kB dengan 43 kartu; tanpa `ask`, `actions`, `chat`, `open`,
+   `quota`, dan `usage` 12,4 kB. Batas argumen macOS 1 048 576 byte.
+7. `run` membangun perintah worker dari `REMOTE_ENV` (`:15`) dan argv (`:535`); lingkungan pemanggil tidak ikut.
+8. Spike shim: tautan simbolik putus di PATH dilewati `bash`, `zsh`, `sh`, `env`, `python3`, dan `node`, lalu
+   program berikutnya di PATH yang jalan. `bash` yang sudah pernah memanggil shim lalu shim itu dihapus gagal
+   dengan No such file sampai `hash -r` atau shell baru; `zsh` pulih sendiri. Shim `sh` yang meneruskan ke program
+   asli menambah ±18 ms per panggilan (22,0 ms dibanding 4,2 ms, rata-rata 20 panggilan).
+9. `ps -Ao pgid=,%cpu=,comm=` di host selesai dalam 0,02 dtk. `%cpu` adalah rata-rata meluruh sampai satu menit
+   (halaman manual), jadi satu bacaan sudah berarti kira-kira semenit terakhir. Dua kelompok teratas saat itu:
+   peramban tanpa kepala 52%, WindowServer 42% (bukan milik akun).
+10. `status --json` 07-12 17:06: host beban 3,88 dan CPU 27% pada 10 inti; worker beban 3,26, CPU 10%, 0 dari 2
+    slot. Pada saat yang sama tidak ada job Sidekick berjalan di mana pun.
+11. `host_busy` (`:957`) sudah membedakan job Sidekick di host dari beban lain; `cmd_stats` (`:2149`) menghitung
+    hanya job di worker.
+12. Tes yang ada punya fungsi `ps` (`cli/tests/cli.sh:1073`) yang menyembunyikan baris `caffeinate` dan menambah
+    isi `~/.ps` tiruan. Ia tidak menjawab kolom `pgid` dan `%cpu`.
+13. App Papan menunggu 60 dtk SESUDAH pembacaan (`app/Sources/Board.swift:157`); web memakai interval 30 dtk
+    (`cli/web/index.html:967`). `watch` tidur `pollSeconds` (bawaan 30 dtk) SESUDAH seluruh `watch_once`
+    (`cli/sidekick:2583`–`2585`), bukan mulai tiap 30 dtk. `board_json` menunggu adaptor paralel sampai 5 dtk
+    (`:1277`–`:1289`); status, penyalinan web, parity, dan langkah lain juga memakan waktu. Jadi batas 120/210
+    dtk Run 2b belum terbukti; U112 memakai anggaran bersyarat dan T-49/T-50 mengukur jalur lengkap.
+14. Shim pembungkus `sh` menambah ±18 ms (temuan 8), dan `run` membangun perintah worker dari `REMOTE_ENV`
+    (`:15`) sehingga environment pemanggil tidak ikut; itu yang membuat klaim U120 bisa diuji, bukan hanya
+    dijanjikan.
+
+### 19.3 Rancangan (usulan penyusun)
+- U110, U111 Blok Mesin. `board_json` menambah `machines[]`: host di indeks 0, lalu worker menurut config. Isi per
+  mesin dirakit `jq` dari masukan `status --json` yang sudah ada (temuan 1), ditambah `jobs` dari `jobs[]` status
+  yang `machine`-nya sama: `id`, `label`, `cmd` (120 huruf pertama), `since` dari `startedAt`, `kind`, dan `auto`
+  opsional. `claim` tetap `kind:external`; `heavy[]` membawa `name`,`cpuPct`,`since`,`pgid` seperti BSD §12.2.
+  `workers[]` lama tetap ditulis apa adanya untuk halaman dan app 1.3.x. Tanpa ssh tambahan. Alasan menaruhnya di
+  `board.json`: app, web, dan salinan worker membaca satu berkas, dan logika tetap di CLI (§1).
+- U112 Kesegaran. `status --json` dibaca tiap siklus. `board.json` ditulis ulang saat ringkasan mesin (nama,
+  `up`, `switch`, `running`, `waiting`, identitas job, `heavy`) berubah, atau 60 dtk lewat; perubahan angka saja
+  boleh menunggu tulis berkala itu. `machinesAt` = `ts` status yang benar-benar ditulis, bukan jam refresh UI.
+  Anggaran worker baru menyala: host ≤ C + S + B + 60 + L; worker ≤ 2(C + S) + B + max(60, Cw + 30) + L.
+  C/Cw = maksimum selang mulai-ke-mulai siklus host/worker sehat terukur (kerja + tidur), S = maksimum durasi
+  status termasuk reach/ssh, B = snapshot status sampai board terbit (usage, adaptor paralel, serialisasi,
+  salinan web), L = maksimum waktu baca/render UI terukur. Gunakan nilai maksimum dari rangkaian uji, bukan rerata.
+  App memakai jendela 60 dtk, web 30 dtk; web worker juga menunggu publikasi lokal Cw. T-49/T-50 mencatat semua
+  komponen dan ujung-ke-ujung; batas 60/120/210 dtk tidak dijanjikan tanpa pengukuran. Jalur gagal/timeout tidak
+  punya batas kesegaran: tampilkan umur `machinesAt` >3 menit. Ini perubahan AC karena durasi siklus tak dibatasi.
+- U113 Papan ke worker. Sesudah `board.json` ditulis, `watch` menulis `state/board-worker.json`: `board.json`
+  tanpa `quota`, `usage`, dan tanpa `ask`, `actions`, `chat`, `open` di tiap kartu, ditambah `readOnly` true.
+  `wjson` (`:705`) menambahkan satu perintah tulis ke ssh status yang sama (pola `wput`: berkas sementara lalu
+  ganti nama) kalau berkas itu lebih baru dari kiriman terakhir ke worker tersebut (`state/board-sent/<worker>`).
+  Tujuan: `~/.sidekick/board.json`. Dimatikan dengan `board.toWorkers` false.
+  Batas keras: min(262144 byte, ARG_MAX lokal/4), diukur dalam BYTE setelah escaping; seluruh argv + lingkungan
+  ssh juga harus muat ARG_MAX. Simpan paling banyak 512 kartu menurut prioritas/urutan papan (bukan menghapus
+  pertanyaan tertua lebih dulu); potong dari ujung sampai muat dan set `truncated:true`. Mesin/antrean tetap utuh.
+  Bila bagian wajib saja melewati batas, jangan kirim; `wlog` mencatat dan salinan lama menua. Papan host tidak
+  dipotong. Angka 12,4 kB adalah bacaan Run 1, bukan batas teruji untuk semua papan.
+  `ConnectTimeout`/`ServerAlive*` hanya membatasi sambungan/peer tak menjawab, BUKAN proses remote yang hang
+  sementara ssh masih menjawab. Tambahkan `cap 20` pada satu ssh status yang sama; timeout kiriman dicatat,
+  pengakuan sukses wajib sebelum penanda `board-sent` diperbarui; tanpa pengakuan dicoba siklus berikut.
+  Tulis berkas sementara unik dengan `umask 077`, pastikan mode 600 dan direktori `~/.sidekick` 700, lalu rename.
+  Web worker memakai salinan yang sama, baik mode statis maupun login; `/action` tetap ditolak, tanpa fallback
+  ke papan lokal atau data host lain. `watch` worker hanya menyajikan cache, tidak menjalankan jalur host.
+  `board.toWorkers:false`: host menghapus cache kiriman + penanda sukses dan mengirim `rm -f` cache worker lewat
+  ssh yang sama, juga saat saklar off tetapi worker masih terjangkau. Perintah shell ini bekerja di worker
+  1.3.x maupun 1.4; worker offline baru dicabut saat kontak berikut. Web worker 1.4 ikut menghapus salinan publik
+  dan data UI di memori. Host 1.3.x/downgrade tidak mengirim pencabutan: cache lama tetap tampil dengan umurnya
+  sampai dibersihkan tangan; versi host tak boleh ditebak dari ada/tidaknya berkas.
+- U114 Hanya-baca. App worker membaca `~/.sidekick/board.json` dengan dekoder `Board` yang sama. `actions` tidak
+  ada di berkas, jadi tombol tidak digambar; `open` tidak ada, jadi kartu tidak bisa dibuka. `board_act` sudah
+  menolak peran worker (`:1350`). App/web worker tidak memanggil `board --json` atau mengambil usage/kuota lokal
+  untuk halaman ini; penolakan aksi juga ditegakkan server, bukan hanya menyembunyikan tombol.
+- U115 Mode gagal. Umur dihitung dari `ts` berkas. Lebih dari 3 menit (ambang yang sama dengan web,
+  `cli/web/index.html:654`): isi
+  tetap tampil dengan jam datanya. Berkas tidak ada: keadaan kosong (AFD §26). Berkas rusak: sama dengan tidak
+  ada. Host mati tidak menghapus berkas itu.
+- U116 Kontrak tim. Isinya di PRD U116; tempatnya skill tim di luar repo (IPD T95) dan satu bagian di
+  `INSTALL-AGENT.md` untuk pengguna lain.
+- U117 Kepatuhan. `cmd_stats` menambah objek `week` (jendela 7×24 jam mundur dari saat perintah; `since` dan
+  `until` ditulis supaya jendelanya bisa diperiksa ulang): detik job `run` dan `claim` dari `jobs.jsonl` di semua
+  mesin, detik kerja berat host dari `state/heavy.jsonl` (U122), dan `sharePct` = 100 × bagian pertama / jumlah
+  keduanya. Gabungkan event start/end menurut `id` (bukan menjumlah baris); jenis `claim` tersimpan sebagai
+  `kind:external` di baseline. `jobs` menghitung ID yang intervalnya beririsan jendela; `autoJobs` subset-nya.
+  - Jendela [since, until) = [saat perintah − 604800 detik, saat perintah), hitung epoch agar lintas zona/DST
+    tidak mengubah durasi. Pangkas SETIAP interval ke jendela; job yang melintasi batas tidak dihitung penuh.
+  - Mulai dari event start `ts` atau `state/running.startedAt`; selesai dari start + `durationMs/1000`, atau
+    end `ts` bila durasi null. Job tanpa end hanya dihitung sampai `until` bila ID/PID masih hidup di
+    `state/running/` (`runningJobs`); rekaman tak lengkap/tak valid masuk `skipped`, bukan dianggap hidup abadi.
+  - `heavy.jsonl` DAN kelompok aktif `state/heavy/` yang sudah memenuhi ambang ikut dihitung; [since, until)
+    berakhir pada sampel terakhir di atas ambang, bukan dua siklus tenggang penghapusan. Gabungkan interval
+    beririsan untuk identitas kelompok yang sama. `seconds` durasi kelompok, tidak dikalikan persen CPU.
+  - `process-seconds` di kontrak ini berarti jumlah job/group-seconds, bukan CPU-seconds atau jumlah proses
+    turunan: dua job paralel 10 menit = 20 menit. Keluaran teks menyebut batas itu dan bukan wall-clock.
+  - Buang HANYA irisan interval kelompok `heavy` yang identitas PID/PGID-nya terbukti milik job host (U122),
+    simpan detiknya di `heavyOverlapSeconds`; kerja host lain yang kebetulan bersamaan TETAP dihitung.
+    Identitas yang tak cukup tidak ditebak dari jam saja: rekam di `skipped` dan sebut keterbatasannya.
+  - Penyebut nol (belum ada job dan belum ada kerja berat) → `sharePct` null, bukan 0 atau 100. `sharePct` juga
+    bukan ukuran kepatuhan lengkap: ia hanya membandingkan dua sumber yang bisa diukur Sidekick, dan tidak
+    melihat proses host yang tidak melewati ambang C3 atau yang berumur di bawah dua siklus. Kalimat itu ikut di
+    keluaran teks `stats` mingguan, bukan hanya di dokumen.
+  - Bagian `stats` lama (semua waktu, per mesin) tidak berubah; `week` tambahan.
+  Batasan yang tetap: job `claim` dihitung sebagai lewat Sidekick walau jalan di host; proses pendek atau CPU
+  rendah di host tidak terlihat.
+- U118 Kirim otomatis. Keadaan nyala punya satu sumber: berkas penanda `~/.sidekick/shims/.on` (kosong). Shim
+  sendiri tidak pernah membaca config; pola dan jalur program sudah ditanam saat `auto on`.
+  `sidekick auto on` (host):
+  1. Validasi `auto.patterns` dan tambahan per proyek `auto.projects` dengan aturan BSD §12.1; pola rusak →
+     keluar 2, tidak menulis apa pun. Shim memuat pemetaan direktori fisik → pola saat `auto on`; tambahan tes
+     di proyek A tidak mengaktifkannya di proyek B. Nama program literal, wildcard hanya pada argumen akhir kata.
+  2. Untuk tiap nama program di pola, cari program aslinya SEKALI: jalankan pencarian PATH setelah semua entri
+     yang secara fisik menunjuk direktori shim dibuang, ubah hasil `command -v` menjadi jalur mutlak berkas,
+     dan tolak builtin/fungsi serta symlink yang kembali ke shim (mencegah rekursi). Program tidak ditemukan atau bukan berkas yang bisa dieksekusi →
+     peringatan satu baris, nama itu dilewati, sisanya tetap ditulis; `auto status` melaporkannya sebagai
+     `missing`.
+  3. Tulis tiap shim dengan shell murni (tanpa `eval`, tanpa membaca config): variabel tetap, `case` untuk
+     pencocokan pola, `exec` ke jalur mutlak `sidekick` atau jalur mutlak program asli. Shim tidak memanggil
+     `sh -c` dan tidak menyusun perintah dari argumen.
+  4. Serialkan `auto on/off` dengan kunci direktori; operasi kedua keluar 1, tidak mengubah keadaan. Siapkan
+     dan validasi SEMUA shim di direktori 700, berkas 755, sebelum menyentuh generasi aktif. Cabut `.on` lama
+     sebelum mengganti satu pun shim, simpan salinan lama, lalu rename per berkas; selama ini shim hanya
+     meneruskan program asli. Publikasikan penanda kosong lewat `mv` atomik PALING AKHIR. Gagal publikasi:
+     pulihkan shim lama dari salinan, biarkan `.on` tidak ada, keluar 1 dan laporkan C2 mati; jangan mengklaim
+     folder lama utuh setelah penggantian sebagian. Mati mendadak tetap meninggalkan C2 off; `auto on` ulang
+     memulihkan. Shim lama untuk pola yang dihapus dipertahankan sebagai penerus program, agar cache shell aman.
+  5. Cetak satu baris berisi folder shim dan baris PATH yang perlu ditambahkan.
+  `sidekick auto off` menghapus penanda dengan `rm -f` (atomik di level berkas: pembaca berikutnya melihat ada
+  atau tidak ada, tidak pernah setengah). Shim tetap di tempat dan sejak itu hanya meneruskan ke program asli;
+  ia tidak memanggil `sidekick` sama sekali. Penghapusan folder shim tetap dengan tangan (temuan 8).
+  Shim yang sudah ada tetapi rusak (jalur program hilang, isi lama) diperbaiki oleh `auto on` berikutnya; tidak
+  ada pemulihan otomatis di latar.
+  Deteksi interaktif: lewati bila salah satu fd 0/1/2 adalah terminal atau proses punya controlling tty dari
+  `ps -o tty= -p $$`; argv interaktif yang dikenal (`ffmpeg` dengan input `-`/`pipe:0`, `blender -i`) juga dilewati.
+  Ini bukan bukti sempurna: pola render/ffmpeg/blender pun bisa membaca stdin, menanyakan overwrite, atau memakai
+  `/dev/tty`. `SIDEKICK_AUTO=0` dan `.sidekick-local` tetap jalan keluar; batas ini disebut di catatan rilis.
+  Alasan memilih shim: perintah tanpa awalan hanya bisa dicegat di PATH; fungsi shell tidak sampai ke proses yang
+  dijalankan agen tanpa shell interaktif.
+- U119 Pengecualian. Di shim, berurutan, semuanya berakhir di program asli: `SIDEKICK_AUTO=0`; `SIDEKICK_JOB`
+  terisi (di dalam job Sidekick; `run` memasangnya di host dan worker, mencegah putaran); penanda tidak ada;
+  kondisi interaktif U118; argv di luar pola. Di `run --auto`: folder kerja di luar `dataRoot` atau memuat
+  `.sidekick-local` → program ASLI dari jalur mutlak tertanam dijalankan di tempat dengan `SIDEKICK_AUTO=0`,
+  tanpa baris `jobs.jsonl`; bukan `exec` nama yang kembali ke shim. Kode 3 boleh berasal dari program itu,
+  tidak dari penolakan `dataRoot`. Argumen untuk worker tetap nama program, bukan jalur host yang belum tentu ada.
+  Semua slot worker terisi → tiket antrean `run` yang ada dipakai; saat habis `queue.waitMinutes`, `run --auto`
+  keluar 4 dan event end `status:expired` melalui `qexpired` (`cli/sidekick:279`–`282`), dengan tambahan pesan
+  C2 `sidekick: queue expired`, TANPA event start. Program sendiri bisa keluar 3/4: lihat stderr dan event per ID;
+  ketiadaan event start juga dapat berarti jalur lokal yang memang tidak dicatat, bukan pembeda tunggal.
+  `queue.waitMinutes` 0 berarti antrean dimatikan: `run --auto` langsung keluar 4
+  (`sidekick: queue disabled`), TIDAK pindah ke host — berbeda dari `run` yang diketik, yang menurut R86 memakai
+  host saat antrean 0. Semua worker mati atau dimatikan: aturan `run` yang ada, jalan di host dengan `fallback`
+  true. Untuk C2, kegagalan kirim `sync-failed`/`vpn-slow` atau batas `vpn-large` dengan worker masih hidup
+  menghasilkan exit 1 + stderr sebabnya, tanpa event start dan tanpa menjalankan program di host. Pengecualian
+  lokal U119 tetap lokal; `run` manual tidak diubah. Ini menjaga host otomatis hanya saat semua worker mati/off.
+  Selama menunggu, program belum dijalankan dan hasilnya tidak dikirim ke worker mana pun.
+- U120 Lingkungan. Tidak ada perubahan pada cara `run` membangun perintah worker (temuan 7); tes menguncinya
+  (AC103). Baris mulai `jobs.jsonl` menambah `auto`.
+- U121 Mematikan. `sidekick auto off` menghapus penanda. Shim tetap di tempat dan sejak itu hanya meneruskan ke
+  program asli, tanpa memanggil `sidekick`; menghapus shim akan menggagalkan `bash` yang sedang jalan (temuan 8).
+  Folder shim dihapus dengan tangan sesudah dibuang dari PATH. Sementara: `SIDEKICK_AUTO=0`. Per proyek:
+  `.sidekick-local`. `auto status` mencetak keadaan, pola, dan apakah folder shim ada di PATH pemanggil.
+- U122 Catat kerja berat. Tiap siklus host: satu `ps -Ao uid=,pid=,ppid=,pgid=,%cpu=,comm=`, filter UID akun,
+  jumlahkan CPU per PGID. `%cpu` macOS adalah rata-rata meluruh sampai satu menit (bukan jendela tepat satu menit).
+  Baseline `state/running/` menyimpan PID pemanggil `run`/PID `claim`, BUKAN selalu PID program; PGID belum ada
+  (`cli/sidekick:522`, `:606`). T98 menambah identitas `pid`/`pgid` opsional job host dan mengaitkan turunannya
+  lewat PPID. Jangan membuang seluruh PGID shell yang juga memuat proses tak terkait: keluarkan hanya PID job
+  dan turunannya, baru jumlahkan sisanya. `watch` dan nama dasar `heavy.exclude` juga dikecualikan.
+  `state/heavy/<pgid>` memuat UID, PID pemimpin, epoch pertama/terakhir di atas ambang, CPU terakhir, dan jumlah
+  sampel berturut. Ambang tercapai bila setiap sampel ≥`heavy.cpuPct` selama `heavy.minutes`; dua sampel yang
+  berjarak lima menit tidak cukup. Sampel rendah/gagal mereset hitungan; jeda >2×selang siklus teramati memutus
+  interval. PGID/PID dipakai ulang → interval baru. Dua siklus rendah/hilang menghapus tanda; interval selesai
+  pada sampel tinggi terakhir, ditulis dengan `name`,`since`,`until`,`seconds`,`cpuPct`,`uid`,`pid`,`pgid`.
+  Kelompok aktif ikut laporan mingguan (U117). Ini durasi hasil sampling, bukan bukti CPU kontinu; proses yang
+  memisah sesi/kelompok bisa lolos. Tidak ada sinyal ke proses pengguna.
+- U123 Tanda. Kelompok yang memenuhi sampel berturut U122 masuk `machines[0].heavy[]`: `name` (nama program
+  pemimpin, tanpa jalur dan argumen), `cpuPct`, `since`, `pgid`. Tidak ada sinyal ke proses mana pun.
+- U124 Setelan. `heavy.cpuPct` (100 = satu inti), `heavy.minutes` (0 = mati, `ps` tidak dipanggil),
+  `heavy.exclude[]`. Bawaan: PRD Q69.
+
+### 19.4 Butir uji
+Otomatis: AC95 sampai AC106. AC101 dan AC102 diuji dengan pola tambahan eksplisit dan keadaan antrean. Tiruan:
+fungsi `ps` yang ada diperluas supaya menjawab kolom `uid`, `pid`, `ppid`, `pgid`,
+dan `%cpu` (temuan 12); program asli karangan di PATH tes untuk shim, termasuk satu yang sengaja keluar 3 dan
+satu yang keluar 4 supaya tabrakan kode diuji, bukan diasumsikan tidak ada.
+Selftest app: blok Mesin, halaman Papan worker, kalimat hanya-baca, umur data.
+Uji nyata di Mac mini dan MacBook Air pemilik, dengan tangan, tidak di CI. Memasang build, mengubah PATH agen,
+dan menyalakan `auto` = izin pemilik per langkah:
+- T-49 (U110–U112). Worker menyala tanpa job: tampil di blok Mesin app host dan web dengan beban, CPU, RAM, dan 0
+  dari 2. Saklar worker dimatikan lalu dinyalakan: waktu sampai tampil menyala lagi di app dan di web dicatat;
+  catat C, S, B, L dan waktu ujung-ke-ujung, lulus bila dalam anggaran U112 (bukan klaim tetap 120 dtk).
+  Satu `run` berlabel 2 menit: label tampil di baris worker. Angka >3 menit menulis jam datanya.
+- T-50 (U113–U115). App DAN web worker 1.4 dibandingkan dengan snapshot host yang `ts`-nya sama (juga kartu,
+  mesin, antrean); ukur C/Cw/S/B/L dan jalur lengkap menurut U112. Tanpa aksi, saklar, isi pertanyaan/kuota/usage.
+  Hentikan `watch` host 5 menit dengan izin: data lama tetap tampil berumur. Ulang di `vpn`, web statis/login.
+  Matikan `board.toWorkers`: pada kontak ssh berikut cache hilang di worker 1.3.x/1.4 yang terjangkau, salinan
+  web dan UI 1.4 kosong pada refresh berikut; worker offline dicabut saat kembali. Uji host downgrade dengan
+  cache lama: tampil berumur, bukan otomatis kosong. Kartu >512/teks multibyte → truncation terukur.
+- T-51 (U113). Tiga kali sebelum/sesudah kiriman di `cable`/`vpn`: tambahan <1 dtk per worker pada jalur sehat.
+  Ukur BYTE setelah escaping dan total argv+env; tiruan remote hang tetapi ssh menjawab harus berhenti ≤20 dtk
+  + toleransi penghentian 2 dtk, kiriman gagal tidak mengubah penanda sukses, dicoba ulang tanpa ssh kedua.
+- T-52 (U118–U121). `auto.projects` untuk proyek uji ditambah eksplisit `npm test` (bawaan K36 tidak memuatnya);
+  sesudah `auto on`, di satu folder proyek dalam `dataRoot`, dari shell bukan terminal dengan folder shim di PATH:
+  `npx hyperframes render` atau `ffmpeg` pendek jalan di worker tanpa awalan dan hasilnya kembali; `npm test`
+  lewat pola tambahan itu juga jalan di worker. Pola bawaan diuji terpisah: `npm test` dan `npm run build` jalan
+  di tempat sebelum tambahan proyek diaktifkan; proyek kedua tanpa opt-in tetap lokal. Perintah yang sama di luar `dataRoot`, dengan
+  `SIDEKICK_AUTO=0`, dengan `.sidekick-local`, dan dengan saklar worker mati jalan di host. Semua slot terisi:
+  perintah antre dan mulai sesudah slot bebas; `queue.waitMinutes` 0 → keluar 4, program tidak dijalankan.
+  `auto off`, shell baru: perintah jalan di host; `auto on` ulang memulihkan shim yang sengaja dirusak (jalur
+  program diganti teks). Tiruan menguji gagal `auto on` saat sudah menyala (C2 harus off), on/off bersamaan,
+  jalur symlink ke shim ditolak, shell lama sesudah off, argv berisi spasi/metakarakter tidak dievaluasi,
+  fd/controlling tty/interaktif dilewati, dan gagal kirim/VPN tidak jatuh ke host. Kedua Mac memakai uji sama.
+- T-53 (U116, U117, U122–U124). Kontrak U116: skill tim terbaca semua bot; masing-masing bot menjalankan satu
+  job lewat `sidekick run` dan ID-nya ditemukan di `jobs.jsonl` (bukti T95). Satu proses berat sengaja dijalankan
+  di host di luar Sidekick selama 7 menit: tanda
+  tampil di blok Mesin host sesudah `heavy.minutes`, hilang paling lama dua siklus sesudah selesai, proses tidak
+  terganggu, dan `stats --json` menghitungnya di `week` (dengan `since`/`until`, process-seconds, dan
+  `sharePct` null bila penyebut nol diuji di data karangan). Satu `run` di host (worker dimatikan) tidak
+  ditandai. Satu kelompok proses milik UID lain diabaikan.
+- T-54 (campuran versi). Host 1.4 dengan worker 1.3.6, dan sebaliknya: tidak ada galat di app atau log; worker
+  1.3.6 menerima berkas papan tanpa menjalankannya.
+
+### 19.5 Keamanan
+1. B: tidak ada jalan tulis baru ke host. Worker hanya menerima berkas; aksi papan tetap menolak peran worker.
+2. B: salinan worker tidak memuat pertanyaan bot, tautan chat, argv `open`, kuota, dan pemakaian. Yang ikut: judul
+   kartu, nama agen, dan potongan perintah job. Proses apa pun milik akun worker bisa membacanya (PRD K36 Q71).
+   Berkasnya mode 600 di direktori 700, dan dihapus otomatis saat `board.toWorkers` dimatikan (U113).
+3. B: isi berkas dikirim sebagai satu argumen ssh ber-`%q`, pola `wput`; teks kartu tidak pernah dijalankan, dan
+   batas ukurannya menjaga argumen tetap di bawah ARG_MAX.
+4. C2: lingkungan pemanggil tidak dikirim (U120). Argumen perintah dikirim dan tercatat di `jobs.jsonl` seperti
+   `run` yang diketik; peringatan README tentang rahasia di argumen berlaku, dan sekarang juga untuk perintah yang
+   tidak diketik dengan awalan.
+5. C2: folder shim hanya bisa ditulis akun itu (700). Siapa pun yang bisa menulis ke sana sudah bisa mengganti
+   program di `~/.local/bin`. Shim memanggil `sidekick` dan program asli dengan jalur mutlak yang dicari dan
+   ditulis saat `auto on`; hasil yang menunjuk shim sendiri ditolak (tanpa rekursi).
+6. C2: pola dicocokkan atas argv dengan `case` di shell, tanpa `eval` dan tanpa `sh -c`; pola dari config
+   divalidasi `load_conf` sebelum ditulis ke shim. Penanda `.on` satu-satunya sumber keadaan nyala dan dibuat
+   paling akhir, jadi tidak ada folder shim setengah jadi yang dianggap nyala.
+7. C3: yang dicatat nama program, CPU, jam, dan PGID; argumen tidak dibaca, karena bisa memuat rahasia. Filter
+   memakai UID akun, bukan nama; hanya proses milik akun itu. Tidak ada sudo dan tidak ada sinyal ke proses.
+
+### 19.6 Kinerja
+- A: nol ssh tambahan. Satu `board_json` tambahan tiap keadaan mesin berubah (adaptor: §11), paling cepat
+  satu per siklus. Angka mesin dibaca dari `status --json` yang sudah ada tiap siklus (bawaan 30 dtk).
+- B: satu argumen ±12,4 kB menurut Run 1, paling banyak satu kiriman per siklus status bila snapshot berubah,
+  bukan paling sering 60 dtk. Batas byte dan `cap 20` di U113; lama sehat `cable`/`vpn` diukur T-51.
+- C2: ±18 ms per panggilan program yang punya shim (temuan 8), juga saat tidak dikirim. Shim tidak membaca
+  config; hanya perintah yang cocok pola yang membayar mulai `sidekick run`, dan saat semua slot terisi ia
+  menunggu di antrean (tanpa biaya proses tambahan selain poll antrean yang sudah ada).
+- C3: satu `ps` 0,02 dtk per siklus; dengan `heavy.minutes` 0 tidak dipanggil sama sekali.
+
+### 19.7 Mode gagal
+| Keadaan | Akibat |
+|---|---|
+| `watch` mati | `board.json` menua; app host memanggil `board --json` sendiri (R34) dan mendapat `machines[]` tanpa `heavy`; worker menampilkan data terakhir dengan umurnya |
+| Worker tak terjangkau | tetap ada di `machines[]` dengan `up` `down`, angka null; salinan papan dikirim pada kontak berikut |
+| Kiriman papan gagal | status worker itu tidak gagal karenanya (pola `wput`); dicoba lagi siklus berikut |
+| Papan di worker lebih tua dari 3 menit | app worker menampilkan jam datanya, isi tetap tampil |
+| `board.toWorkers` dimatikan | cache lokal dihapus; cache worker 1.3.x/1.4 dicabut pada kontak ssh berikut; worker offline masih menyimpan sampai terjangkau, app/web 1.4 mengosongkan pada refresh berikut |
+| `status --json` kosong | `machines[]` kosong; kartu tetap tampil |
+| Jalur `sidekick` atau program asli di shim tidak ada | C2 off/pengecualian → program asli tanpa `sidekick`; program asli hilang → 127 `auto: original missing`; panggilan yang seharusnya otomatis tetapi `sidekick` hilang → 127 `auto: sidekick missing`, bukan diam-diam host; `auto on` ulang memulihkan |
+| Shim dirusak sebagian | `auto status` melapor `missing`/`stale`; `auto on` berikutnya menulis ulang; sampai itu, perintah bisa gagal terang-terangan, bukan salah kirim |
+| Antrean habis (`queue.waitMinutes`) | `run --auto` keluar 4 dengan `sidekick: queue expired`, program tidak dijalankan, tidak ada baris mulai; `queue.waitMinutes` 0 → langsung 4 (`sidekick: queue disabled`), bukan host; kode 4 bisa sama dengan kode program, baris stderr yang membedakan |
+| Job otomatis gagal kirim atau worker hilang | gagal kirim/VPN sementara worker hidup → exit 1 tanpa mulai, bukan host (U119); putus di tengah job = `interrupted`, tidak diulang |
+| Hasil job otomatis tidak tertarik | `pull-failed` seperti sekarang; perintah keluar dengan kode job, dan pesan letak hasil di stderr |
+| `ps` gagal | `heavy` kosong; papan tetap ditulis |
+
+### 19.8 Kompatibilitas dan batasan
+- Host 1.4, worker 1.3.x: cache diterima/diabaikan app lama, tetapi tetap bisa dihapus lewat shell host 1.4.
+  Worker 1.4, host 1.3.x: kosong hanya bila belum ada cache; cache lama sesudah downgrade tetap tampil dengan
+  jam datanya. Hapus cache worker dan salinan web sebelum downgrade untuk mencabut data; host lama tidak melakukannya.
+- App dan halaman 1.3.x membaca `board.json` 1.4 tanpa perubahan: field baru opsional, `workers[]` tetap.
+- `board.json` 1.4 yang lebih besar dari 512 kartu: `machines[]` tetap dikirim, kartu dipotong dan `truncated`
+  true; app 1.3.x mengabaikan field itu.
+- `load_conf` 1.3.6 (`:74`) hanya memvalidasi kunci yang ia kenal, jadi kunci tingkat atas `auto` dan `heavy`
+  tidak dibaca; app 1.3.6 mempertahankan kunci tingkat atas yang tidak ia kenal saat menyimpan
+  (`app/Sources/Model.swift:414`–`415`). Subkunci `board.toWorkers` ikut dipertahankan (`:418`).
+- Mundur ke 1.3.6 dengan penanda masih ada: shim memanggil `run --auto`, yang tidak dikenal CLI itu, dan perintah
+  yang cocok pola gagal dengan kode 2. Jalan mundur wajib menjalankan `auto off` dulu (IPD); sesudah itu shim
+  tidak memanggil `sidekick` sama sekali. Kalau langkah itu terlewat, hapus `~/.sidekick/shims/.on` dengan tangan.
+- C2 tidak membagi beban ke host menurut angka, dan tidak menyentuh sesi agen: kartu `working` milik harness di
+  host tetap di host. Saat semua slot terisi, job otomatis menunggu antrean dan tidak pindah ke host (K36 Q72).
+- Keluaran di luar folder kerja, port lokal, dan layanan di host tidak ikut ke worker (PRD §43.7 butir 3).
+- `bash` yang sedang jalan menyimpan jalur shim (temuan 8). Karena itu `auto off` tidak menghapus shim, dan
+  folder shim yang dihapus dengan tangan baru aman sesudah shell lama ditutup.
+- Shim menambah satu baris stderr milik `run` saat job jatuh ke host (`no worker available`). Pemanggil yang
+  membaca stderr perintahnya akan melihat baris itu.
+- C3 menjumlah per kelompok setelah atribusi turunan job; kerja yang tersebar di banyak kelompok kecil tidak ditandai, dan
+  program latar yang memang selalu sibuk perlu masuk `heavy.exclude`.
+- Angka `%cpu` di blok Mesin worker berumur satu siklus status; job berdurasi di bawah satu siklus bisa tidak
+  pernah terlihat.

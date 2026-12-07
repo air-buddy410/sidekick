@@ -1,6 +1,6 @@
 # IPD — Sidekick
 
-- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12, 02-12, dan 03-12 (PRD K20–K27); T45 selesai 02-12 (sisa: DBD D-36); uji T41 sebagian jalan 02-12; tugas CLI, app, dan web v1.3 dibangun 02-12 dan 03-12, direview desainer 03-12 (sepuluh temuan, semuanya lulus cek ulang), dan digabung ke `main` 03-12; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, dan 1.3.2 pada 04-12 (T53 selesai); T56 selesai 03-12, T58 berjalan, sisa TRD T-35 terbuka; v1.3.3 (PRD K28 dan K29, 04-12): Q46–Q55 dijawab, T60 draft, T61–T68 belum mulai, T65 tidak lagi menunggu desainer; warna kuota (PRD K30, 04-12): T69 draft, T70–T72 belum mulai; sesudah itu, 04-12: 1.3.3 dan 1.3.4 dirilis, dan status T60–T72 yang berlaku ada di bagian v1.3.5; v1.3.5 (PRD K31, 04-12): T73 draft, T74–T84 belum mulai; PRD K32 (05-12): Q58–Q65 dijawab dengan usulnya, tugas T74–T78 dan uji disesuaikan, Q66 dan DBD D-39 terbuka; v1.3.5 bertag dan dirilis 05-12; v1.3.6 (PRD K33, 05-12): T85 draft, T86 ada di pohon kerja, T87 dan T88 belum; PRD K34 (05-12): Q67 dijawab, T85 dan T86 diperluas, bagian K33 di-commit pada `0ae23ea`, perluasan K34 di pohon kerja
+- Pemilik: pemilik proyek · Penyusun & pelaksana: maintainer · Desain: desainer · Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1: T22–T24 dan T26 selesai, T25 sebagian, T27–T30 belum; v1.2: dirilis 01-12 (v1.2.0); v1.3: T40 draft, direvisi sesudah jawaban pemilik 01-12, 02-12, dan 03-12 (PRD K20–K27); T45 selesai 02-12 (sisa: DBD D-36); uji T41 sebagian jalan 02-12; tugas CLI, app, dan web v1.3 dibangun 02-12 dan 03-12, direview desainer 03-12 (sepuluh temuan, semuanya lulus cek ulang), dan digabung ke `main` 03-12; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, dan 1.3.2 pada 04-12 (T53 selesai); T56 selesai 03-12, T58 berjalan, sisa TRD T-35 terbuka; v1.3.3 (PRD K28 dan K29, 04-12): Q46–Q55 dijawab, T60 draft, T61–T68 belum mulai, T65 tidak lagi menunggu desainer; warna kuota (PRD K30, 04-12): T69 draft, T70–T72 belum mulai; sesudah itu, 04-12: 1.3.3 dan 1.3.4 dirilis, dan status T60–T72 yang berlaku ada di bagian v1.3.5; v1.3.5 (PRD K31, 04-12): T73 draft, T74–T84 belum mulai; PRD K32 (05-12): Q58–Q65 dijawab dengan usulnya, tugas T74–T78 dan uji disesuaikan, Q66 dan DBD D-39 terbuka; v1.3.5 bertag dan dirilis 05-12; v1.3.6 (PRD K33, 05-12): T85 draft, T86 ada di pohon kerja, T87 dan T88 belum; PRD K34 (05-12): Q67 dijawab, T85 dan T86 diperluas, bagian K33 di-commit pada `0ae23ea`, perluasan K34 di pohon kerja; sesudah itu, 05-12: v1.3.6 dirilis (tag pada `55525a4`); v1.4 (PRD K35, 07-12): lingkup disetujui pemilik, T89 draft, T90–T100 belum mulai, rincian tugas usul penyusun dan belum ditinjau; PRD K36 (07-12 ±18:3x WITA): Q68–Q73 dijawab pemilik, T89 diperbarui, T97 mengikuti antrean dan T98 kolom ps; rincian teknis tetap usul penyusun sampai ringkasan disetujui; izin pemilik per langkah untuk pemasangan dan `auto on` tetap berlaku
 - Disusun bersama agen LLM (Claude Fable 5.2).
 - Gerbang: T2–T9 selesai dan terkirim di v0.1.x. v1.0: T10 (revisi dokumen dan brief desain) jalan lebih dulu; T14
   mendapat cek pola privat yang sudah disetujui K9b; T16 dan T18 menunggu arah desainer untuk Papan dan halaman web.
@@ -858,3 +858,80 @@ di pohon kerja di atasnya, belum di-commit. Izin per langkah di mesin pemilik te
 ### Perkiraan v1.3.6 (penyusun, belum dikunci)
 T85 1 · T86 0,5 (sudah ada) · T87 1 · T88 0,5 = **±3 jam** kerja maintainer. T87 butuh pemilik hadir di depan
 worker.
+
+## v1.4 (07-12): mesin di papan, papan di worker, kerja berat dibagi, tugas T89–T100 (PRD K35)
+### Tugas v1.4
+Kebutuhan U110–U124 dan AC95–AC106: PRD §43. Gerbang: PRD K35 menyetujui lingkup lima butir; PRD K36 (07-12)
+menjawab Q68–Q73 (C2 mati bawaan dengan pola render saja, slot penuh antre, ambang C3 1 inti/5 menit, isi papan
+worker, tanpa sasaran angka). Rincian teknis lain tetap usul penyusun, belum ditinjau pemilik. Langkah di mesin
+pemilik (memasang build, mengubah PATH agen, menyalakan `auto`) butuh izin pemilik per langkah: K35 dan K36 dibaca
+penyusun sebagai keputusan lingkup/opsi, bukan izin untuk langkah itu.
+
+| ID | Tugas | Kebutuhan | Bergantung | Pemilik | Status | Uji / bukti |
+|---|---|---|---|---|---|---|
+| T89 | Revisi enam dokumen ke v1.4 (K35 + K36) | U110–U124 | K35, K36 | maintainer | draft 07-12 (dokumen ini); K36 diterapkan, konflik 5–12 dan dependensi T92 ← T98 dicatat selesai di `docs/CATATAN-RUN-v14.md`; D-40–D-43 terbuka | enam dokumen memuat K35/K36; cek ID dan cek mekanis di catatan run |
+| T90 | Arah desainer untuk blok Mesin, tanda kerja berat, dan Papan worker (DBD D-40 sampai D-43) | U110, U111, U114, U115, U123 | T89; brief ke desainer | **desainer** | belum mulai | jawaban tertulis di DBD §21 |
+| T91 | CLI: `machines[]` dan `machinesAt` di `board_json`; syarat tulis ulang `board.json` saat keadaan mesin berubah (TRD U110–U112) | U110, U111, U112 | T89 | maintainer | belum mulai | AC95, AC96 |
+| T92 | App host dan web: blok Mesin (AFD S21), termasuk tanda `heavy[]` dari T98 | U110, U111, U112, U123 | T91; T98; T90 | maintainer | belum mulai | selftest app; tangkapan demo; T-49 |
+| T93 | CLI/web: cache tersaring dengan batas BYTE/512 kartu, mode 600/700, ssh status `cap 20` + pengakuan, pencabutan semua versi terjangkau; `watch`/web worker statis DAN login hanya memakai salinan, menolak aksi (TRD U113) | U113, U114, U115 | T91 | maintainer | belum mulai | AC99; T-50, T-51, T-54 |
+| T94 | App worker: halaman Papan hanya-baca, umur data, keadaan kosong (AFD S22) | U113, U114, U115 | T93; T90 | maintainer | belum mulai | AC97, AC98; T-50 |
+| T95 | Kontrak tim: skill tim di luar repo dan bagian `INSTALL-AGENT.md` (TRD U116) | U116 | T89; untuk bagian C2-nya T97 | maintainer | belum mulai | T-53 (U116): skill terbaca semua bot; satu job tiap bot lewat `sidekick run` tercatat di `jobs.jsonl` |
+| T96 | CLI: `week`, pasangan event per ID, interval terpangkas + kelompok aktif, atribusi overlap, retensi minimal 8 hari dan cakupan data (TRD U117, BSD §12.4) | U117 | T98 (`heavy.jsonl`) | maintainer | belum mulai | AC100; T-53 |
+| T97 | CLI: `auto on\|off\|status`, shim berjalur mutlak + penanda `.on` atomik + pemulihan, `run --auto` memakai antrean `run`, `SIDEKICK_JOB`, `auto` di `jobs.jsonl`, validasi `auto.patterns`/`auto.projects` per proyek, gagal kirim tidak host; tanda otomatis di Riwayat app (TRD U118–U121) | U118, U119, U120, U121 | T89 | maintainer | belum mulai | AC101–AC104; T-52 |
+| T98 | CLI: pencatat kerja berat di `watch` (`ps` UID/PID/PPID/PGID), atribusi PID job host + turunannya, sampel berturut/kelompok aktif, `heavy[]`, validasi `heavy.*`, tiruan `ps` (TRD U122–U124) | U122, U123, U124 | T91 | maintainer | belum mulai | AC105, AC106; T-53 |
+| T99 | Uji nyata di dua Mac pemilik: TRD T-49 sampai T-54 (termasuk aktifkan `auto` sementara untuk T-52) | U110–U124 | T92, T94, T96, T97, T98 terpasang; izin pemilik per langkah | maintainer; hadir: **pemilik** untuk T-50 dan T-52 | belum mulai | catatan per butir di luar repo |
+| T100 | Rilis v1.4.0 (C2 mati bawaan), penyelarasan worker, laporan kepatuhan minggu pertama | U110–U124 | T99 lulus; review desainer atas build (T90) | maintainer | belum mulai | `releases/latest` menjawab 1.4.0; worker berversi 1.4.0; keluaran `stats` minggu pertama |
+
+Urutan usul penyusun: T91 → T93 dan T98 → T92 (butuh `heavy[]` dari T98) dan T94 (sesudah T90) → T97 → T96 →
+T95 → T99 → T100. T97 tidak bergantung pada tampilan dan bisa jalan sejajar dengan T92/T94 setelah T91.
+
+### Pengujian v1.4
+- Otomatis, di `cli/tests/cli.sh` dengan pola yang ada: AC95, AC96, AC99 sampai AC106 (AC101, AC102 lewat pola
+  eksplisit dan antrean). Fungsi `ps` tiruan yang
+  ada (`cli/tests/cli.sh:1073`) diperluas untuk kolom `uid`, `pid`, `ppid`, `pgid`, dan `%cpu`; program asli karangan
+  ditaruh di PATH tes untuk shim, termasuk yang keluar 3 dan 4. Tiruan `ssh` yang ada dipakai untuk mengecek
+  kiriman papan, pencabutan berkas di worker, dan ketiadaan variabel lingkungan (AC103).
+- AC101 memakai tambahan `auto.projects` untuk `npm test`; proyek lain tetap lokal dan pola bawaan diuji
+  sebelum opt-in (K36 Q70). Uji gagal on saat aktif, on/off bersamaan, symlink/argv/tty, pemulihan, shell lama.
+- Antrean `run --auto`: penuh → antre, mulai sesudah bebas; expired → 4 + event end `expired` TANPA start;
+  antrean 0 → 4 tanpa start/end. Gagal kirim/VPN worker hidup → 1, bukan host (K36 Q72).
+- AC100: batas minggu, interval aktif/selesai, pasangan ID, overlap beridentitas (bukan waktu saja), penyebut
+  nol, data hilang/retensi 8 hari; AC105: sampel berturut, PPID/turunan job dan reuse PID/PGID.
+- Selftest app (`app/build.sh`): AC97, AC98, blok Mesin dan tanda berat dengan data demo. Web worker diuji
+  terpisah di harness web yang ada: statis/login, hanya-baca, truncation, cache hilang dan UI lama dikosongkan.
+- Tes otomatis tidak memakai jaringan luar, mengubah PATH pengguna, atau menulis `~/.sidekick` sungguhan;
+  server uji loopback lokal boleh seperti tes web yang ada. Uji dua Mac T99 terpisah dan berizin.
+- Uji nyata (T99): TRD §19.4. Urutannya T-54 dulu (campuran versi), lalu T-49, T-50, T-51, T-53, dan T-52
+  terakhir karena mengubah PATH agen dan menyalakan `auto` sementara.
+- `tools/check-private.sh` wajib exit 0 sebelum setiap push.
+
+### Rilis dan jalan mundur v1.4
+- Host diperbarui dulu, lalu worker lewat penyelarasan (R99). Sampai worker diselaraskan app-nya tidak punya
+  halaman Papan; tidak ada galat (TRD §19.8).
+- Yang berubah bagi pengguna begitu diperbarui, tanpa menyetel apa pun: blok Mesin di papan app dan web; Papan
+  hanya-baca di app worker (dan halaman web worker bila `web.port` diisi), dengan judul kartu semua agen tersalin
+  ke worker (mati: `board.toWorkers` false); tanda kerja berat di baris host (mati: `heavy.minutes` 0). Kirim
+  otomatis TIDAK berubah sampai `auto on` (K36 Q68): sesudah update, perintah tanpa awalan tetap jalan di tempat.
+- Perubahan perilaku yang disebut di catatan rilis: job otomatis yang cocok pola menunggu antrean saat slot penuh
+  dan bisa keluar 4 tanpa menjalankan program; gagal kirim/VPN tidak otomatis memakai host; isi papan worker
+  dan batas byte/kartunya; cache offline/downgrade belum tentu tercabut. Pola tes/build/e2e opt-in per proyek;
+  `auto on` menanam jalur mutlak, interaktivitas tidak selalu terdeteksi, `auto off` tidak membatalkan job berjalan.
+- Mundur ke 1.3.6, per mesin, berurutan: (1) di host `sidekick auto off`, selagi CLI 1.4 masih terpasang, lalu
+  buang folder shim dari PATH agen; (2) tutup app, hapus `Sidekick.app`, kembalikan `Sidekick.app.old` ke nama
+  itu, buka (jalan mundur v1.3.3; satu generasi). Kalau langkah (1) terlewat: hapus `~/.sidekick/shims/.on`
+  dengan tangan. Kunci `auto`, `heavy`, dan `board.toWorkers` boleh tetap di config: 1.3.6 mengabaikannya.
+  Bila data papan harus dicabut, matikan `board.toWorkers` selagi host 1.4 masih ada, pastikan cache dan salinan
+  web terhapus di tiap worker terjangkau; worker offline dibersihkan tangan sebelum dipakai lagi sesudah downgrade.
+  `~/.sidekick/board.json` di worker, `state/heavy/`, `state/heavy.jsonl`, dan `state/board-*` boleh dihapus.
+- Catatan rilis menyebut: blok Mesin; Papan di worker dan apa yang disalin ke sana; kirim otomatis sebagai opt-in
+  dengan pengecualian dan risikonya (layanan dan lingkungan host tidak ikut); tanda kerja berat dan bahwa tidak
+  ada proses yang dihentikan.
+- Rilis menurut wewenang PRD §34: sesudah tes lulus dan saat CI kosong.
+
+### Perkiraan v1.4 (penyusun, belum dikunci)
+T89 6 · T91 4 · T92 8 · T93 4 · T94 6 · T95 2 · T96 3 · T97 9 · T98 6 · T99 5 · T100 1 = **±54 jam** kerja
+maintainer, di luar waktu desainer (T90) dan perbaikan temuan review. Angka T92 dan T94 dibuat sebelum arah
+desainer ada. T99 butuh pemilik hadir untuk T-50 dan T-52. Angka naik dari ±49 karena K36 dan penutupan konflik
+5–12 menambah kerja nyata: batas ukuran/pencabutan papan worker, pemulihan shim, semantik `week`, dan kolom `ps`.
+Ini estimasi awal Run 2b, bukan estimasi baru yang disahkan audit: opt-in per proyek, batas waktu kiriman,
+retensi/atribusi interval dan jalur web worker yang diperjelas audit harus dihitung ulang sebelum jadwal dikunci.
