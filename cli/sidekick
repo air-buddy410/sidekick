@@ -113,6 +113,14 @@ load_conf() {
   x=$(cfg web.login) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: web.login must be true or false"
   x=$(cfg worker.disableSleep) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: worker.disableSleep must be true or false"
   x=$(cfg web.sessionMinutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 5 ] && [ "$x" -le 720 ]; } && die 2 "config: web.sessionMinutes must be 5-720"
+  # v1.4 BSD 12.1
+  x=$(cfg board.toWorkers) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: board.toWorkers must be true or false"
+  x=$(cfg heavy.cpuPct) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 10 ] && [ "$x" -le 3200 ]; } && die 2 "config: heavy.cpuPct must be 10-3200"
+  x=$(cfg heavy.minutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -le 1440 ]; } && die 2 "config: heavy.minutes must be 0-1440"
+  if jq -e '.heavy.exclude != null' "$CONF" > /dev/null 2>&1; then
+    jq -e '.heavy.exclude | type == "array" and all(.[]; type == "string" and test("^[^/[:cntrl:]]{1,255}$"))' "$CONF" > /dev/null \
+      || die 2 "config: heavy.exclude must be a list of program names without a path"
+  fi
   if plutil -extract board.bots raw -o - "$CONF" > /dev/null 2>&1; then   # BSD 8.1: {"<profile>": "<username>"}
     jq -e '.board.bots | type == "object" and all(to_entries[]; (.key | test("^[a-z0-9_-]{1,32}$")) and (.value | type == "string" and test("^[A-Za-z0-9_]{5,32}$")))' "$CONF" > /dev/null \
       || die 2 "config: board.bots must map profile names to Telegram usernames (5-32 of A-Z a-z 0-9 _, no @)"
@@ -692,7 +700,7 @@ metrics_json() {
 }
 
 wjson() {
-  local i=$1 n busy=false out h lat u
+  local i=$1 n busy=false out h lat u bq bs
   n=$(wname "$i") u=$(used "$n")
   [ "$u" -gt 0 ] && busy=true
   wstate "$i"
@@ -702,7 +710,11 @@ wjson() {
     [ "$u" -gt 0 ] || wcleanup "$n"   # U98: folders a run left while this worker was away
     # U77: the metrics ssh also tells the worker its switch is on and brings back its awake.json (BSD 9.3)
     # K31 U94: and rewrites running.json, so the worker's job count never ages during one long job
-    out=$(ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(sput on) $(wput "$n") printf 'awake=%s\n' \"\$(cat ~/.sidekick/awake.json 2>/dev/null)\"; $(metrics_cmd)" 2>/dev/null)
+    # v1.4 U113: and the filtered board copy when it changed; cap 20 bounds a remote that hangs while ssh still answers.
+    bq=$(cat "$ST/board-worker.json" 2>/dev/null) bs=$(printf '%s' "$bq" | cksum)
+    out=$(cap 20 ssh "${SSHO[@]}" $W_OPT "$W_HOST" "$(sput on) $(wput "$n") $(bput "$n" "$bq" "$bs") printf 'awake=%s\n' \"\$(cat ~/.sidekick/awake.json 2>/dev/null)\"; $(metrics_cmd)" 2>/dev/null)
+    # the sent mark moves only on the worker's acknowledgement; no answer = sent again next cycle
+    [ "$(kv board "$out")" = ok ] && mkdir -p "$ST/board-sent" && echo "$bs" > "$ST/board-sent/$n"
     h=$(ssh -G $W_OPT "$W_HOST" 2>/dev/null | awk '/^hostname /{print $2; exit}')
     lat=$([ -n "$h" ] && ping -c1 -t2 -q "$h" 2>/dev/null | awk -F/ '/round-trip/{print $5}')
     printf '"reason":null,"since":null,"path":"%s","latencyMs":%s,%s,"awake":%s,' "$2" "$(num "$lat")" "$(metrics_json "$out")" "$(jq -c 'objects' <<< "$(kv awake "$out")" 2>/dev/null | grep . || echo null)"
@@ -1303,8 +1315,17 @@ board_json() {
   mh=$(printf '%s' "${1:-}" | jq -c 'def dk: ascii_downcase | if test("studio") then "studio" elif test("book") then "laptop" else "mini" end;
     {host: (.host | if . then {title: (.kind // "Host"), kind: ((.kind // "") | dk)} else null end),
      workers: [.workers[]? | {name, title: (.kind // .name), kind: ((.kind // .name) | dk), switch, reason, path, busy, running, maxJobs, waiting,
-       up: (if .switch == "on" then "up" elif .reason == "manual" then "off" else "down" end)}], queue: (.queue // [])}' 2>/dev/null)
-  [ -n "$mh" ] || mh='{"host":null,"workers":[],"queue":[]}'
+       up: (if .switch == "on" then "up" elif .reason == "manual" then "off" else "down" end)}], queue: (.queue // []),
+     # U110 U111 (BSD 12.2): every machine with its numbers and running jobs, idle ones too; heavy[] is filled by watch.
+     machinesAt: .ts,
+     machines: ((.jobs // []) as $J | def jobs($m): [$J[] | select((.machine // "host") == $m)
+         | {id, label, cmd: ((.cmd // "")[0:120]), since: .startedAt, kind} + (if .auto then {auto: true} else {} end)];
+       [(.host // {}) | {name: "host", title: (.kind // "Host"), kind: ((.kind // "") | dk), role: "host", up: "up", switch: null, reason: null,
+          path: null, load, cpuPct, memFreePct, running: null, maxJobs: null, waiting: null, jobs: jobs("host"), heavy: []}]
+       + [.workers[]? | {name, title: (.kind // .name), kind: ((.kind // .name) | dk), role: "worker",
+          up: (if .switch == "on" then "up" elif .reason == "manual" then "off" else "down" end), switch, reason, path,
+          load, cpuPct, memFreePct, running, maxJobs, waiting, jobs: jobs(.name), heavy: []}])}' 2>/dev/null)
+  [ -n "$mh" ] || mh='{"host":null,"workers":[],"queue":[],"machinesAt":null,"machines":[]}'
   # sources[].since = first failed read, carried over from the last board.json while the source keeps failing.
   prev=$(jq -c '[.sources[]? | select(.ok == false and .since != null) | {(.name): .since}] | add // {}' "$ST/board.json" 2>/dev/null)
   [ -n "$prev" ] || prev='{}'
@@ -1322,7 +1343,7 @@ board_json() {
          since: (if .ok then null else ($prev[$n] // $ts) end)}],
        cards: (($cards | map(select(.state == "decide")) | sort_by(.since))
                + [("working", "done", "stuck") as $s | $cards | map(select(.state == $s)) | sort_by(.since) | reverse | .[]]),
-       workers: $mh.workers, queue: $mh.queue}' "$tmp/all"
+       workers: $mh.workers, queue: $mh.queue, machinesAt: $mh.machinesAt, machines: $mh.machines}' "$tmp/all"
   rc=$?
   rm -rf "$tmp"
   return $rc
@@ -2463,8 +2484,84 @@ watch_clean() {
   done
 }
 
+# v1.4 U122-U124 (TRD 19.3): heavy work on the host outside Sidekick, one ps per cycle; never signals anything.
+# Prints machines[0].heavy; keeps state/heavy/<pgid> and appends finished intervals to state/heavy.jsonl.
+# Processes of a host job (and every `run`, whose rsync/ssh is Sidekick's own) and their children are left out
+# before groups are summed, so a heavy group never holds job time (U117 heavyOverlapSeconds stays 0).
+watch_heavy() {
+  local m d="$ST/heavy" f pids="" now ps
+  m=$(cfg heavy.minutes) || m=5
+  [ "$m" = 0 ] && { rm -rf "$d"; echo '[]'; return 0; }
+  mkdir -p "$d"
+  now=${SIDEKICK_HEAVY_NOW:-$(date +%s)}
+  for f in "$ST/running"/*; do
+    [ -f "$f" ] && jq -e '.machine == "host" or .kind == "run"' "$f" > /dev/null 2>&1 && pids="$pids $(jq -r '.pid // empty' "$f")"
+  done
+  ps=$(ps -Ao uid=,pid=,ppid=,pgid=,%cpu=,comm=) || ps=""
+  cat "$d"/* 2>/dev/null | jq -s --rawfile ps <(printf '%s\n' "$ps") --argjson now "$now" --argjson uid "$(id -u)" \
+    --argjson pct "$(cfg heavy.cpuPct || echo 100)" --argjson secs $((m * 60)) --argjson poll "$(cfg pollSeconds || echo 30)" \
+    --argjson ex "$(cfglist heavy.exclude | jq -Rsc 'split("\n") | map(select(. != ""))')" \
+    --argjson own "$(printf '%s\n' $pids $$ | jq -sc 'map(numbers)')" -c '
+    def iso: strflocaltime("%Y-%m-%dT%H:%M:%S%z") | sub("(?<h>[+-][0-9]{2})(?<m>[0-9]{2})$"; "\(.h):\(.m)");
+    def close: {name, since: (.firstHigh | iso), until: (.lastHigh | iso), seconds: (.lastHigh - .firstHigh), cpuPct, uid, pid, pgid};
+    (map({key: (.pgid | tostring), value: .}) | from_entries) as $old
+    | [$ps | split("\n")[] | capture("^ *(?<u>[0-9]+) +(?<p>[0-9]+) +(?<pp>[0-9]+) +(?<g>[0-9]+) +(?<c>[0-9.]+) (?<n>.*)$")
+       | {uid: (.u | tonumber), pid: (.p | tonumber), ppid: (.pp | tonumber), pgid: (.g | tonumber), cpu: (.c | tonumber),
+          name: (.n | split("/") | last)} | select(.uid == $uid)] as $P
+    | ($own | until(. as $s | [$P[] | select(.ppid | IN($s[])) | .pid] - $s | length == 0;
+         . as $s | . + ([$P[] | select(.ppid | IN($s[])) | .pid] - $s))) as $mine
+    | [$P[] | select(.pid | IN($mine[]) | not) | select(.name | IN($ex[]) | not)]
+    | group_by(.pgid) | map((map(select(.pid == .pgid)) + .)[0] as $l
+        | {key: ($l.pgid | tostring), value: {pgid: $l.pgid, pid: $l.pid, uid: $l.uid, name: $l.name, cpu: (map(.cpu) | add)}})
+    | from_entries as $now_g
+    | ([$old, $now_g] | map(keys) | add | unique) as $keys
+    | [ $keys[] | . as $k | $old[$k] as $o | $now_g[$k] as $n
+        | (($o != null) and (($now - ($o.prev // $now)) > 2 * ([$poll, ($o.step // 0)] | max))) as $gap
+        | (($o != null) and ($n != null) and ($o.pid != $n.pid or $o.name != $n.name)) as $reused
+        | (if $o != null and $o.heavy and ($gap or $reused) then [$o | close] else [] end) as $c1
+        | (if $gap or $reused then null else $o end) as $o
+        | if $n != null and $n.cpu >= $pct then
+            {closed: $c1, s: ($n + {firstHigh: ($o.firstHigh // $now), lastHigh: $now, low: 0, cpuPct: ($n.cpu | round),
+               step: (if $o then $now - $o.prev else 0 end), prev: $now} | .heavy = (.lastHigh - .firstHigh >= $secs))}
+          elif $o != null and $o.heavy then
+            if $o.low + 1 >= 2 then {closed: ($c1 + [$o | close]), s: null}
+            else {closed: $c1, s: ($o + {low: ($o.low + 1), prev: $now, step: ($now - $o.prev)} + (if $n then {cpu: $n.cpu} else {} end))} end
+          else {closed: $c1, s: null} end ] as $r
+    | {closed: [$r[].closed[]], state: [$r[].s | select(. != null)]}' > "$d/.out" || { rm -f "$d/.out"; return 1; }
+  jq -c '.closed[]' "$d/.out" >> "$ST/heavy.jsonl"
+  find "$d" -mindepth 1 -maxdepth 1 ! -name .out -delete
+  jq -c '.state[]' "$d/.out" | while IFS= read -r f; do printf '%s\n' "$f" > "$d/$(jq -r .pgid <<< "$f")"; done
+  jq -c '[.state[] | select(.heavy) | {name, cpuPct, since: (.firstHigh | strflocaltime("%Y-%m-%dT%H:%M:%S%z") | sub("(?<h>[+-][0-9]{2})(?<m>[0-9]{2})$"; "\(.h):\(.m)")), pgid}]' "$d/.out"
+  rm -f "$d/.out"
+}
+
+# v1.4 U113 (BSD 12.3): state/board-worker.json = board.json without quota/usage and without ask/actions/chat/open per
+# card, readOnly. At most 512 cards and min(256 KiB, ARG_MAX/4) bytes after shell quoting, cut from the end of the board
+# order (truncated:true); machines and queue stay whole. wjson sends it in the status ssh it already makes.
+board_worker() {
+  local f="$ST/board-worker.json" max n q
+  if [ "$(cfg board.toWorkers)" = false ]; then rm -f "$f"; rm -rf "$ST/board-sent"; return 0; fi
+  [ -f "$ST/board.json" ] || return 0
+  max=${SIDEKICK_BOARD_MAXBYTES:-$(($(getconf ARG_MAX) / 4))}; [ "$max" -gt 262144 ] && max=262144
+  n=$(jq '[.cards | length, 512] | min' "$ST/board.json" 2>/dev/null) || return 0
+  while :; do
+    q=$(jq -c --argjson n "$n" '(.cards | length) as $all | del(.quota, .usage) | .readOnly = true
+      | .cards = (.cards[:$n] | map(del(.ask, .actions, .chat, .open))) | .truncated = ($n < $all)' "$ST/board.json") || return 0
+    [ "$(printf %q "$q" | LC_ALL=C wc -c)" -le "$max" ] && break
+    [ "$n" = 0 ] && { wlog "board for workers: machines and queue alone exceed $max bytes, not sent"; rm -f "$f"; return 0; }
+    n=$((n * 9 / 10))
+  done
+  ( umask 077; printf '%s\n' "$q" > "$f.tmp" ) && { cmp -s "$f.tmp" "$f" && rm -f "$f.tmp" || mv -f "$f.tmp" "$f"; }
+}
+# Remote snippet for the status ssh: the copy $2 (cksum $3) or its removal when board.toWorkers is off; "board=ok" once done.
+bput() {
+  if [ "$(cfg board.toWorkers)" = false ]; then printf 'rm -f ~/.sidekick/board.json 2>/dev/null;'; return; fi
+  [ -n "$2" ] && [ "$3" != "$(cat "$ST/board-sent/$1" 2>/dev/null)" ] || return 0
+  printf '(umask 077; mkdir -p ~/.sidekick && chmod 700 ~/.sidekick && t=$(mktemp ~/.sidekick/.board.XXXXXX) && printf %%s %q > "$t" && chmod 600 "$t" && mv -f "$t" ~/.sidekick/board.json && echo board=ok) 2>/dev/null;' "$2"
+}
+
 watch_once() {
-  local st u q
+  local st u q k hv
   touch "$ST/watch/parity"
   FIRST=0; [ -f "$ST/watch/seen" ] || { FIRST=1; : > "$ST/watch/seen"; }   # first run: old jobs count as sent
   st=$("$SELF" status --json 2>/dev/null)   # also records jobs whose pid died as interrupted
@@ -2480,13 +2577,17 @@ watch_once() {
   # A44 U81: the daily update check, detached like quota (AC19); --auto keeps it to one GET a day and obeys update.auto
   ("$SELF" update --check --auto > /dev/null 2>> "$ST/watch/update.err" &)
   # R32: board.json every 60 s, written whole then renamed so the app and the web page never read half a file.
-  if [ $(($(date +%s) - $(stat -f %m "$ST/board.json" 2>/dev/null || echo 0))) -ge 60 ]; then
+  # U112: and at once when the machine summary changes (who is up/on, slots, queue, job ids); numbers alone wait.
+  hv=$(watch_heavy 2>> "$ST/watch/heavy.err") || hv='[]'
+  k=$(jq -c --argjson h "$hv" '[.workers[]? | [.name, .switch, .reason, .running, .waiting]] + [[.jobs[]? | .id] | sort] + [[$h[].pgid]]' <<< "$st" 2>/dev/null)
+  if [ "$k" != "$(cat "$ST/watch/machines-key" 2>/dev/null)" ] || [ $(($(date +%s) - $(stat -f %m "$ST/board.json" 2>/dev/null || echo 0))) -ge 60 ]; then
+    printf '%s\n' "$k" > "$ST/watch/machines-key"
     # usage: null without 9router; a failed read keeps the board and marks the panel unavailable (AC17).
     u=null; [ -f "$HOME/.9router/db/data.sqlite" ] && { u=$(usage_json 2> "$ST/watch/usage.err") \
       || u=$(jq -nc --arg e "$(tail -1 "$ST/watch/usage.err")" '{since: null, rows: null, error: $e}'); }
     # BSD 9.3: quota = state/quota.json, null when quota.auto is off or nothing was read yet.
     q=null; [ "$(cfg quota.auto)" != false ] && q=$(jq -c 'objects' "$ST/quota.json" 2>/dev/null) && [ -n "$q" ] || q=null
-    board_json "$st" | jq -c --argjson u "$u" --argjson q "$q" '.usage = $u | .quota = $q' > "$ST/board.json.tmp" && mv -f "$ST/board.json.tmp" "$ST/board.json" || rm -f "$ST/board.json.tmp"
+    board_json "$st" | jq -c --argjson u "$u" --argjson q "$q" --argjson h "$hv" '.usage = $u | .quota = $q | if .machines[0] then .machines[0].heavy = $h else . end' > "$ST/board.json.tmp" && mv -f "$ST/board.json.tmp" "$ST/board.json" || rm -f "$ST/board.json.tmp"
   fi
   # A47 U87: after each health reading one detached sync round (K29 Q50: whenever a worker is older; off = syncWorkers false)
   if [ "$(cfg update.syncWorkers)" != false ] && [ "$ST/health/at" -nt "$ST/update/sync.json" ]; then
@@ -2494,6 +2595,7 @@ watch_once() {
     ("$SELF" update sync > /dev/null 2>> "$ST/watch/update.err" &)
   fi
   [ -z "$WEB_PORT" ] || web_serve
+  board_worker
   watch_jobs
   watch_problems "$st"
   watch_quota
