@@ -147,5 +147,145 @@ SIDEKICK_CONFIG="$T/cw.json" "$SK" watch --once > /dev/null 2>&1; SIDEKICK_CONFI
 t "U113 board.toWorkers false: worker copy and host copy/marks removed" \
   eval '[ ! -e "$WB" ] && [ ! -e "$SIDEKICK_HOME/state/board-worker.json" ] && [ -z "$(ls "$SIDEKICK_HOME/state/board-sent" 2>/dev/null)" ]'
 cp "$T/b.json" "$BJ"
+
+# --- T97 AC101-AC104 (U118-U121): auto on/off/status, shims, run --auto. Made-up "real" programs in $T/bin log each
+# call to $RANLOG ("<name> <args> @<dir> job=<SIDEKICK_JOB>"). perl setsid drops the controlling terminal (U118).
+mkdir -p "$T/bin"; RANLOG="$T/ran"; export RANLOG
+for p in npm npx ffmpeg blender; do printf '#!/bin/sh\necho "%s $* @$(pwd -P) job=${SIDEKICK_JOB:-}" >> "$RANLOG"\nexit ${FAKE_RC:-0}\n' "$p" > "$T/bin/$p"; chmod +x "$T/bin/$p"; done
+mkdir -p "$FAKE_ROOT/w1/.local/bin"; cp "$T/bin/"* "$FAKE_ROOT/w1/.local/bin/"   # the worker runs its own copies
+SH="$HOME/.sidekick/shims"; P0="$PATH"; export PATH="$SH:$T/bin:$P0"
+nt() { perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$@" < /dev/null; }
+ran() { tail -1 "$RANLOG" 2>/dev/null; }
+autos() { grep '"event":"start"' "$J" | grep -c '"auto":true'; }
+t "AC104 before auto on: no shim folder" [ ! -e "$SH" ]
+jq '.workers = [{name: "w1", lan: "w1", maxJobs: 1}]' "$SIDEKICK_HOME/config.json" > "$T/ca.json"
+export SIDEKICK_CONFIG="$T/ca.json"
+out=$("$SK" auto on 2>&1); rc=$?
+t "AC101 auto on: exit 0, prints the shim folder and the PATH line" eval '[ $rc = 0 ] && grep -qF "$SH" <<< "$out" && grep -q "PATH=" <<< "$out"'
+t "U118 auto on: shims for npx ffmpeg blender (not npm), 755 in a 700 folder, .on last" \
+  eval '[ "$(ls "$SH")" = "$(printf "blender\nffmpeg\nnpx")" ] && [ "$(stat -f %Lp "$SH/npx")" = 755 ] && [ "$(stat -f %Lp "$SH")" = 700 ] && [ -e "$SH/.on" ]'
+t "U118 shim holds absolute paths, no eval, no sh -c" eval 'grep -qF "$T/bin/ffmpeg" "$SH/ffmpeg" && grep -qF "$(readlink -f "$SK")" "$SH/ffmpeg" && ! grep -qE "eval|sh -c" "$SH/ffmpeg"'
+n=$(autos); nt ffmpeg -i in.mov out.mp4 > /dev/null 2>&1; rc=$?
+t "AC101 default pattern ffmpeg: one run job auto true on w1" eval '[ $rc = 0 ] && [ "$(autos)" = $((n + 1)) ] && ran | grep -q "/remote/w1/" && ran | grep -q "job=[0-9a-f]"'
+nt npx remotion render x > /dev/null 2>&1
+t "AC101 default pattern npx remotion render sent" eval '[ "$(autos)" = $((n + 2)) ] && ran | grep -q "^npx remotion render x @.*/remote/w1/"'
+nt npx eslint . > /dev/null 2>&1; nt npm test > /dev/null 2>&1
+t "AC101 npx eslint (outside the pattern) and npm test (no shim yet): local, no job line" eval '[ "$(autos)" = $((n + 2)) ] && ran | grep -q "^npm test @$D/proj job=$"'
+jq --arg p "$D/proj" '.auto.projects = {($p): ["npm test", "npm run build:*"]}' "$T/ca.json" > "$T/ca2.json" && mv "$T/ca2.json" "$T/ca.json"
+"$SK" auto on > /dev/null 2>&1; nt npm test > /dev/null 2>&1
+t "AC101 auto.projects npm test in this project: sent, auto true, machine w1" \
+  eval '[ "$(autos)" = $((n + 3)) ] && [ "$(grep "\"event\":\"start\"" "$J" | tail -1 | jq -r "[.machine, .auto, .kind] | map(tostring) | join(\" \")")" = "w1 true run" ]'
+nt npm run build:prod > /dev/null 2>&1
+t "U118 word-end wildcard build:* matches build:prod" [ "$(autos)" = $((n + 4)) ]
+mkdir -p "$D/other"; (cd "$D/other" && nt npm test > /dev/null 2>&1)
+t "AC101 another project: npm test stays local" eval '[ "$(autos)" = $((n + 4)) ] && ran | grep -q "@$D/other job=$"'
+# AC102: the local exceptions run the real program in place, no job line, exit code passed through
+(cd /tmp && FAKE_RC=7 nt ffmpeg -y x > /dev/null 2>&1); rc=$?
+t "AC102 outside dataRoot: real program here, exit 7 passed, no line" eval '[ $rc = 7 ] && [ "$(autos)" = $((n + 4)) ] && ran | grep -q "@/private/tmp job=$"'
+SIDEKICK_AUTO=0 nt ffmpeg a > /dev/null 2>&1; t "AC102 SIDEKICK_AUTO=0: local" eval '[ "$(autos)" = $((n + 4)) ] && ran | grep -q "@$D/proj job=$"'
+SIDEKICK_JOB=abc nt ffmpeg a > /dev/null 2>&1; t "AC102 inside a job (SIDEKICK_JOB): local" [ "$(autos)" = $((n + 4)) ]
+touch .sidekick-local; FAKE_RC=3 nt ffmpeg a > /dev/null 2>&1; rc=$?; rm -f .sidekick-local
+t "AC102 .sidekick-local: local, the program's own exit 3 passed through" eval '[ $rc = 3 ] && [ "$(autos)" = $((n + 4)) ]'
+nt npm install > /dev/null 2>&1; t "AC102 npm install (outside the pattern): local" [ "$(autos)" = $((n + 4)) ]
+script -q /dev/null ffmpeg tty > /dev/null 2>&1 < /dev/null; t "U118 a terminal on stdio: local" [ "$(autos)" = $((n + 4)) ]
+"$SK" switch w1 off > /dev/null; nt ffmpeg off > /dev/null 2>&1; "$SK" switch w1 on > /dev/null
+t "AC102 every worker off: host, fallback true, auto true" \
+  [ "$(grep '"event":"start"' "$J" | tail -1 | jq -c '[.machine, .fallback, .auto, .pick]')" = '["host",true,true,"all-off"]' ]
+# full slot + queue.waitMinutes 0: exit 4, nothing run, no start line (not the host, unlike a typed run)
+sleep 60 & HP=$!; h=$("$SK" claim w1 --label hold --pid $HP); m=$(wc -l < "$J"); : > "$RANLOG"
+nt ffmpeg busy > /dev/null 2> "$T/a.err"; rc=$?
+t "AC102 slot full, queue 0: exit 4, queue disabled, not run, no start line" \
+  eval '[ $rc = 4 ] && grep -q "queue disabled" "$T/a.err" && [ ! -s "$RANLOG" ] && ! tail -n +$((m + 1)) "$J" | grep -q "\"event\":\"start\""'
+jq '.queue.waitMinutes = 1' "$T/ca.json" > "$T/cq.json"; export SIDEKICK_QUEUE_POLL=0.2
+(SIDEKICK_CONFIG="$T/cq.json" nt ffmpeg queued > /dev/null 2>&1; echo $? > "$T/q.rc") &
+for _ in $(seq 50); do ls "$SIDEKICK_HOME/state/queue" | grep -q . && break; sleep 0.1; done
+t "AC102 slot full: one ticket in state/queue, program not started yet" eval '[ "$(ls "$SIDEKICK_HOME/state/queue" | grep -vc tmp)" = 1 ] && [ ! -s "$RANLOG" ]'
+"$SK" release "$h" > /dev/null; wait
+t "AC102 slot freed: queued job starts on w1, auto true, pick not all-busy" \
+  eval '[ "$(cat "$T/q.rc")" = 0 ] && ran | grep -q "ffmpeg queued @.*/remote/w1/" && [ "$(grep "\"event\":\"start\"" "$J" | tail -1 | jq -c "[.auto, .pick, (.queuedAt | length > 0)]")" = "[true,\"idle-load\",true]" ]'
+sleep 60 & HP=$!; h=$("$SK" claim w1 --label hold --pid $HP); rm -f "$T/q.rc"
+(SIDEKICK_CONFIG="$T/cq.json" nt ffmpeg late > /dev/null 2> "$T/late.err"; echo $? > "$T/q.rc") &
+for _ in $(seq 50); do ls "$SIDEKICK_HOME/state/queue" | grep -q . && break; sleep 0.1; done
+touch -t "$(date -v-2M +%Y%m%d%H%M)" "$SIDEKICK_HOME/state/queue"/*; for _ in $(seq 100); do [ -s "$T/q.rc" ] && break; sleep 0.2; done
+t "AC102 wait limit: exit 4, queue expired, end expired, no start" \
+  eval '[ "$(cat "$T/q.rc")" = 4 ] && grep -q "queue expired" "$T/late.err" && [ "$(grep "\"status\":\"expired\"" "$J" | tail -1 | jq -r .cmd)" = "ffmpeg late" ] && ! grep "\"event\":\"start\"" "$J" | grep -q "ffmpeg late"'
+"$SK" release "$h" > /dev/null; kill $HP; wait $HP 2>/dev/null
+touch "$FAKE_ROOT/rsync.partial"; : > "$RANLOG"; m=$(wc -l < "$J")
+nt ffmpeg sendfail > /dev/null 2> "$T/sf.err"; rc=$?; rm -f "$FAKE_ROOT/rsync.partial"
+t "AC102 send fails with the worker up: exit 1, not run on the host, no start line" \
+  eval '[ $rc = 1 ] && [ ! -s "$RANLOG" ] && grep -q "sync failed" "$T/sf.err" && ! tail -n +$((m + 1)) "$J" | grep -q "\"event\":\"start\""'
+# AC103: the caller's environment never reaches the worker command line (fake ssh logs argv to $FAKE_ROOT/ssh.argv)
+: > "$FAKE_ROOT/ssh.argv"; SECRET_X=hunter2 nt ffmpeg envtest > /dev/null 2>&1
+t "AC103 caller variable not in the ssh command; SIDEKICK_JOB is" eval '! grep -q hunter2 "$FAKE_ROOT/ssh.argv" && grep -q "SIDEKICK_JOB=" "$FAKE_ROOT/ssh.argv"'
+rm -f "$FAKE_ROOT/ssh.argv"
+s=$("$SK" auto status --json)
+t "AC104 auto status --json: enabled, shimDir, onPath, shims ok" \
+  [ "$(jq -c --arg d "$SH" '[.enabled, .shimDir == $d, .onPath, ([.shims[] | .state] | unique)]' <<< "$s")" = '[true,true,true,["ok"]]' ]
+"$SK" auto off > /dev/null; rc=$?; : > "$RANLOG"; n=$(autos)
+nt ffmpeg after > /dev/null 2>&1
+t "AC104 auto off: shims stay, call goes to the real program, no sidekick, status off" \
+  eval '[ $rc = 0 ] && [ -x "$SH/ffmpeg" ] && [ ! -e "$SH/.on" ] && [ "$(autos)" = $n ] && ran | grep -q "@$D/proj job=$" && [ "$("$SK" auto status --json | jq .enabled)" = false ]'
+mkdir "$SH/.lock"; "$SK" auto on > /dev/null 2>&1; rc=$?; rmdir "$SH/.lock"
+t "U118 auto on while another on/off runs: exit 1, still off" eval '[ $rc = 1 ] && [ ! -e "$SH/.on" ]'
+jq '.auto.patterns = ["rm -rf"]' "$T/ca.json" > "$T/cb.json"; SIDEKICK_CONFIG="$T/cb.json" "$SK" auto on > /dev/null 2>&1; rc=$?
+t "U118 pattern outside the four defaults: exit 2, nothing written" eval '[ $rc = 2 ] && [ ! -e "$SH/.on" ]'
+jq --arg p "$D/proj" '.auto.projects = {($p): ["npm te*st"]}' "$T/ca.json" > "$T/cb.json"; SIDEKICK_CONFIG="$T/cb.json" "$SK" auto on > /dev/null 2>&1; rc=$?
+t "U118 wildcard inside a word: exit 2" [ $rc = 2 ]
+jq '.auto.projects = {"/etc": ["npm test"]}' "$T/ca.json" > "$T/cb.json"; SIDEKICK_CONFIG="$T/cb.json" "$SK" auto on > /dev/null 2>&1; rc=$?
+t "U118 project outside dataRoot: exit 2" [ $rc = 2 ]
+mv "$T/bin/blender" "$T/blender.x"; out=$("$SK" auto on 2>&1); rc=$?
+t "U118 a program not found: warned, skipped, the rest on; status says missing" \
+  eval '[ $rc = 0 ] && grep -q blender <<< "$out" && [ -e "$SH/.on" ] && [ "$("$SK" auto status --json | jq -r ".shims[] | select(.name == \"blender\") | .state")" = missing ]'
+mv "$T/blender.x" "$T/bin/blender"; "$SK" auto off > /dev/null
+export PATH="$P0"; unset SIDEKICK_CONFIG
+# --- T96 AC100 (U117): stats week. Made-up jobs.jsonl / heavy.jsonl in a separate home; SIDEKICK_STATS_NOW = epoch.
+SW="$T/sw"; mkdir -p "$SW/state/running"; cp "$SIDEKICK_HOME/config.json" "$SW/config.json"
+N=1800000000; iso() { jq -nr --argjson t "$1" '$t | strflocaltime("%Y-%m-%dT%H:%M:%S%z") | sub("(?<h>[+-][0-9]{2})(?<m>[0-9]{2})$"; "\(.h):\(.m)")'; }
+W0=$((N - 604800))
+{ # a: 600 s inside, auto; b: crosses the week start (only 300 s count); c and d: parallel 600 s each; e: claim 100 s
+  # f: start without end, pid dead (skipped); g: end without start (skipped); h: start without end, still running
+  printf '{"id":"a","event":"start","ts":"%s","machine":"w1","kind":"run","auto":true}\n' "$(iso $((N - 3600)))"
+  printf '{"id":"a","event":"end","ts":"%s","durationMs":600000,"status":"ok"}\n' "$(iso $((N - 3000)))"
+  printf '{"id":"b","event":"start","ts":"%s","machine":"w1","kind":"run"}\n' "$(iso $((W0 - 300)))"
+  printf '{"id":"b","event":"end","ts":"%s","durationMs":600000,"status":"ok"}\n' "$(iso $((W0 + 300)))"
+  printf '{"id":"c","event":"start","ts":"%s","machine":"w1","kind":"run"}\n' "$(iso $((N - 7200)))"
+  printf '{"id":"d","event":"start","ts":"%s","machine":"w2","kind":"run"}\n' "$(iso $((N - 7200)))"
+  printf '{"id":"c","event":"end","ts":"%s","durationMs":600000,"status":"ok"}\n' "$(iso $((N - 6600)))"
+  printf '{"id":"d","event":"end","ts":"%s","durationMs":null,"status":"interrupted"}\n' "$(iso $((N - 6600)))"
+  printf '{"id":"e","event":"start","ts":"%s","machine":"host","kind":"external"}\n' "$(iso $((N - 9000)))"
+  printf '{"id":"e","event":"end","ts":"%s","durationMs":100000,"status":"ok"}\n' "$(iso $((N - 8900)))"
+  printf '{"id":"f","event":"start","ts":"%s","machine":"w1","kind":"run"}\n' "$(iso $((N - 5000)))"
+  printf '{"id":"g","event":"end","ts":"%s","durationMs":5000,"status":"ok"}\n' "$(iso $((N - 4000)))"
+  printf '{"id":"h","event":"start","ts":"%s","machine":"w2","kind":"run"}\n' "$(iso $((N - 200)))"
+  printf '{"id":"old","event":"start","ts":"%s","machine":"w1","kind":"run"}\n' "$(iso $((W0 - 9000)))"
+  printf '{"id":"old","event":"end","ts":"%s","durationMs":1000000,"status":"ok"}\n' "$(iso $((W0 - 8000)))"
+} > "$SW/state/jobs.jsonl"
+sleep 300 & LP=$!; printf '{"id":"h","machine":"w2","pid":%s,"startedAt":"%s"}' $LP "$(iso $((N - 200)))" > "$SW/state/running/h"
+{ # heavy: 1000 s and an overlapping 500 s of the same group (merged to 1200), another group 400 s crossing the start
+  printf '{"name":"node","since":"%s","until":"%s","seconds":1000,"cpuPct":200,"uid":1,"pid":5,"pgid":5}\n' "$(iso $((N - 20000)))" "$(iso $((N - 19000)))"
+  printf '{"name":"node","since":"%s","until":"%s","seconds":500,"cpuPct":200,"uid":1,"pid":5,"pgid":5}\n' "$(iso $((N - 19300)))" "$(iso $((N - 18800)))"
+  printf '{"name":"ffmpeg","since":"%s","until":"%s","seconds":400,"cpuPct":150,"uid":1,"pid":9,"pgid":9}\n' "$(iso $((W0 - 200)))" "$(iso $((W0 + 200)))"
+} > "$SW/state/heavy.jsonl"
+mkdir -p "$SW/state/heavy"; printf '{"pgid":11,"pid":11,"name":"python3","firstHigh":%s,"lastHigh":%s,"heavy":true,"cpuPct":120}\n' $((N - 900)) $((N - 300)) > "$SW/state/heavy/11"
+printf '{"pgid":12,"pid":12,"name":"x","firstHigh":%s,"lastHigh":%s,"heavy":false,"cpuPct":120}\n' $((N - 100)) $((N - 50)) > "$SW/state/heavy/12"
+w=$(SIDEKICK_HOME="$SW" SIDEKICK_STATS_NOW=$N "$SK" stats --json | jq -c .week)
+# job seconds: a 600 + b 300 + c 600 + d 600 (end ts, null duration) + e 100 + h 200 (running, to until) = 2400
+t "AC100 week window [now - 7 d, now) written as since/until" [ "$(jq -c '[.since, .until]' <<< "$w")" = "[\"$(iso $W0)\",\"$(iso $N)\"]" ]
+t "AC100 job seconds: paired by id, clipped to the week, parallel jobs both count, running job to until" [ "$(jq .sidekickSeconds <<< "$w")" = 2400 ]
+t "AC100 jobs = ids touching the week (a b c d e h), autoJobs 1, runningJobs 1" [ "$(jq -c '[.jobs, .autoJobs, .runningJobs]' <<< "$w")" = '[6,1,1]' ]
+t "AC100 orphan start (dead pid) and end without start in skipped" [ "$(jq -c '[.skipped[].id] | sort' <<< "$w")" = '["f","g"]' ]
+# heavy: node merged 1200 + ffmpeg clipped 200 + active python3 600 (to its last high sample); x below threshold out
+t "AC100 heavy seconds: same group merged, clipped, active group counted, not-yet-heavy left out" [ "$(jq .hostHeavySeconds <<< "$w")" = 2000 ]
+t "AC100 sharePct = 100 x 2400 / 4400, overlap 0" [ "$(jq -c '[.sharePct, .heavyOverlapSeconds]' <<< "$w")" = '[54.5,0]' ]
+: > "$SW/state/jobs.jsonl"; : > "$SW/state/heavy.jsonl"; rm -rf "$SW/state/heavy" "$SW/state/running/h"
+t "AC100 nothing at all: sharePct null, not 0 or 100" [ "$(SIDEKICK_HOME="$SW" SIDEKICK_STATS_NOW=$N "$SK" stats --json | jq -c '.week | [.sharePct, .sidekickSeconds, .hostHeavySeconds]')" = '[null,0,0]' ]
+txt=$(SIDEKICK_HOME="$SW" SIDEKICK_STATS_NOW=$N "$SK" stats)
+t "AC100 text says job/group-seconds, not CPU time, not complete" eval 'grep -q "group-seconds" <<< "$txt" && grep -qi "not CPU" <<< "$txt" && grep -qi "not.*complete" <<< "$txt"'
+kill $LP; wait $LP 2>/dev/null
+# BSD 12.4: jobs.jsonl keeps 8 days when it is pruned (not just 2000 lines)
+for k in $(seq 2500); do printf '{"id":"p%s","event":"start","ts":"%s","machine":"w1","kind":"run"}\n' $k "$(date -v-1d +%Y-%m-%dT%H:%M:%S+08:00)"; done > "$SW/state/jobs.jsonl"
+dd if=/dev/zero bs=1 count=0 seek=0 2>/dev/null; printf '%*s\n' 1100000 '' | tr ' ' x | sed 's/^/{"id":"pad","event":"note","ts":"2020-01-01T00:00:00+08:00","x":"/; s/$/"}/' >> "$SW/state/jobs.jsonl"
+(cd "$D/proj" && SIDEKICK_HOME="$SW" "$SK" run true > /dev/null 2>/dev/null)
+t "BSD 12.4 prune keeps every line from the last 8 days" [ "$(grep -c '"id":"p[0-9]' "$SW/state/jobs.jsonl")" = 2500 ]
 [ $fail = 0 ] && echo "v14 tests passed" || echo "SOME v14 TESTS FAILED"
 exit $fail

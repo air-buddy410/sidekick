@@ -10,6 +10,7 @@ done
 h=$1; shift
 # v1.3.5: "$FAKE_ROOT/ssh.log" (when it exists) gets "<host> <ConnectTimeout>" per call; <host>.flaky = fail that many
 # calls, then answer; <host>.noresolve = the name does not resolve (away from the LAN).
+[ -f "$FAKE_ROOT/ssh.argv" ] && printf '%s\n' "$*" >> "$FAKE_ROOT/ssh.argv"   # v1.4 AC103: the command line as sent
 [ -f "$FAKE_ROOT/ssh.log" ] && echo "$h $(printf '%s\n' "${ARGV[@]}" | sed -n 's/^ConnectTimeout=//p' | head -1)" >> "$FAKE_ROOT/ssh.log"
 [ -f "$FAKE_ROOT/$h.noresolve" ] && { echo "ssh: Could not resolve hostname $h.local: nodename nor servname provided, or not known" >&2; exit 255; }
 if [ -f "$FAKE_ROOT/$h.flaky" ]; then

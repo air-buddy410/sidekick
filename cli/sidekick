@@ -36,6 +36,7 @@ sidekick — run heavy jobs on a worker Mac; when every slot is taken they wait 
   sidekick app push <worker>                                 copy this Mac's Sidekick.app to an idle worker, keep the old one
   sidekick update --check [--json] [--auto] | update [--force] | update sync [--json]   new Sidekick release: check (exit 10 = newer), install, copy to workers
   sidekick awake [--json] | awake off | awake rule           worker: hold disablesleep while the switch is on (on unless worker.disableSleep false; needs the sudo rule)
+  sidekick auto on|off|status [--json]                       automatic send of render jobs through shims (off until on)
   sidekick stats [<worker>] [--json]                         job time spent in each worker, from jobs.jsonl
   sidekick clean check|run [host|<worker>] [--json]          disk cleanup with Mole: rebuildable caches only
   sidekick watch [install|uninstall|--once]                  Telegram + parity loop on the host (LaunchAgent)
@@ -384,8 +385,12 @@ running_json() {
 }
 
 prune() {
-  local j="$ST/jobs.jsonl"
-  if [ -f "$j" ] && [ "$(stat -f %z "$j")" -gt 1048576 ]; then tail -n 2000 "$j" > "$j.tmp" && mv "$j.tmp" "$j"; fi
+  local j="$ST/jobs.jsonl" cut
+  # BSD 12.4: keep the last 2000 lines AND every line of the last 8 days, so `stats` week never loses the running week
+  cut=$(date -v-8d +%Y-%m-%d)
+  if [ -f "$j" ] && [ "$(stat -f %z "$j")" -gt 1048576 ]; then
+    awk -v n="$(wc -l < "$j")" -v c="$cut" 'NR > n - 2000 || (match($0, /"ts":"[0-9-]+/) && substr($0, RSTART + 6, 10) >= c)' "$j" > "$j.tmp" && mv "$j.tmp" "$j"
+  fi
   find "$ST/logs" -type f -mtime +30 -delete 2>/dev/null
 }
 
@@ -438,12 +443,13 @@ finish() {
 }
 
 cmd_run() {
-  ON="" TAG="" LABEL=${SIDEKICK_LABEL:-}
+  ON="" TAG="" LABEL=${SIDEKICK_LABEL:-} AUTO=0
   while [ $# -gt 0 ]; do
     case $1 in
       --on) [ $# -ge 2 ] || usage; ON=$2; shift 2 ;;
       --label) [ $# -ge 2 ] || usage; LABEL=$2; shift 2 ;;
       --tag) [ $# -ge 2 ] || usage; TAG=$2; shift 2 ;;
+      --auto) AUTO=1; shift ;;
       --) shift; break ;;
       -h | --help) usage ;;
       -*) die 2 "run: unknown option $1 (put -- before a command that starts with -)" ;;
@@ -458,6 +464,12 @@ cmd_run() {
   JOB_ID=$(uuidgen | tr 'A-Z' 'a-z') T0=$(date +%s) JOB_DONE=0 MACHINE=host SLOT=""
   root=$(cd "$DATA" 2>/dev/null && pwd -P) || root=""
   [ -n "$root" ] && case "$src/" in "$root"/*) inside=1 ;; esac
+  # v1.4 U119: an automatic job outside dataRoot or in a .sidekick-local folder is the real program, here, unlogged.
+  if [ $AUTO = 1 ] && { [ $inside = 0 ] || [ ! -w "$src" ] || [ -e "$src/.sidekick-local" ]; }; then
+    x=${SIDEKICK_AUTO_REAL:-$1}; shift; unset SIDEKICK_AUTO_REAL
+    SIDEKICK_AUTO=0 exec "$x" "$@"
+  fi
+  AREAL=${SIDEKICK_AUTO_REAL:-}; unset SIDEKICK_AUTO_REAL
   if [ $inside = 0 ] || [ ! -w "$src" ]; then
     rec "{\"id\":$(js "$JOB_ID"),\"event\":\"end\",\"ts\":$(js "$(now)"),\"cmd\":$(js "$*"),\"dir\":$(js "$src"),\"machine\":null,\"exit\":3,\"durationMs\":0,\"status\":\"rejected\"}"
     die 3 "$src is outside dataRoot ($DATA) or not writable; move the project there first"
@@ -475,14 +487,19 @@ cmd_run() {
     [ "$PICK" -lt 0 ] && [ -n "$SKIP" ] && { [ "$WHY" = all-off ] || [ -z "$(for x in $PICK_C; do case " $SKIP " in (*" $x "*) ;; (*) echo "$x" ;; esac; done)" ]; } && WHY=vpn-large
   fi
   local qat="" qn=() rcq
+  # K36 Q72: an automatic job never takes the host while a worker is up: queue 0 = exit 4, too big for vpn = exit 1.
+  if [ $AUTO = 1 ]; then
+    [ "$WHY" = all-busy ] && [ "$(qmin)" = 0 ] && die 4 "queue disabled"
+    [ "$WHY" = vpn-large ] && die 1 "too big to send over vpn (run.vpnMaxMB), not run"
+  fi
   if [ "$WHY" = all-busy ] && [ "$(qmin)" != 0 ]; then   # R85: wait for a slot instead of the host
     for x in $PICK_C; do case " $SKIP " in *" $x "*) ;; *) qn+=("$(wname "$x")") ;; esac; done
     QID=$JOB_ID; OWNER=""
     qwait run "$LABEL" "$*" qtry "${qn[@]}"; rcq=$?
     case $rcq in
       0) qat=$QAT T0=$(date +%s)
-         [ "$W_PATH" = vpn ] && vbig && { unlock "$SLOT"; SLOT="" PICK=-1 WHY=vpn-large; } ;;   # its path changed while waiting
-      4) qexpired run "$LABEL" "$*" "${qn[@]}"; exit 4 ;;
+         [ "$W_PATH" = vpn ] && vbig && { unlock "$SLOT"; SLOT="" PICK=-1 WHY=vpn-large; [ $AUTO = 1 ] && die 1 "too big to send over vpn (run.vpnMaxMB), not run"; } ;;   # its path changed while waiting
+      4) qexpired run "$LABEL" "$*" "${qn[@]}"; [ $AUTO = 1 ] && echo "sidekick: queue expired" >&2; exit 4 ;;
       *) qat=$QAT T0=$(date +%s) PICK=-1 WHY=all-off ;;   # R86: every worker it waited for went off -> host, as v1.2
     esac
   fi
@@ -505,6 +522,7 @@ cmd_run() {
     if [ $x != 0 ]; then
       unlock "$SLOT"
       wclean "$rp" "$keep" || wdefer "$MACHINE" "$rp"   # R115: a failed send leaves no copy behind
+      [ $AUTO = 1 ] && die 1 "sync failed to $MACHINE, not run (automatic jobs never fall back to this Mac while a worker is up)"
       if [ ${#capv[@]} -gt 0 ] && { [ $x = 124 ] || [ $x = 142 ]; }; then
         MACHINE=host PICK=-1 WHY=vpn-slow SLOT=""
       else
@@ -526,13 +544,16 @@ cmd_run() {
   log="$ST/logs/$JOB_ID.log"
   start="{\"id\":$(js "$JOB_ID"),\"event\":\"start\",\"ts\":$(js "$(now)"),\"cmd\":$(js "$*"),\"dir\":$(js "$src"),\"machine\":$(js "$MACHINE"),\"fallback\":$fallback,\"pick\":$(js "$WHY"),\"label\":$(jsn "$LABEL"),\"kind\":\"run\",\"quiet\":false,\"path\":$(jsn "$([ "$MACHINE" = host ] || echo "${W_PATH:-}")")"
   [ -n "$qat" ] && start="$start,\"queuedAt\":$(js "$(now "$qat")"),\"waitMs\":$(((T0 - qat) * 1000))"
+  [ $AUTO = 1 ] && start="$start,\"auto\":true"
   rec "$start}"
   printf '%s,"startedAt":%s,"pid":%s,"slot":%s}' "$start" "$(js "$(now)")" $$ "$(jsn "$SLOT")" > "$ST/running/$JOB_ID"   # BSD §2: the app needs startedAt; slot: TRD U63
   trap finish EXIT
   [ "$MACHINE" = host ] && trap 'exit 130' INT TERM HUP
 
   if [ "$MACHINE" = host ]; then
-    (cd "$src" && exec "$@") > >(tee -a "$log") 2> >(tee -a "$log" >&2)
+    # U119: SIDEKICK_JOB stops a shim inside the job from sending it again; an automatic job runs the real program.
+    [ $AUTO = 1 ] && [ -n "${AREAL:-}" ] && set -- "$AREAL" "${@:2}"
+    (cd "$src" && SIDEKICK_JOB=$JOB_ID exec "$@") > >(tee -a "$log") 2> >(tee -a "$log" >&2)
     rc=$?
     st=ok; [ $rc = 0 ] || st=failed
   else
@@ -540,7 +561,7 @@ cmd_run() {
     # R115 Q65: run stopped while the job runs = stop it on the worker first (it and its direct children), while ssh
     # still holds it. shortcut: grandchildren of the job are not followed; a process group needs setsid (not on macOS).
     BGSTOP=jobstop
-    bgw ssh -n "${SSHO[@]}" $W_OPT "$W_HOST" "$(wput "$MACHINE") cd ~/$rp && $REMOTE_ENV caffeinate -i /bin/sh -c 'echo \$\$ > \"\$0\"; exec \"\$@\"' ~/$rp.pid $(printf '%q ' "$@")" \
+    bgw ssh -n "${SSHO[@]}" $W_OPT "$W_HOST" "$(wput "$MACHINE") cd ~/$rp && $REMOTE_ENV SIDEKICK_JOB=$JOB_ID caffeinate -i /bin/sh -c 'echo \$\$ > \"\$0\"; exec \"\$@\"' ~/$rp.pid $(printf '%q ' "$@")" \
       > >(tee -a "$log") 2> >(tee -a "$log" >&2)
     rc=$?
     # shortcut: ssh reports a dropped connection as 255, so a command that itself exits 255 is logged as interrupted.
@@ -2167,12 +2188,48 @@ cmd_health() {
 # R80 U58: duration of the jobs each worker ran, counted from jobs.jsonl when asked. The label says that; the words
 # for "time saved" are not used (Q39, K23). Only finished jobs have a duration, so only they are counted; since = the
 # oldest job left in the file after pruning, whatever machine (BSD 9.5).
+# v1.4 U117 (TRD 19.3): the last 7 x 24 h. Job intervals paired by id from jobs.jsonl, heavy intervals from heavy.jsonl
+# plus active groups in state/heavy/, each clipped to [since, until); group-seconds, not CPU time. Overlap is 0 by
+# construction: watch_heavy leaves job processes out before it sums a group (heavyOverlapSeconds kept for the contract).
+week_json() {
+  local now f live="[]"
+  now=${SIDEKICK_STATS_NOW:-$(date +%s)}
+  for f in "$ST/running"/*; do [ -f "$f" ] && kill -0 "$(plutil -extract pid raw -o - "$f" 2>/dev/null)" 2>/dev/null && live=$(jq -c --arg i "${f##*/}" '. + [$i]' <<< "$live"); done
+  jq -Rn --argjson now "$now" --argjson live "$live" --rawfile hv <(cat "$ST/heavy.jsonl" 2>/dev/null) \
+    --rawfile act <(cat "$ST/heavy"/* 2>/dev/null) '
+    def ep: (.[0:19] + "Z" | fromdateiso8601) - (.[19:] | if . == "" or . == "Z" then 0 else (.[0:1] + "1" | tonumber) * ((.[1:3] | tonumber) * 3600 + (.[4:6] | tonumber) * 60) end);
+    def iso: strflocaltime("%Y-%m-%dT%H:%M:%S%z") | sub("(?<h>[+-][0-9]{2})(?<m>[0-9]{2})$"; "\(.h):\(.m)");
+    def clip($a; $b): [([.[0], $a] | max), ([.[1], $b] | min)] | if .[1] > .[0] then . else empty end;
+    def merge: sort_by(.[0]) | reduce .[] as $i ([]; if length > 0 and $i[0] <= .[-1][1] then .[-1][1] = ([.[-1][1], $i[1]] | max) else . + [$i] end);
+    ($now - 604800) as $since
+    | [inputs | fromjson? | objects | select(.id | type == "string")] | group_by(.id)
+    | map({id: .[0].id, s: (map(select(.event == "start")) | first), e: (map(select(.event == "end")) | first)})
+    | map(select(.s != null or .e.status != "rejected" and .e.status != "expired")) as $all
+    | [$all[] | . as $j
+        | if $j.s == null then {id, skip: "end without start", t: (($j.e.ts // "") | ep? // 0)}
+          else ($j.s.ts | ep) as $a
+          | (if $j.e != null then (if $j.e.durationMs != null then $a + $j.e.durationMs / 1000 else ($j.e.ts | ep) end)
+             elif ($live | index($j.id)) then $now else null end) as $b
+          | if $b == null then {id, skip: "start without end", t: $a}
+            else {id, auto: ($j.s.auto == true), live: ($j.e == null), iv: ([$a, $b] | clip($since; $now))} end end] as $J
+    | [$J[] | select(.iv != null)] as $in
+    | [($hv | split("\n")[] | fromjson? | objects | {k: "\(.uid // "")/\(.pid)/\(.pgid)/\(.name)", iv: [(.since | ep), (.until | ep)]}),
+       ($act | split("\n")[] | fromjson? | objects | select(.heavy == true) | {k: "\(.uid // "")/\(.pid)/\(.pgid)/\(.name)", iv: [.firstHigh, .lastHigh]})]
+    | group_by(.k) | map([.[].iv | clip($since; $now)] | merge | map(.[1] - .[0]) | add // 0) | add // 0 | floor as $h
+    | ([$in[] | .iv[1] - .iv[0]] | add // 0 | floor) as $s
+    | {since: ($since | iso), until: ($now | iso), sidekickSeconds: $s, hostHeavySeconds: $h, heavyOverlapSeconds: 0,
+       sharePct: (if $s + $h == 0 then null else (1000 * $s / ($s + $h) | floor) / 10 end),
+       autoJobs: ([$in[] | select(.auto)] | length), jobs: ($in | length), runningJobs: ([$in[] | select(.live)] | length),
+       skipped: [$J[] | select(.skip != null and .t >= $since and .t < $now) | {id, reason: .skip}]}' "$ST/jobs.jsonl"
+}
+
 cmd_stats() {
   local json=0 a n keep="[]"
   for a in "$@"; do case $a in --json) json=1 ;; -h | --help) usage ;; -*) usage ;; *) n=$(widx "$a") || die 2 "unknown worker: $a"; keep=$(printf '%s\n' "$keep" | jq -c --arg n "$a" '. + [$n]') ;; esac; done
   command -v jq > /dev/null || die 1 "stats needs /usr/bin/jq (macOS 15 or later)"
   [ -f "$ST/jobs.jsonl" ] || : > "$ST/jobs.jsonl"
-  jq -Rnr --arg now "$(now)" --arg lang "$(lang)" --argjson keep "$keep" --argjson json "$json" "$TXT
+  local wk; wk=$(week_json) || wk=null
+  jq -Rnr --arg now "$(now)" --arg lang "$(lang)" --argjson keep "$keep" --argjson json "$json" --argjson wk "$wk" "$TXT
     def L: {en: {since: \"since\", until: \"until\", jobs: \"jobs\", ok: \"ok\", failed: \"failed\",
                  dur: \"job time in the worker\", longest: \"longest\"},
             id: {since: \"sejak\", until: \"sampai\", jobs: \"job\", ok: \"berhasil\", failed: \"gagal\",
@@ -2188,12 +2245,19 @@ cmd_stats() {
             longest: (\$w | max_by(.sec) | {label, seconds: (.sec | floor), day}),
             days: (\$w | group_by(.day) | map({day: .[0].day, jobs: length,
               seconds: (([.[].sec] | add // 0) | floor), failed: ([.[] | select(.f)] | length)}))}))}
+    | .week = \$wk
     | if \$json == 1 then . else L as \$l
         | [\"\(\$l.since) \(.since // \"-\") · \(\$l.until) \(.until)\"]
           + [.workers[] | \"\(.name)  \(.jobs) \(\$l.jobs)  \(.ok) \(\$l.ok)  \(.failed) \(\$l.failed)  \(.seconds | dur) \(\$l.dur)  \(\$l.longest) \(.longest.label) \(.longest.seconds | dur) (\(.longest.day))\" +
              (([.days[] | \"\u000a  \(.day)  \(.jobs) \(\$l.jobs)  \(.seconds | dur)\(if .failed > 0 then \"  \(.failed) \(\$l.failed)\" else \"\" end)\"] | add) // \"\")]
         | join(\"\u000a\") end
   " "$ST/jobs.jsonl"
+  [ $json = 1 ] || [ "$wk" = null ] || jq -r --arg lang "$(lang)" "$TXT"'
+    def L: {en: {week: "last 7 days", jobs: "jobs", heavy: "heavy work on the host", share: "share through Sidekick",
+      note: "Job/group-seconds from sampling (two parallel 10 min jobs = 20 min): not CPU time, not wall-clock, not a complete compliance measure; short or light host work is not seen."},
+     id: {week: "7 hari terakhir", jobs: "job", heavy: "kerja berat di host", share: "bagian lewat Sidekick",
+      note: "Detik job/kelompok hasil sampling (dua job paralel 10 menit = 20 menit): bukan waktu CPU, bukan jam dinding, bukan ukuran kepatuhan lengkap; kerja host yang pendek atau ringan tidak terlihat. (group-seconds, not CPU time, not complete)"}} | .[$lang] // .en;
+    L as $l | "\n\($l.week) \(.since) - \(.until)\n  Sidekick \(.sidekickSeconds | dur) (\(.jobs) \($l.jobs), \(.autoJobs) auto) · \($l.heavy) \(.hostHeavySeconds | dur) · \($l.share) \(if .sharePct == null then "-" else "\(.sharePct)%" end)\n  \($l.note)"' <<< "$wk"
 }
 
 # --- notify (R24-R27): `watch` loop on the host, Telegram send-only bot. State lives in $ST/watch. ---
@@ -2802,6 +2866,118 @@ sshfix() {
   esac
 }
 # ssh-test: one alias, no config needed (the app's Test button in setup and settings).
+# --- v1.4 C2 (U118-U121, BSD 12.1/12.3/12.5): automatic send through shims in ~/.sidekick/shims, off until `auto on`.
+AUTO_DEF=("npx hyperframes render" "npx remotion render" "ffmpeg" "blender -b")   # K36 Q70
+SHIMS="$HOME/.sidekick/shims"
+# auto_conf: validated {"patterns": [...], "projects": {"<physical dir>": [...]}} on stdout, or exit 2.
+auto_conf() {
+  local p r root
+  root=$(cd "$DATA" 2>/dev/null && pwd -P) || die 2 "dataRoot $DATA is not reachable"
+  p=$(jq -c --argjson def "$(printf '%s\n' "${AUTO_DEF[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')" '
+    def ok: type == "string" and test("^[A-Za-z0-9._-]+( [A-Za-z0-9.:_-]+\\*?)*$") and (test("\\*.") | not);
+    (.auto.patterns // $def) as $p | (.auto.projects // {}) as $j
+    | if ($p | type) != "array" or ($p | length) > 50 or ($p | all(. as $x | $def | index($x)) | not) then error("auto.patterns must be a subset of: \($def | join(", "))")
+      elif ($j | type) != "object" or ($j | length) > 50 then error("auto.projects must map at most 50 folders to pattern lists")
+      elif ($j | to_entries | all(.key | startswith("/")) | not) then error("auto.projects keys must be absolute paths")
+      elif ($j | to_entries | all(.value | type == "array" and length <= 50 and all(ok)) | not)
+        then error("auto.projects patterns: program name, then words; * only at the end of an argument word")
+      else {patterns: $p, projects: $j} end' "$CONF" 2>&1) || die 2 "config: ${p#jq: error (at *): }"
+  # project keys become physical folders inside dataRoot (U118: a pattern in project A never fires in project B)
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    local d; d=$(cd "$r" 2>/dev/null && pwd -P) || die 2 "config: auto.projects folder $r does not exist"
+    case "$d/" in "$root"/*) ;; *) die 2 "config: auto.projects folder $r is outside dataRoot" ;; esac
+    p=$(jq -c --arg k "$r" --arg d "$d" '.projects |= with_entries(if .key == $k then .key = $d else . end)' <<< "$p")
+  done < <(jq -r '.projects | keys[]' <<< "$p")
+  printf '%s\n' "$p"
+}
+# The real program for <name>: PATH without the shim folder, a file (not a builtin/function), not a link back to a shim.
+auto_real() {
+  local d p="" s x
+  s=$(cd "$SHIMS" 2>/dev/null && pwd -P)
+  while IFS= read -r d; do [ -n "$d" ] && [ "$(cd "$d" 2>/dev/null && pwd -P)" != "$s" ] && p="$p${p:+:}$d"; done < <(tr : '\n' <<< "$PATH")
+  x=$(PATH=$p type -P "$1") && x=$(readlink -f "$x") && [ -f "$x" ] && [ -x "$x" ] && [ "$(dirname "$x")" != "$s" ] && echo "$x"
+}
+# auto_shim <name> <real> <conf json> <key>: the shim text. Plain sh: fixed values, case, exec; never eval or sh -c.
+# Patterns hold only [A-Za-z0-9.:_ -] and a final * (auto_conf), so single quotes carry them as they are.
+auto_shim() {
+  local n=$1 real=$2 c=$3 key=$4 l
+  q() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
+  printf '#!/bin/sh\n# sidekick auto shim for %s, written by `sidekick auto on`; with .on gone it only passes calls through\n' "$n"
+  printf '# key %s\nREAL=%s\nSK=%s\nON=%s\n' "$key" "$(q "$real")" "$(q "$SELF")" "$(q "$SHIMS/.on")"
+  [ -n "${SIDEKICK_HOME:-}" ] && printf 'SIDEKICK_HOME=${SIDEKICK_HOME:-%s}; export SIDEKICK_HOME\n' "$(q "$SIDEKICK_HOME")"
+  cat <<'SHIM'
+[ "${SIDEKICK_AUTO:-}" = 0 ] && exec "$REAL" "$@"
+[ -n "${SIDEKICK_JOB:-}" ] && exec "$REAL" "$@"
+[ -e "$ON" ] || exec "$REAL" "$@"
+{ [ -t 0 ] || [ -t 1 ] || [ -t 2 ]; } && exec "$REAL" "$@"
+case $(ps -o tty= -p $$ 2>/dev/null) in '' | *'?'*) ;; *) exec "$REAL" "$@" ;; esac
+case " $* " in *" -i - "* | *" -i pipe:"* | *" pipe:0 "*) exec "$REAL" "$@" ;; esac
+set -f
+m() { w=$1; shift; for x in $w; do [ $# -gt 0 ] || return 1; case $x in *'*') case $1 in "${x%?}"*) ;; *) return 1 ;; esac ;; *) [ "$1" = "$x" ] || return 1 ;; esac; shift; done; }
+M=0
+SHIM
+  while IFS= read -r l; do printf 'm %s "$@" && M=1\n' "$(q "$l")"; done < <(jq -r --arg n "$n" '.patterns[] | split(" ") | select(.[0] == $n) | .[1:] | join(" ")' <<< "$c")
+  # deepest project folder first: only the innermost project that holds this directory adds its patterns
+  printf 'case "$(pwd -P)/" in\n'
+  while IFS= read -r l; do
+    printf '  %s*) :' "$(q "$l/")"
+    while IFS= read -r w; do printf '; m %s "$@" && M=1' "$(q "$w")"; done < <(jq -r --arg n "$n" --arg k "$l" '.projects[$k][] | split(" ") | select(.[0] == $n) | .[1:] | join(" ")' <<< "$c")
+    printf ' ;;\n'
+  done < <(jq -r '.projects | keys | sort_by(length) | reverse[]' <<< "$c")
+  printf 'esac\n[ $M = 1 ] || exec "$REAL" "$@"\nSIDEKICK_AUTO_REAL=$REAL exec "$SK" run --auto -- %s "$@"\n' "$(q "$n")"
+}
+cmd_auto() {
+  local c names n real key f bad=0 json=0 out
+  case ${1:-} in
+    on)
+      command -v jq > /dev/null || die 1 "auto needs /usr/bin/jq"
+      c=$(auto_conf) || exit 2
+      mkdir -p "$SHIMS" && chmod 700 "$SHIMS" || die 1 "cannot create $SHIMS"
+      mkdir "$SHIMS/.lock" 2>/dev/null || die 1 "another 'auto on' or 'auto off' is running"
+      trap 'rm -rf "$SHIMS/.lock" "$SHIMS/.new"' EXIT
+      key=$(printf '%s' "$c" | cksum | cut -d' ' -f1)
+      names=$(jq -r '[.patterns[], .projects[][]] | map(split(" ")[0]) | unique[]' <<< "$c")
+      rm -rf "$SHIMS/.new"; mkdir -m 700 "$SHIMS/.new" || die 1 "cannot write $SHIMS"
+      for n in $names; do
+        real=$(auto_real "$n") || { echo "sidekick: $n not found outside $SHIMS, skipped" >&2; continue; }
+        auto_shim "$n" "$real" "$c" "$key" > "$SHIMS/.new/$n" && chmod 755 "$SHIMS/.new/$n" && sh -n "$SHIMS/.new/$n" || die 1 "cannot write the shim for $n"
+      done
+      # a shim whose pattern is gone stays as a pass-through, so a shell that cached its path keeps working
+      for f in "$SHIMS"/*; do
+        [ -f "$f" ] && [ ! -e "$SHIMS/.new/${f##*/}" ] || continue
+        real=$(sed -n "s/^REAL='\(.*\)'$/\1/p" "$f" | head -1)
+        [ -n "$real" ] && auto_shim "${f##*/}" "$real" '{"patterns":[],"projects":{}}' "$key" > "$SHIMS/.new/${f##*/}" && chmod 755 "$SHIMS/.new/${f##*/}"
+      done
+      rm -f "$SHIMS/.on"   # from here every shim only passes through until .on is back
+      for f in "$SHIMS/.new"/*; do [ -f "$f" ] || continue; mv -f "$f" "$SHIMS/${f##*/}" || bad=1; done
+      [ $bad = 0 ] && : > "$SHIMS/.on.tmp" && mv -f "$SHIMS/.on.tmp" "$SHIMS/.on" || die 1 "could not publish the shims; automatic send stays off (run 'sidekick auto on' again)"
+      echo "automatic send on. Shims: $SHIMS"
+      echo "Put this first in the PATH of the agents that should use it: export PATH=\"$SHIMS:\$PATH\"" ;;
+    off)
+      [ -d "$SHIMS" ] || { echo "automatic send off"; return 0; }
+      mkdir "$SHIMS/.lock" 2>/dev/null || die 1 "another 'auto on' or 'auto off' is running"
+      rm -f "$SHIMS/.on"; out=$?; rmdir "$SHIMS/.lock"
+      [ $out = 0 ] || die 1 "cannot remove $SHIMS/.on"
+      echo "automatic send off (shims stay and pass every call to the real program)" ;;
+    status)
+      [ "${2:-}" = --json ] && json=1
+      c=$(auto_conf 2>/dev/null) || c=$(jq -c '{patterns: (.auto.patterns // []), projects: (.auto.projects // {})}' "$CONF")
+      key=$(printf '%s' "$c" | cksum | cut -d' ' -f1)
+      out=$(for f in "$SHIMS"/*; do
+        [ -f "$f" ] || continue; n=${f##*/}; real=$(sed -n "s/^REAL='\(.*\)'$/\1/p" "$f" | head -1)
+        if [ ! -x "$real" ]; then s=missing; elif ! grep -qx "# key $key" "$f" || [ "$(auto_real "$n")" != "$real" ]; then s=stale; else s=ok; fi
+        jq -nc --arg n "$n" --arg p "$real" --arg s "$s" '{name: $n, path: $p, state: $s}'
+      done | jq -sc .)
+      local onp=false d s0; s0=$(cd "$SHIMS" 2>/dev/null && pwd -P)
+      while IFS= read -r d; do [ -n "$s0" ] && [ "$(cd "$d" 2>/dev/null && pwd -P)" = "$s0" ] && onp=true; done < <(tr : '\n' <<< "$PATH")
+      out=$(jq -c --argjson s "${out:-[]}" --arg d "$SHIMS" --argjson on "$([ -e "$SHIMS/.on" ] && echo true || echo false)" --argjson p $onp \
+        '{enabled: $on, patterns, projects, shimDir: $d, onPath: $p, shims: $s}' <<< "$c")
+      if [ $json = 1 ]; then echo "$out"; else jq -r '"automatic send: \(if .enabled then "on" else "off" end)\nshims: \(.shimDir) (\(if .onPath then "" else "not " end)in this PATH)\n" + ([.shims[] | "  \(.name)  \(.state)  \(.path)"] | join("\n"))' <<< "$out"; fi ;;
+    *) usage ;;
+  esac
+}
+
 cmd_ssh_test() {
   [ $# = 1 ] || usage
   local e
@@ -2984,7 +3160,7 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | find-vpn | remount | board | usage | quota | health | stats | clean | app | awake | update) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | find-vpn | remount | board | usage | quota | health | stats | clean | app | awake | update | auto) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
@@ -3016,4 +3192,5 @@ case $CMD in
   app) cmd_app "$@" ;;
   awake) cmd_awake "$@" ;;
   update) cmd_update "$@" ;;
+  auto) cmd_auto "$@" ;;
 esac
