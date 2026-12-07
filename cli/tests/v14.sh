@@ -287,5 +287,17 @@ for k in $(seq 2500); do printf '{"id":"p%s","event":"start","ts":"%s","machine"
 dd if=/dev/zero bs=1 count=0 seek=0 2>/dev/null; printf '%*s\n' 1100000 '' | tr ' ' x | sed 's/^/{"id":"pad","event":"note","ts":"2020-01-01T00:00:00+08:00","x":"/; s/$/"}/' >> "$SW/state/jobs.jsonl"
 (cd "$D/proj" && SIDEKICK_HOME="$SW" "$SK" run true > /dev/null 2>/dev/null)
 t "BSD 12.4 prune keeps every line from the last 8 days" [ "$(grep -c '"id":"p[0-9]' "$SW/state/jobs.jsonl")" = 2500 ]
+# --- T93 worker side (U113-U115): watch on a worker only serves the host's copy; web static/login read nothing else.
+WH="$T/wh"; WS="$T/wsk"; mkdir -p "$WH/.sidekick" "$WS"
+printf '{"version":1,"role":"worker","dataRoot":"%s","web":{"port":18999}}\n' "$D" > "$WS/config.json"
+skw() { HOME="$WH" SIDEKICK_HOME="$WS" "$SK" "$@"; }
+skw watch --once > /dev/null 2>&1; rc=$?
+t "U113 watch runs on a worker (exit 0), nothing to serve without a copy" eval '[ $rc = 0 ] && [ ! -e "$WS/state/board.json" ] && [ ! -e "$WS/state/web/board.json" ]'
+cp "$WB.sent" "$WH/.sidekick/board.json" 2>/dev/null || jq '.readOnly = true | del(.quota, .usage) | .cards |= map(del(.ask, .actions, .chat, .open))' "$T/b.json" > "$WH/.sidekick/board.json"
+skw watch --once > /dev/null 2>&1
+t "U113 worker web copy = the host's copy (static mode), never the local harness" \
+  eval 'cmp -s <(jq -S "del(.ts)" "$WH/.sidekick/board.json") <(jq -S "del(.ts)" "$WS/state/web/board.json") && [ "$(jq .readOnly "$WS/state/board.json")" = true ]'
+rm -f "$WH/.sidekick/board.json"; skw watch --once > /dev/null 2>&1
+t "U115 copy removed by the host: worker web copy and state copy emptied" eval '[ ! -e "$WS/state/board.json" ] && [ ! -e "$WS/state/web/board.json" ]'
 [ $fail = 0 ] && echo "v14 tests passed" || echo "SOME v14 TESTS FAILED"
 exit $fail

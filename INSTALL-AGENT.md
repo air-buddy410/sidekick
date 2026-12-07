@@ -110,3 +110,27 @@ quota read every 5 minutes. Check with `sidekick quota` and `sidekick health`.
   `sidekick update` 🔒 USER (it quits and reopens the app). The host then copies the new app to idle workers by
   itself (`update.syncWorkers`, on). Off: `"update": {"auto": false}`. Back: rename `Sidekick.app.old` in
   Applications to `Sidekick.app`. An agent never runs `sidekick update` for the user.
+
+## 10. Team rule and automatic send (1.4)
+Write this rule where every agent on the host reads it (a team skill, `AGENTS.md`, or the system prompt):
+
+> Build, test, render and e2e commands in a folder inside `dataRoot` run through `sidekick run [--label <t>] -- <cmd>`.
+> Exceptions, run as usual: folders outside `dataRoot`, interactive commands, commands already inside a Sidekick job
+> (`SIDEKICK_JOB` is set), folders with a `.sidekick-local` file, and `SIDEKICK_AUTO=0`. Exit 4 = waited for a slot
+> and did not run; exit 3 = folder outside `dataRoot`.
+
+`sidekick stats` ends with the last 7 days: seconds through Sidekick against heavy work seen on the host (C3,
+`heavy.cpuPct` 100 = one core for `heavy.minutes` 5; `heavy.minutes: 0` turns it off). It counts job/group-seconds,
+not CPU time, and does not see short or light work, so read it as a trend, not proof.
+
+Automatic send is OFF after install and update. Only when the user asks, 🔒 USER:
+1. `sidekick auto on` writes shims for `npx hyperframes render`, `npx remotion render`, `ffmpeg` and `blender -b`
+   into `~/.sidekick/shims` and prints one PATH line. Tests and builds are opt-in per project:
+   `"auto": {"projects": {"/path/in/dataRoot/app": ["npm test", "npm run build"]}}`, then `sidekick auto on` again.
+2. The user puts that line first in the PATH of the agents that should use it. Changing an agent's PATH is the
+   user's step; never do it for them.
+3. Without a terminal, a matching command goes through `sidekick run --auto`: full slots wait in the queue (exit 4
+   when the wait ends), a failed send exits 1 and never falls back to the host while a worker is up.
+
+Off: `sidekick auto off` (shims stay and pass every call straight through; remove the folder from PATH by hand
+afterwards). Before going back to 1.3.6, run `sidekick auto off` first, or delete `~/.sidekick/shims/.on`.

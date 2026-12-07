@@ -2624,8 +2624,21 @@ bput() {
   printf '(umask 077; mkdir -p ~/.sidekick && chmod 700 ~/.sidekick && t=$(mktemp ~/.sidekick/.board.XXXXXX) && printf %%s %q > "$t" && chmod 600 "$t" && mv -f "$t" ~/.sidekick/board.json && echo board=ok) 2>/dev/null;' "$2"
 }
 
+# v1.4 U113-U115: a worker's watch only serves the host's filtered copy (~/.sidekick/board.json) to its web page,
+# static or with login; it never reads its own harness for this page. The copy gone = the page empty again.
+watch_worker() {
+  local c="$HOME/.sidekick/board.json"
+  if jq -e 'objects | .readOnly == true' "$c" > /dev/null 2>&1; then
+    cmp -s "$c" "$ST/board.json" || { cp -f "$c" "$ST/board.json.tmp" && chmod 600 "$ST/board.json.tmp" && mv -f "$ST/board.json.tmp" "$ST/board.json"; }
+  else
+    rm -f "$ST/board.json" "$ST/web/board.json"
+  fi
+  [ -z "$WEB_PORT" ] || web_serve
+}
+
 watch_once() {
   local st u q k hv
+  [ "$ROLE" = worker ] && { watch_worker; return; }
   touch "$ST/watch/parity"
   FIRST=0; [ -f "$ST/watch/seen" ] || { FIRST=1; : > "$ST/watch/seen"; }   # first run: old jobs count as sent
   st=$("$SELF" status --json 2>/dev/null)   # also records jobs whose pid died as interrupted
@@ -3168,7 +3181,7 @@ load_conf
 if [ "$CMD" = awake ]; then [ "$ROLE" = worker ] || [ "${1:-}" = rule ] || die 2 "'awake' needs role worker"
 # update: --check and install on every role; `update sync` is the host's (BSD 10.5)
 elif [ "$CMD" = update ]; then [ "${1:-}" != sync ] || [ "$ROLE" = host ] || die 2 "'update sync' needs role host"
-else [ "$CMD" = status ] || [ "$CMD" = run ] || [ "$CMD" = board ] || [ "$CMD" = usage ] || [ "$CMD" = quota ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"; fi
+else [ "$CMD" = status ] || [ "$CMD" = run ] || { [ "$CMD" = watch ] && [ "${1:-}" != install ]; } || [ "$CMD" = board ] || [ "$CMD" = usage ] || [ "$CMD" = quota ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"; fi
 case $CMD in
   run) cmd_run "$@" ;;
   claim) cmd_claim "$@" ;;
