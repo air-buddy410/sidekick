@@ -135,6 +135,21 @@ t "AC99 copy mode 600 in a 700 folder, no temp file left" \
 t "AC99 host keeps state/board-worker.json (600) and a sent mark per worker" \
   eval '[ "$(stat -f %Lp "$SIDEKICK_HOME/state/board-worker.json")" = 600 ] && [ -f "$SIDEKICK_HOME/state/board-sent/w1" ]'
 grep -q SECRET "$WB" "$SIDEKICK_HOME/state/board-worker.json"; t "AC99 question text never reaches the copy" [ $? != 0 ]
+# B (allow-list): every leak category on every level, plus fields nobody has named yet, must stay on the host.
+jq '.cards[0] += {answered: false, stale: true, newCardField: "LEAK-NEW"} | .usage = {since: "s", rows: [{provider: "9router", model: "m"}]}
+  | .quota = {claude: {five_hour: 50}} | .hermes = true | .router = "9router LEAK" | .newTop = "LEAK-NEW"
+  | .host += {newHostField: "LEAK-NEW"} | .sources[0] += {newSrcField: "LEAK-NEW"}
+  | .machines[0] += {quota: 1, newMachineField: "LEAK-NEW"} | .machines[0].heavy = [{name: "node", cpuPct: 180, since: "s", pgid: 7, ask: "LEAK-NEW"}]
+  | .machines[1].jobs = [{id: "j1", label: "render", cmd: "ffmpeg", since: "s", kind: "run", auto: true, actions: ["x"]}]' "$T/b.json" > "$BJ"
+"$SK" watch --once > /dev/null 2>&1; rm -rf "$SIDEKICK_HOME/state/board-sent"; "$SK" status --json > /dev/null
+t "B worker copy: no question, actions, quota, 9router or unnamed field anywhere (any depth)" \
+  [ "$(jq -c '[paths | map(strings) | .[] | select(IN("ask","actions","answered","stale","chat","open","quota","usage","hermes","router") or startswith("new"))] | unique' "$WB")" = '[]' ]
+t "B worker copy: no question text, 9router or new-field value" eval '! grep -qiE "SECRET|9router|LEAK" "$WB" "$SIDEKICK_HOME/state/board-worker.json"'
+t "B machine data copied whole: machines[] equals the host board minus unnamed fields" \
+  [ "$(jq -c '.machines | map(del(.quota, .newMachineField) | .heavy |= map(del(.ask)) | .jobs |= map(del(.actions)))' "$BJ")" = "$(jq -c .machines "$WB")" ]
+t "B machine fields kept: load/cpuPct/memFreePct/slots, jobs[] with auto, heavy[], machinesAt" \
+  [ "$(jq -c '[.machinesAt != null, (.machines[0] | has("load") and has("cpuPct") and has("memFreePct") and has("running") and has("maxJobs")), .machines[0].heavy[0].cpuPct, .machines[1].jobs[0].auto, (.cards[0] | keys)]' "$WB")" = '[true,true,180,true,["agent","id","since","source","state","title"]]' ]
+cp "$T/b.json" "$BJ"; "$SK" watch --once > /dev/null 2>&1; rm -rf "$SIDEKICK_HOME/state/board-sent"; "$SK" status --json > /dev/null
 echo '{"bogus":1}' > "$WB"; "$SK" status --json > /dev/null
 t "U113 not resent while unchanged (sent mark newer than the copy)" [ "$(cat "$WB")" = '{"bogus":1}' ]
 # truncation: 600 cards -> 512 at most, truncated true; machines and queue whole

@@ -2619,8 +2619,8 @@ watch_heavy() {
   rm -f "$d/.out"
 }
 
-# v1.4 U113 (BSD 12.3): state/board-worker.json = board.json without quota/usage and without ask/actions/chat/open per
-# card, readOnly. At most 512 cards and min(256 KiB, ARG_MAX/4) bytes after shell quoting, cut from the end of the board
+# v1.4 U113 (BSD 12.3): state/board-worker.json = only the allow-listed fields of board.json (no question, actions,
+# quota, 9router usage), readOnly. At most 512 cards and min(256 KiB, ARG_MAX/4) bytes after shell quoting, cut from the end of the board
 # order (truncated:true); machines and queue stay whole. wjson sends it in the status ssh it already makes.
 board_worker() {
   local f="$ST/board-worker.json" max n q
@@ -2629,8 +2629,20 @@ board_worker() {
   max=${SIDEKICK_BOARD_MAXBYTES:-$(($(getconf ARG_MAX) / 4))}; [ "$max" -gt 262144 ] && max=262144
   n=$(jq '[.cards | length, 512] | min' "$ST/board.json" 2>/dev/null) || return 0
   while :; do
-    q=$(jq -c --argjson n "$n" '(.cards | length) as $all | del(.quota, .usage) | .readOnly = true
-      | .cards = (.cards[:$n] | map(del(.ask, .actions, .chat, .open))) | .truncated = ($n < $all)' "$ST/board.json") || return 0
+    # Allow-list, not a deny-list: a field added to board.json later stays on the host until it is named here.
+    q=$(jq -c --argjson n "$n" 'def keep($k): if type == "object" then with_entries(select(.key | IN($k[]))) else . end;
+      def each($k): if type == "array" then map(keep($k)) else [] end;
+      (.cards | length) as $all
+      | keep(["ts", "lang", "staleDays", "waitMinutes", "host", "sources", "cards", "workers", "queue", "machinesAt", "machines"])
+      | .host |= keep(["title", "kind"])
+      | .sources |= each(["name", "ok", "error", "cards", "since"])
+      | .cards = (.cards[:$n] | each(["id", "source", "harness", "agent", "machine", "title", "state", "since", "reason", "exit"]))
+      | .workers |= each(["name", "title", "kind", "switch", "reason", "path", "busy", "running", "maxJobs", "waiting", "up"])
+      | .queue |= each(["id", "kind", "label", "cmd", "workers", "since", "pos"])
+      | .machines |= (each(["name", "title", "kind", "role", "up", "switch", "reason", "path", "latencyMs", "iface", "since",
+          "load", "cpuPct", "memFreePct", "running", "maxJobs", "waiting", "jobs", "heavy"])
+          | map(.jobs |= each(["id", "label", "cmd", "since", "kind", "auto"]) | .heavy |= each(["name", "cpuPct", "since", "pgid"])))
+      | .readOnly = true | .truncated = ($n < $all)' "$ST/board.json") || return 0
     [ "$(printf %q "$q" | LC_ALL=C wc -c)" -le "$max" ] && break
     [ "$n" = 0 ] && { wlog "board for workers: machines and queue alone exceed $max bytes, not sent"; rm -f "$f"; return 0; }
     n=$((n * 9 / 10))
