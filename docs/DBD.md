@@ -785,9 +785,11 @@ Putusan:
 Yang belum diputus (pemilik): saklar worker dari halaman web. `/action` hanya answer/resume/close (BSD §8); K35 A
 menyebut saklar di halaman web, jadi bila pemilik mau, itu aksi baru di PRD/BSD, bukan rupa. Sampai diputus, web
 tanpa saklar. Isi di bawah ini = pertanyaan asli sebelum dijawab, dibiarkan untuk jejak.
-Diputus pemilik 08-12 (PRD K37): saklar ADA di web host. Rupa sementara (pilihan maintainer, belum direview
-desainer): tombol `.btn primary` "Switch off"/"Matikan" atau "Switch on"/"Nyalakan" di area `x` baris worker,
-0 token baru; hanya saat sesi masuk dan bukan halaman worker. Ikut review build t_e07b6130.
+Diputus pemilik 08-12 (PRD K37): saklar ADA di web host. Rupa sementara maintainer (tombol teks, e5f15f0) ditolak
+review desainer (B-24 sampai B-27) dan diganti **D-44** (`desain/v14/SPEK-SAKLAR-WEB-v14.md`): `button role=switch`
+38×22 di kolom gambar baris worker, `aria-checked` = keinginan pemilik (off hanya bila `switch` off DAN `reason`
+manual), dialog "Lepas <nama>?" untuk melepas, ambil langsung, hasil di banner `role=status`; 0 token baru; hanya
+saat sesi masuk, bukan halaman worker atau salinan hanya-baca.
 | ID | Butir | Catatan fakta (bukan usulan) |
 |---|---|---|
 | D-40a | Letak dan bentuk blok Mesin di tab Papan app | sekarang tab itu langsung empat kolom; mesin hanya muncul sebagai kepala kelompok di kolom Sedang kerja dan di halaman Ringkasan (topologi) |
@@ -808,4 +810,12 @@ Isi yang boleh tampil di papan worker sudah dibatasi pemilik (K36 Q71): kartu de
 antrean; tanpa isi pertanyaan bot, aksi, kuota, dan pemakaian. Letak, urutan, rupa, dan kata tetap milik desainer
 di D-40 sampai D-43; desainer tidak menambah data baru di luar batas itu tanpa keputusan pemilik.
 
-Temuan review: belum ada. Nomor berikutnya B-20.
+Temuan review build 08-12 (desainer, t_e07b6130, putusan REVISI; diperbaiki 08-12, menunggu cek ulang desainer):
+| ID | Temuan | Perbaikan |
+|---|---|---|
+| B-20 | Memuat (`machinesAt` kosong) menulis "Tidak ada job" dan tanda kerja berat sebelum mesin dibaca | app `Machines.swift` dan web `machineRow`: bagian job, "Tidak ada job Sidekick", dan tanda hanya bila `machinesAt` ada |
+| B-21 | Sel cadangan dari `workers[]` tanpa `switch`/`reason`/`path` | `Board.W` mendekode tiga kolom itu dan meneruskannya ke sel |
+| B-22 | Tanda kerja berat baru tidak diumumkan (D-41b) | app: `Store.board` mengumumkan sekali per nama baru; web: `#live`. Baca pertama dan perubahan angka diam |
+| B-23 | 320 px: jalur menabrak slot, kalimat angka patah di tengah frasa | di bawah 360 px slot di baris sendiri, rata kiri; spasi tak putus di dalam frasa angka |
+| B-24..B-27 | Saklar web tombol teks tanpa konfirmasi, keadaan dari `switch` saja, kata gagal milik jawaban kartu | saklar D-44 |
+Nomor berikutnya B-28.

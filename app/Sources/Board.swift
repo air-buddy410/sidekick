@@ -15,7 +15,7 @@ struct Board: Decodable {
     /// Only a t.me link opens: board.json is a file on disk, not trusted (R52).
     var chatURL: URL? { chat.flatMap { $0.hasPrefix("https://t.me/") ? URL(string: $0) : nil } }
   }
-  struct W: Decodable { var name: String, title: String?, kind: String?, up: String? }
+  struct W: Decodable { var name: String, title: String?, kind: String?, up: String?, `switch`: String?, reason: String?, path: String? }   // B-21: switch/reason/path for the first-cycle cells
   struct Usage: Decodable {
     struct Row: Decodable, Hashable { var provider: String?, model: String?, requests: Int?, input: Int?, cached: Int?, output: Int? }
     var since: Date?, rows: [Row]?   // rows null = read failed (AC17)

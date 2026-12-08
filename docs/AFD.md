@@ -599,7 +599,7 @@ slot penuh antre, ambang C3 1 inti/5 menit, isi papan worker, tanpa sasaran angk
 sampai §26 usul penyusun, belum ditinjau. Rupa dan kata final: DBD D-40 sampai D-43.
 | ID | Layar | Isi | Kebutuhan |
 |---|---|---|---|
-| S21 | Blok Mesin (bagian S8 di app host dan worker; perluasan bagian Mesin S9) | Host lalu tiap worker: nama dan jenis, keadaan, beban, CPU, RAM bebas, slot n dari maks dan menunggu, job berjalan dengan label dan lama. Di host: tanda kerja berat di luar Sidekick. Web host dengan sesi: tombol Matikan/Nyalakan per worker (K37); gagal = banner galat, 401 = layar masuk | U110, U111, U112, U123, U125 |
+| S21 | Blok Mesin (bagian S8 di app host dan worker; perluasan bagian Mesin S9) | Host lalu tiap worker: nama dan jenis, keadaan, beban, CPU, RAM bebas, slot n dari maks dan menunggu, job berjalan dengan label dan lama. Di host: tanda kerja berat di luar Sidekick. Web host dengan sesi: saklar per worker (K37, DBD D-44); melepas lewat dialog "Lepas <nama>?", mengambil langsung; gagal = banner "Saklar <nama> belum berubah", 401 = layar masuk | U110, U111, U112, U123, U125 |
 | S22 | Papan di app worker (dan halaman web worker bila `web.port` diisi) | S8 dengan S21 dan S18, hanya-baca: tanpa tombol aksi, tanpa saklar, kartu tidak membuka harness; satu kalimat bahwa aksi dilakukan di host; jam data. Halaman web worker menyajikan salinan yang sama | U113, U114, U115 |
 
 S8 berubah: S21 selalu tampil, juga saat semua kolom kosong; letak di atas empat kolom hanya USUL, menunggu

@@ -1591,7 +1591,7 @@ Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
 | U122 | C3 | Host mencatat kerja berat yang bukan job Sidekick: kelompok proses milik akun itu dengan CPU di atas ambang selama N menit | wajib |
 | U123 | C3 | Papan menandainya di blok Mesin host: nama program, CPU, sejak kapan. Tidak ada proses yang dihentikan, dan argumen perintah tidak dibawa | wajib |
 | U124 | C3 | Ambang CPU, lamanya, dan daftar kecuali bisa diatur; 0 mematikan | wajib |
-| U125 | K37 | Halaman web host (sesi + CSRF) punya tombol Matikan/Nyalakan per worker di blok Mesin, lewat `POST /action` `switch`; dicatat di `actions.jsonl`; halaman worker tanpa tombol, server worker menolak | wajib |
+| U125 | K37 | Halaman web host (sesi + CSRF) punya saklar per worker di blok Mesin (rupa DBD D-44: `role=switch`, lepas lewat dialog konfirmasi), lewat `POST /action` `switch`; dicatat di `actions.jsonl`; halaman worker tanpa tombol, server worker menolak | wajib |
 
 ### 43.5 Lingkup
 - Masuk: U110 sampai U124, di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.

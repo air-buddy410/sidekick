@@ -2334,6 +2334,22 @@
         }
       }
     },
+    "Heavy work on the main Mac: %@, %@ cores, not through Sidekick.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Heavy work on the main Mac: %1$@, %2$@ cores, not through Sidekick."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kerja berat di Mac utama: %@, %@ inti, tidak lewat Sidekick."
+          }
+        }
+      }
+    },
     "Heavy work outside Sidekick": {
       "localizations": {
         "id": {

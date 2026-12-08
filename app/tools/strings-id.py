@@ -279,6 +279,7 @@ ID |= {"Machines": "Mesin", "main Mac": "Mac utama", "Memory free": "RAM bebas",
        "Background report stopped: heavy work is not marked.": "Laporan latar mati: kerja berat tidak ditandai.",
        "and 1 other program: %@": "dan 1 program lain: %@", "and %lld other programs: %@": "dan %lld program lain: %@",
        "%@ as worker": "%@ sebagai worker",
+       "Heavy work on the main Mac: %@, %@ cores, not through Sidekick.": "Kerja berat di Mac utama: %@, %@ inti, tidak lewat Sidekick.",
        "Board from the main Mac at %@": "Papan dari Mac utama pukul %@", "Board from the main Mac at %@ · %lld min ago": "Papan dari Mac utama pukul %@ · %lld mnt lalu",
        "Read only on this worker. Answer cards and switch workers on the main Mac (%@).": "Hanya-baca di worker ini. Jawab kartu dan saklar worker dari Mac utama (%@).",
        "This copy is cut short: some cards were not sent. Column counts only include cards that arrived; the full board is on the main Mac.":

@@ -30,7 +30,7 @@ extension Board {
   var cells: [M] {
     if let m = machines, !m.isEmpty { return m }
     return [M(name: "host", title: host?.title, kind: host?.kind, role: "host")]
-      + (workers ?? []).map { M(name: $0.name, title: $0.title, kind: $0.kind, role: "worker", up: $0.up) }
+      + (workers ?? []).map { M(name: $0.name, title: $0.title, kind: $0.kind, role: "worker", up: $0.up, switch: $0.switch, reason: $0.reason, path: $0.path) }
   }
   /// v1.4 U113: the host's filtered copy on a worker. Not readOnly = not a copy; what a copy may not carry is dropped again.
   static func workerCopy(_ d: Data?) -> Board? {
@@ -45,6 +45,11 @@ func fmtLoad(_ v: Double?) -> String? { v.map { $0.formatted(.number.precision(.
 func fmtPct(_ v: Double?) -> String? { v.map { "\(Int($0.rounded()))" } }
 /// D-41a: a program's CPU in cores (180% = 1.8), so it is not read as the machine's CPU percent.
 func fmtCores(_ pct: Double?) -> String { ((pct ?? 0) / 100).formatted(.number.precision(.fractionLength(1))) }
+/// Marks whose name was not there in the last cycle, one per name (two process groups can share a name; numbers do not count).
+func newHeavy(_ old: [Board.M.H], _ new: [Board.M.H]) -> [Board.M.H] {
+  var seen = Set(old.map(\.name)); return new.filter { seen.insert($0.name).inserted }
+}
+func heavyNews(_ p: Board.M.H) -> String { String(localized: "Heavy work on the main Mac: \(p.name), \(fmtCores(p.cpuPct)) cores, not through Sidekick.") }
 
 struct MachinesBlock: View {
   @Environment(Store.self) private var store
@@ -119,8 +124,9 @@ struct MachineCell: View {
       .padding(.top, 12)
       if !m.host { slot.padding(.top, 12).frame(minHeight: 53, alignment: .top) }
       else { hostWork.padding(.top, 12).frame(minHeight: 53, alignment: .top) }
-      if m.st == .up && (!m.host || !jobs.isEmpty) { sect { jobList } }
-      if m.host { sect { marks } }
+      // B-20: before machines are read (machinesAt nil) there is no job or mark data, so neither part is drawn
+      if b.machinesAt != nil && m.st == .up && (!m.host || !jobs.isEmpty) { sect { jobList } }
+      if m.host && b.machinesAt != nil { sect { marks } }
     }
     .padding(12).frame(width: width, alignment: .topLeading).frame(maxHeight: .infinity, alignment: .top)
     .accessibilityElement(children: .ignore)
@@ -198,7 +204,7 @@ struct MachineCell: View {
     VStack(alignment: .leading, spacing: 1) {
       Text(verbatim: agents == 0 ? String(localized: "No agent working") : agents == 1 ? String(localized: "1 agent working") : String(localized: "\(agents) agents working"))
         .font(.system(size: 12).monospacedDigit()).foregroundStyle(t.text2)
-      if jobs.isEmpty { Text("No Sidekick jobs").font(.system(size: 12)).foregroundStyle(t.text2) }
+      if jobs.isEmpty && b.machinesAt != nil { Text("No Sidekick jobs").font(.system(size: 12)).foregroundStyle(t.text2) }
     }
   }
   private var slotText: (String, String?) {

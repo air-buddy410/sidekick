@@ -459,7 +459,17 @@ struct Problem: Equatable {
   var longJobSeconds = 60
   var waitMinutes = 60                   // queue.waitMinutes (BSD 9.1); 0 = no queue
   var seenFailuresAt: Date
-  var board: Board?
+  var board: Board? {
+    // B-22 (D-41b): once per new heavy-work name, in the store so it runs once per board read, not per drawn view;
+    // the first read and number changes stay quiet
+    didSet {
+      guard let b = board, b.machinesAt != nil else { return }
+      let now = b.cells.first(where: \.host)?.heavy ?? []
+      if let old = heavySeen { for p in newHeavy(old, now) { AccessibilityNotification.Announcement(heavyNews(p)).post() } }
+      heavySeen = now
+    }
+  }
+  @ObservationIgnored private var heavySeen: [Board.M.H]?
   var boardError: String?
   var reportRunning = true               // `sidekick watch` alive: it writes board.json, Telegram and the web page
   var boardNote: Note?                   // D-15: result of the last card action, shown above the board
@@ -1104,7 +1114,11 @@ enum SelfCheck {
     precondition(Board.workerCopy(Data(b14.replacingOccurrences(of: #""readOnly":true,"#, with: "").utf8)) == nil && Board.workerCopy(nil) == nil && Board.workerCopy(Data("{".utf8)) == nil)
     precondition(fmtCores(180).replacingOccurrences(of: ",", with: ".") == "1.8" && fmtPct(38.6) == "39" && fmtLoad(nil) == nil)
     let old14 = try! Board.decode(Data(#"{"ts":"2026-12-07T14:32:00+08:00","sources":[],"cards":[],"host":{"title":"Mac mini"},"workers":[{"name":"w","up":"up"}]}"#.utf8))
-    precondition(old14.cells.map(\.name) == ["host", "w"] && old14.machinesAt == nil)   // 1.3 board: cells without numbers, "Reading machines…"
+    precondition(old14.cells.map(\.name) == ["host", "w"] && old14.machinesAt == nil)
+    let w21 = try! Board.decode(Data(#"{"ts":"2026-12-07T14:32:00+08:00","sources":[],"cards":[],"workers":[{"name":"a","up":"off","switch":"on","reason":"locked","path":"wifi"}]}"#.utf8)).cells[1]
+    precondition(w21.st == .locked && w21.wanted && w21.link == .wifi)   // B-21: fallback cell keeps switch/reason/path   // 1.3 board: cells without numbers, "Reading machines…"
+    let hA = Board.M.H(name: "node", cpuPct: 180, since: nil, pgid: 1), hB = Board.M.H(name: "ffmpeg", cpuPct: 120, since: nil, pgid: 2)
+    precondition(newHeavy([hA], [Board.M.H(name: "node", cpuPct: 250, since: nil, pgid: 1), hB, Board.M.H(name: "ffmpeg", cpuPct: 110, since: nil, pgid: 3)]) == [hB] && newHeavy([hA, hB], [hA]).isEmpty)   // B-22: new names only
     print("selftest ok")
   }
 }

@@ -901,7 +901,7 @@ function build() {
   if (prevDecide != null && dn > prevDecide) said.push(S.live(dn - prevDecide));
   prevDecide = dn;
   const hv = data.machinesAt && Array.isArray(data.machines) ? (data.machines.find(m => m.role === 'host')?.heavy || []) : null;
-  if (hv && prevHeavy) for (const p of hv) if (!prevHeavy.has(str(p.name))) said.push(S.heavyNews(str(p.name), dec1((Number(p.cpuPct) || 0) / 100)));
+  if (hv && prevHeavy) for (const p of hv) if (!prevHeavy.has(str(p.name))) { prevHeavy.add(str(p.name)); said.push(S.heavyNews(str(p.name), dec1((Number(p.cpuPct) || 0) / 100))); } // one per name
   if (hv) prevHeavy = new Set(hv.map(p => str(p.name)));
   if (said.length) document.getElementById('live').textContent = said.join(' ');
   return out;
