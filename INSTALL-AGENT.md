@@ -122,6 +122,10 @@ Write this rule where every agent on the host reads it (a team skill, `AGENTS.md
 `sidekick stats` ends with the last 7 days: seconds through Sidekick against heavy work seen on the host (C3,
 `heavy.cpuPct` 100 = one core for `heavy.minutes` 5; `heavy.minutes: 0` turns it off). It counts job/group-seconds,
 not CPU time, and does not see short or light work, so read it as a trend, not proof.
+For scripts and the app, read `sidekick stats --json | jq .week`: `since`, `until`, `sidekickSeconds`,
+`hostHeavySeconds`, `heavyOverlapSeconds`, `sharePct` (null when there is nothing to divide by), `autoJobs`, `jobs`,
+`runningJobs`, `skipped` (`[{id, reason}]`). When `hostHeavySeconds` grows, `board --json | jq .machines[0].heavy` names the
+process; wrap that command in `sidekick run` instead of stopping it.
 
 Automatic send is OFF after install and update. Only when the user asks, 🔒 USER:
 1. `sidekick auto on` writes shims for `npx hyperframes render`, `npx remotion render`, `ffmpeg` and `blender -b`
