@@ -625,6 +625,13 @@ t "clean: project-cache stage protected (.next and build patterns in the block)"
 echo "$D/elsewhere/.next/cache" > "$CH/.fm/extra"   # under no path the dry run listed
 skc run host 2> "$T/cr3.err"; rc=$?; rm -f "$CH/.fm/extra"
 t "clean run: a path removed but not in the dry run = exit 1, reported" eval '[ $rc = 1 ] && grep -q "did not list" "$T/cr3.err"'
+# Mole 1.75+: owner cache commands and a file born after the dry run next to a listed cache file are not divergences
+mkdir -p "$CH/Library/Caches/app"; printf '%s\n' "$CH/.npm (owner command: npm cache)" "$CH/.cache/uv (owner command: uv cache)" "$CH/Library/pnpm/store/v10 (owner command: pnpm cache)" "$CH/Library/Caches/new-after-dry.log" > "$CH/.fm/extra"
+skc run host 2> "$T/cr4.err"; rc=$?
+t "clean run: owner cache commands + new file beside a listed cache = ok" eval '[ $rc = 0 ] && ! grep -q "did not list\|outside known" "$T/cr4.err"'
+echo "$CH/Documents (owner command: rogue)" > "$CH/.fm/extra"
+skc run host 2> "$T/cr5.err"; rc=$?; rm -f "$CH/.fm/extra"
+t "clean run: owner command outside known caches = exit 1" eval '[ $rc = 1 ] && grep -q "outside known caches" "$T/cr5.err"'
 skc check w1 > /dev/null; rc=$?
 t "clean check worker: over ssh, worker HOME" [ $rc = 0 -a "$(jq -r '.auto.items' "$SIDEKICK_HOME/state/clean/w1.json")" = 1 ]
 c=$("$SK" claim w1 --label busy --pid $$); skc run w1 2>/dev/null; rc=$?; "$SK" release "$c"

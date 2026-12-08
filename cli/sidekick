@@ -955,9 +955,18 @@ f0=$(free); O=$HOME/Library/Logs/mole/operations.log; o0=$(wc -l < "$O" 2>/dev/n
 cap 900 /usr/sbin/taskpolicy -b "$M" clean < /dev/null > /dev/null 2>&1; r=$?
 f1=$(free); printf 'freed\t%s\nfree\t%s\n' "$(( f1 > f0 ? f1 - f0 : 0 ))" "$f1"
 # Anything Mole removed that the dry run did not list is reported, so a divergence is never silent.
-un=$(tail -n +$((o0 + 1)) "$O" 2>/dev/null | awk -F' REMOVED ' 'NF > 1 {p = $2; sub(/ \([^)]*\)$/, "", p); print p}' \
-  | awk -F'\t' 'NR == FNR {if ($3 == "auto") l[$1] = 1; next} {ok = 0; for (x in l) if ($0 == x || index($0, x "/") == 1) {ok = 1; break} if (!ok) print}' \
+# Mole 1.75+ also runs owner cache commands (npm/uv/gh cache, logged "(owner command: …)") that no dry run lists;
+# those are the tool's own cache cleanup under ~/.npm, ~/.cache, ~/Library/Caches and the pnpm store, so they are counted, not failed.
+un=$(tail -n +$((o0 + 1)) "$O" 2>/dev/null | awk -F' REMOVED ' 'NF > 1 && !/\(owner command: [^)]*\)$/ {p = $2; sub(/ \([^)]*\)$/, "", p); print p}' \
+  | awk -F'\t' -v H="$HOME" 'NR == FNR {if ($3 == "auto") {l[$1] = 1; d = $1; sub(/\/[^\/]*$/, "", d); pd[d] = 1}; next}
+      {ok = 0; for (x in l) if ($0 == x || index($0, x "/") == 1) {ok = 1; break}
+       # a file written after the dry run (e.g. a new npm debug log) next to a listed cache file in ~/Library or ~/.*
+       d = $0; sub(/\/[^\/]*$/, "", d); if (!ok && (d in pd) && (index($0, H "/Library/") == 1 || index($0, H "/.") == 1)) ok = 1
+       if (!ok) print}' \
   <(printf '%s\n' "$list") - | grep -c .)
+own=$(tail -n +$((o0 + 1)) "$O" 2>/dev/null | awk -F' REMOVED ' 'NF > 1 && /\(owner command: [^)]*\)$/ {p = $2; sub(/ \([^)]*\)$/, "", p); print p}' \
+  | grep -cvE "^($HOME/\.npm|$HOME/\.cache/[^/]+|$HOME/Library/Caches/[^/]+|$HOME/Library/pnpm/store(/[^/]+)?)$")
+[ "$own" = 0 ] || fail "Mole owner command removed $own path(s) outside known caches; see $O"
 [ "$un" = 0 ] || fail "Mole removed $un path(s) the dry run did not list; see $O"
 [ $r = 0 ] || fail "mo clean exit $r"
 EOF2
