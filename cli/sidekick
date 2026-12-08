@@ -2593,7 +2593,8 @@ watch_heavy() {
         | (($o != null) and ($n != null) and ($o.pid != $n.pid or $o.name != $n.name)) as $reused
         | (if $o != null and $o.heavy and ($gap or $reused) then [$o | close] else [] end) as $c1
         | (if $gap or $reused then null else $o end) as $o
-        | if $n != null and $n.cpu >= $pct then
+        # T99 T-53: macOS ps shows one busy core as 95-99.7%, never 100, so the bar sits 10% under heavy.cpuPct
+        | if $n != null and $n.cpu >= $pct * 0.9 then
             {closed: $c1, s: ($n + {firstHigh: ($o.firstHigh // $now), lastHigh: $now, low: 0, cpuPct: ($n.cpu | round),
                step: (if $o then $now - $o.prev else 0 end), prev: $now} | .heavy = (.lastHigh - .firstHigh >= $secs))}
           elif $o != null and $o.heavy then

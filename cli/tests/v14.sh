@@ -107,6 +107,10 @@ EOF
 for k in $(seq 0 10); do hw $((T0 + 3000 + k * 30)); done
 t "AC105 host job pid + child excluded, unrelated process in the same pgid counted" [ "$(jq -c '.machines[0].heavy | map([.pgid, .cpuPct])' "$BJ")" = '[[777,110]]' ]
 kill $JP; wait $JP 2>/dev/null; rm -f "$SIDEKICK_HOME/state/running/hj"
+# T99 T-53 finding: macOS ps shows one busy core as 95-99.7%, never 100; one full core still counts (10% margin)
+rm -rf "$SIDEKICK_HOME/state/heavy"; printf '%s 8100 1 8100 95.7 /usr/bin/yes\n%s 8200 1 8200 89.0 /usr/bin/other\n' $U $U > "$PSF"
+for k in $(seq 0 10); do hw $((T0 + 5000 + k * 30)); done
+t "T-53 one busy core at 95.7% for 5 min is heavy; 89% is not" [ "$(jq -c '[.machines[0].heavy[].pgid]' "$BJ")" = '[8100]' ]
 # AC106: heavy.minutes 0 = ps never called, heavy[] empty
 jq '.heavy.minutes = 0' "$T/ch.json" > "$T/ch0.json"; : > "$PSL"
 SIDEKICK_CONFIG="$T/ch0.json" SIDEKICK_HEAVY_NOW=$((T0 + 4000)) "$SK" watch --once > /dev/null 2>&1
@@ -334,6 +338,10 @@ ck=$(sed -n 's/^Set-Cookie: \(__Host-sidekick=[0-9a-f]*\);.*/\1/p' "$T/r.head" |
 code=$(SIDEKICK_HOME="$WR" sw '{"action":"switch","worker":"w1","to":"off"}')
 t "web switch on a worker's page = 400 (CLI: host only), nothing written" eval '[ "$code" = 400 ] && [ ! -e "$WR/state/switch/w1" ]'
 kill $SRV; wait $SRV 2>/dev/null
-t "web page: switch control only for signed-in host, not on a worker (D-42 read-only)" eval 'grep -q "action: .switch." "$(dirname "$SK")/web/index.html" && grep -q "!WORKER && auth" "$(dirname "$SK")/web/index.html"'
+WI="$(dirname "$SK")/web/index.html"
+t "D-44 web switch: role=switch for workers of a signed-in host only, never on a worker page or a read-only copy" eval 'grep -q "action: .switch., worker: m.name, to" "$WI" && grep -q "role: .switch., class: .sw." "$WI" && grep -q "const canSwitch = m.role === .worker. && auth && typeof auth === .object. && auth.user && auth.csrf && data.readOnly !== true && !WORKER;" "$WI"'
+t "D-44 B-26 switch = owner's wish: off only when switch off AND reason manual" grep -q "wanted = !(m.switch === 'off' && m.reason === 'manual')" "$WI"
+t "D-44 B-25 B-27 release asks first; own result and failure words, not the card answer sentence" eval 'grep -q "wanted ? confirmRelease(m) : switchWorker(m, .on.)" "$WI" && grep -q "Saklar \${t} belum berubah" "$WI" && ! grep -q "S.sendFail(r.code === 502 ? 1 : r.code)}; *$" <(sed -n "/^async function switchWorker/,/^}/p" "$WI")'
+t "B-22 web announces a new heavy-work name once in #live; B-20 no job line before machines are read" eval 'grep -q "prevHeavy.has(str(p.name))" "$WI" && grep -q "S.heavyNews(" "$WI" && grep -q "st === .up. && data.machinesAt) x.push" "$WI"'
 [ $fail = 0 ] && echo "v14 tests passed" || echo "SOME v14 TESTS FAILED"
 exit $fail
