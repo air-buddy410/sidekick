@@ -343,5 +343,39 @@ t "D-44 web switch: role=switch for workers of a signed-in host only, never on a
 t "D-44 B-26 switch = owner's wish: off only when switch off AND reason manual" grep -q "wanted = !(m.switch === 'off' && m.reason === 'manual')" "$WI"
 t "D-44 B-25 B-27 release asks first; own result and failure words, not the card answer sentence" eval 'grep -q "wanted ? confirmRelease(m) : switchWorker(m, .on.)" "$WI" && grep -q "Saklar \${t} belum berubah" "$WI" && ! grep -q "S.sendFail(r.code === 502 ? 1 : r.code)}; *$" <(sed -n "/^async function switchWorker/,/^}/p" "$WI")'
 t "B-22 web announces a new heavy-work name once in #live; B-20 no job line before machines are read" eval 'grep -q "prevHeavy.has(str(p.name))" "$WI" && grep -q "S.heavyNews(" "$WI" && grep -q "st === .up. && data.machinesAt) x.push" "$WI"'
+
+# --- T104 AC107 (U126): `web url` reads the phone address from `tailscale serve status`; never runs serve itself.
+# Fake tailscale: $T/ts/state = notrunning | running; $T/ts/serve = serve status --json answer; calls logged.
+TSD="$T/ts"; mkdir -p "$TSD"; export TSD
+tailscale() { echo "$*" >> "$TSD/log"; case "$*" in
+  "status --json") [ "$(cat "$TSD/state" 2>/dev/null)" = running ] && echo '{"BackendState":"Running"}' || { echo '{"BackendState":"Stopped"}'; return 1; } ;;
+  "serve status --json") cat "$TSD/serve" 2>/dev/null || echo '{}' ;;
+  *) return 1 ;; esac; }; export -f tailscale
+UP=$((20000 + RANDOM % 20000)); UC="$T/url.json"
+jq --argjson p "$UP" '.web = {port: $p}' "$SIDEKICK_HOME/config.json" > "$UC"
+wu() { SIDEKICK_CONFIG="$UC" "$SK" web url "$@"; }
+SIDEKICK_CONFIG="$SIDEKICK_HOME/config.json" "$SK" web url --json > /dev/null 2>&1; rc=$?
+t "AC107 web url without web.port = exit 2" [ $rc = 2 ]
+echo notrunning > "$TSD/state"; o=$(wu --json); rc=$?
+t "AC107 Tailscale not running: state notailscale, no url, exit 0" eval '[ $rc = 0 ] && [ "$(jq -c "[.state, .url, .port]" <<< "$o")" = "[\"notailscale\",null,$UP]" ]'
+echo running > "$TSD/state"; echo '{"Web":{"m.tail-x.ts.net:9999":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:9999"}}}}}' > "$TSD/serve"
+o=$(wu --json)
+t "AC107 serve not on for this port: state off, command for this port, no url" \
+  [ "$(jq -c '[.state, .url, .command]' <<< "$o")" = "[\"off\",null,\"tailscale serve --bg --https=$UP http://127.0.0.1:$UP\"]" ]
+printf '{"Web":{"m.tail-x.ts.net:%s":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:%s"}}}}}' "$UP" "$UP" > "$TSD/serve"
+o=$(wu --json); t "AC107 serve on, page not answering: state down, url kept" [ "$(jq -c '[.state, .url]' <<< "$o")" = "[\"down\",\"https://m.tail-x.ts.net:$UP\"]" ]
+mkdir -p "$T/www"; echo ok > "$T/www/index.html"
+(cd "$T/www" && exec /usr/bin/ruby -run -e httpd . -p "$UP" -b 127.0.0.1 2>/dev/null) & HP=$!
+for _ in $(seq 50); do /usr/bin/curl -s -o /dev/null "http://127.0.0.1:$UP/" && break; sleep 0.1; done
+o=$(wu --json); t "AC107 serve on and page 200: state ready with the .ts.net url" [ "$(jq -c '[.state, .url]' <<< "$o")" = "[\"ready\",\"https://m.tail-x.ts.net:$UP\"]" ]
+t "AC107 text mode prints the url alone" [ "$(wu)" = "https://m.tail-x.ts.net:$UP" ]
+printf '{"Web":{"m.tail-x.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:%s"}}}}}' "$UP" > "$TSD/serve"
+o=$(wu --json); t "AC107 served on 443: url without :443" [ "$(jq -r .url <<< "$o")" = "https://m.tail-x.ts.net" ]
+kill $HP; wait $HP 2>/dev/null
+echo '{}' > "$TSD/serve"; wu > /dev/null 2>&1; rc=$?
+t "AC107 text mode, not ready: exit 1" [ $rc = 1 ]
+t "AC107 web url never runs serve (read only)" eval '! grep -v "^serve status" "$TSD/log" | grep -v "^status --json" | grep -q .'
+unset -f tailscale
+
 [ $fail = 0 ] && echo "v14 tests passed" || echo "SOME v14 TESTS FAILED"
 exit $fail

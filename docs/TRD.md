@@ -2174,6 +2174,12 @@ dan menyalakan `auto` = izin pemilik per langkah:
   ditandai. Satu kelompok proses milik UID lain diabaikan.
 - T-54 (campuran versi). Host 1.4 dengan worker 1.3.6, dan sebaliknya: tidak ada galat di app atau log; worker
   1.3.6 menerima berkas papan tanpa menjalankannya.
+- T-55 (U126). Di host sungguhan: `sidekick web url --json` = `ready` dengan alamat `.ts.net` tailnet itu; lembar
+  "Buka di HP" menampilkan QR; kamera HP (Tailscale akun sama) membuka papan dari QR. Serve dimatikan sementara
+  hanya bila pemilik mengizinkan; tanpa izin, keadaan `off` cukup diuji dengan tiruan (AC107).
+- Batas U126: alamat dibaca dari `tailscale serve status --json` (format CLI Tailscale, bukan API stabil). Format
+  berubah → keadaan `off` palsu dengan perintah serve; tidak ada kerusakan, hanya QR tidak tampil. Perintah
+  `tailscale` dicari di PATH lalu jalur Homebrew dan app Tailscale, karena PATH app tanpa Homebrew.
 
 ### 19.5 Keamanan
 1. B: tidak ada jalan tulis baru ke host. Worker hanya menerima berkas; aksi papan tetap menolak peran worker.

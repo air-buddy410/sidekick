@@ -819,3 +819,10 @@ Temuan review build 08-12 (desainer, t_e07b6130, putusan REVISI; diperbaiki 08-1
 | B-23 | 320 px: jalur menabrak slot, kalimat angka patah di tengah frasa | di bawah 360 px slot di baris sendiri, rata kiri; spasi tak putus di dalam frasa angka |
 | B-24..B-27 | Saklar web tombol teks tanpa konfirmasi, keadaan dari `switch` saja, kata gagal milik jawaban kartu | saklar D-44 |
 Nomor berikutnya B-28.
+
+D-45 (08-12, desainer, spek rupa "buka di HP" di folder desain bersama, di luar repo; PRD K38, U126): baris
+Halaman HP menggantikan FixLine `tailscale serve` di Pengaturan; lembar 520 pt dengan lima keadaan; QR CoreImage
+koreksi M, 5 pt per modul, ubin putih di kedua tema, garis `line` hanya terang; baris salin bukan TextField; 0 token
+baru, 19 string EN/ID dari spek. D-45d (login.sub web "Mac host" → "Mac utama", "host Mac" → "main Mac") disetujui
+maintainer dan diterapkan. Dibangun 08-12 (`app/Sources/Phone.swift`); 17 tangkapan build
+di folder review bersama (di luar repo); QR di 5 PNG siap terbaca Vision.

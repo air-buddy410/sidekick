@@ -1119,6 +1119,11 @@ enum SelfCheck {
     precondition(w21.st == .locked && w21.wanted && w21.link == .wifi)   // B-21: fallback cell keeps switch/reason/path   // 1.3 board: cells without numbers, "Reading machines…"
     let hA = Board.M.H(name: "node", cpuPct: 180, since: nil, pgid: 1), hB = Board.M.H(name: "ffmpeg", cpuPct: 120, since: nil, pgid: 2)
     precondition(newHeavy([hA], [Board.M.H(name: "node", cpuPct: 250, since: nil, pgid: 1), hB, Board.M.H(name: "ffmpeg", cpuPct: 110, since: nil, pgid: 3)]) == [hB] && newHeavy([hA, hB], [hA]).isEmpty)   // B-22: new names only
+    // T104 U126: `web url --json` decodes; the QR made for the sheet reads back as the same address (D-45c).
+    let pp = try! decode(PhonePage.self, Data(#"{"state":"ready","url":"https://m.tail-x.ts.net:8765","port":8765,"command":"tailscale serve --bg --https=8765 http://127.0.0.1:8765"}"#.utf8))
+    precondition(pp.state == .ready && pp.url == "https://m.tail-x.ts.net:8765")
+    precondition(try! decode(PhonePage.self, Data(#"{"state":"off","url":null,"port":8765,"command":"c"}"#.utf8)).state == .off)
+    precondition(qrRead(qrImage(pp.url!)!) == pp.url, "QR does not read back")
     print("selftest ok")
   }
 }

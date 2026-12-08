@@ -223,6 +223,33 @@ sidekick health                           # heat, disk, load and macOS of each w
 More commands, and how a worker is picked: [cli/README.md](cli/README.md). The history stores commands as typed,
 so do not put secrets in arguments.
 
+## Open the board on your phone
+
+The board lives on your main Mac. Your phone opens it over Tailscale, a private network between your own devices,
+so the page is never open to the internet. You need Sidekick on the main Mac with a web page port set in Settings,
+Tailscale on the main Mac (signed in), and an iPhone or an Android phone.
+
+1. **Install Tailscale on your phone** (App Store or Google Play) and sign in with the same account as Tailscale on
+   your main Mac. A different account means the phone can't see the main Mac.
+2. **Turn on the phone address on your main Mac.** In Sidekick > Settings > Board and web page, set the web page port
+   and click **Open on phone**. If the address isn't on yet, Sidekick shows one command; run it once in Terminal on
+   the main Mac, then click **Check again**:
+   ```sh
+   tailscale serve --bg --https=<port> http://127.0.0.1:<port>
+   ```
+   `--bg` keeps the address on after you close Terminal and after a restart. The first time, Tailscale may print a
+   link to turn on HTTPS for your tailnet: approve it, then run the command again. `sidekick web url` prints the
+   address once it answers.
+3. **Scan the QR code** in that sheet with the phone's Camera, or type the address:
+   `https://<mac-name>.<tailnet-name>.ts.net:<port>`.
+4. **Sign in with your main Mac's account** if `web.login` is on (the macOS account name and password, checked by
+   macOS on that Mac). Then you can answer Hermes cards and switch workers from the phone. With sign-in off the page
+   is read only. Five wrong passwords in 15 minutes lock sign-in for a while.
+5. **Add it to your Home Screen.** Safari on iPhone: Share > Add to Home Screen > Open as Web App > Add. Chrome on
+   Android: ⋮ > Install and create shortcut (older versions: Add to Home screen).
+
+The page only answers while the background report (`sidekick watch`) runs on the main Mac.
+
 ## MCP server
 
 `sidekick mcp` is an MCP server on stdio with five tools: `status`, `check`, `switch`, `run`, `tools`. `run` only

@@ -36,6 +36,7 @@ sidekick — run heavy jobs on a worker Mac; when every slot is taken they wait 
   sidekick app push <worker>                                 copy this Mac's Sidekick.app to an idle worker, keep the old one
   sidekick update --check [--json] [--auto] | update [--force] | update sync [--json]   new Sidekick release: check (exit 10 = newer), install, copy to workers
   sidekick awake [--json] | awake off | awake rule           worker: hold disablesleep while the switch is on (on unless worker.disableSleep false; needs the sudo rule)
+  sidekick web url [--json]                                  phone address from tailscale serve status (read only; exit 1 = not ready)
   sidekick auto on|off|status [--json]                       automatic send of render jobs through shims (off until on)
   sidekick stats [<worker>] [--json]                         job time spent in each worker, from jobs.jsonl
   sidekick clean check|run [host|<worker>] [--json]          disk cleanup with Mole: rebuildable caches only
@@ -2956,6 +2957,27 @@ SHIM
   done < <(jq -r '.projects | keys | sort_by(length) | reverse[]' <<< "$c")
   printf 'esac\n[ $M = 1 ] || exec "$REAL" "$@"\nSIDEKICK_AUTO_REAL=$REAL exec "$SK" run --auto -- %s "$@"\n' "$(q "$n")"
 }
+cmd_web() {
+  [ "${1:-}" = url ] || usage
+  [ -n "$WEB_PORT" ] || die 2 "web.port is not set"
+  local st url="" cmd="tailscale serve --bg --https=$WEB_PORT http://127.0.0.1:$WEB_PORT" ts=tailscale k
+  # The app's PATH has no Homebrew; the Mac App Store build keeps its CLI inside the app.
+  command -v tailscale > /dev/null || for k in /opt/homebrew/bin/tailscale /usr/local/bin/tailscale /Applications/Tailscale.app/Contents/MacOS/Tailscale; do [ -x "$k" ] && { ts=$k; break; }; done
+  if [ "$("$ts" status --json 2>/dev/null | jq -r '.BackendState // empty' 2>/dev/null)" != Running ]; then st=notailscale
+  else
+    # D-45c: the Web key whose "/" handler proxies to this port; :443 is left out of the url.
+    k=$("$ts" serve status --json 2>/dev/null | jq -r --arg p "http://127.0.0.1:$WEB_PORT" \
+      '[(.Web // {}) | to_entries[] | select(.value.Handlers["/"].Proxy == $p) | .key][0] // empty' 2>/dev/null)
+    if [ -z "$k" ]; then st=off
+    else url="https://${k%:443}"
+      [ "$(/usr/bin/curl -s -o /dev/null -m 3 -w '%{http_code}' "http://127.0.0.1:$WEB_PORT/")" = 200 ] && st=ready || st=down
+    fi
+  fi
+  if [ "${2:-}" = --json ]; then
+    jq -nc --arg s "$st" --arg u "$url" --arg c "$cmd" --argjson p "$WEB_PORT" '{state: $s, url: (if $u == "" then null else $u end), port: $p, command: $c}'
+  else [ "$st" = ready ] || { echo "sidekick: phone page $st; turn it on with: $cmd" >&2; exit 1; }; echo "$url"; fi
+}
+
 cmd_auto() {
   local c names n real key f bad=0 json=0 out
   case ${1:-} in
@@ -3189,7 +3211,7 @@ case ${1:-} in
   mcp) cmd_mcp; exit ;;
   config) shift; cmd_config "$@"; exit ;;
   ssh-test) shift; cmd_ssh_test "$@"; exit ;;
-  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | find-vpn | remount | board | usage | quota | health | stats | clean | app | awake | update | auto) CMD=$1; shift ;;
+  run | claim | release | switch | check | status | tools | files | watch | telegram | find-cable | find-vpn | remount | board | usage | quota | health | stats | clean | app | awake | update | auto | web) CMD=$1; shift ;;
   *) usage ;;
 esac
 load_conf
@@ -3197,7 +3219,7 @@ load_conf
 if [ "$CMD" = awake ]; then [ "$ROLE" = worker ] || [ "${1:-}" = rule ] || die 2 "'awake' needs role worker"
 # update: --check and install on every role; `update sync` is the host's (BSD 10.5)
 elif [ "$CMD" = update ]; then [ "${1:-}" != sync ] || [ "$ROLE" = host ] || die 2 "'update sync' needs role host"
-else [ "$CMD" = status ] || [ "$CMD" = run ] || { [ "$CMD" = watch ] && [ "${1:-}" != install ]; } || [ "$CMD" = board ] || [ "$CMD" = usage ] || [ "$CMD" = quota ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"; fi
+else [ "$CMD" = status ] || [ "$CMD" = run ] || { [ "$CMD" = watch ] && [ "${1:-}" != install ]; } || [ "$CMD" = board ] || [ "$CMD" = web ] || [ "$CMD" = usage ] || [ "$CMD" = quota ] || [ "$ROLE" = host ] || die 2 "'$CMD' needs role host"; fi
 case $CMD in
   run) cmd_run "$@" ;;
   claim) cmd_claim "$@" ;;
@@ -3222,4 +3244,5 @@ case $CMD in
   awake) cmd_awake "$@" ;;
   update) cmd_update "$@" ;;
   auto) cmd_auto "$@" ;;
+  web) cmd_web "$@" ;;
 esac

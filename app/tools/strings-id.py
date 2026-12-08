@@ -291,6 +291,25 @@ ID |= {"Machines": "Mesin", "main Mac": "Mac utama", "Memory free": "RAM bebas",
 # English plurals: "1 job running", not "1 jobs running".
 PLURAL_EN = {"%lld sources read": ("%lld source read", "%lld sources read"), "%lld tools missing": ("%lld tool missing", "%lld tools missing"), "%lld missing": ("%lld missing", "%lld missing"), "%lld jobs running": ("%lld job running", "%lld jobs running"), "Sidekick, %@, %lld jobs": ("Sidekick, %@, %lld job", "Sidekick, %@, %lld jobs"),
              "Waiting for %lld jobs to finish. Installing starts by itself after that.": ("Waiting for %lld job to finish. Installing starts by itself after that.", "Waiting for %lld jobs to finish. Installing starts by itself after that.")}
+# v1.4 T104 "Open on phone" sheet (DBD D-45, words from the designer's spec SPEK-RUPA-buka-di-hp 08-12)
+ID |= {"Phone page": "Halaman HP", "Open on phone": "Buka di HP", "On your tailnet: %@": "Aktif di tailnet: %@",
+       "Not on your tailnet yet.": "Belum aktif di tailnet.", "Open the board on your phone": "Buka papan di HP",
+       "For a phone signed in to the same Tailscale account as this Mac.": "Untuk HP yang masuk ke akun Tailscale yang sama dengan Mac ini.",
+       "Turn on Tailscale on the phone, same account.": "Nyalakan Tailscale di HP, akun yang sama.",
+       "Point the Camera at this code and tap the link.": "Arahkan Kamera ke kode ini, lalu ketuk tautannya.",
+       "Sign in with this Mac's account name and password.": "Masuk dengan nama akun dan sandi Mac ini.",
+       "Sign-in is off, so the page is read only. To answer cards from the phone, turn on \"Sign in on the web page\" in this section.":
+         "Login mati, jadi halaman hanya-baca. Untuk menjawab kartu dari HP, nyalakan \"Masuk di halaman web\" di bagian ini.",
+       "Or type this address in Safari or Chrome": "Atau ketik alamat ini di Safari atau Chrome", "Copy address": "Salin alamat",
+       "The phone address isn't on yet. Run this once in Terminal on this Mac:": "Alamat HP belum aktif. Jalankan perintah ini sekali di Terminal Mac ini:",
+       "The first time, Tailscale may print a link to turn on HTTPS for your tailnet. Approve it, then run the command again.":
+         "Pertama kali, Tailscale bisa menampilkan tautan untuk menyalakan HTTPS di tailnet. Setujui, lalu jalankan perintahnya lagi.",
+       "Tailscale isn't running on this Mac.": "Tailscale belum jalan di Mac ini.",
+       "Open the Tailscale app and sign in, then check again. No Tailscale yet? Get it from tailscale.com/download.":
+         "Buka app Tailscale dan masuk, lalu periksa lagi. Belum punya Tailscale? Unduh di tailscale.com/download.",
+       "The phone page only answers while the background report runs. Install it, then check again.":
+         "Halaman HP hanya menjawab selama laporan latar jalan. Pasang laporan latar, lalu periksa lagi.",
+       "QR code for the phone page: %@": "Kode QR halaman HP: %@", "Done": "Selesai"}
 d = json.loads(P.read_text())
 missing = []
 for k, v in d["strings"].items():

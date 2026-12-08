@@ -383,7 +383,7 @@ const T = {
       
       body: (a, t, d) => `${a} · ${t} · waiting ${d}. The task is archived in Hermes. Sidekick can't undo this.`},
     login: {user: 'Mac account name', pw: 'Password', show: 'Show password', hide: 'Hide password',
-      go: 'Sign in', busy: 'Signing in…', sub: 'Sign in with your account on the host Mac.',
+      go: 'Sign in', busy: 'Signing in…', sub: 'Sign in with your account on the main Mac.',
       wrong: 'Account name or password is wrong.', locked: m => `Too many tries. Try again in ${m} min. The app on the Mac still works.`,
       tailnet: 'This page only works through Tailscale.', expired: 'Session ended. Sign in again; your draft is kept.',
       who: u => `Signed in as ${u}. Actions go to Hermes on the host.`, out: 'Sign out'},
@@ -457,7 +457,7 @@ const T = {
       
       body: (a, t, d) => `${a} · ${t} · menunggu ${d}. Tugas diarsipkan di Hermes. Sidekick tidak bisa membatalkannya.`},
     login: {user: 'Nama akun Mac', pw: 'Sandi', show: 'Tampilkan sandi', hide: 'Sembunyikan sandi',
-      go: 'Masuk', busy: 'Memeriksa…', sub: 'Masuk dengan akunmu di Mac host.',
+      go: 'Masuk', busy: 'Memeriksa…', sub: 'Masuk dengan akunmu di Mac utama.',
       wrong: 'Nama akun atau sandi salah.', locked: m => `Terlalu banyak percobaan. Coba lagi dalam ${m} mnt. App di Mac tetap bisa dipakai.`,
       tailnet: 'Halaman ini hanya bisa dibuka lewat Tailscale.', expired: 'Sesi berakhir. Masuk lagi; drafmu tetap ada.',
       who: u => `Masuk sebagai ${u}. Aksi dikirim ke Hermes di host.`, out: 'Keluar'},

@@ -22,6 +22,7 @@ id=$(sidekick claim macbook --label "CI app" --quiet); …; sidekick release "$i
 sidekick claim macbook --label "CI app" --wait   # wait in the queue instead of exit 1
 sidekick files sync macbook        # copy config files[] to the worker, keeping a backup
 sidekick board --json              # agents waiting, working, done, stuck
+sidekick web url [--json]          # phone address from tailscale serve status; read only, exit 1 = not ready
 sidekick usage                     # 9router requests and tokens today, as a table (--json for JSON)
 sidekick quota [--json] [--keychain]   # model quota from the CLI logins on each Mac, read only
 sidekick quota set openrouter < key.txt   # OpenRouter key into Keychain, checked with OpenRouter first

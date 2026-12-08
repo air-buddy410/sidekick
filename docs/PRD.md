@@ -1567,6 +1567,13 @@ Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
 - K37 (08-12, ringkasan maintainer atas jawaban clarify pemilik 08-12 (kanban t_b9a5652b, komentar 10:13), bukan kutipan): saklar nyala/mati worker juga ada di halaman web HP, bukan hanya di app Mac
   utama. Aksi tetap lewat host (halaman web host dengan login); papan di worker tetap hanya-baca. Menjawab
   pertanyaan terbuka DBD §21. Rincian endpoint usul penyusun (U125, BSD §12.5).
+- K38 (08-12 11:28, ringkasan maintainer atas izin pemilik lewat pesan langsung, dicatat di kartu kanban,
+  bukan kutipan): tambahan lingkup 1.4 = tutorial koneksi HP. README EN/ID bagian buka papan dari HP (Tailscale
+  akun sama, `tailscale serve`, alamat `.ts.net`, login akun macOS, Layar Utama) tanpa alamat/akun pribadi; app
+  Pengaturan tombol "Buka di HP" dengan QR dari CoreImage (tanpa dependensi), alamat dibaca dari
+  `tailscale serve status`; serve belum aktif = tampilkan perintahnya, bukan QR; QR berlabel VoiceOver + alamat
+  bisa disalin. Pemilik menulis ID U125/T101; ID itu sudah dipakai K37, jadi maintainer memberi U126/T104 (hal
+  teknis). Rupa: DBD D-45 (desainer). Bentuk `sidekick web url` usul penyusun (BSD §12.5).
 
 ### 43.3 Tujuan terukur
 | ID | Tujuan | Ukuran |
@@ -1592,9 +1599,10 @@ Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
 | U123 | C3 | Papan menandainya di blok Mesin host: nama program, CPU, sejak kapan. Tidak ada proses yang dihentikan, dan argumen perintah tidak dibawa | wajib |
 | U124 | C3 | Ambang CPU, lamanya, dan daftar kecuali bisa diatur; 0 mematikan | wajib |
 | U125 | K37 | Halaman web host (sesi + CSRF) punya saklar per worker di blok Mesin (rupa DBD D-44: `role=switch`, lepas lewat dialog konfirmasi), lewat `POST /action` `switch`; dicatat di `actions.jsonl`; halaman worker tanpa tombol, server worker menolak | wajib |
+| U126 | K38 | Panduan buka papan dari HP di README EN/ID, dan tombol "Buka di HP" di Pengaturan app host: QR alamat `.ts.net` dari `tailscale serve status` saat halaman menjawab; tanpa Tailscale, serve belum aktif, atau laporan latar mati = sebab + jalan keluar (perintah serve), tanpa QR; app tidak menjalankan `tailscale serve` | wajib |
 
 ### 43.5 Lingkup
-- Masuk: U110 sampai U124, di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
+- Masuk: U110 sampai U126 (U125 lewat K37, U126 lewat K38), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
 - Di luar: memindahkan sesi agen atau gateway ke worker; aksi apa pun dari worker (jawab, tutup, saklar, kirim
   job); menghentikan atau memindahkan proses berat yang sedang jalan; membagi beban ke host menurut angka
   (host tetap hanya dipakai saat semua worker mati); mengirim variabel lingkungan atau rahasia ke worker; kirim
@@ -1642,6 +1650,12 @@ Dengan tiruan, di `cli/tests/cli.sh` dan selftest app, kecuali disebut lain. Uji
   tetap dihitung; PID/PGID dipakai ulang tidak menyambung interval. Tidak ada sinyal ke proses pengguna.
 - AC106 (U124): `heavy.minutes` 0 → `heavy` kosong dan `ps` tidak dipanggil; nama di `heavy.exclude` tidak masuk;
   nilai di luar rentang ditolak `config set`.
+- AC107 (U126): `sidekick web url --json` dengan `tailscale` tiruan: tanpa `web.port` keluar 2; Tailscale tidak
+  Running → `notailscale`; serve tanpa proxy ke `127.0.0.1:<port>` → `off` + perintah untuk port itu; serve ada,
+  halaman tidak 200 → `down` dengan url; 200 → `ready` dengan url `https://<nama>.ts.net:<port>` (443 tanpa port);
+  mode teks mencetak url saja, keluar 1 bila belum `ready`; tidak ada panggilan `tailscale` selain baca status.
+  Selftest app: JSON terdekode dan QR terbaca balik (Vision) sebagai url yang sama. Manual T99: kamera HP membuka
+  url dari QR.
 
 ### 43.7 Temuan penyusun yang mengubah rancangan (rincian TRD §19.2)
 1. Karena temuan 10, butir A di web berarti menambah angka dan job ke bagian yang sudah ada; di app berarti bagian

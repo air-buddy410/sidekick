@@ -33,7 +33,7 @@ struct SidekickApp: App {
         let p = UserDefaults.standard.string(forKey: "open")
         if p == "setup" || (p == nil && store.demo == nil && !store.hasConfig) { openSetup() }  // AFD §4: no config = S7 at once
         else if p == "about" { showAbout() }
-        else if let p, p != "menu", p != "update" { openWindow(id: "main", value: p); NSApp.activate() }
+        else if let p, p != "menu", p != "update", p != "phone" { openWindow(id: "main", value: p); NSApp.activate() }
         // review without Screen Recording: `-demo <scene> -snapshot <file.png>` draws the window (or S2 with -open menu) itself, then quits
         if store.demo != nil, let f = UserDefaults.standard.string(forKey: "snapshot") {
           try? await Task.sleep(for: .seconds(3))
@@ -48,6 +48,14 @@ struct SidekickApp: App {
           }
           if p == "update" {   // S20 review shot: the sheet's own view, like the menu
             let h = NSHostingView(rootView: UpdateSheet().environment(store)); h.frame.size = h.fittingSize; snapshot(view: h, to: f); NSApp.terminate(nil)
+          }
+          if p == "phone" {   // D-45 review shot: the sheet's own view; -demoPhone ready|off|down|notailscale, -demoLogin false
+            var c = Config(); c.web = .init(port: 8765, login: UserDefaults.standard.string(forKey: "demoLogin") != "false")
+            let h = NSHostingView(rootView: PhoneSheet(draft: c).environment(store))
+            // .task only runs once the view is in a window
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 400), styleMask: [.borderless], backing: .buffered, defer: false)
+            w.contentView = h; w.orderBack(nil)
+            try? await Task.sleep(for: .seconds(1.5)); h.frame.size = h.fittingSize; snapshot(view: h, to: f); NSApp.terminate(nil)
           }
           if p == "about", let v = NSApp.windows.first(where: { $0.isVisible && $0 is NSPanel })?.contentView?.superview { snapshot(view: v, to: f) }
           else { snapshot(menu: p == "menu", to: f) }

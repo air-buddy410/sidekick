@@ -228,6 +228,33 @@ sidekick health                           # suhu, disk, beban, dan macOS tiap wo
 Perintah lain dan cara worker dipilih: [cli/README.md](cli/README.md). Riwayat menyimpan perintah apa adanya, jadi
 jangan menaruh rahasia di argumen.
 
+## Buka papan dari HP
+
+Papan ada di Mac utama. HP membukanya lewat Tailscale, jaringan pribadi antara perangkat Anda sendiri, jadi halamannya
+tidak terbuka ke internet. Yang perlu ada: Sidekick di Mac utama dengan port halaman web diisi di Pengaturan,
+Tailscale di Mac utama (sudah masuk), dan iPhone atau HP Android.
+
+1. **Pasang Tailscale di HP** (App Store atau Google Play), lalu masuk dengan akun yang sama dengan Tailscale di Mac
+   utama. Akun beda = HP tidak melihat Mac utama.
+2. **Nyalakan alamat HP di Mac utama.** Di Sidekick > Pengaturan > Papan dan halaman web, isi Port halaman web, lalu
+   klik **Buka di HP**. Kalau alamatnya belum aktif, Sidekick menampilkan satu perintah; jalankan sekali di Terminal
+   Mac utama, lalu klik **Periksa lagi**:
+   ```sh
+   tailscale serve --bg --https=<port> http://127.0.0.1:<port>
+   ```
+   `--bg` membuat alamat tetap menyala sesudah Terminal ditutup dan sesudah Mac dinyalakan ulang. Pertama kali,
+   Tailscale bisa menampilkan tautan untuk menyalakan HTTPS di tailnet: setujui, lalu jalankan perintahnya lagi.
+   `sidekick web url` mencetak alamatnya begitu halaman menjawab.
+3. **Pindai kode QR** di lembar itu dengan Kamera HP, atau ketik alamatnya:
+   `https://<nama-mac>.<nama-tailnet>.ts.net:<port>`.
+4. **Masuk dengan akun Mac utama** bila `web.login` menyala (nama akun dan sandi macOS, dicek macOS di Mac itu).
+   Sesudah itu Anda bisa menjawab kartu Hermes dan menyalakan atau mematikan worker dari HP. Login mati = halaman
+   hanya-baca. Lima kali salah sandi dalam 15 menit mengunci login sementara.
+5. **Tambahkan ke Layar Utama.** Safari di iPhone: Bagikan > Tambah ke Layar Utama > Buka sebagai App Web > Tambah.
+   Chrome di Android: ⋮ > Instal dan buat pintasan (versi lama: Tambahkan ke Layar utama).
+
+Halaman hanya menjawab selama laporan latar (`sidekick watch`) jalan di Mac utama.
+
 ## Server MCP
 
 `sidekick mcp` adalah server MCP lewat stdio dengan lima tool: `status`, `check`, `switch`, `run`, `tools`. `run`

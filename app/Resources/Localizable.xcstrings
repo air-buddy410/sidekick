@@ -1892,6 +1892,16 @@
         }
       }
     },
+    "Copy address": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salin alamat"
+          }
+        }
+      }
+    },
     "Copy command": {
       "localizations": {
         "id": {
@@ -2050,6 +2060,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disk: sisa %@, batas %lld GB"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selesai"
           }
         }
       }
@@ -2260,6 +2280,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Folder"
+          }
+        }
+      }
+    },
+    "For a phone signed in to the same Tailscale account as this Mac.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untuk HP yang masuk ke akun Tailscale yang sama dengan Mac ini."
           }
         }
       }
@@ -3538,6 +3568,16 @@
         }
       }
     },
+    "Not on your tailnet yet.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum aktif di tailnet."
+          }
+        }
+      }
+    },
     "Not reachable since %@": {
       "localizations": {
         "id": {
@@ -3748,6 +3788,16 @@
         }
       }
     },
+    "On your tailnet: %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktif di tailnet: %@"
+          }
+        }
+      }
+    },
     "One block per worker. Each alias is a Host in ~/.ssh/config with key login. The LAN alias is required and must pass Test.": {
       "localizations": {
         "id": {
@@ -3880,6 +3930,36 @@
         }
       }
     },
+    "Open on phone": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka di HP"
+          }
+        }
+      }
+    },
+    "Open the Tailscale app and sign in, then check again. No Tailscale yet? Get it from tailscale.com/download.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka app Tailscale dan masuk, lalu periksa lagi. Belum punya Tailscale? Unduh di tailscale.com/download."
+          }
+        }
+      }
+    },
+    "Open the board on your phone": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka papan di HP"
+          }
+        }
+      }
+    },
     "Opens Screen Sharing to that Mac.": {
       "extractionState": "stale",
       "localizations": {
@@ -3907,6 +3987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opsional. Port di Mac ini yang perlu dijangkau job di worker sebagai 127.0.0.1, misalnya proxy model lokal."
+          }
+        }
+      }
+    },
+    "Or type this address in Safari or Chrome": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atau ketik alamat ini di Safari atau Chrome"
           }
         }
       }
@@ -3941,12 +4031,32 @@
         }
       }
     },
+    "Phone page": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halaman HP"
+          }
+        }
+      }
+    },
     "Plug in %@ or new jobs may stop when it sleeps.": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
             "value": "Colokkan %@, kalau tidak job baru bisa berhenti saat ia tidur."
+          }
+        }
+      }
+    },
+    "Point the Camera at this code and tap the link.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arahkan Kamera ke kode ini, lalu ketuk tautannya."
           }
         }
       }
@@ -3977,6 +4087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Provider"
+          }
+        }
+      }
+    },
+    "QR code for the phone page: %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kode QR halaman HP: %@"
           }
         }
       }
@@ -4898,6 +5018,26 @@
         }
       }
     },
+    "Sign in with this Mac's account name and password.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masuk dengan nama akun dan sandi Mac ini."
+          }
+        }
+      }
+    },
+    "Sign-in is off, so the page is read only. To answer cards from the phone, turn on \"Sign in on the web page\" in this section.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Login mati, jadi halaman hanya-baca. Untuk menjawab kartu dari HP, nyalakan \"Masuk di halaman web\" di bagian ini."
+          }
+        }
+      }
+    },
     "Since": {
       "localizations": {
         "id": {
@@ -5114,6 +5254,16 @@
         }
       }
     },
+    "Tailscale isn't running on this Mac.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tailscale belum jalan di Mac ini."
+          }
+        }
+      }
+    },
     "Telegram": {
       "localizations": {
         "id": {
@@ -5314,6 +5464,16 @@
         }
       }
     },
+    "The first time, Tailscale may print a link to turn on HTTPS for your tailnet. Approve it, then run the command again.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pertama kali, Tailscale bisa menampilkan tautan untuk menyalakan HTTPS di tailnet. Setujui, lalu jalankan perintahnya lagi."
+          }
+        }
+      }
+    },
     "The host copies this version to this Mac by itself. To install it here now: `sidekick update` in Terminal.": {
       "localizations": {
         "id": {
@@ -5350,6 +5510,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Halaman disajikan di 127.0.0.1 hanya selama laporan latar jalan. HP membukanya lewat Tailscale. Entri tersembunyi berupa sumber atau sumber:agen, dan tidak pernah masuk board.json."
+          }
+        }
+      }
+    },
+    "The phone address isn't on yet. Run this once in Terminal on this Mac:": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alamat HP belum aktif. Jalankan perintah ini sekali di Terminal Mac ini:"
+          }
+        }
+      }
+    },
+    "The phone page only answers while the background report runs. Install it, then check again.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halaman HP hanya menjawab selama laporan latar jalan. Pasang laporan latar, lalu periksa lagi."
           }
         }
       }
@@ -5611,6 +5791,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Matikan di %@: sudo pmset -a disablesleep 0"
+          }
+        }
+      }
+    },
+    "Turn on Tailscale on the phone, same account.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nyalakan Tailscale di HP, akun yang sama."
           }
         }
       }

@@ -565,8 +565,8 @@ struct SettingsPage: View {
                 prompt: Text(verbatim: "8765")).font(mono(13)).accessibilityLabel(Text("Web page port"))
       if let p = draft.web?.port, !(1024...65535).contains(p) {
         Text("Use a port from 1024 to 65535.").font(.system(size: 12)).foregroundStyle(t.fail)
-      } else if let p = draft.web?.port {
-        FixLine(fix: "(user) tailscale serve --bg --https=\(p) http://127.0.0.1:\(p)", t: t)
+      } else if draft.web?.port != nil {
+        PhoneRow(draft: draft, t: t)   // D-45a: replaces the serve FixLine; the command moved into the sheet
       }
       ListField(title: "Hide from the board", prompt: "hermes-chat:private, antigravity",
                 value: Binding(get: { draft.board?.exclude }, set: { draft.board = .init(exclude: $0, bots: draft.board?.bots, staleDays: draft.board?.staleDays) }),
