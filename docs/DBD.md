@@ -785,6 +785,9 @@ Putusan:
 Yang belum diputus (pemilik): saklar worker dari halaman web. `/action` hanya answer/resume/close (BSD §8); K35 A
 menyebut saklar di halaman web, jadi bila pemilik mau, itu aksi baru di PRD/BSD, bukan rupa. Sampai diputus, web
 tanpa saklar. Isi di bawah ini = pertanyaan asli sebelum dijawab, dibiarkan untuk jejak.
+Diputus pemilik 08-12 (PRD K37): saklar ADA di web host. Rupa sementara (pilihan maintainer, belum direview
+desainer): tombol `.btn primary` "Switch off"/"Matikan" atau "Switch on"/"Nyalakan" di area `x` baris worker,
+0 token baru; hanya saat sesi masuk dan bukan halaman worker. Ikut review build t_e07b6130.
 | ID | Butir | Catatan fakta (bukan usulan) |
 |---|---|---|
 | D-40a | Letak dan bentuk blok Mesin di tab Papan app | sekarang tab itu langsung empat kolom; mesin hanya muncul sebagai kepala kelompok di kolom Sedang kerja dan di halaman Ringkasan (topologi) |

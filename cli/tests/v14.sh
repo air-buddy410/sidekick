@@ -302,5 +302,38 @@ t "U113 worker web copy = the host's copy (static mode), never the local harness
 rm -f "$WH/.sidekick/board.json"; skw watch --once > /dev/null 2>&1
 t "U115 copy removed by the host: worker web copy and state copy emptied" eval '[ ! -e "$WS/state/board.json" ] && [ ! -e "$WS/state/web/board.json" ]'
 t "D-42c worker page is marked data-role=worker, the host page is not" eval 'grep -q "<html lang=\"en\" data-role=\"worker\">" "$WS/state/web/index.html" && grep -q "^<html lang=\"en\">$" "$(dirname "$SK")/web/index.html"'
+# --- Budi 08-12: worker switch from the phone page = POST /action {"action":"switch"} on the host login server
+WP=$((20000 + RANDOM % 20000)); WL="$T/wl"; mkdir -p "$WL/.fd" "$SIDEKICK_HOME/state/watch"; echo 'pw-uji' > "$WL/.fd/pw"
+rm -f "$SIDEKICK_HOME/state/watch/login-fails"
+HOME="$WL" SIDEKICK_DSCL="$HERE/fake-bin/dscl" SIDEKICK_WEB_USER=tester /usr/bin/ruby "$HERE/../web/server.rb" "$WP" "$SIDEKICK_HOME/state" "$SK" "$HERE/../web/index.html" 2>"$T/srv.err" &
+SRV=$!
+for _ in $(seq 50); do /usr/bin/curl -s -o /dev/null "http://127.0.0.1:$WP/session" && break; sleep 0.1; done
+U="http://127.0.0.1:$WP"; TS=(-H "Tailscale-User-Login: owner@example.com" -H "Origin: http://127.0.0.1:$WP" -H "Content-Type: application/json")
+cu() { /usr/bin/curl -s -o "$T/r.body" -D "$T/r.head" -w '%{http_code}' "$@"; }
+cu -X POST "${TS[@]}" -d '{"user":"tester","password":"pw-uji"}' "$U/login" > /dev/null
+ck=$(sed -n 's/^Set-Cookie: \(__Host-sidekick=[0-9a-f]*\);.*/\1/p' "$T/r.head" | tr -d '\r')
+csrf=$(/usr/bin/curl -s -b "$ck" "$U/session" | jq -r .csrf)
+sw() { cu -X POST -b "$ck" "${TS[@]}" -H "X-Sidekick-CSRF: $csrf" -d "$1" "$U/action"; }
+code=$(cu -X POST -b "$ck" "${TS[@]}" -d '{"action":"switch","worker":"w1","to":"off"}' "$U/action")
+t "web switch: no CSRF = 403, switch file untouched" eval '[ "$code" = 403 ] && [ "$(head -1 "$SIDEKICK_HOME/state/switch/w1" 2>/dev/null || echo on)" = on ]'
+code=$(sw '{"action":"switch","worker":"w1","to":"off"}')
+t "web switch off = 200 {result: off}, state/switch/w1 off manual" eval '[ "$code" = 200 ] && [ "$(jq -r .result "$T/r.body")" = off ] && [ "$(head -1 "$SIDEKICK_HOME/state/switch/w1")" = off ]'
+t "web switch logged in actions.jsonl (via web, actor, action switch, id w1, result off)" \
+  [ "$(tail -1 "$SIDEKICK_HOME/state/actions.jsonl" | jq -c '[.via, .actor, .action, .id, .result]')" = '["web","owner@example.com","switch","w1","off"]' ]
+code=$(sw '{"action":"switch","worker":"w1","to":"on"}')
+t "web switch on = 200, worker back on" eval '[ "$code" = 200 ] && [ "$(head -1 "$SIDEKICK_HOME/state/switch/w1")" = on ]'
+bad=""; for b in '{"action":"switch","worker":"w1;rm","to":"off"}' '{"action":"switch","worker":"W1","to":"off"}' '{"action":"switch","worker":"w1","to":"maybe"}' '{"action":"switch","worker":"nope","to":"off"}' '{"action":"switch","to":"off"}'; do
+  [ "$(sw "$b")" = 400 ] || bad="$bad $b"; done
+t "web switch: bad or unknown worker, bad state = 400" [ -z "$bad" ]
+kill $SRV; wait $SRV 2>/dev/null
+WR="$T/wrk"; mkdir -p "$WR/state/watch"; printf '{"version":1,"role":"worker","dataRoot":"%s"}\n' "$D" > "$WR/config.json"
+HOME="$WL" SIDEKICK_HOME="$WR" SIDEKICK_DSCL="$HERE/fake-bin/dscl" SIDEKICK_WEB_USER=tester /usr/bin/ruby "$HERE/../web/server.rb" "$WP" "$WR/state" "$SK" "$HERE/../web/index.html" 2>>"$T/srv.err" &
+SRV=$!; for _ in $(seq 50); do /usr/bin/curl -s -o /dev/null "$U/session" && break; sleep 0.1; done
+cu -X POST "${TS[@]}" -d '{"user":"tester","password":"pw-uji"}' "$U/login" > /dev/null
+ck=$(sed -n 's/^Set-Cookie: \(__Host-sidekick=[0-9a-f]*\);.*/\1/p' "$T/r.head" | tr -d '\r'); csrf=$(/usr/bin/curl -s -b "$ck" "$U/session" | jq -r .csrf)
+code=$(SIDEKICK_HOME="$WR" sw '{"action":"switch","worker":"w1","to":"off"}')
+t "web switch on a worker's page = 400 (CLI: host only), nothing written" eval '[ "$code" = 400 ] && [ ! -e "$WR/state/switch/w1" ]'
+kill $SRV; wait $SRV 2>/dev/null
+t "web page: switch control only for signed-in host, not on a worker (D-42 read-only)" eval 'grep -q "action: .switch." "$(dirname "$SK")/web/index.html" && grep -q "!WORKER && auth" "$(dirname "$SK")/web/index.html"'
 [ $fail = 0 ] && echo "v14 tests passed" || echo "SOME v14 TESTS FAILED"
 exit $fail

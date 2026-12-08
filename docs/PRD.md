@@ -1564,6 +1564,9 @@ Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
   K36 tidak menyetujui nama field, cara shim/cache/sampling, desain, pemasangan, atau hasil uji yang belum ada.
   Aktivasi sementara untuk menjalankan T-52 adalah usul prosedur uji, dengan izin per langkah; bukan tambahan
   keputusan pemilik pada Q68.
+- K37 (08-12, ringkasan maintainer atas jawaban clarify pemilik 08-12 (kanban t_b9a5652b, komentar 10:13), bukan kutipan): saklar nyala/mati worker juga ada di halaman web HP, bukan hanya di app Mac
+  utama. Aksi tetap lewat host (halaman web host dengan login); papan di worker tetap hanya-baca. Menjawab
+  pertanyaan terbuka DBD §21. Rincian endpoint usul penyusun (U125, BSD §12.5).
 
 ### 43.3 Tujuan terukur
 | ID | Tujuan | Ukuran |
@@ -1588,6 +1591,7 @@ Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
 | U122 | C3 | Host mencatat kerja berat yang bukan job Sidekick: kelompok proses milik akun itu dengan CPU di atas ambang selama N menit | wajib |
 | U123 | C3 | Papan menandainya di blok Mesin host: nama program, CPU, sejak kapan. Tidak ada proses yang dihentikan, dan argumen perintah tidak dibawa | wajib |
 | U124 | C3 | Ambang CPU, lamanya, dan daftar kecuali bisa diatur; 0 mematikan | wajib |
+| U125 | K37 | Halaman web host (sesi + CSRF) punya tombol Matikan/Nyalakan per worker di blok Mesin, lewat `POST /action` `switch`; dicatat di `actions.jsonl`; halaman worker tanpa tombol, server worker menolak | wajib |
 
 ### 43.5 Lingkup
 - Masuk: U110 sampai U124, di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.

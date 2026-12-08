@@ -197,6 +197,16 @@ srv.mount_proc('/action') do |req, res|
   g = post_guard(req, res) or next
   b = g[1]
   a = b['action'].to_s
+  if a == 'switch'
+    # Budi 08-12: worker switch from the phone. Same CLI as the app; a worker's CLI refuses (role host) = 400.
+    w = b['worker'].to_s
+    to = b['to'].to_s
+    next reply(res, 400, { error: 'worker' }) unless w.match?(/\A[a-z0-9-]{1,40}\z/) && %w[on off].include?(to)
+    _, _, st = ACT.synchronize { Open3.capture3(SK, 'switch', w, to) }
+    r = st.success? ? to : 'failed'
+    log_action(actor: tailnet(req), action: 'switch', id: w, result: r)
+    next reply(res, st.success? ? 200 : CODE.fetch(st.exitstatus, 502), { result: r })
+  end
   id = b['id'].to_s
   next reply(res, 400, { error: 'action' }) unless %w[answer resume close].include?(a)
   next reply(res, 400, { error: 'id' }) unless id.match?(/\Ahermes-kanban:t_[a-z0-9]{1,32}\z/)

@@ -333,7 +333,7 @@ const T = {
   en: {
     updated: 'Updated', data: 'Data',
     stale: (t, ago) => `Data from ${t}, ${ago} ago. The background report on the host may have stopped.`,
-    machines: 'Machines', host: 'Host', nWorking: n => n === 1 ? '1 agent working' : `${n} agents working`, idle: 'No agent working', off: 'Switched off', down: 'Unreachable',
+    machines: 'Machines', swOff: 'Switch off', swOn: 'Switch on', swDone: (w, on) => `${w} ${on ? 'switched on' : 'switched off'}`, host: 'Host', nWorking: n => n === 1 ? '1 agent working' : `${n} agents working`, idle: 'No agent working', off: 'Switched off', down: 'Unreachable',
     col: {decide: 'Needs your decision', working: 'Working', done: 'Done today', stuck: 'Stuck or missed'},
     jump: {decide: 'Decide', working: 'Working', done: 'Done', stuck: 'Stuck'},
     empty: {decide: 'Nothing is waiting for you.', working: 'No agent or job is working.', done: 'Nothing finished today yet.', stuck: 'Nothing is stuck.'},
@@ -403,7 +403,7 @@ const T = {
   id: {
     updated: 'Diperbarui', data: 'Data',
     stale: (t, ago) => `Data dari ${t}, ${ago} lalu. Laporan latar di host mungkin berhenti.`,
-    machines: 'Mesin', host: 'Host', nWorking: n => `${n} agen sedang kerja`, idle: 'Tidak ada agen yang kerja', off: 'Dimatikan', down: 'Tak terjangkau',
+    machines: 'Mesin', swOff: 'Matikan', swOn: 'Nyalakan', swDone: (w, on) => `${w} ${on ? 'dinyalakan' : 'dimatikan'}`, host: 'Host', nWorking: n => `${n} agen sedang kerja`, idle: 'Tidak ada agen yang kerja', off: 'Dimatikan', down: 'Tak terjangkau',
     col: {decide: 'Perlu keputusanmu', working: 'Sedang kerja', done: 'Selesai hari ini', stuck: 'Macet atau terlewat'},
     jump: {decide: 'Keputusan', working: 'Kerja', done: 'Selesai', stuck: 'Macet'},
     empty: {decide: 'Tidak ada yang menunggumu.', working: 'Tidak ada agen atau job yang sedang kerja.', done: 'Belum ada yang selesai hari ini.', stuck: 'Tidak ada yang macet.'},
@@ -611,6 +611,9 @@ function machineRow(m, busy) {
         hv.length > 3 ? h('li', {class: 'rest'}, S.heavyRest(hv.length - 3, hv.slice(3).map(p => str(p.name)).join(', '))) : null))
       : h('p', {class: 'heavy'}, S.heavyNone);
   }
+  // Budi 08-12: the switch on the phone too; host page with login only, a worker page stays read-only (D-42)
+  if (!host && !WORKER && auth) x.push(h('button', {type: 'button', class: 'btn primary', 'data-k': 'sw-' + m.name,
+    onclick: () => doSwitch(m, m.switch === 'off' ? 'on' : 'off')}, m.switch === 'off' ? S.swOn : S.swOff));
   return h('li', {class: 'm' + (st === 'off' ? ' off' : '')},
     machineArt(kind, host ? null : path, lock ? 'lock' : st),
     h('p', {class: 'l1'}, h('span', {class: 'name'}, host ? mTitle('host') : str(m.title || m.name)), h('span', {class: 'role'}, ` · ${host ? S.mainMac : S.worker}`)),
@@ -929,6 +932,15 @@ async function doAction(a, c, text) {
   else if (res === 'changed' || r.code === 409) flash = {kind: 'fail', text: S.changed};
   else if (res === 'children') flash = {kind: 'fail', text: S.confirm.children};
   else flash = {kind: 'fail', text: S.sendFail(r.code === 502 ? 1 : r.code)};
+  await refresh();
+}
+
+async function doSwitch(m, to) {
+  flash = {kind: 'ok', text: S.sending}; render();
+  const r = await post({action: 'switch', worker: m.name, to});
+  if (!r) return;
+  if (r.code === 401) { auth = null; showLogin(S.login.expired); return; }
+  flash = r.code === 200 ? {kind: 'ok', text: S.swDone(str(m.title || m.name), to === 'on')} : {kind: 'fail', text: S.sendFail(r.code === 502 ? 1 : r.code)};
   await refresh();
 }
 
