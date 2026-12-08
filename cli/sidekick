@@ -436,6 +436,15 @@ bgw() {
   return $r
 }
 
+# T103 U127: tee for job logs. The terminal gets every byte; the log stops growing at 50 MB (stdout and stderr share
+# the file, so the size is read from disk) and keeps the last 1 MB of each stream after a marker line.
+logcap() {
+  /usr/bin/perl -e 'my ($f, $max, $keep, $t, $cut) = (shift, 52428800, 1048576, "", 0); open(my $l, ">>", $f) or die;
+    while (sysread(STDIN, my $b, 65536)) { syswrite(STDOUT, $b);
+      if (!$cut && -s $f < $max) { syswrite($l, $b) } else { $cut = 1; $t .= $b; substr($t, 0, length($t) - $keep) = "" if length($t) > $keep } }
+    syswrite($l, "\nsidekick: log cut at 50 MB; the last 1 MB of this stream follows\n$t") if $cut;' "$1"
+}
+
 finish() {
   rm -f "$ST/running/$JOB_ID"
   [ "$MACHINE" != host ] && unslot "$SLOT" && wpush "$MACHINE"
@@ -554,7 +563,7 @@ cmd_run() {
   if [ "$MACHINE" = host ]; then
     # U119: SIDEKICK_JOB stops a shim inside the job from sending it again; an automatic job runs the real program.
     [ $AUTO = 1 ] && [ -n "${AREAL:-}" ] && set -- "$AREAL" "${@:2}"
-    (cd "$src" && SIDEKICK_JOB=$JOB_ID exec "$@") > >(tee -a "$log") 2> >(tee -a "$log" >&2)
+    (cd "$src" && SIDEKICK_JOB=$JOB_ID exec "$@") > >(logcap "$log") 2> >(logcap "$log" >&2)
     rc=$?
     st=ok; [ $rc = 0 ] || st=failed
   else
@@ -563,7 +572,7 @@ cmd_run() {
     # still holds it. shortcut: grandchildren of the job are not followed; a process group needs setsid (not on macOS).
     BGSTOP=jobstop
     bgw ssh -n "${SSHO[@]}" $W_OPT "$W_HOST" "$(wput "$MACHINE") cd ~/$rp && $REMOTE_ENV SIDEKICK_JOB=$JOB_ID caffeinate -i /bin/sh -c 'echo \$\$ > \"\$0\"; exec \"\$@\"' ~/$rp.pid $(printf '%q ' "$@")" \
-      > >(tee -a "$log") 2> >(tee -a "$log" >&2)
+      > >(logcap "$log") 2> >(logcap "$log" >&2)
     rc=$?
     # shortcut: ssh reports a dropped connection as 255, so a command that itself exits 255 is logged as interrupted.
     st=ok; [ $rc = 0 ] || st=failed; [ $rc = 255 ] && st=interrupted

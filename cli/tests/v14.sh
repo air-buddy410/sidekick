@@ -377,5 +377,16 @@ t "AC107 text mode, not ready: exit 1" [ $rc = 1 ]
 t "AC107 web url never runs serve (read only)" eval '! grep -v "^serve status" "$TSD/log" | grep -v "^status --json" | grep -q .'
 unset -f tailscale
 
+# --- T103 (U127): a job log stops at 50 MB; the job's own output is never cut, and the last 1 MB is kept at the end.
+LM=52428800
+"$SK" run --label big sh -c 'head -c 62914560 /dev/zero | tr "\0" y; echo END-OUT; echo END-ERR >&2' > "$T/big.out" 2> "$T/big.err"; rc=$?
+JL="$SIDEKICK_HOME/state/logs/$(grep '"event":"start"' "$J" | tail -1 | jq -r .id).log"
+t "T103 job exit 0, terminal got every byte (60 MB + END-OUT)" eval '[ $rc = 0 ] && [ "$(wc -c < "$T/big.out")" -ge 62914560 ] && tail -1 "$T/big.out" | grep -q "END-OUT$"'
+t "T103 log at most 50 MB + one 64 KB read and one 1 MB tail per stream" [ "$(stat -f %z "$JL")" -le $((LM + 2 * (1048576 + 65536) + 4096)) ]
+t "T103 log says it was cut, and keeps the end of the output" eval 'grep -aq "sidekick: log cut at 50 MB" "$JL" && grep -aq "END-OUT" "$JL" && grep -aq "END-ERR" "$JL"'
+"$SK" run --label small sh -c 'echo hi; echo oops >&2' > /dev/null 2>&1
+JL="$SIDEKICK_HOME/state/logs/$(grep '"event":"start"' "$J" | tail -1 | jq -r .id).log"
+t "T103 small job log unchanged: both streams, no marker" eval 'grep -qx hi "$JL" && grep -qx oops "$JL" && ! grep -q "log cut" "$JL"'
+
 [ $fail = 0 ] && echo "v14 tests passed" || echo "SOME v14 TESTS FAILED"
 exit $fail

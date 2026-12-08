@@ -1574,6 +1574,9 @@ Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
   `tailscale serve status`; serve belum aktif = tampilkan perintahnya, bukan QR; QR berlabel VoiceOver + alamat
   bisa disalin. Pemilik menulis ID U125/T101; ID itu sudah dipakai K37, jadi maintainer memberi U126/T104 (hal
   teknis). Rupa: DBD D-45 (desainer). Bentuk `sidekick web url` usul penyusun (BSD §12.5).
+- K39 (08-12 14:51, pemilik lewat pesan langsung, dicatat di kartu kanban; jawaban pemilik "ya" atas
+  pertanyaan maintainer apakah T103 masuk 1.4): batas log 50 MB per job masuk v1.4. Latar: uji T-53 menulis
+  19,8 GB ke satu log dan memenuhi disk Mac mini. Rincian (ekor 1 MB per aliran, penanda baris) usul penyusun (U127).
 
 ### 43.3 Tujuan terukur
 | ID | Tujuan | Ukuran |
@@ -1599,10 +1602,11 @@ Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
 | U123 | C3 | Papan menandainya di blok Mesin host: nama program, CPU, sejak kapan. Tidak ada proses yang dihentikan, dan argumen perintah tidak dibawa | wajib |
 | U124 | C3 | Ambang CPU, lamanya, dan daftar kecuali bisa diatur; 0 mematikan | wajib |
 | U125 | K37 | Halaman web host (sesi + CSRF) punya saklar per worker di blok Mesin (rupa DBD D-44: `role=switch`, lepas lewat dialog konfirmasi), lewat `POST /action` `switch`; dicatat di `actions.jsonl`; halaman worker tanpa tombol, server worker menolak | wajib |
+| U127 | K39 | Log satu job `sidekick run` (`state/logs/<id>.log`) berhenti tumbuh di 50 MB; terminal tetap menerima semua keluaran; sesudah batas, satu baris penanda lalu 1 MB terakhir tiap aliran (stdout/stderr) ditulis saat job selesai | wajib |
 | U126 | K38 | Panduan buka papan dari HP di README EN/ID, dan tombol "Buka di HP" di Pengaturan app host: QR alamat `.ts.net` dari `tailscale serve status` saat halaman menjawab; tanpa Tailscale, serve belum aktif, atau laporan latar mati = sebab + jalan keluar (perintah serve), tanpa QR; app tidak menjalankan `tailscale serve` | wajib |
 
 ### 43.5 Lingkup
-- Masuk: U110 sampai U126 (U125 lewat K37, U126 lewat K38), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
+- Masuk: U110 sampai U127 (U125 lewat K37, U126 lewat K38, U127 lewat K39), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
 - Di luar: memindahkan sesi agen atau gateway ke worker; aksi apa pun dari worker (jawab, tutup, saklar, kirim
   job); menghentikan atau memindahkan proses berat yang sedang jalan; membagi beban ke host menurut angka
   (host tetap hanya dipakai saat semua worker mati); mengirim variabel lingkungan atau rahasia ke worker; kirim
@@ -1656,6 +1660,8 @@ Dengan tiruan, di `cli/tests/cli.sh` dan selftest app, kecuali disebut lain. Uji
   mode teks mencetak url saja, keluar 1 bila belum `ready`; tidak ada panggilan `tailscale` selain baca status.
   Selftest app: JSON terdekode dan QR terbaca balik (Vision) sebagai url yang sama. Manual T99: kamera HP membuka
   url dari QR.
+- AC108 (U127): `run` yang menulis 60 MB keluar 0, terminal menerima semua byte; log ≤ 50 MB + 2×(1 MB + 64 KB)
+  + penanda, memuat baris `sidekick: log cut at 50 MB` dan akhir stdout serta stderr; job kecil: log utuh tanpa penanda.
 
 ### 43.7 Temuan penyusun yang mengubah rancangan (rincian TRD §19.2)
 1. Karena temuan 10, butir A di web berarti menambah angka dan job ke bagian yang sudah ada; di app berarti bagian

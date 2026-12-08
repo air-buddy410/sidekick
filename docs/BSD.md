@@ -951,6 +951,7 @@ yang sama tanpa `usage` dan `quota`:
 | `state/heavy/<pgid>` | host | identitas UID/PID/PGID, nama, epoch pertama/terakhir tinggi, CPU, hitungan sampel berturut/rendah; aturan reset/penggunaan ulang PID TRD U122 |
 | `state/heavy.jsonl` | host | objek JSON per interval selesai: `name`, `since`, `until`, `seconds`, `cpuPct`, `uid`, `pid`, `pgid`; kelompok aktif dibaca dari `state/heavy/` juga. Retensi minimal 8 hari, tidak dipotong 2000 baris yang dapat menghilangkan minggu berjalan |
 | `~/.sidekick/shims/<program>` | host | skrip `sh` buatan `auto on`, mode 755, pemilik akun itu; memuat pola dan jalur MUTLAK `sidekick` serta jalur MUTLAK program asli yang dicari saat itu |
+| `state/logs/<id>.log` (diubah, K39 U127) | host | log job `run` (sudah ada); berhenti tumbuh di 52428800 byte, lalu baris `sidekick: log cut at 50 MB; the last 1 MB of this stream follows` + 1 MB terakhir tiap aliran saat job selesai. Retensi 30 hari tidak berubah |
 | `~/.sidekick/shims/.on` | host | penanda kosong: ada = kirim otomatis menyala. Dibuat `auto on` paling akhir, dihapus `auto off` |
 Semua boleh dihapus kapan saja, kecuali shim selagi foldernya masih di PATH shell yang sedang jalan (TRD §19.8).
 Akibat menghapus `heavy.jsonl`: laporan mingguan kehilangan riwayatnya.
