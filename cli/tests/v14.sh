@@ -164,6 +164,8 @@ nt() { perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$@" < /dev/null; }
 ran() { tail -1 "$RANLOG" 2>/dev/null; }
 autos() { grep '"event":"start"' "$J" | grep -c '"auto":true'; }
 t "AC104 before auto on: no shim folder" [ ! -e "$SH" ]
+t "K36 Q68 default off: status enabled false, ffmpeg runs here, no job line" \
+  eval '[ "$("$SK" auto status --json | jq .enabled)" = false ] && nt ffmpeg pre > /dev/null 2>&1 && [ "$(autos)" = 0 ] && ran | grep -q "^ffmpeg pre @$D/proj job=$"'
 jq '.workers = [{name: "w1", lan: "w1", maxJobs: 1}]' "$SIDEKICK_HOME/config.json" > "$T/ca.json"
 export SIDEKICK_CONFIG="$T/ca.json"
 out=$("$SK" auto on 2>&1); rc=$?
@@ -175,6 +177,11 @@ n=$(autos); nt ffmpeg -i in.mov out.mp4 > /dev/null 2>&1; rc=$?
 t "AC101 default pattern ffmpeg: one run job auto true on w1" eval '[ $rc = 0 ] && [ "$(autos)" = $((n + 1)) ] && ran | grep -q "/remote/w1/" && ran | grep -q "job=[0-9a-f]"'
 nt npx remotion render x > /dev/null 2>&1
 t "AC101 default pattern npx remotion render sent" eval '[ "$(autos)" = $((n + 2)) ] && ran | grep -q "^npx remotion render x @.*/remote/w1/"'
+nt npx hyperframes render > /dev/null 2>&1; nt blender -b scene.blend -a > /dev/null 2>&1
+t "K36 Q70 default patterns npx hyperframes render and blender -b sent" eval '[ "$(autos)" = $((n + 4)) ] && ran | grep -q "^blender -b scene.blend -a @.*/remote/w1/"'
+nt blender scene.blend > /dev/null 2>&1
+t "K36 Q70 blender without -b (window): local" eval '[ "$(autos)" = $((n + 4)) ] && ran | grep -q "^blender scene.blend @$D/proj job=$"'
+n=$((n + 2))
 nt npx eslint . > /dev/null 2>&1; nt npm test > /dev/null 2>&1
 t "AC101 npx eslint (outside the pattern) and npm test (no shim yet): local, no job line" eval '[ "$(autos)" = $((n + 2)) ] && ran | grep -q "^npm test @$D/proj job=$"'
 jq --arg p "$D/proj" '.auto.projects = {($p): ["npm test", "npm run build:*"]}' "$T/ca.json" > "$T/ca2.json" && mv "$T/ca2.json" "$T/ca.json"
@@ -185,6 +192,8 @@ nt npm run build:prod > /dev/null 2>&1
 t "U118 word-end wildcard build:* matches build:prod" [ "$(autos)" = $((n + 4)) ]
 mkdir -p "$D/other"; (cd "$D/other" && nt npm test > /dev/null 2>&1)
 t "AC101 another project: npm test stays local" eval '[ "$(autos)" = $((n + 4)) ] && ran | grep -q "@$D/other job=$"'
+(cd "$D/other" && nt npm run build:prod > /dev/null 2>&1)
+t "K36 build outside auto.projects: local" eval '[ "$(autos)" = $((n + 4)) ] && ran | grep -q "^npm run build:prod @$D/other job=$"'
 # AC102: the local exceptions run the real program in place, no job line, exit code passed through
 (cd /tmp && FAKE_RC=7 nt ffmpeg -y x > /dev/null 2>&1); rc=$?
 t "AC102 outside dataRoot: real program here, exit 7 passed, no line" eval '[ $rc = 7 ] && [ "$(autos)" = $((n + 4)) ] && ran | grep -q "@/private/tmp job=$"'
