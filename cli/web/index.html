@@ -60,7 +60,8 @@ section{margin-top:24px}
 .sw[aria-checked="true"]::before{background:var(--accent)}
 .sw::after{content:"";position:absolute;left:5px;top:13px;width:18px;height:18px;border-radius:50%;background:var(--surface);transition:transform 150ms ease-out}
 .sw[aria-checked="true"]::after{transform:translateX(16px)}
-.sw[aria-disabled="true"]{opacity:.5;cursor:default}
+.sw[aria-disabled="true"]{cursor:default}
+.sw[aria-disabled="true"]::before,.sw[aria-disabled="true"]::after{opacity:.5}/* B-28: track and knob only, the focus ring stays full */
 @media (prefers-color-scheme:dark){.sw[aria-checked="false"]::before{background:color-mix(in srgb,var(--text2) 70%,var(--surface))}}
 @media (prefers-reduced-motion:reduce){.sw::after{transition:none}}
 .m .art{grid-area:art;align-self:start}

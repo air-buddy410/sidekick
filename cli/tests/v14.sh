@@ -268,6 +268,16 @@ t "U118 a program not found: warned, skipped, the rest on; status says missing" 
   eval '[ $rc = 0 ] && grep -q blender <<< "$out" && [ -e "$SH/.on" ] && [ "$("$SK" auto status --json | jq -r ".shims[] | select(.name == \"blender\") | .state")" = missing ]'
 mv "$T/blender.x" "$T/bin/blender"; "$SK" auto off > /dev/null
 export PATH="$P0"; unset SIDEKICK_CONFIG
+# --- T96/T97 tampilan (t_eca80f9b): no screen exists for `auto status` or the weekly report (AFD §24, A59), so the
+# per-job mark ` · auto` is the only auto surface. Guard: it is read from the data and never printed on its own.
+APPS="$HERE/../../app/Sources"; WI="$(dirname "$SK")/web/index.html"
+t "T97 app: · auto mark only when jobs[].auto is true (Machines cell)" \
+  grep -Fq 'j.auto == true ? String(localized: " · auto") : ""' "$APPS/Machines.swift"
+t "T97 app: · auto mark only when JobRecord.auto is true (History)" \
+  grep -Fq 'r.auto ? String(localized: " · auto") : ""' "$APPS/Window.swift"
+t "T97 no other app source prints the mark" test "$(grep -oh ' · auto' "$APPS"/*.swift | wc -l | tr -d ' ')" = 2
+t "T97 web: · auto mark only when j.auto is true, one render site" \
+  grep -Fq "j.auto ? h('span', {class: 'au'}, S.auto) : null" "$WI"
 # --- T96 AC100 (U117): stats week. Made-up jobs.jsonl / heavy.jsonl in a separate home; SIDEKICK_STATS_NOW = epoch.
 SW="$T/sw"; mkdir -p "$SW/state/running"; cp "$SIDEKICK_HOME/config.json" "$SW/config.json"
 N=1800000000; iso() { jq -nr --argjson t "$1" '$t | strflocaltime("%Y-%m-%dT%H:%M:%S%z") | sub("(?<h>[+-][0-9]{2})(?<m>[0-9]{2})$"; "\(.h):\(.m)")'; }
