@@ -739,5 +739,7 @@ iPad/desktop memakai empat kolom sejajar. Alur U133: tombol Segarkan di toolbar 
 | Halaman tanpa login atau salinan worker | Tata letak sama; hanya aksi (jawab, saklar, tutup) yang tetap tidak ada. |
 | Segarkan ditekan saat papan belum berubah | Papan dibaca ulang dari CLI; bila hasilnya sama, tampilan tidak berkedip dan tidak ada dialog "sudah diperbarui". |
 | Segarkan ditekan saat CLI gagal | Baris galat papan yang ada dipakai; tidak ada jendela baru. |
+| Segarkan sedang bekerja | Tombol berganti roda berputar di tempatnya; klik berikutnya diabaikan; isi tidak berkedip. |
+| Segarkan selesai | Satu baris `Dicek 19:04` muncul di atas isi ±2,5 dtk lalu hilang; pembaca layar mengumumkannya sekali. |
 
 Rujukan: PRD U132/U133/AC113–AC114, TRD §19.11/T-58, BSD §12.10, DBD D-49, IPD T107.

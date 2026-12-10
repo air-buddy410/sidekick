@@ -52,11 +52,26 @@ Kabel Thunderbolt terukur 18,9 Gbit/s dengan iperf3 dan ping 0,4 ms. Lewat Tails
 
 ## Status
 
-Versi 1.3.5. CLI dan app sudah dipakai setiap hari pada pasangan dua Mac. App punya menu bar, ringkasan, riwayat,
+Versi 1.4.0. CLI dan app sudah dipakai setiap hari pada pasangan dua Mac. App punya menu bar, ringkasan, riwayat,
 alat, papan, kuota, kesehatan worker, pengaturan, penyiapan pertama, buka saat login, dan panel Tentang (versi,
 build, kredit; di panel menu bar). Unduh dari
 [Releases](https://github.com/air-buddy410/sidekick/releases/latest) (zip atau dmg, Apple silicon) atau bangun dari
 sumber seperti di bawah.
+
+Baru di 1.4 (daftar lengkap: [CHANGELOG.md](CHANGELOG.md)):
+
+- Mesin di papan: host dan tiap worker dengan keadaan, beban, CPU, RAM bebas, slot terpakai, job menunggu, dan job
+  yang sedang jalan. Papan yang dilihat worker hanya-baca.
+- Job yang cocok pola `auto.patterns` berangkat sendiri ke worker dan menunggu di antrean saat semua slot terisi;
+  kerja berat di host ditandai dari sampel `ps`. `sidekick stats` melaporkan pekannya.
+- Sesi Hermes panjang: papan host mendaftar sesi Telegram dengan lebih dari 300 pesan dalam dua hari terakhir, satu
+  baris per sesi, tanpa aksi dan tanpa isi pesan.
+- Buka papan dari HP dengan `sidekick web url` dan QR di Pengaturan. Di iPad atau desktop halaman menampilkan empat
+  kolom berdampingan; di HP tab tetap dipakai.
+- `sidekick update back` (dan "Kembali ke versi lama…" di Pengaturan) mengembalikan app sebelumnya dalam satu langkah.
+- Buka saat login tetap jalan pada build ad-hoc lewat LaunchAgent per pengguna, dan app sekarang punya ikon Dock.
+- Segarkan (⌘R) ada di toolbar setiap halaman, membaca papan dan kuota ulang, dan menampilkan roda berputar serta
+  baris singkat "Dicek HH:MM" selama bekerja.
 
 Baru di 1.3:
 

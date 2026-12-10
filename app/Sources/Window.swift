@@ -13,6 +13,8 @@ struct MainWindow: View {
   @Environment(Store.self) private var store
   @Environment(\.colorScheme) private var scheme
   @State private var page: Page?
+  @State private var refreshing = false          // U134: the button has to answer while it works
+  @State private var refreshedNote: String?
   init(initial: String) { _page = State(initialValue: Page(rawValue: initial) ?? .ringkasan) }
   /// Worker mode (R15): no Tools page, a worker has nothing to compare against.
   private var pages: [Page] { store.role == "worker" ? Page.allCases.filter { $0 != .alat && $0 != .worker } : Page.allCases }   // D-42d: the worker gets a read-only Board
@@ -45,15 +47,51 @@ struct MainWindow: View {
       }
     }
     .navigationTitle(Text((page ?? .ringkasan).title))
-    .toolbar {   // U132: satu tombol Segarkan untuk semua halaman, dan ia benar-benar membaca ulang
-      Button { Task { await store.refresh(force: true) } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-        .keyboardShortcut("r")
+    .toolbar {   // U132/U134: satu tombol Segarkan untuk semua halaman; ia menjawab selagi bekerja
+      ToolbarItem(placement: .primaryAction) {
+        if refreshing {
+          ProgressView().controlSize(.small).frame(width: 22)
+        } else {
+          Button { Task { await refreshNow() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+            .keyboardShortcut("r")
+        }
+      }
     }
+    .overlay(alignment: .top) {
+      if let n = refreshedNote {
+        Text(n).font(.system(size: 12, weight: .medium)).foregroundStyle(T(scheme).text)
+          .padding(.horizontal, 12).padding(.vertical, 6)
+          .background(T(scheme).raised, in: Capsule())
+          .overlay(Capsule().strokeBorder(T(scheme).line))
+          .padding(.top, 10)
+          .accessibilityHidden(true)   // the announcement already says it
+          .transition(.opacity)
+      }
+    }
+    .animation(.easeOut(duration: 0.15), value: refreshedNote)
     .frame(minWidth: 1180, minHeight: 560)  // topology rows need about 480 pt next to the host column; height follows content (DBD §5)
     .modifier(HideToolbarTitle())
     .onChange(of: store.openSettings) { page = .pengaturan }   // ⌘, while this window is open
     .sheet(isPresented: Binding(get: { store.showUpdate }, set: { store.showUpdate = $0 })) { UpdateSheet().environment(store) }   // S20
   }
+
+  /// U134: a refresh the owner can see — spinner while it runs, then one quiet "Checked hh:mm" line.
+  @MainActor private func refreshNow() async {
+    guard !refreshing else { return }
+    refreshing = true
+    let started = Date()
+    await store.refresh(force: true)
+    // a refresh that finishes instantly must still look like it happened
+    let left = 0.6 - Date().timeIntervalSince(started)
+    if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+    refreshing = false
+    let note = String(localized: "Checked \(hm(store.checkedAt ?? Date()))")
+    refreshedNote = note
+    AccessibilityNotification.Announcement(note).post()
+    try? await Task.sleep(for: .seconds(2.5))
+    if !refreshing { refreshedNote = nil }
+  }
+
 }
 
 /// The page heading is in the content (DBD §5), so the toolbar does not repeat it; the window title stays for Mission Control.

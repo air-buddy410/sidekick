@@ -2388,3 +2388,5 @@ Ini bukan uji dua Mac, pengukuran latensi, build rilis, atau review desain.
 - T-58.03 (belum): putar iPad / ubah lebar jendela → gambar ulang tanpa muat ulang. Logika ada, uji manual belum.
 - T-58.04 (belum): klik Segarkan di app → panggilan `sidekick board --json` baru. Belum ada tes otomatis; buktinya
   baru build + selftest 671 string + dua suite CLI hijau.
+- T-58.05 (U134, belum): klik Segarkan → roda berputar ≥0,6 dtk, tombol tidak bisa ditekan dua kali, baris
+  `Dicek HH:MM` tampil lalu hilang; pembaca layar mengumumkan sekali. Logika ada di `refreshNow()`; uji lihat manual belum.

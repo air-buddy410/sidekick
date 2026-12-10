@@ -1,0 +1,54 @@
+# Changelog
+
+What changed in each Sidekick release. Requirement and test identifiers (U, AC, T) point into `docs/`.
+Earlier releases are on the [Releases](https://github.com/air-buddy410/sidekick/releases) page.
+
+## 1.4.0 — 2026-12-10
+
+### Added
+
+- **Machines on the board** (U110–U112): host and each worker with its state, 1-minute load, CPU, free RAM, slots
+  used of the maximum, waiting jobs, and the running job with its age. Read every `pollSeconds`, shown in the app
+  and on the phone page.
+- **The board on a worker is read-only** (U113–U115): cards, machines and the queue with no answer, resume, close
+  or switch, and one line saying the actions live on the host.
+- **Automatic send to workers** (C2, U116–U124): jobs matching `auto.patterns` go to a worker, wait in the queue
+  when every slot is taken, and never fall back to this Mac while a worker is up. Heavy work on the host is flagged
+  from `ps` samples (`heavy.minutes`, `heavy.exclude`).
+- **Weekly compliance report** (`sidekick stats`, U117): job seconds on workers against heavy work detected on the host.
+- **Open the board on your phone** (U126): `sidekick web url [--json]` plus a "Open on phone" QR button in Settings,
+  and the walk-through in both READMEs.
+- **Job log cap** (U127): `sidekick run` stops its log at 50 MB and keeps the last 1 MB of stdout and stderr.
+- **Long Hermes sessions** (U128): the host board lists Telegram sessions with more than 300 messages active in
+  the last two days, one row per session with the profile, the chat and the count. No actions, no message content.
+- **One-step undo** (U129): `sidekick update back`, and "Back to the old version…" in Settings. The older app
+  (`Sidekick.app.old`) becomes the app again and the newer one is removed.
+- **Open at login on ad-hoc signed builds** (U130): when macOS refuses the login item, Sidekick writes a per-user
+  LaunchAgent that opens the app instead, and removes it when the switch goes off.
+- **Dock tile** (U131): the app shows up in the Dock and the app switcher; launching it still pops no window, and
+  clicking the Dock tile opens Overview.
+- **Wide board on the phone page** (U132): four columns side by side on an iPad (landscape) or a desktop (≥1000 px),
+  with the tab bar kept on a phone.
+
+### Changed
+
+- **Refresh on every page** (U133): the toolbar button and ⌘R read the board straight from the CLI and reload the
+  quota instead of re-reading the same `board.json`, and the button answers while it works: a spinner, then a short
+  "Checked hh:mm" line (U134).
+- Board copies sent to workers keep an allow-list of fields; session rows and quotas never leave the host.
+
+### Fixed
+
+- `update back` reported failure when macOS refused to reopen the bundle, even though the undo had worked.
+- Two `update back` tests never asserted anything because of a broken quote escape.
+
+## 1.3.5 — 2026-12-05
+
+- Lid-closed hold only on power; on battery a worker sleeps unless a job is running.
+- Smaller fixes to worker sync and the board's stale cards.
+
+## 1.3 — 2026-12-01
+
+- Job slots and a queue (`workers[].maxJobs`, `queue.waitMinutes`), `claim --wait`.
+- `sidekick quota` (Codex, Claude Code, OpenRouter), `sidekick health`, `sidekick stats`, `sidekick app push`.
+- Worker sleep control and the two optional sudo rules.

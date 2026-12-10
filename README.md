@@ -52,11 +52,26 @@ The Thunderbolt link measured 18.9 Gbit/s with iperf3 and 0.4 ms ping. Over Tail
 
 ## Status
 
-Version 1.3.5. The CLI and the app are in daily use on a two-Mac setup. The app has the menu bar, overview, history,
+Version 1.4.0. The CLI and the app are in daily use on a two-Mac setup. The app has the menu bar, overview, history,
 tools, board, quota, worker health, settings, first-run setup, open at login and an About panel (version, build,
 credits; in the menu bar panel). Download it from
 [Releases](https://github.com/air-buddy410/sidekick/releases/latest) (zip or dmg, Apple silicon) or build it from
 source as shown below.
+
+New in 1.4 (full list: [CHANGELOG.md](CHANGELOG.md)):
+
+- Machines on the board: host and every worker with state, load, CPU, free RAM, slots used, waiting jobs and the
+  running job. The board a worker shows is read-only.
+- Jobs matching `auto.patterns` go to a worker on their own and wait in the queue when every slot is taken; heavy
+  work on the host is flagged from `ps` samples. `sidekick stats` reports the week.
+- Long Hermes sessions: the host board lists Telegram sessions with more than 300 messages from the last two days,
+  one row each, with no actions and no message content.
+- Open the board on your phone with `sidekick web url` and the QR in Settings. On an iPad or a desktop the page
+  shows the four columns side by side; a phone keeps the tabs.
+- `sidekick update back` (and "Back to the old version…" in Settings) puts the previous app back in one step.
+- Open at login works on ad-hoc signed builds through a per-user LaunchAgent, and the app now has a Dock tile.
+- Refresh (⌘R) sits in the toolbar of every page, reads the board and the quota again, and shows a spinner plus a
+  short "Checked hh:mm" line while it does.
 
 New in 1.3:
 
