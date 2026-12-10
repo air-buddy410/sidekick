@@ -1615,7 +1615,9 @@ Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
 
 | U134 | A | Segarkan menjawab selagi bekerja: tombol berganti roda berputar, paling sedikit 0,6 dtk, lalu satu baris `Dicek HH:MM` muncul ±2,5 dtk di atas isi dan diumumkan pembaca layar. Tabrakan klik diabaikan. Rincian: §43.11. | wajib |
 
-- Masuk: U110 sampai U134 (U125 lewat K37, U126 lewat K38, U127 lewat K39, U128 tambahan pemilik 09-12; U132/U133 tambahan pemilik 10-12), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
+| U135 | A | Hanya satu tombol Segarkan di app: satu item toolbar jendela, sama di semua halaman. Tombol Refresh milik halaman Papan dan Kuota dihapus karena fungsinya sama; perintah `Refresh` di panel menu bar tetap satu-satunya jalan saat tidak ada jendela terbuka. | wajib |
+
+- Masuk: U110 sampai U135 (U125 lewat K37, U126 lewat K38, U127 lewat K39, U128 tambahan pemilik 09-12; U132/U133 tambahan pemilik 10-12), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
 - Di luar: memindahkan sesi agen atau gateway ke worker; aksi apa pun dari worker (jawab, tutup, saklar, kirim
   job); menghentikan atau memindahkan proses berat yang sedang jalan; membagi beban ke host menurut angka
   (host tetap hanya dipakai saat semua worker mati); mengirim variabel lingkungan atau rahasia ke worker; kirim
@@ -1697,6 +1699,10 @@ Dengan tiruan, di `cli/tests/cli.sh` dan selftest app, kecuali disebut lain. Uji
 - AC115 (U134; build 16): selama `refresh(force:)` berjalan, toolbar menampilkan roda berputar dan tombol tidak bisa
   ditekan lagi; sesudah selesai satu baris `Dicek HH:MM` tampil ±2,5 dtk lalu hilang. Waktu kerja yang <0,6 dtk
   diperpanjang supaya perubahan tetap terlihat. Belum ada tes otomatis; bukti = build + selftest, uji lihat manual.
+- AC116 (U135): tiap jendela app menampilkan tepat satu tombol Segarkan; halaman Papan dan Kuota tidak lagi punya
+  tombol sendiri. Halaman Papan tetap memuat ulang sendiri tiap 60 dtk bila `watch` mati; halaman Kuota sama.
+  Bukti: satu-satunya tombol berlabel `Refresh` di `app/Sources` ada di `Window.swift`; satu lagi berikon sama di
+  halaman Alat berlabel `Compare again` dan itu memang aksi lain (membandingkan versi alat), bukan Segarkan.
 
 ### 43.7 Temuan penyusun yang mengubah rancangan (rincian TRD §19.2)
 1. Karena temuan 10, butir A di web berarti menambah angka dan job ke bagian yang sudah ada; di app berarti bagian
@@ -1773,6 +1779,9 @@ tetap di TRD/BSD, bukan keputusan pemilik.
   sebelumnya; kuota juga dimuat ulang tanpa menunggu `quota.minutes`, dan pembaruan ikut diperiksa. Tombolnya
   pindah dari halaman Ringkasan ke jendela, jadi semua halaman memilikinya. Tidak ada notifikasi, jendela, atau
   tombol kedua; ⌘R tetap jalan.
+- U135: satu tombol. Sebelumnya halaman Papan dan Kuota masing-masing menambah tombol Segarkan sendiri ke toolbar
+  jendela, sehingga di halaman itu terlihat dua tombol dengan arti yang mirip. Keduanya dihapus; yang tinggal satu
+  tombol jendela yang membaca papan **dan** kuota sekaligus.
 - U134: umpan balik. Roda berputar di tempat tombol selama membaca ulang, dan satu baris `Dicek HH:MM` (teks yang
   sudah dipakai panel menu bar) tampil singkat di atas isi. Tidak ada dialog, spanduk tetap, bunyi, atau notifikasi
   sistem. Dua klik beruntun tidak memulai dua pembacaan.

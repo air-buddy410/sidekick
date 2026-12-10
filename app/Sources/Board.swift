@@ -197,7 +197,7 @@ struct BoardPage: View {
     }
     // R34: without `watch` the app asks the CLI itself, only while this tab is on screen; redrawn every 60 s (TRD)
     .task { while !Task.isCancelled { await store.loadBoard(direct: true); try? await Task.sleep(for: .seconds(60)) } }
-    .toolbar { Button { Task { await store.loadBoard(direct: true) } } label: { Label("Refresh", systemImage: "arrow.clockwise") }.keyboardShortcut("r") }
+    // U135: no second Refresh here; the window toolbar has the one button (board + quota in one go)
   }
 
   private var b: Board? { store.board }

@@ -883,6 +883,9 @@ di folder review bersama (di luar repo); QR di 5 PNG siap terbaca Vision.
   `Dicek HH:MM` memakai kunci yang sudah ada, tinggi 12 pt, kapsul `raised` bergaris `line`, muncul di tengah-atas
   isi jendela dan hilang sendiri. Tidak ada dialog, bunyi, spanduk tetap, atau notifikasi sistem. Percobaan kedua
   saat masih bekerja diabaikan, bukan diantrekan.
+- U135 (satu tombol): jangan menaruh tombol Segarkan di halaman mana pun; toolbar jendela adalah satu-satunya tempat.
+  Bila kelak halaman butuh memuat ulang hal yang tidak dicakup tombol jendela, tambahkan ke `refresh(force:)`,
+  bukan tombol baru.
 - Status: diimplementasikan 10-12; lihat T-58.01/T-58.02 untuk bukti tata letak. Review Leo atas tata letak lebar
   belum ada; kalau ia meminta perubahan rupa, ubah CSS-nya saja tanpa menyentuh semantik.
 - Jejak: PRD U132/U133/AC113–AC114, TRD §19.11/T-58, BSD §12.10, AFD S26, IPD T107.

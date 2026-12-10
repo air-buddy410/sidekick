@@ -1068,8 +1068,9 @@ Kontrak target. Contoh sintetis (potongan snapshot host):
 - `Store.refresh(force:)`: tanpa argumen perilakunya sama seperti dulu. `force: true` (dari tombol Segarkan dan ⌘R)
   memanggil `loadBoard(direct: true, fresh: true)` — lewati salinan `state/board.json` dan panggil `sidekick board --json`
   — serta memuat ulang kuota tanpa menunggu `quota.minutes`. Pembaruan (`update.json`) tetap dibaca tiap poll.
-- Tombol Segarkan berada di toolbar `MainWindow` (semua halaman); toolbar halaman Ringkasan dihapus supaya tidak ada
-  dua tombol dengan arti berbeda.
+- Tombol Segarkan berada di toolbar `MainWindow` (semua halaman); toolbar halaman Ringkasan, Papan (`Board.swift`)
+  dan Kuota (`Quota.swift`) dihapus supaya tidak ada dua tombol dengan arti berbeda (U135). Satu tombol membaca
+  papan **dan** kuota. Halaman Papan/Kuota tetap punya pemuat 60 dtk sendiri untuk saat `watch` mati.
 - U134: selama `refresh(force:)` berjalan tombol diganti `ProgressView` (roda berputar) dan `refreshNow()` menolak
   klik kedua; lama tampil paling sedikit 0,6 dtk. Sesudahnya `refreshedNote` = `Checked <jam>` (kunci terjemahan
   yang sudah ada) tampil 2,5 dtk di atas isi jendela dan diumumkan lewat `AccessibilityNotification.Announcement`.

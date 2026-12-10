@@ -35,6 +35,9 @@ Earlier releases are on the [Releases](https://github.com/air-buddy410/sidekick/
 - **Refresh on every page** (U133): the toolbar button and ⌘R read the board straight from the CLI and reload the
   quota instead of re-reading the same `board.json`, and the button answers while it works: a spinner, then a short
   "Checked hh:mm" line (U134).
+- **One Refresh button** (U135): the Board and Quota pages no longer add their own, so every window shows a single
+  button that reloads the board and the quota together. The menu bar panel keeps its `Refresh` command for when no
+  window is open.
 - Board copies sent to workers keep an allow-list of fields; session rows and quotas never leave the host.
 
 ### Fixed

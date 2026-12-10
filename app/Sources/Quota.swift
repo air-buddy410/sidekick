@@ -66,7 +66,7 @@ struct QuotaPage: View {
     .background(t.canvas)
     // A24: without `watch` the page asks the CLI while it is on screen; the CLI's cache keeps it to one GET per quota.minutes
     .task { while !Task.isCancelled { await store.loadQuota(); try? await Task.sleep(for: .seconds(60)) } }
-    .toolbar { Button { Task { await store.loadQuota() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }.keyboardShortcut("r").disabled(store.quotaReading) }
+    // U135: no second Refresh here; the window toolbar has the one button (board + quota in one go)
   }
 }
 
