@@ -1520,10 +1520,10 @@ us update > /dev/null 2>&1; t "Q50 syncWorkers false: sidekick update installs, 
 # U129 (1.4): update back puts Sidekick.app.old back in place and drops the newer app
 rel 1.3.8; us update > /dev/null 2>&1
 us update back > "$T/ub.out" 2>&1; rc=$?
-t "U129 update back: the older app is the app again, the newer one is gone" eval '[ $rc = 0 ] && [ "$(uappver \"$APPT\")" = 1.3.7 ] && [ ! -e \"$APPT.new\" ] && [ "$(uappver \"$APPT.old\")" = 1.3.6 ]'
+t "U129 update back: the older app is the app again, the newer one is gone" eval '[ $rc = 0 ] && [ "$(uappver "$APPT")" = 1.3.7 ] && [ ! -e "$APPT.new" ] && [ ! -e "$APPT.old" ]'
 rel 1.3.9; us update > /dev/null 2>&1; rm -rf "$APPT.old"
 us update back > "$T/ub2.out" 2>&1; rc=$?
-t "U129 update back with no older app: exit 4, app untouched" eval '[ $rc = 4 ] && [ "$(uappver \"$APPT\")" = 1.3.9 ]'
+t "U129 update back with no older app: exit 4, app untouched" eval '[ $rc = 4 ] && [ "$(uappver "$APPT")" = 1.3.9 ]'
 unset -f defaults pgrep codesign uappver
 
 # v1.3.3 T71 (AC76; TRD U92): --ok and --caution in the light and dark blocks of the web page, same values as Theme.swift

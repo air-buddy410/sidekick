@@ -2002,7 +2002,8 @@ update_back() {
   if [ -n "$o" ]; then
     osascript -e 'quit app "Sidekick"' > /dev/null 2>&1
     for a in $(seq 15); do pgrep -x Sidekick 2>/dev/null | grep -qxF "$o" || break; sleep 1; done
-    open "$UAPP"
+    # a bundle `open` refuses (no executable, moved) must not make the undo look failed
+    open "$UAPP" > /dev/null 2>&1 || usay "the app is back; macOS would not open it, start Sidekick yourself"
   fi
 }
 update_check() {
