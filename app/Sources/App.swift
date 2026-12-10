@@ -1,10 +1,26 @@
 import SwiftUI
 import AppKit
 
+extension Notification.Name { static let sidekickReopen = Notification.Name("sidekick.reopen") }
+
+/// U131 (owner, 10-12): Sidekick now has a Dock tile, so a click has to reach the board instead of doing nothing.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  /// U131: the bundle stays an agent (Info.plist LSUIElement) so launching never pops a window by itself; the Dock
+  /// tile is asked for at runtime, which menu bar and Dock then both show.
+  func applicationDidFinishLaunching(_ note: Notification) {
+    NSApp.setActivationPolicy(.regular)
+  }
+  func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    if !flag { NotificationCenter.default.post(name: .sidekickReopen, object: nil) }
+    return true
+  }
+}
+
 @main
 struct SidekickApp: App {
   @State private var store = Store()
   @Environment(\.openWindow) private var openWindow
+  @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
   init() {
     if CommandLine.arguments.contains("--selftest") { SelfCheck.run(); exit(0) }
@@ -28,6 +44,11 @@ struct SidekickApp: App {
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(Text(verbatim: a11y))
+      .onReceive(NotificationCenter.default.publisher(for: .sidekickReopen)) { _ in
+        // U131: a Dock click on a running app with no window must land somewhere: the board, like the menu does.
+        if !NSApp.windows.contains(where: { $0.isVisible && $0.identifier?.rawValue.hasPrefix("main") == true }) { openWindow(id: "main", value: "ringkasan") }
+        NSApp.activate(ignoringOtherApps: true)
+      }
       .task {
         // review/screenshots: `-open ringkasan|riwayat|alat|pengaturan|setup|about` opens that window at launch
         let p = UserDefaults.standard.string(forKey: "open")
