@@ -588,7 +588,7 @@ for _ in $(seq 40); do /usr/bin/curl -s -o /dev/null "http://127.0.0.1:$WP/" && 
 code() { /usr/bin/curl -s -o /dev/null -m 3 -w '%{http_code}' --path-as-is "http://$1:$WP/$2"; }
 t "U8 web: index.html and board.json answer 200 on 127.0.0.1" eval '[ "$(code 127.0.0.1 "")" = 200 -a "$(code 127.0.0.1 board.json)" = 200 ]'
 t "R35 symlinked CLI serves the real web/index.html" cmp -s "$HERE/../web/index.html" "$SIDEKICK_HOME/state/web/index.html"
-t "U8 web: board.json is the board watch wrote, minus ask/actions/chat (AC41) and quota (U53)" eval '[ "$(jq -c ".cards |= map(del(.ask, .actions, .chat)) | del(.quota)" "$bj")" = "$(jq -c . "$SIDEKICK_HOME/state/web/board.json")" ]'
+t "U8 web: board.json is the board watch wrote, minus ask/actions/chat (AC41), quota (U53) and session names (U128)" eval '[ "$(jq -c ".cards |= map(del(.ask, .actions, .chat)) | del(.quota, .sessions)" "$bj")" = "$(jq -c . "$SIDEKICK_HOME/state/web/board.json")" ]'
 t "U8 web: ../ outside state/web is refused" eval '[ "$(code 127.0.0.1 ../board.json)" != 200 -a "$(code 127.0.0.1 ../../config.json)" != 200 ]'
 lan=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null)
 t "U8 web: not reachable on the LAN address" eval '[ -z "$lan" ] || [ "$(code "$lan" "")" = 000 ]'
@@ -1517,6 +1517,13 @@ hset w1 1.3.5; hset w2 1.3.5; rel 1.3.6; us update > "$T/s4.out" 2>&1; rc=$?
 t "R99 sidekick update on the host: installs, then one sync round" eval '[ $rc = 0 ] && [ "$(wapp w1)" = 1.3.6 ] && grep -q "w1: pushed" "$T/s4.out"'
 jq '.update.syncWorkers = false' "$UPH/config.json" > "$T/uc" && mv "$T/uc" "$UPH/config.json"; hset w1 1.3.6; hset w2 1.3.6; rel 1.3.7; p1=$(pushes)
 us update > /dev/null 2>&1; t "Q50 syncWorkers false: sidekick update installs, no app push" eval '[ "$(uappver "$APPT")" = 1.3.7 ] && [ $(pushes) = $p1 ]'
+# U129 (1.4): update back puts Sidekick.app.old back in place and drops the newer app
+rel 1.3.8; us update > /dev/null 2>&1
+us update back > "$T/ub.out" 2>&1; rc=$?
+t "U129 update back: the older app is the app again, the newer one is gone" eval '[ $rc = 0 ] && [ "$(uappver \"$APPT\")" = 1.3.7 ] && [ ! -e \"$APPT.new\" ] && [ "$(uappver \"$APPT.old\")" = 1.3.6 ]'
+rel 1.3.9; us update > /dev/null 2>&1; rm -rf "$APPT.old"
+us update back > "$T/ub2.out" 2>&1; rc=$?
+t "U129 update back with no older app: exit 4, app untouched" eval '[ $rc = 4 ] && [ "$(uappver \"$APPT\")" = 1.3.9 ]'
 unset -f defaults pgrep codesign uappver
 
 # v1.3.3 T71 (AC76; TRD U92): --ok and --caution in the light and dark blocks of the web page, same values as Theme.swift

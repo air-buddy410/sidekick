@@ -826,3 +826,20 @@ koreksi M, 5 pt per modul, ubin putih di kedua tema, garis `line` hanya terang; 
 baru, 19 string EN/ID dari spek. D-45d (login.sub web "Mac host" → "Mac utama", "host Mac" → "main Mac") disetujui
 maintainer dan diterapkan. Dibangun 08-12 (`app/Sources/Phone.swift`); 17 tangkapan build
 di folder review bersama (di luar repo); QR di 5 PNG siap terbaca Vision.
+
+## 22. D-46: Catatan kepadatan sesi di papan host (U128)
+- Pakai pola catatan papan yang ada, dengan token, tipografi, dan kontrol tautan yang sudah dipakai. Bagian ini
+  membantu pemilik membaca daftar tanpa menyamakan sesi panjang dengan gangguan. Tidak ada token, kartu, peran,
+  halaman, ikon status per sesi, warna per profil, atau notifikasi baru. Tidak mengubah hitungan kartu.
+- Satu baris per sesi dari BSD §12.7: profil, nama sesi bila ada, jumlah pesan. `Sesi Hermes panjang` /
+  `Long Hermes sessions` adalah judul bagian. Pakai satuan `pesan`/`messages`, bukan label konteks penuh.
+  Jangan menambah top-20 di tampilan atau tombol untuk membuka daftar sisanya.
+- Tampilkan profil dan nama sebagai teks. Gunakan kontrol `Telegram` yang ada hanya bila tautan asli lolos
+  pemeriksaan TRD §19.9. Tanpa tautan, baris tetap terbaca dan tidak dapat diklik. Pertahankan pola fokus keyboard,
+  label pembaca layar, dan tampilan sempit papan; jika perlu ringkas nama, utamakan profil dan hitungan.
+- Sembunyikan bagian saat daftar kosong, di worker, dan di web tanpa login. Alur lengkap: AFD S24.
+- Status: diimplementasikan 09-12 (`t_c84abc82`) dengan pola catatan papan: judul bagian, satu baris penjelas
+  singkat bahwa hitungan pesan bukan ukuran konteks model, lalu satu baris per sesi berikon jam. Tidak ada
+  komponen, letak, hierarki, atau perilaku responsif baru. Review Leo belum tersedia karena limit handoff, jadi
+  rupa ini belum disahkan Leo; perubahan rupa substantif berikutnya tetap menunggu review itu.
+- Jejak: PRD K40/U128/AC109, TRD §19.9/T-56 (dijalankan 09-12), BSD §12.7, IPD T105.

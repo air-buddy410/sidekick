@@ -1124,6 +1124,17 @@ enum SelfCheck {
     precondition(pp.state == .ready && pp.url == "https://m.tail-x.ts.net:8765")
     precondition(try! decode(PhonePage.self, Data(#"{"state":"off","url":null,"port":8765,"command":"c"}"#.utf8)).state == .off)
     precondition(qrRead(qrImage(pp.url!)!) == pp.url, "QR does not read back")
+    // T105 U128: sessions[] decodes; an old board without it still decodes; no action fields come with a row.
+    let sb = try! Board.decode(Data(#"{"ts":"2026-12-07T14:32:00+08:00","sources":[],"cards":[],"sessions":[{"profile":"yupus","title":"Grup uji","messages":412,"link":null,"since":"2026-12-07T14:00:00+08:00"},{"profile":"default","title":"","messages":301,"link":"https://t.me/grup_uji/77"}]}"#.utf8))
+    precondition(sb.sessions?.count == 2 && sb.sessions?[0].profile == "yupus" && sb.sessions?[0].link == nil
+                 && sb.sessions?[1].title == "" && sb.sessions?[1].link == "https://t.me/grup_uji/77")
+    precondition(old14.sessions == nil)
+    // T-56.15: only a proven https t.me chat URL is a link; no guessed host, scheme, userinfo, port, query or bare host.
+    precondition(Board.tgLink("https://t.me/grup_uji/77") != nil && Board.tgLink("https://t.me/perumnet_labs") != nil)
+    for bad in ["http://t.me/x", "https://t.me.evil.com/x", "https://user@t.me/x", "https://t.me:8443/x", "https://t.me/",
+                "https://evil.com/t.me/x", "https://t.me/grup_uji/77?x=1", "https://t.me/grup uji", "t.me/x", ""] {
+      precondition(Board.tgLink(bad) == nil, "tgLink accepted \(bad)")
+    }
     print("selftest ok")
   }
 }

@@ -599,7 +599,7 @@ struct SettingsPage: View {
   func load() {
     let c = store.loadConfig() ?? Config()
     saved = c; draft = store.settingsDraft ?? c   // an unsaved edit outlives a page switch (review T6 A-3)
-    login = store.demo != nil ? true : SMAppService.mainApp.status == .enabled
+    login = store.demo != nil ? true : (SMAppService.mainApp.status == .enabled || loginAgentOn)
     noteLogin()
   }
   func save() {
@@ -617,15 +617,35 @@ struct SettingsPage: View {
     let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
     if p.runModal() == .OK, let u = p.url { draft.dataRoot = u.path }
   }
+  /// U130: SMAppService refuses an ad-hoc signed build ("Invalid argument"), so a LaunchAgent opens the app instead.
+  var loginAgent: URL { FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/LaunchAgents/io.github.sidekick.login.plist") }
+  var loginAgentOn: Bool { FileManager.default.fileExists(atPath: loginAgent.path) }
+  func writeLoginAgent() -> Bool {
+    let plist = """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+    <plist version="1.0"><dict>
+    <key>Label</key><string>io.github.sidekick.login</string>
+    <key>ProgramArguments</key><array><string>/usr/bin/open</string><string>-a</string><string>\(Bundle.main.bundlePath)</string></array>
+    <key>RunAtLoad</key><true/>
+    </dict></plist>
+    """
+    return (try? plist.write(to: loginAgent, atomically: true, encoding: .utf8)) != nil
+  }
   func setLogin(_ on: Bool) {
     guard store.demo == nil else { login = on; return }
-    do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
-    catch { loginNote = error.localizedDescription }
-    login = SMAppService.mainApp.status == .enabled
+    do {
+      if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister(); try? FileManager.default.removeItem(at: loginAgent) }
+    } catch {
+      // ad-hoc builds cannot register a login item; the agent does the same job
+      if on, writeLoginAgent() { loginNote = String(localized: "macOS refused the login item, so Sidekick registered a login agent instead.") }
+      else { loginNote = error.localizedDescription }
+    }
+    login = SMAppService.mainApp.status == .enabled || loginAgentOn
     noteLogin()
   }
   func noteLogin() {
-    if store.demo == nil, SMAppService.mainApp.status == .requiresApproval {
+    if store.demo == nil, SMAppService.mainApp.status == .requiresApproval, !loginAgentOn {
       loginNote = String(localized: "macOS is waiting for your approval in System Settings > General > Login Items.")
     } else if loginNote != nil && login { loginNote = nil }
   }

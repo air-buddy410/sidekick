@@ -681,3 +681,21 @@ Teks baru (isi dan kata kerja penyusun, EN lalu ID; kata final DBD D-42):
 | C3 mati (`heavy.minutes` 0) | tidak ada tanda | setel kuncinya |
 | C3: proses berat selesai | tanda hilang paling lama dua siklus kemudian | (tidak perlu) |
 | C3: program yang memang selalu sibuk | ditandai terus | tambahkan ke `heavy.exclude` |
+
+## 27. S24: Peringatan sesi Hermes panjang di papan host (v1.4)
+Alur U128: snapshot host (BSD §12.7) → Papan app S8 atau web host dengan login S9 → satu baris per sesi layak.
+App memakai `board.json` atau `board --json` melalui pemuatan papan yang ada; web memakai rute papan yang sudah
+ada. Gunakan area catatan papan (DBD D-46). Tidak ada peran, halaman, kartu, perubahan hitungan, atau notifikasi baru.
+
+| Keadaan | Tampilan dan langkah pengguna |
+|---|---|
+| Snapshot belum tersedia | Papan mempertahankan keadaan muat/gagal yang ada. Bagian sesi tidak punya pemuat terpisah. |
+| Ada sesi layak | `Sesi Hermes panjang` / `Long Hermes sessions`; satu baris misalnya `default · Sesi uji · 301 pesan` (sintetis). Jika nama tidak ada, tampilkan profil dan jumlah saja. |
+| Ada tautan Telegram asli dan valid | Kontrol `Telegram` membuka tujuan itu. Tanpa bukti, atau jika tautan tidak lolos validasi, tampilkan teks saja. Tidak ada aksi `/new`, hapus, atau pemadatan. |
+| Hermes tidak ada, atau tidak ada hasil | Sembunyikan seluruh bagian, tanpa peringatan tambahan. Papan lain tetap tersedia. |
+| Satu DB hilang, terkunci, rusak, atau skemanya tak cocok | Lewati sumber itu. Hasil profil sehat tetap tampil; tiap pemuatan papan berikutnya memakai hasil baca terbaru. |
+| Worker atau web tanpa login | Bagian tidak ditampilkan; salinan dan payload tidak membawa daftar atau metadata baru fitur ini. |
+| Ruang sempit | Pakai pola teks ringkas papan; jangan korbankan label/jumlah atau akses keyboard ke tautan asli. Detail dan gerbang desain: D-46. |
+
+Rujukan: PRD K40/U128/AC109, TRD §19.9/T-56, BSD §12.7, IPD T105. Alur ini diimplementasikan 09-12 (t_c84abc82);
+T-56 dijalankan `cli/tests/v14.sh`. Uji dua Mac dan review desain Leo belum.

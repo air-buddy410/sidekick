@@ -2250,3 +2250,80 @@ dan menyalakan `auto` = izin pemilik per langkah:
   program latar yang memang selalu sibuk perlu masuk `heavy.exclude`.
 - Angka `%cpu` di blok Mesin worker berumur satu siklus status; job berdurasi di bawah satu siklus bisa tidak
   pernah terlihat.
+
+### 19.9 Peringatan sesi Hermes panjang (U128, AC109; 09-12)
+
+**Kontrak desain (K40; AFD S24, DBD D-46, BSD §12.7, IPD T105)**
+
+- Discovery: cari `~/.hermes/state.db` dulu sebagai `default`, lalu `~/.hermes/profiles/*/state.db`. Pakai
+  nama folder untuk profil bernama. Resolusi realpath untuk berkas DB, bukan hanya direktori; satu realpath
+  dibaca sekali, akar menang atas alias. Tanpa daftar nama tetap atau pencocokan nama bot: `yupus`/Piplup
+  dan profil baru ikut lewat jalur yang sama. DB yang tidak bisa diresolusi tidak menghentikan discovery.
+- Gunakan metadata tabel `sessions` saja. Syarat: `source = 'telegram'`, `ended_at IS NULL`, `message_count > 300`,
+  dan `COALESCE(archived, 0) = 0` serta `COALESCE(hidden, 0) = 0`. Hitungan null tidak ikut. Ini heuristik jumlah
+  pesan tersimpan, bukan ukuran token atau kepenuhan konteks model.
+- Aktivitas = `COALESCE(last_activity_at, started_at)`. Skema Hermes (`persistence/sqlite/_schema_ddl.py:145–148,167–169`
+  di sumber Hermes Agent) mendefinisikan `last_activity_at` sebagai `REAL` nullable dan `started_at` sebagai
+  `REAL NOT NULL`. Penulis `touch_session_activity` dan `insert_session_row_in_transaction` memakai `time.time()`
+  (Unix epoch dalam detik, dapat pecahan). Aktivitas bisa tercatat tanpa pesan baru. Jika keduanya null pada
+  data yang menyimpang, baris tidak ikut. Jika kolom yang diperlukan tidak ada, lewati DB tersebut; fallback
+  berlaku untuk nilai null, bukan kolom hilang. Ambil `NOW` sekali per snapshot. Uji `NOW - 172800 <= aktivitas <= NOW`
+  pada nilai sumber tanpa pembulatan tampilan. Jendela bergulir, bukan dua tanggal kalender; cutoff dan `NOW`
+  inklusif, timestamp masa depan tidak ikut. Jangan ganti timestamp masa depan dengan `started_at`.
+- Saring sebelum mengurutkan menurut jumlah pesan menurun. Sisakan semua baris yang memenuhi syarat; jangan
+  pakai top-20 sebelum filter atau potong hasilnya sesudah filter. Belum ada pengukuran latensi. Beri batas
+  tunggu per DB agar satu pembacaan gagal tidak menahan seluruh papan; ukur sebelum menetapkan anggaran waktu.
+- Baca DB yang sudah ada dengan SQLite read-only (`mode=ro`); jangan buat DB, tulis, atau migrasikan skema.
+  DB hilang, terkunci, rusak, atau tak kompatibel hanya menghilangkan hasil sumber itu. Tanpa Hermes atau
+  tanpa hasil, `sessions: []` di host. Papan lain dan kode keluar papan tetap normal bila hanya sumber ini gagal.
+  Tidak ada `/new`, hapus, pemadatan otomatis, atau tulis ke data, config, cron, dan profil Hermes.
+- Gunakan `board --json` dan snapshot `state/board.json` pada host, melalui alur app/web yang sudah ada. Di web
+  hanya jalur login host yang boleh memuat daftar. Pertahankan allow-list worker BSD §12.3; hapus `sessions`
+  dari salinan web publik. Jangan salin nilai atau metadata baru fitur ini ke kartu, bagian papan lain, cache
+  kirim, atau payload worker/publik. Adaptor kartu `src_hermes_chat` yang sudah ada tetap terpisah.
+- `link` opsional (BSD §12.7): butuh bukti URL asli dari sumber yang dapat diverifikasi; ID chat/topik, judul,
+  atau bentuk `@handle` saja bukan bukti. Jika sumber tidak memberi bukti, `null`. Di app dan web, perlakukan
+  judul/profil sebagai teks dan validasi URL sebelum membentuk kontrol tautan: HTTPS, host tepat `t.me`, tanpa
+  userinfo atau port eksplisit, dan tujuan chat/topik yang didukung bukti. Tolak skema/host lain atau URL rusak.
+
+**Status implementasi (t_c84abc82, 09-12)**
+
+- `hermes_dbs` memakai realpath berkas DB, dedup per realpath, akar menang atas alias (folder maupun berkas).
+  `hermes_sessions` membaca `sessions` dengan `between NOW - 172800 and NOW` (inklusif, tanpa pembulatan, tanpa
+  `LIMIT`) dan tidak memilih kolom tautan. `board_json` mengambil `NOW` lewat `qnow` (jam tetap `SIDEKICK_CLOCK`
+  di tes) dan hanya di peran host mengisi `sessions`; `sq` menerima batas tunggu `SQ_TO` per DB.
+- `link` selalu `null` dari CLI: proyeksi `sessions` tidak membawa URL asli, dan `@handle`/ID chat bukan bukti.
+  App (`Board.tgLink`) dan web (`tgURL`) tetap memvalidasi HTTPS, host tepat `t.me`, tanpa userinfo/port, dan
+  bentuk handle/topik sebelum membentuk kontrol; URL lain ditolak, tidak ada URL pengganti yang dibuat.
+- Batas host-only berlaku juga pada jalur CLI langsung: `board` di peran worker menghasilkan `sessions: []`.
+  Salinan worker, payload SSH dan salinan web publik tetap tanpa kunci itu; allow-list BSD §12.3 tidak berubah.
+- Bukti 09-12: `cli/tests/v14.sh` T-56.01–17 lulus (HOME dan DB sintetis, jam tetap), `cli/tests/cli.sh` lulus,
+  `app/build.sh` lulus termasuk selftest `Board.tgLink`. Uji dua Mac, build rilis dan review desain Leo belum.
+
+#### T-56 Matriks sintetis AC109 (dijalankan 09-12: `cli/tests/v14.sh`)
+
+Pakai HOME dan DB sintetis serta jam tetap. Kecuali jika disebut lain, baris pembanding berasal dari Telegram,
+masih terbuka, tidak diarsipkan/disembunyikan, berisi 301 pesan, dan `last_activity_at = NOW - 1`.
+
+| Sub-ID | Masukan/tindakan sintetis | Hasil yang harus diperiksa |
+|---|---|---|
+| T-56.01 | Hitungan `300`, `301`, dan null; kondisi lain sama | Hanya `301` tampil; jumlahnya sama dengan metadata DB |
+| T-56.02 | Aktivitas tepat `NOW - 172800` | Masuk; cutoff inklusif |
+| T-56.03 | Aktivitas `NOW - 172800 - 0.25` | Tidak masuk; jangan bulatkan sebelum filter |
+| T-56.04 | Aktivitas `NOW - 172800 + 0.25` | Masuk |
+| T-56.05 | Aktivitas `NOW` dan `NOW + 0.25`; waktu mulai keduanya lama | Tepat `NOW` masuk; yang di masa depan tidak masuk |
+| T-56.06 | `last_activity_at` null dengan `started_at` di cutoff, lalu di luar cutoff; baris menyimpang dengan keduanya null; baris punya aktivitas sebelum cutoff tapi waktu mulai baru | Hanya yang fallback-nya tepat di cutoff masuk; aktivitas non-null menang atas waktu mulai |
+| T-56.07 | Baris dengan `ended_at` berisi angka; baris terbuka `source='cron'` atau `source='cli'`; masing-masing `archived=1` atau `hidden=1`; satu baris kedua flag null | Semua pengecualian tidak masuk; flag null diperlakukan sebagai 0 |
+| T-56.08 | HOME dengan DB akar, profil `yupus` (Piplup), profil bernama baru, alias direktori ke akar dan alias berkas DB ke akar | Satu baris untuk setiap sesi layak dari DB berbeda; `default` muncul sekali per sesi; profil baru ditemukan tanpa pengaturan |
+| T-56.09 | Lebih dari 20 baris tak layak dengan hitungan tinggi dan 21 baris layak di satu DB | Semua 21 tetap ada, urut jumlah pesan menurun |
+| T-56.10 | Judul null/kosong; ID chat numerik, judul mirip handle, atau `@handle`/thread tanpa bukti URL | Profil dan jumlah tetap tampil, nama kosong tidak diganti; `link: null`, tanpa kontrol tautan |
+| T-56.11 | HOME tanpa Hermes, lalu tree profil ada tetapi hanya DB hilang | `sessions: []` di host; bagian tersembunyi, tidak ada DB yang dibuat |
+| T-56.12 | Satu DB terkunci melebihi batas baca, satu rusak, satu tanpa kolom wajib dan satu sehat | Lewati hanya sumber gagal; baris sumber sehat dan snapshot papan tetap ada |
+| T-56.13 | Sumber kartu dan blok Mesin/antrean sehat; ulangi saat tidak ada Hermes, satu DB gagal, dan semua DB gagal | Isi, hitungan kartu, dan alur papan lain tetap normal; fitur tidak menambah notifikasi atau aksi kartu |
+| T-56.14 | Profil/judul dengan markup sintetis, tanda kutip dan `&`, di app serta web login | Isi tampil sebagai teks, bukan HTML, markup, atau atribut aktif |
+| T-56.15 | Stub metadata dengan URL chat asli sintetis yang tervalidasi; bandingkan nilai kosong, skema lain, host mirip `t.me`, URL berkredensial/berport, dan URL rusak | Hanya URL terbukti dan valid mendapat kontrol Telegram; validasi di app dan web, tanpa membuat URL pengganti |
+| T-56.16 | Pantau pembacaan dan perubahan berkas pada DB yang ada, DB hilang, dan DB bermasalah; tandai isi pesan sintetis | Hanya akses read-only ke metadata sesi, tidak ada DB baru atau perubahan Hermes; isi pesan tak dibaca/keluar, tidak ada `/new`, hapus, atau compact |
+| T-56.17 | Sisipkan penanda unik pada semua field sesi dan kunci baru tiruan di root serta objek papan; periksa cache dan payload SSH worker, UI/CLI worker, JSON publik dan respons web tanpa login | Allow-list worker tetap sama dan kunci tak bernama tidak ikut; tak ada `sessions` atau nilai fitur dalam payload worker/publik, termasuk bila worker punya DB sendiri. Web login host menerima daftar; endpoint login tetap menolak akses tanpa sesi |
+
+Matriks ini dijalankan 09-12 oleh `cli/tests/v14.sh` dengan HOME dan DB sintetis serta jam tetap; semua baris lulus.
+Ini bukan uji dua Mac, pengukuran latensi, build rilis, atau review desain.

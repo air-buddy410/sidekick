@@ -415,6 +415,8 @@ const T = {
     roTrunc: 'This copy was cut short: some cards were not sent. Column counts only include the cards that arrived; the full board is on the main Mac.',
     roEmpty: 'No board from the main Mac yet.',
     roEmptySub: ['The board arrives as soon as the main Mac reaches this Mac. An older main Mac, or the setting ', ' turned off, sends no board.'],
+    // v1.4 U128: a hint, not a card. Counts only; a link exists only when the chat handle is public.
+    sess: {title: 'Long Hermes sessions', why: "Big by stored message count, not a measure of the model's context.", row: (p, t, n) => t ? `${p} · ${t} · ${n} messages` : `${p} · ${n} messages`},
   },
   id: {
     updated: 'Diperbarui', data: 'Data',
@@ -489,6 +491,7 @@ const T = {
     roTrunc: 'Salinan ini terpotong: sebagian kartu tidak ikut terkirim. Angka kolom hanya menghitung kartu yang sampai; papan lengkap ada di Mac utama.',
     roEmpty: 'Belum ada papan dari Mac utama.',
     roEmptySub: ['Papan datang begitu Mac utama menjangkau Mac ini. Mac utama versi lama atau setelan ', ' yang mati tidak mengirim papan.'],
+    sess: {title: 'Sesi Hermes panjang', why: 'Besar menurut jumlah pesan tersimpan, bukan ukuran konteks model.', row: (p, t, n) => t ? `${p} · ${t} · ${n} pesan` : `${p} · ${n} pesan`},
   },
 };
 // language: the app setting wins (board.json lang), else the browser; setLang() swaps it at runtime.
@@ -546,6 +549,12 @@ function num(n) {
 const int = n => new Intl.NumberFormat(S.loc).format(Number(n) || 0);
 const now = () => new Date();
 const str = v => v == null ? '' : String(v);
+// U128/BSD 12.7: a link only from a proven https t.me chat URL: exact host, no userinfo, no port, handle or topic path.
+// tg:start (cli/tests/v14.sh runs this block as is)
+function tgURL(s) {
+  return typeof s === 'string' && /^https:\/\/t\.me\/[A-Za-z0-9_]{5,}(?:\/[0-9]{1,20})?$/.test(s) ? s : null;
+}
+// tg:end
 
 function workers() { return Array.isArray(data.workers) ? data.workers : []; }
 function kindOf(name) {
@@ -860,6 +869,13 @@ function build() {
   if (staleN) out.push(h('div', {class: 'strip'}, sym('s-decide', 'c-warn'),
     h('span', {class: 'grow'}, S.staleCards.strip(staleN, data.staleDays || 7)),
     h('button', {type: 'button', class: 'btn plain', 'data-k': 'stale', onclick: () => { staleView = true; render(); }}, S.staleCards.review)));
+  // U128: long open Hermes sessions, host only. A row, not a card: no actions, and a link only when the chat handle is public.
+  const sess = ro ? [] : (Array.isArray(data.sessions) ? data.sessions : []);
+  if (sess.length) out.push(h('section', {'aria-labelledby': 'h-sess'}, h('h2', {class: 'sh', id: 'h-sess'}, S.sess.title),
+    h('p', {class: 'meta', style: 'margin:0 0 6px'}, S.sess.why),
+    sess.map(s => { const u = tgURL(s.link); return h('div', {class: 'strip'}, sym('s-clock', 'c-warn', 14, 14),
+      h('span', {class: 'grow'}, S.sess.row(str(s.profile), str(s.title), int(Number(s.messages) || 0))),
+      u ? h('a', {class: 'btn link', href: u, target: '_blank', rel: 'noopener'}, S.act.telegram) : null); })));
   out.push(h('div', {class: 'sticky'}, tl));
 
   // Columns

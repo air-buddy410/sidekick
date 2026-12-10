@@ -16,6 +16,16 @@ struct Board: Decodable {
     var chatURL: URL? { chat.flatMap { $0.hasPrefix("https://t.me/") ? URL(string: $0) : nil } }
   }
   struct W: Decodable { var name: String, title: String?, kind: String?, up: String?, `switch`: String?, reason: String?, path: String? }   // B-21: switch/reason/path for the first-cycle cells
+  /// v1.4 U128: a long open Telegram session. Counts only; link is null unless the chat handle is public.
+  struct HS: Decodable { var profile: String, title: String?, messages: Int?, link: String? }
+  /// U128/BSD 12.7: only a proven https t.me chat URL becomes a link: exact host, no userinfo, no port, handle or topic path.
+  static func tgLink(_ s: String?) -> URL? {
+    guard let s, let u = URLComponents(string: s), u.scheme == "https", u.host == "t.me", u.user == nil,
+          u.password == nil, u.port == nil, u.query == nil, u.fragment == nil,
+          u.path.range(of: #"^/[A-Za-z0-9_]{5,}(/[0-9]{1,20})?$"#, options: .regularExpression) != nil
+    else { return nil }
+    return u.url
+  }
   struct Usage: Decodable {
     struct Row: Decodable, Hashable { var provider: String?, model: String?, requests: Int?, input: Int?, cached: Int?, output: Int? }
     var since: Date?, rows: [Row]?   // rows null = read failed (AC17)
@@ -30,6 +40,7 @@ struct Board: Decodable {
   var staleDays: Int?, hermes: Bool?, waitMinutes: Int?
   var machines: [M]?, machinesAt: Date?, queue: [Queued]?   // v1.4 BSD 12.2
   var readOnly: Bool?, truncated: Bool?                      // v1.4 BSD 12.3: the copy on a worker
+  var sessions: [HS]?                                        // v1.4 BSD 12.5: host only, never on a worker copy
 
   static func decode(_ d: Data) throws -> Board {
     let j = JSONDecoder(); j.dateDecodingStrategy = .iso8601
@@ -133,6 +144,7 @@ struct BoardPage: View {
           if ro, b == nil { workerEmpty(t) }
           else if let b = store.board {
             if let n = store.boardNote { NoteLine(n: n, t: t) }
+            if !ro, let ss = b.sessions, !ss.isEmpty { sessionRows(ss, t) }
             if showStale { stalePage(b, t) } else {
             MachinesBlock(b: b, t: t, width: geo.size.width - 48, readOnly: ro, toggle: toggleWorker).padding(.bottom, 8)   // 16 + 8 = 24 to the columns (D-40a)
             if let w = releasing {
@@ -186,6 +198,27 @@ struct BoardPage: View {
     }
     .frame(maxWidth: .infinity, minHeight: 380)
     .accessibilityElement(children: .combine)
+  }
+
+  /// U128: one line per long open session, same shape as the source note. No actions; a link only when the chat handle is public.
+  private func sessionRows(_ ss: [Board.HS], _ t: T) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text("Long Hermes sessions").font(.system(size: 12, weight: .semibold)).foregroundStyle(t.text2)
+      Text("Big by stored message count, not a measure of the model's context.").font(.system(size: 11)).foregroundStyle(t.text2)
+      ForEach(Array(ss.enumerated()), id: \.offset) { _, s in
+        HStack(spacing: 6) {
+          Image(systemName: "clock").font(.system(size: 12)).foregroundStyle(t.warn).accessibilityHidden(true)
+          Text(verbatim: [s.profile, s.title ?? "", String(localized: "\(s.messages ?? 0) messages")].filter { !$0.isEmpty }.joined(separator: " · "))
+            .font(.system(size: 13, weight: .medium)).foregroundStyle(t.text).lineLimit(1)
+          Spacer(minLength: 8)
+          if let u = Board.tgLink(s.link) {
+            Button("Telegram") { NSWorkspace.shared.open(u) }
+              .buttonStyle(.borderless).font(.system(size: 12)).foregroundStyle(t.text)
+          }
+        }
+        .accessibilityElement(children: .combine)
+      }
+    }
   }
 
   @ViewBuilder private func header(_ t: T) -> some View {

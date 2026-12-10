@@ -333,7 +333,7 @@ printf '{"version":1,"role":"worker","dataRoot":"%s","web":{"port":18999}}\n' "$
 skw() { HOME="$WH" SIDEKICK_HOME="$WS" "$SK" "$@"; }
 skw watch --once > /dev/null 2>&1; rc=$?
 t "U113 watch runs on a worker (exit 0), nothing to serve without a copy" eval '[ $rc = 0 ] && [ ! -e "$WS/state/board.json" ] && [ ! -e "$WS/state/web/board.json" ]'
-cp "$WB.sent" "$WH/.sidekick/board.json" 2>/dev/null || jq '.readOnly = true | del(.quota, .usage) | .cards |= map(del(.ask, .actions, .chat, .open))' "$T/b.json" > "$WH/.sidekick/board.json"
+cp "$WB.sent" "$WH/.sidekick/board.json" 2>/dev/null || jq '.readOnly = true | del(.quota, .usage, .sessions) | .cards |= map(del(.ask, .actions, .chat, .open))' "$T/b.json" > "$WH/.sidekick/board.json"
 skw watch --once > /dev/null 2>&1
 t "U113 worker web copy = the host's copy (static mode), never the local harness" \
   eval 'cmp -s <(jq -S "del(.ts)" "$WH/.sidekick/board.json") <(jq -S "del(.ts)" "$WS/state/web/board.json") && [ "$(jq .readOnly "$WS/state/board.json")" = true ]'
@@ -421,6 +421,137 @@ t "T103 log says it was cut, and keeps the end of the output" eval 'grep -aq "si
 "$SK" run --label small sh -c 'echo hi; echo oops >&2' > /dev/null 2>&1
 JL="$SIDEKICK_HOME/state/logs/$(grep '"event":"start"' "$J" | tail -1 | jq -r .id).log"
 t "T103 small job log unchanged: both streams, no marker" eval 'grep -qx hi "$JL" && grep -qx oops "$JL" && ! grep -q "log cut" "$JL"'
+
+# --- T105 AC109 (U128), matrix T-56.01-17: a hint for long, still-open Telegram sessions, from every local profile.
+# Fixed clock: SIDEKICK_CLOCK pins the board's NOW to NH, so the 172800 s boundaries are checked exactly.
+HH="$T/sesi"; CK=$(date '+%Y-%m-%d %H:%M'); NH=$(date -j -f '%Y-%m-%d %H:%M:%S' "$CK:00" +%s); D2=172800
+mkdir -p "$HH/.hermes/profiles/yupus" "$HH/.hermes/profiles/baru-7" "$HH/.hermes/profiles/banyak" "$HH/.hermes/profiles/default"
+ln -s ../../state.db "$HH/.hermes/profiles/default/state.db"   # file alias to the root database
+ln -s "$HH/.hermes" "$HH/.hermes/profiles/akar"                # folder alias to ~/.hermes itself
+sdb() { sqlite3 "$1" "create table sessions (id text primary key, source text, display_name text, title text, started_at real,
+  ended_at real, parent_session_id text, message_count integer default 0, last_activity_at real, chat_id text, thread_id text,
+  archived integer default 0, hidden integer default 0);
+  create table messages (id integer primary key autoincrement, session_id text, role text, content text, tool_calls text,
+  tool_call_id text, timestamp real); $2"; }
+# 13 columns in table order: id, source, display_name, title, started_at, ended_at, parent_session_id, message_count,
+# last_activity_at, chat_id, thread_id, archived, hidden.
+sdb "$HH/.hermes/state.db" "insert into sessions values
+  ('d1','telegram','Budi','Kerja papan',$(($NH-9000)),null,null,301,$((NH-60)),'@perumnet_labs',null,0,0),
+  ('d300','telegram','Budi','d300',$(($NH-9000)),null,null,300,$((NH-60)),'-100123',null,0,0),
+  ('dnul','telegram','Budi','dnul',$(($NH-9000)),null,null,null,$((NH-60)),null,null,0,0),
+  ('cut0','telegram','Budi','cut0',$(($NH-9000)),null,null,400,$((NH-D2)),null,null,0,0),
+  ('cutm','telegram','Budi','cutm',$(($NH-9000)),null,null,400,$((NH-D2))-0.25,null,null,0,0),
+  ('cutp','telegram','Budi','cutp',$(($NH-9000)),null,null,400,$((NH-D2))+0.25,null,null,0,0),
+  ('now','telegram','Budi','now',$(($NH-9000)),null,null,400,$NH,null,null,0,0),
+  ('fut','telegram','Budi','fut',$(($NH-9000)),null,null,400,$((NH+86400)),null,null,0,0),
+  ('fb0','telegram','Budi','fb0',$(($NH-D2)),null,null,400,null,null,null,0,0),
+  ('fb1','telegram','Budi','fb1',$(($NH-D2-60)),null,null,400,null,null,null,0,0),
+  ('fb2','telegram','Budi','fb2',null,null,null,400,null,null,null,0,0),
+  ('fb3','telegram','Budi','fb3',$(($NH-60)),null,null,400,$((NH-3*86400)),null,null,0,0),
+  ('end','telegram','Budi','end',$(($NH-9000)),$((NH-10)),null,400,$((NH-60)),null,null,0,0),
+  ('cron','cron',null,'cron',$(($NH-60)),null,null,900,$((NH-60)),null,null,0,0),
+  ('cli','cli',null,'cli',$(($NH-60)),null,null,900,$((NH-60)),null,null,0,0),
+  ('arch','telegram','Budi','arch',$(($NH-9000)),null,null,400,$((NH-60)),null,null,1,0),
+  ('hid','telegram','Budi','hid',$(($NH-9000)),null,null,400,$((NH-60)),null,null,0,1),
+  ('nulflag','telegram','Budi','nulflag',$(($NH-9000)),null,null,301,$((NH-60)),null,null,null,null),
+  ('notitle','telegram','Budi',null,$(($NH-9000)),null,null,301,$((NH-60)),'-100777',null,0,0),
+  ('emptytitle','telegram','Budi','',$(($NH-9000)),null,null,301,$((NH-60)),'@grup_uji','77',0,0),
+  ('mark','telegram','Budi','MARKER-SESI-UNIK <img src=x onerror=alert(1)> & \"x\"',$(($NH-9000)),null,null,301,$((NH-60)),null,null,0,0);
+  insert into messages (session_id, role, content, timestamp) values ('d1','user','RAHASIA-ISI-PESAN',$((NH-60)))"
+sdb "$HH/.hermes/profiles/yupus/state.db" "insert into sessions values
+  ('y1','telegram','Budi','Grup uji',$(($NH-9000)),null,null,400,$((NH-3600)),'@grup_uji','77',0,0)"
+sdb "$HH/.hermes/profiles/baru-7/state.db" "insert into sessions values
+  ('b4','telegram','Budi','Baru',$(($NH-9000)),null,null,999,$((NH-60)),'@baru7',null,0,0)"
+q=""; for i in $(seq 1 21); do q="$q insert into sessions values ('q$i','telegram','Budi','q$i',$(($NH-9000)),null,null,$((400+i)),$((NH-60)),null,null,0,0);"; done
+for i in $(seq 1 25); do q="$q insert into sessions values ('x$i','telegram','Budi','x$i',$(($NH-2*86400)),null,null,$((999+i)),$((NH-3*86400)),null,null,0,0);"; done
+sdb "$HH/.hermes/profiles/banyak/state.db" "$q"
+ss() { HOME="$HH" SIDEKICK_CLOCK="$CK" "$SK" board --json 2>/dev/null; }
+titles() { jq -c "[.sessions[] | select(.profile != \"banyak\" and (.title | startswith(\"MARKER\") | not)) | .title] | sort" <<< "$1"; }
+b=$(ss); rc=$?
+
+t "T-56.01 only 301+ messages count: 300 and null stay out, 301 keeps its metadata count" eval '
+  [ $rc = 0 ] && [ "$(jq -c "[.sessions[] | select(.title == \"d300\" or .title == \"dnul\")] | length" <<< "$b")" = 0 ] &&
+  [ "$(jq -c ".sessions[] | select(.title == \"Kerja papan\") | .messages" <<< "$b")" = 301 ]'
+t "T-56.02/03/04 the 2-day window is a rolling 172800 s, inclusive, unrounded: cutoff, -0.25, +0.25" eval '
+  [ "$(jq -c "[.sessions[] | select(.title | IN(\"cut0\",\"cutp\"))] | length" <<< "$b")" = 2 ] &&
+  [ "$(jq -c "[.sessions[] | select(.title == \"cutm\")] | length" <<< "$b")" = 0 ]'
+t "T-56.05 now counts, a future timestamp does not" eval '
+  [ "$(jq -c "[.sessions[] | select(.title | IN(\"now\",\"fut\")) | .title]" <<< "$b")" = "[\"now\"]" ]'
+t "T-56.06 last_activity_at falls back to started_at; activity wins; null/null stays out" eval '
+  [ "$(jq -c "[.sessions[] | select(.title | IN(\"fb0\",\"fb1\",\"fb2\",\"fb3\")) | .title]" <<< "$b")" = "[\"fb0\"]" ]'
+t "T-56.07 closed, cron, cli, archived and hidden stay out; null flags count as 0" eval '
+  [ "$(jq -c "[.sessions[] | select(.title | IN(\"end\",\"cron\",\"cli\",\"arch\",\"hid\"))] | length" <<< "$b")" = 0 ] &&
+  [ "$(jq -c "[.sessions[] | select(.title == \"nulflag\")] | length" <<< "$b")" = 1 ]'
+t "T-56.08 default, yupus, an arbitrary new profile: found from folders; file and folder aliases add no second default" eval '
+  [ "$(jq -c "[.sessions[] | select(.profile == \"default\")] | length" <<< "$b")" = 9 ] &&
+  [ "$(jq -c "[.sessions[] | select(.profile | IN(\"yupus\",\"baru-7\",\"akar\")) | .profile]" <<< "$b")" = "[\"baru-7\",\"yupus\"]" ]'
+t "T-56.09 all 21 qualifying rows survive; 25 higher but stale rows stay out; longest first" eval '
+  [ "$(jq -c "[.sessions[] | select(.profile == \"banyak\")] | length" <<< "$b")" = 21 ] &&
+  [ "$(jq -c "[.sessions[] | select(.profile == \"banyak\") | .title] | [.[0], .[20]]" <<< "$b")" = "[\"q21\",\"q1\"]" ]'
+t "T-56.10 no title is invented; no guessed t.me link from a handle or numeric chat id" eval '
+  [ "$(titles "$b")" = "[\"\",\"\",\"Baru\",\"Grup uji\",\"Kerja papan\",\"cut0\",\"cutp\",\"fb0\",\"now\",\"nulflag\"]" ] &&
+  [ "$(jq -c "[.sessions[] | select(.link != null)] | length" <<< "$b")" = 0 ]'
+t "T-56.14 markup in a title stays text in the board JSON, not escaped or interpreted" \
+  [ "$(jq -r ".sessions[] | select(.title | startswith(\"MARKER\")) | .title" <<< "$b")" = 'MARKER-SESI-UNIK <img src=x onerror=alert(1)> & "x"' ]
+before=$(cat "$HH/.hermes/state.db" "$HH/.hermes/profiles/yupus/state.db" "$HH/.hermes/profiles/baru-7/state.db" | shasum | cut -d' ' -f1)
+find "$HH/.hermes" | sort > "$T/htree0"
+b=$(ss)
+t "T-56.16 read-only: no message body on the board, no file changed or created under ~/.hermes" eval '
+  ! grep -q RAHASIA-ISI-PESAN <<< "$b" && ! grep -q "RAHASIA-ISI-PESAN" "$SIDEKICK_HOME/state/board.json" &&
+  [ "$before" = "$(cat "$HH/.hermes/state.db" "$HH/.hermes/profiles/yupus/state.db" "$HH/.hermes/profiles/baru-7/state.db" | shasum | cut -d" " -f1)" ] &&
+  [ "$(find "$HH/.hermes" | sort)" = "$(cat "$T/htree0")" ]'
+
+# T-56.17: the host snapshot carries the list; the worker copy, the public page copy and a worker `board` do not.
+HOME="$HH" "$SK" watch --once > /dev/null 2>&1
+WP=$((32000 + RANDOM % 2000)); jq --argjson p "$WP" '.web = {port: $p}' "$SIDEKICK_HOME/config.json" > "$T/cweb.json"
+HOME="$HH" SIDEKICK_CONFIG="$T/cweb.json" "$SK" watch --once > /dev/null 2>&1
+for p in $(lsof -ti tcp:"$WP" 2>/dev/null); do kill "$p" 2>/dev/null; done
+BJ="$SIDEKICK_HOME/state/board.json"; WB="$SIDEKICK_HOME/state/board-worker.json"; WEBJ="$SIDEKICK_HOME/state/web/board.json"
+t "T-56.17 the host snapshot has the list, the allow-listed worker copy keeps no session field or name" eval '
+  [ "$(jq -c ".sessions | length" "$BJ")" -ge 10 ] &&
+  [ "$(jq -c "[.sessions[] | select(.title | startswith(\"MARKER\"))] | length" "$BJ")" = 1 ] &&
+  [ -f "$WB" ] && ! jq -e "has(\"sessions\")" "$WB" > /dev/null && ! grep -q "MARKER-SESI" "$WB"'
+t "T-56.17 the public page copy drops the list too" eval '
+  [ -f "$WEBJ" ] && ! jq -e "has(\"sessions\")" "$WEBJ" > /dev/null && ! grep -q "MARKER-SESI" "$WEBJ"'
+WTH="$T/wh2"; mkdir -p "$WTH"
+printf '{"version":1,"role":"worker","dataRoot":"%s","web":{"port":18998}}\n' "$D" > "$WTH/config.json"
+b=$(HOME="$HH" SIDEKICK_HOME="$WTH" SIDEKICK_CONFIG="$WTH/config.json" "$SK" board --json 2>/dev/null)
+t "T-56.17 a worker running board reads no session list, even with a local Hermes of its own" eval '
+  [ "$(jq -c ".sessions" <<< "$b")" = "[]" ] && ! grep -q "MARKER-SESI" <<< "$b"'
+
+# T-56.12: one corrupt file and one without the mandatory columns lose their own rows only.
+echo garbage > "$HH/.hermes/profiles/baru-7/state.db"
+mkdir -p "$HH/.hermes/profiles/tanpa-kolom"
+sqlite3 "$HH/.hermes/profiles/tanpa-kolom/state.db" "create table sessions (id text primary key, source text, title text); insert into sessions values ('t1','telegram','t1')"
+b=$(ss); rc=$?
+t "T-56.12 a corrupt or incompatible database drops that source only; board exit 0, machines intact" eval '
+  [ $rc = 0 ] && [ "$(jq -c "[.sessions[] | select(.profile | IN(\"baru-7\",\"tanpa-kolom\"))] | length" <<< "$b")" = 0 ] &&
+  [ "$(jq -c "[.sessions[].profile] | unique" <<< "$b")" = "[\"banyak\",\"default\",\"yupus\"]" ] &&
+  [ "$(jq ".machines | length" <<< "$b")" = 3 ]'
+
+# T-56.11/T-56.13: no Hermes at all, the rest of the board is unchanged and nothing is created.
+mv "$HH/.hermes" "$HH/gone"
+b=$(ss); rc=$?
+t "T-56.11/13 without Hermes: sessions [], no database created, cards/machines/queue still there, exit 0" eval '
+  [ $rc = 0 ] && [ "$(jq -c ".sessions" <<< "$b")" = "[]" ] && [ ! -e "$HH/.hermes" ] &&
+  [ "$(jq ".machines | length" <<< "$b")" = 3 ] &&
+  [ "$(jq "[.sources[] | select(.name == \"hermes-chat\")] | length" <<< "$b")" = 0 ] &&
+  [ "$(jq ".cards | length" <<< "$b")" = "$(jq "[.sources[].cards] | add // 0" <<< "$b")" ]'
+
+# T-56.15: the web renders a link only for a proven https t.me chat URL. Runs the page function as is.
+sed -n '/^\/\/ tg:start/,/^\/\/ tg:end/p' "$HERE/../web/index.html" > "$T/tg.js"
+cat >> "$T/tg.js" <<'EOF'
+function eq(want, got) { if (want !== got) throw new Error("tgURL: " + got + " !== " + want); }
+eq("https://t.me/grup_uji/77", tgURL("https://t.me/grup_uji/77"));
+eq("https://t.me/perumnet_labs", tgURL("https://t.me/perumnet_labs"));
+eq(null, tgURL("http://t.me/grup_uji")); eq(null, tgURL("https://t.me.evil.com/x")); eq(null, tgURL("https://user@t.me/x"));
+eq(null, tgURL("https://t.me:8443/x")); eq(null, tgURL("https://t.me/")); eq(null, tgURL("https://evil.com/t.me/x"));
+eq(null, tgURL("https://t.me/grup_uji/77?x=1")); eq(null, tgURL("https://t.me/a b")); eq(null, tgURL("t.me/x"));
+eq(null, tgURL(null)); eq(null, tgURL("")); eq(null, tgURL(42));
+EOF
+JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc
+[ -x "$JSC" ] || JSC=$(command -v node || echo /nonexistent)
+t "T-56.15 web link: only a proven https t.me chat URL becomes a link, no substitute is built" eval '"$JSC" "$T/tg.js"'
 
 [ $fail = 0 ] && echo "v14 tests passed" || echo "SOME v14 TESTS FAILED"
 exit $fail

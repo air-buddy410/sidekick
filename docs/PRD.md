@@ -1604,9 +1604,10 @@ Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
 | U125 | K37 | Halaman web host (sesi + CSRF) punya saklar per worker di blok Mesin (rupa DBD D-44: `role=switch`, lepas lewat dialog konfirmasi), lewat `POST /action` `switch`; dicatat di `actions.jsonl`; halaman worker tanpa tombol, server worker menolak | wajib |
 | U127 | K39 | Log satu job `sidekick run` (`state/logs/<id>.log`) berhenti tumbuh di 50 MB; terminal tetap menerima semua keluaran; sesudah batas, satu baris penanda lalu 1 MB terakhir tiap aliran (stdout/stderr) ditulis saat job selesai | wajib |
 | U126 | K38 | Panduan buka papan dari HP di README EN/ID, dan tombol "Buka di HP" di Pengaturan app host: QR alamat `.ts.net` dari `tailscale serve status` saat halaman menjawab; tanpa Tailscale, serve belum aktif, atau laporan latar mati = sebab + jalan keluar (perintah serve), tanpa QR; app tidak menjalankan `tailscale serve` | wajib |
+| U128 | K40 | Papan host menandai sesi Hermes lokal dengan `source='telegram'`, `ended_at IS NULL`, aktivitas dalam 2 hari terakhir, dan `message_count > 300`. Temukan semua profil secara dinamis. Tampilkan profil, nama sesi bila ada, jumlah pesan, dan tautan asli bila terbukti. Gunakan papan yang ada; data ini tidak ikut ke worker atau web tanpa login. Rincian dan batas: §43.9. | wajib |
 
 ### 43.5 Lingkup
-- Masuk: U110 sampai U127 (U125 lewat K37, U126 lewat K38, U127 lewat K39), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
+- Masuk: U110 sampai U128 (U125 lewat K37, U126 lewat K38, U127 lewat K39, U128 tambahan pemilik 09-12), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
 - Di luar: memindahkan sesi agen atau gateway ke worker; aksi apa pun dari worker (jawab, tutup, saklar, kirim
   job); menghentikan atau memindahkan proses berat yang sedang jalan; membagi beban ke host menurut angka
   (host tetap hanya dipakai saat semua worker mati); mengirim variabel lingkungan atau rahasia ke worker; kirim
@@ -1662,6 +1663,11 @@ Dengan tiruan, di `cli/tests/cli.sh` dan selftest app, kecuali disebut lain. Uji
   url dari QR.
 - AC108 (U127): `run` yang menulis 60 MB keluar 0, terminal menerima semua byte; log ≤ 50 MB + 2×(1 MB + 64 KB)
   + penanda, memuat baris `sidekick: log cut at 50 MB` dan akhir stdout serta stderr; job kecil: log utuh tanpa penanda.
+- AC109 (U128; dijalankan 09-12, uji dua Mac belum): papan host menampilkan semua sesi yang memenuhi §43.9, termasuk dari profil baru,
+  tanpa menggandakan DB `default`. Batas 300/301 dan jendela waktu diuji dengan jam tetap. Judul tampil sebagai teks;
+  tautan yang tidak ada, tidak terbukti, atau tidak valid tidak tampil. Tanpa sumber, bagian hilang; satu DB gagal
+  tidak menghilangkan profil sehat atau isi papan lain. Verifikasi baca-saja dan ketiadaan data fitur di salinan
+  serta payload worker/publik. Matriks sintetis: TRD §19.9 T-56.
 
 ### 43.7 Temuan penyusun yang mengubah rancangan (rincian TRD §19.2)
 1. Karena temuan 10, butir A di web berarti menambah angka dan job ke bagian yang sudah ada; di app berarti bagian
@@ -1688,3 +1694,23 @@ tetap di TRD/BSD, bukan keputusan pemilik.
 | Q71 | Isi papan yang disalin ke worker | Semua kartu dengan judul, blok Mesin, dan antrean; tanpa isi pertanyaan bot, aksi, kuota, pemakaian 9router. Kunci `board.toWorkers` mematikan |
 | Q72 | Job otomatis saat semua slot worker terisi | ANTRE menurut antrean `run` (`queue.waitMinutes`, keluar 4); host hanya bila semua worker mati. Mengganti usul Run 1 all-busy ke host |
 | Q73 | Angka sasaran kepatuhan C1 | Tanpa angka sasaran di 1.4; laporan empat minggu dulu, sasaran dari data itu |
+
+### 43.9 Peringatan sesi Hermes panjang (U128, AC109; ditambahkan pemilik 09-12)
+- Tujuan: membantu pemilik menemukan sesi Telegram yang layak ditinjau tanpa membuka daftar sesi Hermes.
+  `message_count` adalah penanda panjang riwayat, bukan ukuran token atau bukti konteks model penuh.
+- K40 (keputusan pemilik, 09-12): cakup semua profil Hermes lokal tanpa daftar nama tetap, termasuk
+  `default` dan `yupus`/Piplup. Tampilkan sesi `telegram` yang belum ditutup, aktif dalam 2 hari terakhir,
+  dan memiliki lebih dari 300 pesan.
+- Rincian desain: pindai akar `~/.hermes` dan `profiles/*`; hitung DB yang sama berdasarkan realpath hanya
+  sekali dan dahulukan `default`. Gunakan `last_activity_at`, atau `started_at` jika null. Jendela bergulir
+  `172800` detik mencakup tepat di cutoff dan tepat di waktu evaluasi, bukan masa depan. Sesi yang diarsipkan
+  atau disembunyikan tidak ikut. Saring sebelum mengurutkan; jangan hilangkan sesi yang memenuhi syarat dengan top-20.
+- Di app dan web host yang sudah login, tampilkan satu baris per sesi: profil, nama sesi bila ada, jumlah pesan,
+  dan tautan Telegram asli bila ada bukti tujuan yang valid. Tanpa bukti, tampilkan teks saja. Tidak ada kartu,
+  peran, halaman, atau notifikasi baru. Jika Hermes tidak ada atau hasil kosong, sembunyikan bagian ini;
+  DB hilang, terkunci, atau rusak tidak boleh mengganggu sumber sehat dan isi papan lain.
+- Akses DB hanya baca-saja dan tidak membuat DB. Fitur ini tidak membaca isi pesan, tidak mengubah data,
+  config, cron, atau profil Hermes, dan tidak menjalankan `/new`, hapus, atau pemadatan otomatis. Jangan
+  perluas allow-list worker atau sertakan sesi maupun metadata baru fitur ini dalam salinan/payload worker atau publik.
+- Jejak: TRD §19.9/T-56, AFD S24, DBD D-46, BSD §12.7, IPD T105. Diimplementasikan 09-12 (`t_c84abc82`);
+  T-56 lulus di suite sintetis `cli/tests/v14.sh`. Uji dua Mac dan review desain Leo belum.

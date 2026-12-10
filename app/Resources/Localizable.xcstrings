@@ -627,6 +627,16 @@
         }
       }
     },
+    "%lld messages": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld pesan"
+          }
+        }
+      }
+    },
     "%lld min": {
       "localizations": {
         "id": {
@@ -1390,6 +1400,16 @@
         }
       }
     },
+    "Back to the old version…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kembali ke versi lama…"
+          }
+        }
+      }
+    },
     "Background report stopped.": {
       "localizations": {
         "id": {
@@ -1426,6 +1446,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Baterai: %lld%%, tidak dicolok"
+          }
+        }
+      }
+    },
+    "Big by stored message count, not a measure of the model's context.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Besar menurut jumlah pesan tersimpan, bukan ukuran konteks model."
           }
         }
       }
@@ -2324,6 +2354,36 @@
         }
       }
     },
+    "Go back": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kembali"
+          }
+        }
+      }
+    },
+    "Go back to the old Sidekick?": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kembali ke Sidekick versi lama?"
+          }
+        }
+      }
+    },
+    "Going back…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sedang kembali…"
+          }
+        }
+      }
+    },
     "Health check failed": {
       "localizations": {
         "id": {
@@ -2918,6 +2978,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Login Claude Code atau Codex di Mac ini, kuotanya muncul di sini."
+          }
+        }
+      }
+    },
+    "Long Hermes sessions": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sesi Hermes panjang"
           }
         }
       }
@@ -4950,6 +5020,16 @@
         }
       }
     },
+    "Sidekick quits and opens again with the older version. The newer app is removed.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidekick ditutup lalu dibuka lagi dengan versi lama. App yang lebih baru dihapus."
+          }
+        }
+      }
+    },
     "Sidekick saves the config, then runs `sidekick doctor`. Anything that fails comes with one fix.": {
       "localizations": {
         "id": {
@@ -6618,6 +6698,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS menunggu persetujuan Anda di Pengaturan Sistem > Umum > Item Login."
+          }
+        }
+      }
+    },
+    "macOS refused the login item, so Sidekick registered a login agent instead.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS menolak item login, jadi Sidekick mendaftarkan agen login sebagai gantinya."
           }
         }
       }

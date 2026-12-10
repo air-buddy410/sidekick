@@ -44,6 +44,22 @@ extension Store {
       sync = Dictionary(uniqueKeysWithValues: s.workers.map { ($0.name, $0) })
     }
   }
+  /// U129: the app next to this one, kept by the last install or app push.
+  var oldAppExists: Bool { FileManager.default.fileExists(atPath: Bundle.main.bundlePath + ".old") }
+  /// U129: `sidekick update back`; same log and stages as installUpdate.
+  func goBack() {
+    guard installer == nil else { return }
+    updateStage = String(localized: "Going back…"); updateNote = nil
+    guard let exe = Paths.cli else { updateStage = nil; updateNote = Note(text: String(localized: "The sidekick CLI was not found."), tone: .fail); return }
+    try? FileManager.default.createDirectory(at: updateRunLog.deletingLastPathComponent(), withIntermediateDirectories: true)
+    FileManager.default.createFile(atPath: updateRunLog.path, contents: nil)
+    guard let h = try? FileHandle(forWritingTo: updateRunLog) else { return }
+    let p = Process(); p.executableURL = URL(fileURLWithPath: exe); p.arguments = ["update", "back"]
+    p.standardOutput = h; p.standardError = h; p.standardInput = FileHandle.nullDevice
+    p.terminationHandler = { q in Task { @MainActor in self.installDone(q.terminationStatus) } }
+    do { try p.run(); installer = p } catch { updateStage = nil; updateNote = Note(text: error.localizedDescription, tone: .fail); return }
+    Task { while installer != nil { stageFromLog(); try? await Task.sleep(for: .milliseconds(500)) } }
+  }
   /// A46: `sidekick update` with its output in a file, so the stage survives the app being quit by the CLI.
   /// Stages are read back from that file; Cancel = SIGTERM (the CLI removes its download, bundle unchanged).
   func installUpdate() {
@@ -113,6 +129,7 @@ struct UpdateSheet: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.colorScheme) private var scheme
   @State private var confirm = false
+  @State private var backConfirm = false
   var body: some View {
     let t = T(scheme), u = store.update, worker = store.role == "worker"
     VStack(alignment: .leading, spacing: 12) {
@@ -165,6 +182,7 @@ struct UpdateSheet: View {
           if u?.newer != true || u?.error != nil { Button("Check now") { Task { await store.loadUpdate(check: true) } }.disabled(store.updateChecking) }
           Button(u?.newer == true ? "Later" : "Close") { if let l = u?.latest, u?.newer == true { UserDefaults.standard.set(l, forKey: "updateLater") }; dismiss() }
             .keyboardShortcut(.cancelAction)
+          if store.oldAppExists, !worker { Button("Back to the old version…") { backConfirm = true } }
           if u?.newer == true, !worker, u?.blocked == nil || u?.blocked == "git" {
             // DBD §15: replaces the running app, so it asks first and is never the Return default
             Button("Install…") { confirm = true }.buttonStyle(.borderedProminent)
@@ -181,6 +199,12 @@ struct UpdateSheet: View {
       Button("Install") { store.installUpdate() }
     } message: {
       Text("Sidekick quits and opens again with the new version. The current app is kept as Sidekick.app.old, so you can go back.")
+    }
+    .alert(Text("Go back to the old Sidekick?"), isPresented: $backConfirm) {
+      Button("Cancel", role: .cancel) {}
+      Button("Go back") { store.goBack() }
+    } message: {
+      Text("Sidekick quits and opens again with the older version. The newer app is removed.")
     }
     .onChange(of: store.update?.newer) { _, n in if n == true { AccessibilityNotification.Announcement(String(localized: "A Sidekick update is available")).post() } }
   }

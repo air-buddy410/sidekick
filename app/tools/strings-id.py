@@ -310,6 +310,18 @@ ID |= {"Phone page": "Halaman HP", "Open on phone": "Buka di HP", "On your tailn
        "The phone page only answers while the background report runs. Install it, then check again.":
          "Halaman HP hanya menjawab selama laporan latar jalan. Pasang laporan latar, lalu periksa lagi.",
        "QR code for the phone page: %@": "Kode QR halaman HP: %@", "Done": "Selesai"}
+# v1.4 U128: the long-session hint on the host board (counts only, no message text).
+ID |= {"Long Hermes sessions": "Sesi Hermes panjang", "%lld messages": "%lld pesan",
+       "Big by stored message count, not a measure of the model's context.":
+         "Besar menurut jumlah pesan tersimpan, bukan ukuran konteks model."}
+# v1.4 U129/U130: go back to the older app; login item fallback for ad-hoc signed builds.
+ID |= {"Back to the old version…": "Kembali ke versi lama…",
+       "Go back to the old Sidekick?": "Kembali ke Sidekick versi lama?", "Go back": "Kembali",
+       "Sidekick quits and opens again with the older version. The newer app is removed.":
+         "Sidekick ditutup lalu dibuka lagi dengan versi lama. App yang lebih baru dihapus.",
+       "Going back…": "Sedang kembali…",
+       "macOS refused the login item, so Sidekick registered a login agent instead.":
+         "macOS menolak item login, jadi Sidekick mendaftarkan agen login sebagai gantinya."}
 d = json.loads(P.read_text())
 missing = []
 for k, v in d["strings"].items():

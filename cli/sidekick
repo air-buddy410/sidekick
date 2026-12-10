@@ -2,7 +2,7 @@
 # sidekick: run heavy jobs on a worker Mac, fall back to the host Mac. Contract: docs/BSD.md.
 # Plain bash 3.2 + macOS built-ins (ssh, rsync, plutil, caffeinate; jq for doctor/mcp). No dependencies.
 set -u
-VERSION=1.3.6
+VERSION=1.4.0
 # readlink -f: installs symlink the CLI into ~/.local/bin, and web/index.html lives next to the real file.
 SELF=$(readlink -f "$0")
 # cap <secs> <cmd...>: /usr/bin/timeout is new in macOS 27.2; older systems get perl's alarm (exit 142 instead of 124).
@@ -34,7 +34,7 @@ sidekick — run heavy jobs on a worker Mac; when every slot is taken they wait 
   sidekick health updates <worker>                           'softwareupdate -l' on the worker, installs nothing
   sidekick health settings <worker>                          open Software Update in System Settings on the worker
   sidekick app push <worker>                                 copy this Mac's Sidekick.app to an idle worker, keep the old one
-  sidekick update --check [--json] [--auto] | update [--force] | update sync [--json]   new Sidekick release: check (exit 10 = newer), install, copy to workers
+  sidekick update --check [--json] [--auto] | update [--force] | update back | update sync [--json]   new Sidekick release: check (exit 10 = newer), install, go back to the old app, copy to workers
   sidekick awake [--json] | awake off | awake rule           worker: hold disablesleep while the switch is on (on unless worker.disableSleep false; needs the sudo rule)
   sidekick web url [--json]                                  phone address from tailscale serve status (read only; exit 1 = not ready)
   sidekick auto on|off|status [--json]                       automatic send of render jobs through shims (off until on)
@@ -1133,11 +1133,12 @@ def card($src; $h): {id: "\($src):\(.id)", source: $src, harness: $h, agent: ((.
 # Other tools' databases are only ever opened read-only. mode=ro fails now and then on a busy WAL database
 # (spec §7, 8 of 20); immutable=1 is only safe without WAL content, so it is the fallback for that case alone.
 sq() {
-  local db=$1 o; shift
-  if ! o=$(sqlite3 -json "file:$db?mode=ro" "$@" 2>/dev/null); then
+  local db=$1 o t=(); shift
+  [ -n "${SQ_TO:-}" ] && t=(".timeout $SQ_TO")   # U128: bounded wait, so one busy file cannot hold the caller
+  if ! o=$(sqlite3 -json "file:$db?mode=ro" ${t[@]+"${t[@]}"} "$@" 2>/dev/null); then
     sleep 0.2
-    o=$(sqlite3 -json "file:$db?mode=ro" "$@" 2>/dev/null) \
-      || { [ ! -s "$db-wal" ] && o=$(sqlite3 -json "file:$db?immutable=1" "$@" 2>/dev/null); } \
+    o=$(sqlite3 -json "file:$db?mode=ro" ${t[@]+"${t[@]}"} "$@" 2>/dev/null) \
+      || { [ ! -s "$db-wal" ] && o=$(sqlite3 -json "file:$db?immutable=1" ${t[@]+"${t[@]}"} "$@" 2>/dev/null); } \
       || { echo "$(basename "$db"): cannot open read-only" >&2; return 1; }
   fi
   printf '%s' "$o" | jq -cs 'add // []'
@@ -1237,6 +1238,35 @@ src_hermes_chat() {
   done | jq -cs 'add // []'
 }
 
+# U128 (PRD §43.9, T105): a long, still-open Telegram session is a hint on the board, not a card, so it lives in
+# `.sessions` on the host only: the worker copy allow-list carries no session name. Counts only; message bodies never leave the DB.
+hermes_dbs() {
+  local f r root n
+  root=$(cd "$HOME/.hermes" 2>/dev/null && pwd -P) || return 0
+  for f in "$HOME/.hermes/state.db" "$HOME/.hermes/profiles"/*/state.db; do
+    [ -f "$f" ] || continue
+    r=$(realpath "$f" 2>/dev/null) || continue   # a link that cannot be resolved is not a profile
+    n=${r%/*}; if [ "$n" = "$root" ]; then n=default; else n=${n##*/}; fi
+    printf '%s\t%s\n' "$n" "$r"
+  done | awk -F'\t' '!seen[$2]++'   # one row per real file: a profile aliasing the root database counts once, as default
+}
+
+# No `link`: the audited schema has no URL column, and a handle or numeric chat id is not proof (BSD 12.7).
+hermes_sessions() {
+  local p f rows all='[]' q="select nullif(s.title, '') title, s.message_count,
+      coalesce(s.last_activity_at, s.started_at) last
+    from sessions s where s.source = 'telegram' and s.ended_at is null
+      and coalesce(s.archived, 0) = 0 and coalesce(s.hidden, 0) = 0
+      and s.message_count > 300
+      and coalesce(s.last_activity_at, s.started_at) between $NOW - 172800 and $NOW
+    order by s.message_count desc"
+  while IFS=$'\t' read -r p f; do
+    rows=$(SQ_TO=1500 sq "$f" "$q" 2>/dev/null) || continue   # older schema or a broken file: no hint, no error
+    all=$(jq -c --arg p "$p" --argjson all "$all" "$BJQ"'$all + [.[] | {profile: $p, title: ((.title // "") | clean), messages: .message_count, link: null, since: (.last | iso)}]' <<< "$rows")
+  done < <(hermes_dbs)
+  jq -c 'sort_by(-.messages)' <<< "$all"
+}
+
 # Transcript readers: only files changed in the last day, only their tail. The last structured record decides (U14).
 src_claude_code() {
   local d="$HOME/.claude/projects" f
@@ -1326,9 +1356,11 @@ src_antigravity() {
 
 # board_json [<status --json>]: every adaptor at once, 5 s each (R33), then de-duplicate, silence check, exclude, sort.
 board_json() {
-  local tmp s p rc err cards ex mh prev dog pids="" to=${SIDEKICK_BOARD_TIMEOUT:-5}
+  local tmp s p rc err cards ex mh prev dog pids="" to=${SIDEKICK_BOARD_TIMEOUT:-5} sess
   tmp=$(mktemp -d)
-  NOW=$(date +%s); DAY0=$(date -j -f '%Y-%m-%d %H:%M:%S' "$(date +%Y-%m-%d) 00:00:00" +%s)
+  NOW=$(qnow); DAY0=$(date -j -f '%Y-%m-%d %H:%M:%S' "$(date +%Y-%m-%d) 00:00:00" +%s)   # qnow: SIDEKICK_CLOCK fixes the clock in tests
+  # U128: host only, at the source. A worker running `board` reads its own harness, never a session list.
+  sess='[]'; [ "$ROLE" = host ] && sess=$(hermes_sessions); [ -n "$sess" ] || sess='[]'
   for s in $BOARD_SRCS; do
     ( set -o pipefail; "src_${s//-/_}" > "$tmp/$s.out" 2> "$tmp/$s.err"; echo $? > "$tmp/$s.rc" ) > /dev/null 2>&1 &
     pids="$pids $!"
@@ -1370,7 +1402,7 @@ board_json() {
   prev=$(jq -c '[.sources[]? | select(.ok == false and .since != null) | {(.name): .since}] | add // {}' "$ST/board.json" 2>/dev/null)
   [ -n "$prev" ] || prev='{}'
   # Spec §7: a transcript whose folder belongs to a live Orca agent is that agent; Orca's card wins.
-  jq -sc --arg ts "$(now)" --arg lang "$(lang)" --argjson sd "$(cfg board.staleDays || echo 7)" --argjson wm "$(qmin)" --argjson now "$NOW" --argjson ex "$ex" --argjson mh "$mh" --argjson prev "$prev" '
+  jq -sc --arg ts "$(now)" --arg lang "$(lang)" --argjson sd "$(cfg board.staleDays || echo 7)" --argjson wm "$(qmin)" --argjson now "$NOW" --argjson ex "$ex" --argjson mh "$mh" --argjson prev "$prev" --argjson sess "$sess" '
     [.[].cards[]] as $all
     | [$all[] | select(.source == "orca" and .state != "done") | ._dir | strings] as $od
     | [$all[] | . as $c
@@ -1379,6 +1411,7 @@ board_json() {
        | if .state == "working" and ._last != null and $now - ._last > 7200 then .state = "stuck" | .reason = "silent" else . end
        | del(._last, ._dir)] as $cards
     | {ts: $ts, lang: $lang, staleDays: $sd, waitMinutes: $wm, host: $mh.host,
+       sessions: $sess,
        sources: [.[] | .name as $n | {name, ok, error, cards: ([$cards[] | select(.source == $n)] | length),
          since: (if .ok then null else ($prev[$n] // $ts) end)}],
        cards: (($cards | map(select(.state == "decide")) | sort_by(.since))
@@ -1945,9 +1978,32 @@ cmd_update() {
   case ${1:-} in
     --check) shift; update_check "$@" ;;
     sync) shift; update_sync "$@" ;;
+    back|--back) shift; update_back ;;
     '' | --force) update_install "$@" ;;
     *) usage ;;
   esac
+}
+# U129: undo the last install or app push: Sidekick.app.old becomes the app again. Same two moves and reopen as
+# app push; the newer app is dropped (it can be downloaded again).
+update_back() {
+  local o v bo a
+  [ -d "$UAPP" ] || die 1 "no app at $UAPP"
+  [ -d "$UAPP.old" ] || die 4 "no older app at $UAPP.old; nothing to go back to"
+  bo=$(plutil -extract CFBundleShortVersionString raw -o - "$UAPP.old/Contents/Info.plist" 2>/dev/null) || die 1 "$UAPP.old has no readable version; nothing was changed"
+  v=$(plutil -extract CFBundleShortVersionString raw -o - "$UAPP/Contents/Info.plist" 2>/dev/null)
+  ULOG="$HOME/Library/Logs/Sidekick/update.log"; mkdir -p "$(dirname "$ULOG")" 2>/dev/null
+  o=$(pgrep -x Sidekick 2>/dev/null | head -1)
+  usay "going back: Sidekick $v to $bo"
+  rm -rf "$UAPP.new"
+  mv "$UAPP" "$UAPP.new" || die 1 "cannot move the current app aside; nothing was changed"
+  mv "$UAPP.old" "$UAPP" || { mv "$UAPP.new" "$UAPP"; die 1 "cannot move the older app in; the current app is back"; }
+  rm -rf "$UAPP.new"
+  usay "now Sidekick $bo; the newer app was removed"
+  if [ -n "$o" ]; then
+    osascript -e 'quit app "Sidekick"' > /dev/null 2>&1
+    for a in $(seq 15); do pgrep -x Sidekick 2>/dev/null | grep -qxF "$o" || break; sleep 1; done
+    open "$UAPP"
+  fi
 }
 update_check() {
   local json=0 auto="" a rc=0
@@ -2763,8 +2819,8 @@ web_serve() {
   cmp -s "$src" "$ST/web/index.html" || cp -f "$src" "$ST/web/index.html"
   # a copy, not a link: the server must never follow a path out of state/web/. AC41: no actions in the public copy.
   if [ -f "$ST/board.json" ]; then
-    # U53: no quota in the public copy (it is only for a signed-in session, BSD 9.3).
-    jq -c '.cards |= map(del(.ask, .actions, .chat)) | del(.quota)' "$ST/board.json" > "$ST/web/board.json.tmp" 2>/dev/null \
+    # U53: no quota in the public copy (it is only for a signed-in session, BSD 9.3). U128: no session names either.
+    jq -c '.cards |= map(del(.ask, .actions, .chat)) | del(.quota, .sessions)' "$ST/board.json" > "$ST/web/board.json.tmp" 2>/dev/null \
       && { cmp -s "$ST/web/board.json.tmp" "$ST/web/board.json" && rm -f "$ST/web/board.json.tmp" || mv -f "$ST/web/board.json.tmp" "$ST/web/board.json"; }
   fi
   [ -n "${WEB_PID:-}" ] && kill -0 "$WEB_PID" 2>/dev/null && return

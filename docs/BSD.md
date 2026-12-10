@@ -1001,3 +1001,34 @@ penanda per proyek, dibaca `run --auto`: `.sidekick-local` di folder kerja, isi 
 - Kunci `auto` dan `heavy` diabaikan CLI 1.3.6 dan dipertahankan app 1.3.6 saat menyimpan Pengaturan.
 - `jobs.jsonl` dengan `auto` dibaca 1.3.x tanpa perubahan. Antrean job otomatis memakai `state/queue/` yang sudah
   dikenal 1.3.x; host 1.3.x tidak pernah menulis tiket dari jalur otomatis karena tidak punya jalur itu.
+
+### 12.7 `sessions[]` di `board.json` dan `board --json` (v1.4 U128; hanya host)
+Kontrak target. Contoh sintetis (potongan snapshot host):
+
+```json
+{
+  "ts": "2026-12-09T14:00:00+08:00",
+  "sessions": [{"profile": "default", "title": "Sesi uji", "messages": 301,
+                "link": null, "since": "2026-12-09T13:59:00+08:00"}]
+}
+```
+
+| Field | Tipe | Sumber dan aturan |
+|---|---|---|
+| `profile` | string | `default` untuk akar `~/.hermes`, nama folder untuk `profiles/*`. Discovery dinamis, tanpa daftar nama. Dedup berdasarkan realpath berkas DB, akar didahulukan. |
+| `title` | string | `sessions.title`; null atau kosong menjadi `""`. Jangan isi dari nama chat. Render sebagai teks di app/web. |
+| `messages` | integer | `sessions.message_count`; hanya nilai `> 300` ikut. Jumlah pesan bukan ukuran konteks model. |
+| `link` | string atau null | URL asli HTTPS dengan host tepat `t.me`, tanpa userinfo atau port eksplisit, hanya jika bukti tujuan tersedia. Jangan rangkai dari `chat_id`, `thread_id`, `@handle`, atau judul saja. Proyeksi kandidat tidak membawa URL asli, jadi tanpa sumber bukti, nilainya null. Validasi sebelum render (TRD §19.9). |
+| `since` | string ISO 8601 dengan offset | Aktivitas dari `sessions.last_activity_at` (REAL epoch detik, nullable), fallback `sessions.started_at` (REAL epoch detik) hanya jika null. Filter sebelum konversi atau pembulatan ke detik untuk serialisasi. |
+
+- Syarat lain: `source='telegram'`, `ended_at IS NULL`, flag `archived` dan `hidden` masing-masing 0 (null dianggap 0).
+  Aktivitas harus ada dan berada di `[NOW - 172800, NOW]`, kedua ujung inklusif. Nilai dari masa depan tidak ikut.
+  Urutkan pesan terbanyak sesudah filter; jangan batasi top-20. Aturan lengkap: TRD §19.9.
+- Snapshot host baru mengirim array kosong bila Hermes tidak ada atau tidak ada sesi layak. Pembaca menerima
+  snapshot lama tanpa kunci. DB hilang, terkunci, rusak atau skema tak cocok hanya menghilangkan hasil sumber itu;
+  papan lain tetap tersedia. Baca metadata `sessions` dari DB yang sudah ada secara read-only (`mode=ro`),
+  tanpa membaca isi pesan, membuat DB, migrasi, mengubah Hermes, atau menjalankan `/new`, hapus, maupun pemadatan.
+- Di web, hanya sesi login host menerima daftar lewat rute papan yang sudah ada. `state/board-worker.json`,
+  `~/.sidekick/board.json`, payload SSH dan salinan web publik tidak membawa kunci `sessions` maupun nilai atau
+  metadata baru fitur ini. Allow-list worker BSD §12.3 tetap; jangan menyalin nilai tersebut melalui field lain.
+- Jejak: PRD K40/U128/AC109, TRD T-56 (dijalankan 09-12), AFD S24, DBD D-46, IPD T105.
