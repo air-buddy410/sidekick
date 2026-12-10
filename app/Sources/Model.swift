@@ -1129,6 +1129,15 @@ enum SelfCheck {
     precondition(sb.sessions?.count == 2 && sb.sessions?[0].profile == "yupus" && sb.sessions?[0].link == nil
                  && sb.sessions?[1].title == "" && sb.sessions?[1].link == "https://t.me/grup_uji/77")
     precondition(old14.sessions == nil)
+    // U128b: alias and chat decode; an old row without them still decodes and reads as the bare profile.
+    let sx = try! Board.decode(Data(#"{"ts":"2026-12-07T14:32:00+08:00","sources":[],"cards":[],"sessions":[{"profile":"enterprise","alias":"Nova","chat":"PerumNet Enterprise Agents","kind":"group","title":"Kanban","messages":336,"link":null},{"profile":"infra","alias":"Bruno","chat":"Budi Prabhawa","kind":"dm","title":"","messages":302,"link":null},{"profile":"yupus","title":"","messages":301,"link":null}]}"#.utf8))
+    // Locale-free on purpose: the labels are looked up the same way the code looks them up, so this holds in id too.
+    precondition(Board.sessionWho(sx.sessions![0]) == "Nova (enterprise) · " + String(localized: "Group") + ": PerumNet Enterprise Agents")
+    let m336 = 336, m302 = 302   // via a variable: the key stays "%lld messages", not a literal number
+    precondition(Board.sessionWhat(sx.sessions![0]) == "Kanban · " + String(localized: "\(m336) messages"))
+    precondition(Board.sessionWho(sx.sessions![1]) == "Bruno (infra) · " + String(localized: "Private chat")
+                 && Board.sessionWhat(sx.sessions![1]) == String(localized: "\(m302) messages"))
+    precondition(Board.sessionWho(sx.sessions![2]) == "yupus")
     // T-56.15: only a proven https t.me chat URL is a link; no guessed host, scheme, userinfo, port, query or bare host.
     precondition(Board.tgLink("https://t.me/grup_uji/77") != nil && Board.tgLink("https://t.me/perumnet_labs") != nil)
     for bad in ["http://t.me/x", "https://t.me.evil.com/x", "https://user@t.me/x", "https://t.me:8443/x", "https://t.me/",

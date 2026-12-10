@@ -426,44 +426,48 @@ t "T103 small job log unchanged: both streams, no marker" eval 'grep -qx hi "$JL
 # Fixed clock: SIDEKICK_CLOCK pins the board's NOW to NH, so the 172800 s boundaries are checked exactly.
 HH="$T/sesi"; CK=$(date '+%Y-%m-%d %H:%M'); NH=$(date -j -f '%Y-%m-%d %H:%M:%S' "$CK:00" +%s); D2=172800
 mkdir -p "$HH/.hermes/profiles/yupus" "$HH/.hermes/profiles/baru-7" "$HH/.hermes/profiles/banyak" "$HH/.hermes/profiles/default"
+printf 'ui_meta:\n  hermes-bots:\n    title: Max Uji\n' > "$HH/.hermes/profile.yaml"
 ln -s ../../state.db "$HH/.hermes/profiles/default/state.db"   # file alias to the root database
 ln -s "$HH/.hermes" "$HH/.hermes/profiles/akar"                # folder alias to ~/.hermes itself
 sdb() { sqlite3 "$1" "create table sessions (id text primary key, source text, display_name text, title text, started_at real,
   ended_at real, parent_session_id text, message_count integer default 0, last_activity_at real, chat_id text, thread_id text,
-  archived integer default 0, hidden integer default 0);
+  archived integer default 0, hidden integer default 0, chat_type text);
   create table messages (id integer primary key autoincrement, session_id text, role text, content text, tool_calls text,
   tool_call_id text, timestamp real); $2"; }
 # 13 columns in table order: id, source, display_name, title, started_at, ended_at, parent_session_id, message_count,
 # last_activity_at, chat_id, thread_id, archived, hidden.
 sdb "$HH/.hermes/state.db" "insert into sessions values
-  ('d1','telegram','Budi','Kerja papan',$(($NH-9000)),null,null,301,$((NH-60)),'@perumnet_labs',null,0,0),
-  ('d300','telegram','Budi','d300',$(($NH-9000)),null,null,300,$((NH-60)),'-100123',null,0,0),
-  ('dnul','telegram','Budi','dnul',$(($NH-9000)),null,null,null,$((NH-60)),null,null,0,0),
-  ('cut0','telegram','Budi','cut0',$(($NH-9000)),null,null,400,$((NH-D2)),null,null,0,0),
-  ('cutm','telegram','Budi','cutm',$(($NH-9000)),null,null,400,$((NH-D2))-0.25,null,null,0,0),
-  ('cutp','telegram','Budi','cutp',$(($NH-9000)),null,null,400,$((NH-D2))+0.25,null,null,0,0),
-  ('now','telegram','Budi','now',$(($NH-9000)),null,null,400,$NH,null,null,0,0),
-  ('fut','telegram','Budi','fut',$(($NH-9000)),null,null,400,$((NH+86400)),null,null,0,0),
-  ('fb0','telegram','Budi','fb0',$(($NH-D2)),null,null,400,null,null,null,0,0),
-  ('fb1','telegram','Budi','fb1',$(($NH-D2-60)),null,null,400,null,null,null,0,0),
-  ('fb2','telegram','Budi','fb2',null,null,null,400,null,null,null,0,0),
-  ('fb3','telegram','Budi','fb3',$(($NH-60)),null,null,400,$((NH-3*86400)),null,null,0,0),
-  ('end','telegram','Budi','end',$(($NH-9000)),$((NH-10)),null,400,$((NH-60)),null,null,0,0),
-  ('cron','cron',null,'cron',$(($NH-60)),null,null,900,$((NH-60)),null,null,0,0),
-  ('cli','cli',null,'cli',$(($NH-60)),null,null,900,$((NH-60)),null,null,0,0),
-  ('arch','telegram','Budi','arch',$(($NH-9000)),null,null,400,$((NH-60)),null,null,1,0),
-  ('hid','telegram','Budi','hid',$(($NH-9000)),null,null,400,$((NH-60)),null,null,0,1),
-  ('nulflag','telegram','Budi','nulflag',$(($NH-9000)),null,null,301,$((NH-60)),null,null,null,null),
-  ('notitle','telegram','Budi',null,$(($NH-9000)),null,null,301,$((NH-60)),'-100777',null,0,0),
-  ('emptytitle','telegram','Budi','',$(($NH-9000)),null,null,301,$((NH-60)),'@grup_uji','77',0,0),
-  ('mark','telegram','Budi','MARKER-SESI-UNIK <img src=x onerror=alert(1)> & \"x\"',$(($NH-9000)),null,null,301,$((NH-60)),null,null,0,0);
+  ('d1','telegram','Budi','Kerja papan',$(($NH-9000)),null,null,301,$((NH-60)),'@perumnet_labs',null,0,0,null),
+  ('d300','telegram','Budi','d300',$(($NH-9000)),null,null,300,$((NH-60)),'-100123',null,0,0,null),
+  ('dnul','telegram','Budi','dnul',$(($NH-9000)),null,null,null,$((NH-60)),null,null,0,0,null),
+  ('cut0','telegram','Budi','cut0',$(($NH-9000)),null,null,400,$((NH-D2)),null,null,0,0,null),
+  ('cutm','telegram','Budi','cutm',$(($NH-9000)),null,null,400,$((NH-D2))-0.25,null,null,0,0,null),
+  ('cutp','telegram','Budi','cutp',$(($NH-9000)),null,null,400,$((NH-D2))+0.25,null,null,0,0,null),
+  ('now','telegram','Budi','now',$(($NH-9000)),null,null,400,$NH,null,null,0,0,null),
+  ('fut','telegram','Budi','fut',$(($NH-9000)),null,null,400,$((NH+86400)),null,null,0,0,null),
+  ('fb0','telegram','Budi','fb0',$(($NH-D2)),null,null,400,null,null,null,0,0,null),
+  ('fb1','telegram','Budi','fb1',$(($NH-D2-60)),null,null,400,null,null,null,0,0,null),
+  ('fb2','telegram','Budi','fb2',null,null,null,400,null,null,null,0,0,null),
+  ('fb3','telegram','Budi','fb3',$(($NH-60)),null,null,400,$((NH-3*86400)),null,null,0,0,null),
+  ('end','telegram','Budi','end',$(($NH-9000)),$((NH-10)),null,400,$((NH-60)),null,null,0,0,null),
+  ('cron','cron',null,'cron',$(($NH-60)),null,null,900,$((NH-60)),null,null,0,0,null),
+  ('cli','cli',null,'cli',$(($NH-60)),null,null,900,$((NH-60)),null,null,0,0,null),
+  ('arch','telegram','Budi','arch',$(($NH-9000)),null,null,400,$((NH-60)),null,null,1,0,null),
+  ('hid','telegram','Budi','hid',$(($NH-9000)),null,null,400,$((NH-60)),null,null,0,1,null),
+  ('nulflag','telegram','Budi','nulflag',$(($NH-9000)),null,null,301,$((NH-60)),null,null,null,null,null),
+  ('notitle','telegram','Budi',null,$(($NH-9000)),null,null,301,$((NH-60)),'-100777',null,0,0,null),
+  ('emptytitle','telegram','Budi','',$(($NH-9000)),null,null,301,$((NH-60)),'@grup_uji','77',0,0,null),
+  ('mark','telegram','Budi','MARKER-SESI-UNIK <img src=x onerror=alert(1)> & \"x\"',$(($NH-9000)),null,null,301,$((NH-60)),null,null,0,0,null);
+  insert into sessions (id, source, display_name, title, started_at, message_count, last_activity_at, chat_type) values
+   ('grp','telegram','PerumNet Enterprise Agents','alias grup',$(($NH-9000)),500,$((NH-60)),'group'),
+   ('krm','telegram','Budi Prabhawa','alias pribadi',$(($NH-9000)),450,$((NH-60)),'dm');
   insert into messages (session_id, role, content, timestamp) values ('d1','user','RAHASIA-ISI-PESAN',$((NH-60)))"
 sdb "$HH/.hermes/profiles/yupus/state.db" "insert into sessions values
-  ('y1','telegram','Budi','Grup uji',$(($NH-9000)),null,null,400,$((NH-3600)),'@grup_uji','77',0,0)"
+  ('y1','telegram','Budi','Grup uji',$(($NH-9000)),null,null,400,$((NH-3600)),'@grup_uji','77',0,0,null)"
 sdb "$HH/.hermes/profiles/baru-7/state.db" "insert into sessions values
-  ('b4','telegram','Budi','Baru',$(($NH-9000)),null,null,999,$((NH-60)),'@baru7',null,0,0)"
-q=""; for i in $(seq 1 21); do q="$q insert into sessions values ('q$i','telegram','Budi','q$i',$(($NH-9000)),null,null,$((400+i)),$((NH-60)),null,null,0,0);"; done
-for i in $(seq 1 25); do q="$q insert into sessions values ('x$i','telegram','Budi','x$i',$(($NH-2*86400)),null,null,$((999+i)),$((NH-3*86400)),null,null,0,0);"; done
+  ('b4','telegram','Budi','Baru',$(($NH-9000)),null,null,999,$((NH-60)),'@baru7',null,0,0,null)"
+q=""; for i in $(seq 1 21); do q="$q insert into sessions values ('q$i','telegram','Budi','q$i',$(($NH-9000)),null,null,$((400+i)),$((NH-60)),null,null,0,0,null);"; done
+for i in $(seq 1 25); do q="$q insert into sessions values ('x$i','telegram','Budi','x$i',$(($NH-2*86400)),null,null,$((999+i)),$((NH-3*86400)),null,null,0,0,null);"; done
 sdb "$HH/.hermes/profiles/banyak/state.db" "$q"
 ss() { HOME="$HH" SIDEKICK_CLOCK="$CK" "$SK" board --json 2>/dev/null; }
 titles() { jq -c "[.sessions[] | select(.profile != \"banyak\" and (.title | startswith(\"MARKER\") | not)) | .title] | sort" <<< "$1"; }
@@ -483,16 +487,20 @@ t "T-56.07 closed, cron, cli, archived and hidden stay out; null flags count as 
   [ "$(jq -c "[.sessions[] | select(.title | IN(\"end\",\"cron\",\"cli\",\"arch\",\"hid\"))] | length" <<< "$b")" = 0 ] &&
   [ "$(jq -c "[.sessions[] | select(.title == \"nulflag\")] | length" <<< "$b")" = 1 ]'
 t "T-56.08 default, yupus, an arbitrary new profile: found from folders; file and folder aliases add no second default" eval '
-  [ "$(jq -c "[.sessions[] | select(.profile == \"default\")] | length" <<< "$b")" = 9 ] &&
+  [ "$(jq -c "[.sessions[] | select(.profile == \"default\")] | length" <<< "$b")" = 11 ] &&
   [ "$(jq -c "[.sessions[] | select(.profile | IN(\"yupus\",\"baru-7\",\"akar\")) | .profile]" <<< "$b")" = "[\"baru-7\",\"yupus\"]" ]'
 t "T-56.09 all 21 qualifying rows survive; 25 higher but stale rows stay out; longest first" eval '
   [ "$(jq -c "[.sessions[] | select(.profile == \"banyak\")] | length" <<< "$b")" = 21 ] &&
   [ "$(jq -c "[.sessions[] | select(.profile == \"banyak\") | .title] | [.[0], .[20]]" <<< "$b")" = "[\"q21\",\"q1\"]" ]'
 t "T-56.10 no title is invented; no guessed t.me link from a handle or numeric chat id" eval '
-  [ "$(titles "$b")" = "[\"\",\"\",\"Baru\",\"Grup uji\",\"Kerja papan\",\"cut0\",\"cutp\",\"fb0\",\"now\",\"nulflag\"]" ] &&
+  [ "$(titles "$b")" = "[\"\",\"\",\"Baru\",\"Grup uji\",\"Kerja papan\",\"alias grup\",\"alias pribadi\",\"cut0\",\"cutp\",\"fb0\",\"now\",\"nulflag\"]" ] &&
   [ "$(jq -c "[.sessions[] | select(.link != null)] | length" <<< "$b")" = 0 ]'
 t "T-56.14 markup in a title stays text in the board JSON, not escaped or interpreted" \
   [ "$(jq -r ".sessions[] | select(.title | startswith(\"MARKER\")) | .title" <<< "$b")" = 'MARKER-SESI-UNIK <img src=x onerror=alert(1)> & "x"' ]
+t "T-56.18 alias and chat: bot name from the profile file, group vs private apart, an unknown profile names itself" eval '
+  [ "$(jq -r "[.sessions[] | select(.title == \"alias grup\")] | .[0] | [.alias, .kind, .chat] | join(\"|\")" <<< "$b")" = "Max Uji|group|PerumNet Enterprise Agents" ] &&
+  [ "$(jq -r "[.sessions[] | select(.title == \"alias pribadi\")] | .[0] | [.alias, .kind] | join(\"|\")" <<< "$b")" = "Max Uji|dm" ] &&
+  [ "$(jq -c "[.sessions[] | select(.profile == \"yupus\")] | .[0].alias" <<< "$b")" = "\"yupus\"" ]'
 before=$(cat "$HH/.hermes/state.db" "$HH/.hermes/profiles/yupus/state.db" "$HH/.hermes/profiles/baru-7/state.db" | shasum | cut -d' ' -f1)
 find "$HH/.hermes" | sort > "$T/htree0"
 b=$(ss)

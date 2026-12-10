@@ -313,7 +313,8 @@ ID |= {"Phone page": "Halaman HP", "Open on phone": "Buka di HP", "On your tailn
 # v1.4 U128: the long-session hint on the host board (counts only, no message text).
 ID |= {"Long Hermes sessions": "Sesi Hermes panjang", "%lld messages": "%lld pesan",
        "Big by stored message count, not a measure of the model's context.":
-         "Besar menurut jumlah pesan tersimpan, bukan ukuran konteks model."}
+         "Besar menurut jumlah pesan tersimpan, bukan ukuran konteks model.",
+       "Group": "Grup", "Private chat": "Chat pribadi"}
 # v1.4 U129/U130: go back to the older app; login item fallback for ad-hoc signed builds.
 ID |= {"Back to the old version…": "Kembali ke versi lama…",
        "Go back to the old Sidekick?": "Kembali ke Sidekick versi lama?", "Go back": "Kembali",

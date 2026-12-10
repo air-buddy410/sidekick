@@ -17,7 +17,25 @@ struct Board: Decodable {
   }
   struct W: Decodable { var name: String, title: String?, kind: String?, up: String?, `switch`: String?, reason: String?, path: String? }   // B-21: switch/reason/path for the first-cycle cells
   /// v1.4 U128: a long open Telegram session. Counts only; link is null unless the chat handle is public.
-  struct HS: Decodable { var profile: String, title: String?, messages: Int?, link: String? }
+  /// U128b: alias (bot name) and chat (name + dm/group) come from the profile file and the session row.
+  struct HS: Decodable { var profile: String, alias: String?, chat: String?, kind: String?, title: String?, messages: Int?, link: String? }
+  /// U128b: who and where, e.g. "Nova (enterprise) · Group: PerumNet Enterprise Agents" or "Bruno (infra) · Private chat".
+  static func sessionWho(_ s: HS) -> String {
+    let name = (s.alias?.isEmpty == false) ? s.alias! : s.profile
+    var who = name == s.profile ? name : name + " (" + s.profile + ")"
+    if s.kind == "group" {
+      who += " · " + String(localized: "Group")
+      if let c = s.chat, !c.isEmpty { who += ": " + c }
+    } else if s.kind == "dm" {
+      who += " · " + String(localized: "Private chat")
+    }
+    return who
+  }
+  /// U128b: the session itself, e.g. "Konfirmasi model dan kuota Claude habis · 508 messages".
+  static func sessionWhat(_ s: HS) -> String? {
+    let parts = [s.title ?? "", String(localized: "\(s.messages ?? 0) messages")].filter { !$0.isEmpty }
+    return parts.isEmpty ? nil : parts.joined(separator: " · ")
+  }
   /// U128/BSD 12.7: only a proven https t.me chat URL becomes a link: exact host, no userinfo, no port, handle or topic path.
   static func tgLink(_ s: String?) -> URL? {
     guard let s, let u = URLComponents(string: s), u.scheme == "https", u.host == "t.me", u.user == nil,
@@ -201,6 +219,7 @@ struct BoardPage: View {
   }
 
   /// U128: one line per long open session, same shape as the source note. No actions; a link only when the chat handle is public.
+  /// U128b (owner, 10-12): bot alias and chat first, so two sessions of one profile in different chats read apart.
   private func sessionRows(_ ss: [Board.HS], _ t: T) -> some View {
     VStack(alignment: .leading, spacing: 6) {
       Text("Long Hermes sessions").font(.system(size: 12, weight: .semibold)).foregroundStyle(t.text2)
@@ -208,8 +227,12 @@ struct BoardPage: View {
       ForEach(Array(ss.enumerated()), id: \.offset) { _, s in
         HStack(spacing: 6) {
           Image(systemName: "clock").font(.system(size: 12)).foregroundStyle(t.warn).accessibilityHidden(true)
-          Text(verbatim: [s.profile, s.title ?? "", String(localized: "\(s.messages ?? 0) messages")].filter { !$0.isEmpty }.joined(separator: " · "))
-            .font(.system(size: 13, weight: .medium)).foregroundStyle(t.text).lineLimit(1)
+          VStack(alignment: .leading, spacing: 1) {
+            Text(verbatim: Board.sessionWho(s)).font(.system(size: 13, weight: .medium)).foregroundStyle(t.text).lineLimit(1)
+            if let rest = Board.sessionWhat(s) {
+              Text(verbatim: rest).font(.system(size: 11)).foregroundStyle(t.text2).lineLimit(1)
+            }
+          }
           Spacer(minLength: 8)
           if let u = Board.tgLink(s.link) {
             Button("Telegram") { NSWorkspace.shared.open(u) }

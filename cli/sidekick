@@ -1251,18 +1251,29 @@ hermes_dbs() {
   done | awk -F'\t' '!seen[$2]++'   # one row per real file: a profile aliasing the root database counts once, as default
 }
 
+# Alias tiap profil dibaca dari berkas profilnya sendiri (ui_meta.hermes-bots.title), bukan daftar tetap,
+# supaya instalasi Sidekick milik orang lain tidak perlu konfigurasi tambahan. Tanpa berkas: nama profil.
+hermes_alias() {
+  local p=$1 f a
+  f="$HOME/.hermes/profiles/$p/profile.yaml"; [ "$p" = default ] && f="$HOME/.hermes/profile.yaml"
+  a=$(sed -n '/hermes-bots:/,/^[^ ]/s/^ *title: *//p' "$f" 2>/dev/null | head -1)
+  printf '%s' "${a:-$p}"
+}
+
 # No `link`: the audited schema has no URL column, and a handle or numeric chat id is not proof (BSD 12.7).
 hermes_sessions() {
-  local p f rows all='[]' q="select nullif(s.title, '') title, s.message_count,
-      coalesce(s.last_activity_at, s.started_at) last
+  local p f a rows all='[]' q="select nullif(s.title, '') title, s.message_count,
+      coalesce(s.last_activity_at, s.started_at) last, nullif(coalesce(s.display_name, ''), '') chat,
+      coalesce(s.chat_type, '') kind
     from sessions s where s.source = 'telegram' and s.ended_at is null
       and coalesce(s.archived, 0) = 0 and coalesce(s.hidden, 0) = 0
       and s.message_count > 300
       and coalesce(s.last_activity_at, s.started_at) between $NOW - 172800 and $NOW
     order by s.message_count desc"
   while IFS=$'\t' read -r p f; do
+    a=$(hermes_alias "$p")
     rows=$(SQ_TO=1500 sq "$f" "$q" 2>/dev/null) || continue   # older schema or a broken file: no hint, no error
-    all=$(jq -c --arg p "$p" --argjson all "$all" "$BJQ"'$all + [.[] | {profile: $p, title: ((.title // "") | clean), messages: .message_count, link: null, since: (.last | iso)}]' <<< "$rows")
+    all=$(jq -c --arg p "$p" --arg a "$a" --argjson all "$all" "$BJQ"'$all + [.[] | {profile: $p, alias: $a, chat: ((.chat // "") | clean), kind: (.kind // "" | if . == "group" or . == "supergroup" then "group" elif . == "dm" or . == "private" then "dm" else "" end), title: ((.title // "") | clean), messages: .message_count, link: null, since: (.last | iso)}]' <<< "$rows")
   done < <(hermes_dbs)
   jq -c 'sort_by(-.messages)' <<< "$all"
 }

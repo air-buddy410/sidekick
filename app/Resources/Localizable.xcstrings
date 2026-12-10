@@ -2384,6 +2384,16 @@
         }
       }
     },
+    "Group": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grup"
+          }
+        }
+      }
+    },
     "Health check failed": {
       "localizations": {
         "id": {
@@ -4147,6 +4157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Port dan alat"
+          }
+        }
+      }
+    },
+    "Private chat": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat pribadi"
           }
         }
       }
