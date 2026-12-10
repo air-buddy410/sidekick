@@ -83,7 +83,8 @@ Baru di 1.3:
 - `claim` tidak antre. Ia keluar dengan exit 1 seketika kalau worker penuh, atau kalau slot yang kosong sedang
   menjadi giliran `run` yang antre. Setiap penolakan dicatat di `state/claim-busy.log`. `claim --wait` menunggu di
   antrean seperti `run`.
-- `sidekick quota`: sisa kuota model dari login Codex, Claude Code, dan OpenRouter di tiap Mac, hanya-baca, setiap
+- `sidekick quota`: sisa kuota model dari login Codex, Claude Code, OpenRouter, dan Antigravity (Google Cloud Code) di
+  tiap Mac, hanya-baca, setiap
   `quota.minutes` (bawaan 5). Pesan Telegram dikirim kalau sisa satu jendela turun di bawah `quota.lowPct` persen
   (bawaan 10). `quota set openrouter` menyimpan kunci OpenRouter di Keychain. `quota.claudeConfigDir` menunjuk
   folder config Claude Code selain `~/.claude`.

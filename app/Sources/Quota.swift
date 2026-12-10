@@ -3,7 +3,7 @@ import AppKit
 
 // MARK: S15 Quota (R84, BRIEF-DESAIN-v1.3 D-20..D-27). Data = BSD 9.2; read only, the one button is Allow Keychain (A28).
 
-func sourceTitle(_ n: String) -> String { ["codex": "Codex", "claude": "Claude", "openrouter": "OpenRouter"][n] ?? n }
+func sourceTitle(_ n: String) -> String { ["codex": "Codex", "claude": "Claude", "openrouter": "OpenRouter", "antigravity": "Antigravity"][n] ?? n }
 /// R120 (AFD §23): the colour bands of R106, then the icon threshold quota.lowPct; 0 = no icon.
 func quotaHead(_ low: Int) -> String {
   String(localized: "Left of each window: green above 70%, yellow 30 to 70%, red below 30%.") + " "

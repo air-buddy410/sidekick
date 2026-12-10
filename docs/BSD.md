@@ -438,6 +438,11 @@ worker itu kembali ke bawaan 2, jadi app dan CLI v1.3 dirilis bersama.
   worker, ditulis CLI di worker) = satu objek `{ts, sources}`; host mengambilnya dan memberinya nama worker.
 
 Pemetaan dari jawaban provider (`[USUL]` U66: hanya field ini yang diteruskan):
+Sumber keempat (U138) `antigravity`: kredensial `~/.gemini/oauth_creds.json` (`access_token`, `expiry` ISO atau
+`expires_at` epoch ms), permintaan `POST <base>/v1internal:retrieveUserQuota` dengan badan `{}`; jawaban
+`buckets[]` → satu jendela per bucket (`name` = `modelId` tanpa `models/`, `usedPct` = `1 − remainingFraction`
+dibulatkan, `resetAt` dari `resetTime`). 401 = `login`; 403 = `error` `http 403` (akun tanpa lisensi Cloud Code).
+
 | Field | `codex` (HASIL-SPIKE, terlihat) | `claude` (terlihat 02-12 pada satu akun; TRD T-24) |
 |---|---|---|
 | `plan` | `plan_type` | null |

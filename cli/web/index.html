@@ -749,7 +749,7 @@ function queueList() {
       : h('p', {class: 'empty'}, S.qEmpty));
 }
 
-const SRC = {codex: 'Codex', claude: 'Claude', openrouter: 'OpenRouter'};
+const SRC = {codex: 'Codex', claude: 'Claude', openrouter: 'OpenRouter', antigravity: 'Antigravity'};
 const winTitle = n => S.win[n] || (/^7d /.test(n) ? `${S.win['7d']} · ${n.slice(3).replace(/^./, c => c.toUpperCase())}` : str(n));
 // D-23 on the web: today = time · countdown; later = day and time only (the 7-day line drops its countdown)
 function resetText(iso) {

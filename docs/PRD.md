@@ -1621,7 +1621,9 @@ Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
 
 | U137 | A | Kuota Claude memakai `limits[]` dari jawaban provider (jendela per `kind` + nama model) dan mengabaikan `seven_day_breakdown`; payload 10-12 (`five_hour` null) tidak lagi berakhir di `shape`. | wajib |
 
-- Masuk: U110 sampai U137 (U125 lewat K37, U126 lewat K38, U127 lewat K39, U128 tambahan pemilik 09-12; U132/U133 tambahan pemilik 10-12), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
+| U138 | A | Sumber kuota keempat: `antigravity` (Google Cloud Code / Antigravity / Gemini Code Assist CLI). Kredensial dibaca dari `~/.gemini/oauth_creds.json` CLI itu (tanpa refresh), permintaan POST ke `v1internal:retrieveUserQuota`, tiap bucket jadi satu jendela (`usedPct` = 1 − remainingFraction). Akun tanpa lisensi (403) tampil sebagai galat, bukan disamarkan. | wajib |
+
+- Masuk: U110 sampai U138 (U125 lewat K37, U126 lewat K38, U127 lewat K39, U128 tambahan pemilik 09-12; U132/U133 tambahan pemilik 10-12), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
 - Di luar: memindahkan sesi agen atau gateway ke worker; aksi apa pun dari worker (jawab, tutup, saklar, kirim
   job); menghentikan atau memindahkan proses berat yang sedang jalan; membagi beban ke host menurut angka
   (host tetap hanya dipakai saat semua worker mati); mengirim variabel lingkungan atau rahasia ke worker; kirim
@@ -1711,6 +1713,11 @@ Dengan tiruan, di `cli/tests/cli.sh` dan selftest app, kecuali disebut lain. Uji
   `limits[]` dengan persen terpakai dan waktu reset; `seven_day_breakdown` tidak muncul; tidak ada kunci mentah
   provider di `state/quota.json`. Bila `limits` tidak ada, pemetaan lama (`five_hour`/`seven_day`) tetap dipakai.
   Bukti: `state/board.json` → `claude ok [7d 100%, 7d fable 100%]`, butir tes U137 di `cli/tests/cli.sh`.
+- AC118 (U138; uji sintetis, belum terlihat live): dengan `~/.gemini/oauth_creds.json` yang belum kedaluwarsa, satu
+  permintaan POST ke `v1internal:retrieveUserQuota` berhasil dan tiap bucket menjadi satu jendela bernama `modelId`
+  (tanpa awalan `models/`) dengan `usedPct` bulat dari `1 − remainingFraction`; 403 tampil sebagai `error http 403`.
+  Tanpa berkas kredensial, sumber tidak muncul sama sekali (seperti sumber lain tanpa login). Bukti: dua butir tes
+  U138 di `cli/tests/cli.sh`. Belum diuji pada akun berlisensi; akun pemilik memberi 403 SUBSCRIPTION_REQUIRED.
 
 ### 43.7 Temuan penyusun yang mengubah rancangan (rincian TRD §19.2)
 1. Karena temuan 10, butir A di web berarti menambah angka dan job ke bagian yang sudah ada; di app berarti bagian

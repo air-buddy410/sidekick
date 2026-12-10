@@ -6,7 +6,7 @@ SK="$HERE/../sidekick"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export SIDEKICK_HOME="$T/home" FAKE_ROOT="$T/remote" FAKE_TG="$T/tg" PATH="$HERE/fake-bin:$PATH"
 # IPD v1.3: provider addresses are always made up, so even a real curl reached by mistake never calls a provider.
-export SIDEKICK_QUOTA_API_CODEX=https://codex.invalid SIDEKICK_QUOTA_API_CLAUDE=https://claude.invalid SIDEKICK_QUOTA_API_OPENROUTER=https://openrouter.invalid
+export SIDEKICK_QUOTA_API_CODEX=https://codex.invalid SIDEKICK_QUOTA_API_CLAUDE=https://claude.invalid SIDEKICK_QUOTA_API_OPENROUTER=https://openrouter.invalid SIDEKICK_QUOTA_API_ANTIGRAVITY=https://antigravity.invalid
 # v1.3.3: watch now runs `update sync`; no test may read or write the real /Applications (here or on a fake worker).
 export SIDEKICK_APP="$T/noapp/Sidekick.app" SIDEKICK_APP_REMOTE=Applications
 mkdir -p "$SIDEKICK_HOME" "$FAKE_ROOT" "$FAKE_TG" "$T/data/proj"
@@ -828,7 +828,7 @@ reqs() { grep -c . "$QR/requests" 2>/dev/null || echo 0; }
 date -v+10y +%s > "$QS/watch/quota-at"   # watch must not start its own quota run in the middle of these checks
 skq quota --json > "$T/q0.json"; rc=$?
 t "AC45 no login anywhere: exit 0, host has no sources, no request" eval '[ $rc = 0 ] && [ "$(jq -c ".machines[0] | [.name, .sources]" "$T/q0.json")" = "[\"host\",[]]" ] && [ "$(reqs)" = 0 ]'
-TOKX=tok-codex-made-up-1 TOKC=tok-claude-made-up-2 TOKK=tok-claude-keychain-3
+TOKX=tok-codex-made-up-1 TOKC=tok-claude-made-up-2 TOKK=tok-claude-keychain-3 TOKA=tok-antigravity-made-up-4
 printf '{"auth_mode":"chatgpt","last_refresh":"2026-11-20T00:00:00Z","tokens":{"access_token":"%s","account_id":"acct-made-up","refresh_token":"rt-made-up"}}' "$TOKX" > "$QH/.codex/auth.json"
 chmod 600 "$QH/.codex/auth.json"
 printf '{"plan_type":"example","email":"someone@example.com","user_id":"user-made-up","rate_limit":{"allowed":true,"limit_reached":false,"primary_window":{"used_percent":12,"limit_window_seconds":18000,"reset_after_seconds":18000,"reset_at":%s},"secondary_window":{"used_percent":64,"limit_window_seconds":604800,"reset_at":%s}},"credits":{"has_credits":false,"balance":"0"},"model_usage":{"m":{"available_at":1}}}' \
@@ -864,8 +864,19 @@ cp "$QR/claude.json" "$T/claude.old"
 printf '{"five_hour":null,"seven_day":{"utilization":100.0,"resets_at":"%s"},"seven_day_breakdown":{"as_of":"x","rows":[],"window_started_at":"y"},"limits":[{"kind":"weekly_all","percent":100,"percent_precise":100.0,"resets_at":"%s","is_active":true},{"kind":"weekly_scoped","percent":40,"resets_at":null,"scope":{"model":{"display_name":"Fable"}},"is_active":false}]}' \
   "$(iso8 $((E0 + 2 * 86400)))" "$(iso8 $((E0 + 2 * 86400)))" > "$QR/claude.json"
 rm -f "$QS/quota.json"; skq quota --json > "$T/qreal.json"
-t "U137 claude live shape: limits become 7d and 7d fable, seven_day_breakdown ignored" [ "$(jq -c '.machines[0].sources[] | select(.name == "claude") | [.state, [.windows[] | [.name, .usedPct]]]' "$T/qreal.json")" = '[["ok",[["7d",100],["7d fable",40]]]' ]
+t "U137 claude live shape: limits become 7d and 7d fable, seven_day_breakdown ignored" jq -e '[.machines[0].sources[] | select(.name == "claude") | (.state == "ok" and ([.windows[] | [.name, .usedPct]] == [["7d",100],["7d fable",40]]))] | all' "$T/qreal.json"
 cp "$T/claude.old" "$QR/claude.json"
+# U138: Cloud Code (Antigravity / Gemini Code Assist CLI): oauth_creds.json, POST, buckets -> windows.
+mkdir -p "$QH/.gemini"
+printf '{"access_token":"%s","expiry":"%s"}' "$TOKA" "$(date -u -r $((E0 + 3600)) +%Y-%m-%dT%H:%M:%SZ)" > "$QH/.gemini/oauth_creds.json"
+printf '{"buckets":[{"modelId":"gemini-3-pro","remainingFraction":0.75,"resetTime":"%s"},{"modelId":"claude-sonnet","remainingFraction":0.2,"resetTime":null}]}' \
+  "$(date -u -r $((E0 + 86400)) +%Y-%m-%dT%H:%M:%SZ)" > "$QR/antigravity.json"
+rm -f "$QS/quota.json"; skq quota --json > "$T/qag.json"
+t "U138 antigravity: buckets become windows, usedPct from remainingFraction" jq -e '[.machines[0].sources[] | select(.name == "antigravity") | (.state == "ok" and ([.windows[] | [.name, .usedPct]] == [["claude-sonnet",80],["gemini-3-pro",25]]))] | all' "$T/qag.json"
+t "U138 antigravity: one POST to the quota method with bearer and JSON type" grep -qx "POST /v1internal:retrieveUserQuota Authorization Content-Type" "$QR/requests"
+echo 403 > "$QR/antigravity.code"; rm -f "$QS/quota.json"; skq quota --json > "$T/qag2.json"
+t "U138 antigravity 403 (no licence): error http 403, not login" [ "$(jq -c '.machines[0].sources[] | select(.name == "antigravity") | [.state, .error]' "$T/qag2.json")" = '["error","http 403"]' ]
+rm -f "$QR/antigravity.code" "$QH/.gemini/oauth_creds.json"
 printf '{"claudeAiOauth":{"accessToken":"%s","expiresAt":%s000}}' "$TOKK" $((E0 - 120)) > "$KCC"
 rm -f "$QS/quota.json"; n=$(grep -c oauth "$QR/requests"); skq quota --json > "$T/q5.json"
 t "AC44 both expired: login and no request (U52)" eval '[ "$(jq -r ".machines[0].sources[] | select(.name == \"claude\") | .state" "$T/q5.json")" = login ] && [ "$(grep -c oauth "$QR/requests")" = "$n" ]'
@@ -898,9 +909,9 @@ jq 'del(.quota.exclude)' "$CQ" > "$CQ.t" && mv "$CQ.t" "$CQ"
 for x in '.quota.minutes = 4' '.quota.minutes = 1441' '.quota.lowPct = 100' '.quota.lowPct = -1' '.quota.auto = "yes"' '.quota.keychain = 1' '.quota.exclude = ["9router"]'; do
   jq "$x" "$CQ" | skq config set >/dev/null 2>&1; [ $? = 2 ] || echo "accepted: $x"; done > "$T/badq"
 t "BSD 9.1 bad quota.* config rejected, exit 2" [ ! -s "$T/badq" ]
-t "AC47 every provider request was a GET to a quota path" eval '[ -z "$(grep -vE "^GET (/wham/usage|/api/oauth/usage|/api/v1/key) " "$QR/requests")" ]'
+t "AC47 every provider request was a GET to a quota path, except the Cloud Code POST (U138)" eval '[ -z "$(grep -vE "^GET (/wham/usage|/api/oauth/usage|/api/v1/key) |^POST /v1internal:retrieveUserQuota " "$QR/requests")" ]'
 t "AC47 Keychain: only reads of the Claude item, never a write" eval '! grep -q "write Claude\|other" "$FAKE_TG/kc.log"'
-t "AC46 made-up login tokens not in curl argv or under state/" [ -z "$(grep -rlF -e "$TOKX" -e "$TOKC" -e "$TOKK" "$FAKE_TG/argv" "$QS" 2>/dev/null)" ]
+t "AC46 made-up login tokens not in curl argv or under state/" [ -z "$(grep -rlF -e "$TOKX" -e "$TOKC" -e "$TOKK" -e "$TOKA" "$FAKE_TG/argv" "$QS" 2>/dev/null)" ]
 
 # T43 openrouter (R67): key from stdin only, checked with the provider, kept in Sidekick's Keychain.
 KOR=sk-or-v1-madeup0123456789abcdef

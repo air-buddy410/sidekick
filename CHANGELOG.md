@@ -27,6 +27,10 @@ Earlier releases are on the [Releases](https://github.com/air-buddy410/sidekick/
   LaunchAgent that opens the app instead, and removes it when the switch goes off.
 - **Dock tile** (U131): the app shows up in the Dock and the app switcher; launching it still pops no window, and
   clicking the Dock tile opens Overview.
+- **Antigravity quota** (U138): a fourth quota source reads the Google Cloud Code login
+  (`~/.gemini/oauth_creds.json`, never refreshed) and asks `v1internal:retrieveUserQuota`; each bucket becomes one
+  window. An account without a Cloud Code licence shows as an error, not as a silent gap. Verified against the
+  API shape and a synthetic suite; not yet seen on a licensed account.
 - **Wide board on the phone page** (U132): four columns side by side on an iPad (landscape) or a desktop (≥1000 px),
   with the tab bar kept on a phone.
 

@@ -773,9 +773,13 @@ Butir uji:
   tingkat, waktu reset); `extra_usage.is_enabled` false; banyak kunci lain bernilai null. U137 (payload 10-12):
   `five_hour` null, `seven_day_breakdown` objek tanpa `utilization`, dan `limits[]` berperingkat selalu ada —
   pemetaan jendela memakai `limits[]` lebih dulu (`percent_precise`, `scope.model.display_name`) dan hanya jatuh ke
-  `five_hour`/`seven_day` bila `limits` kosong; `seven_day_breakdown` diabaikan. Sebelum U137 pemetaan lama
+  `five_hour`/`seven_day` bila `limits` kosong;  `seven_day_breakdown` diabaikan. Sebelum U137 pemetaan lama
   berhenti di `shape` pada payload seperti ini. Sisanya tidak diteruskan (U66). Belum terlihat: jendela 5 jam yang
   terisi, dan jawaban saat ditanya terlalu sering.
+- U138 (antigravity, 10-12): bentuk jawaban `retrieveUserQuota` BELUM terlihat langsung — akun pemilik menjawab
+  403 `SUBSCRIPTION_REQUIRED` (tier `free-tier` dinyatakan `UNSUPPORTED_CLIENT`: "migrate to the Antigravity suite").
+  Pemetaan `buckets[].remainingFraction` diambil dari klien Cloud Code; verifikasi dengan akun berlisensi masih
+  terbuka (T-59). `~/.gemini/oauth_creds.json` juga belum ada di Mac ini, jadi yang diuji baru jalur `login`.
   Masa berlaku (lanjutan uji, 02-12 malam; dasar K26): token akses login terpisah itu kedaluwarsa ±8 jam sesudah
   login. Sesudah lewat, perintah status login CLI itu dijalankan di folder config yang sama; ia tidak memanggil
   model. Hasilnya: masih tercatat masuk, dengan masa login ±4 minggu sejak login, tetapi `expiresAt` token akses

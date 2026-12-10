@@ -109,7 +109,7 @@ load_conf() {
   for x in auto keychain; do a=$(cfg quota.$x) && [ "$a" != true ] && [ "$a" != false ] && die 2 "config: quota.$x must be true or false"; done
   x=$(cfg quota.minutes) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -ge 5 ] && [ "$x" -le 1440 ]; } && die 2 "config: quota.minutes must be 5-1440"
   x=$(cfg quota.lowPct) && ! { [[ $x =~ ^[0-9]+$ ]] && [ "$x" -le 99 ]; } && die 2 "config: quota.lowPct must be 0-99"
-  while IFS= read -r x; do case $x in codex | claude | openrouter) ;; *) die 2 "config: quota.exclude entries must be codex, claude or openrouter" ;; esac; done < <(cfglist quota.exclude)
+  while IFS= read -r x; do case $x in codex | claude | openrouter | antigravity) ;; *) die 2 "config: quota.exclude entries must be codex, claude, openrouter or antigravity" ;; esac; done < <(cfglist quota.exclude)
   x=$(cfg quota.claudeConfigDir) && { case $x in '~/'* | /*) ;; *) die 2 "config: quota.claudeConfigDir must be an absolute path" ;; esac; }
   for x in auto syncWorkers; do a=$(cfg update.$x) && [ "$a" != true ] && [ "$a" != false ] && die 2 "config: update.$x must be true or false"; done
   x=$(cfg web.login) && [ "$x" != true ] && [ "$x" != false ] && die 2 "config: web.login must be true or false"
@@ -1538,7 +1538,7 @@ cmd_usage() {
 
 # --- v1.3 quota (R64-R73, R83; BSD 9.2, TRD 15.3-15.4). Tokens live in shell variables only: read from a file or
 # security on stdout, sent to curl on stdin (-K -), never in argv, env, files or messages. GET only, no refresh. ---
-QSRCS="codex claude openrouter"
+QSRCS="codex claude openrouter antigravity"
 CC_KC="Claude Code-credentials"
 # SIDEKICK_CLOCK ("YYYY-MM-DD HH:MM", tests only) fakes expiry, interval and retryAt.
 qnow() { if [ -n "${SIDEKICK_CLOCK:-}" ]; then date -j -f '%Y-%m-%d %H:%M:%S' "$SIDEKICK_CLOCK:00" +%s; else date +%s; fi; }
@@ -1547,6 +1547,8 @@ qapi() {
     codex) echo "${SIDEKICK_QUOTA_API_CODEX:-https://chatgpt.com/backend-api}/wham/usage" ;;
     claude) echo "${SIDEKICK_QUOTA_API_CLAUDE:-https://api.anthropic.com}/api/oauth/usage" ;;
     openrouter) echo "${SIDEKICK_QUOTA_API_OPENROUTER:-https://openrouter.ai}/api/v1/key" ;;
+    # U138: Google Cloud Code (Antigravity / Gemini Code Assist CLI); a POST endpoint, see qpost.
+    antigravity) echo "${SIDEKICK_QUOTA_API_ANTIGRAVITY:-https://cloudcode-pa.googleapis.com}/v1internal:retrieveUserQuota" ;;
   esac
 }
 QJQ='def ep: capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})([.][0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})$") as $c
@@ -1578,7 +1580,7 @@ qparse() {
                               elif (.kind // "") == "weekly_all" then "7d"
                               elif (.kind // "") == "weekly_scoped" then "7d " + ((.scope.model.display_name // "scoped") | ascii_downcase)
                               else "7d " + (.kind // "limit") end),
-                       usedPct: (.percent_precise // .percent),
+                       usedPct: ((.percent_precise // .percent) as $p | if $p == ($p | floor) then ($p | floor) else $p end),
                        resetAt: (.resets_at | if type == "string" then (try (ep | liso) catch null) else null end)}]
            else
              [to_entries[]
@@ -1589,6 +1591,15 @@ qparse() {
                  usedPct: .value.utilization,
                  resetAt: (.value.resets_at | if type == "string" then (try (ep | liso) catch null) else null end)}]
            end) | sort_by([.name != "5h", .name != "7d", .name]))}' ;;
+    # U138: Cloud Code quota = one bucket per model with remainingFraction 0..1. Not seen live on the owner's
+    # account (403 SUBSCRIPTION_REQUIRED, no licence), so the shape comes from the Cloud Code CLI clients.
+    antigravity) echo 'if (.buckets | type) != "array" then error("shape") else . end
+      | {plan: null, limited: null, credits: null,
+         windows: ([.buckets[] | select(type == "object") | select((.remainingFraction | type) == "number")
+           | {name: ((.modelId // "all") | sub("^models/"; "") | ascii_downcase),
+              usedPct: ((1 - .remainingFraction) * 100 | round),
+              resetAt: (.resetTime | if type == "string" then (try (ep | liso) catch null) else null end)}]
+           | sort_by(.name))}' ;;
     # shortcut: field from OpenRouter's public docs, not yet seen with a real key (TRD T-28); recheck after T-28.
     openrouter) echo 'if (.data | type) != "object" then error("shape") else . end
       | {plan: null, limited: null, windows: [], credits: (.data.limit_remaining | if type == "number" then {balance: .} else null end)}' ;;
@@ -1599,6 +1610,16 @@ qget() {
   local u=$1 h o
   shift
   o=$({ printf 'url = %s\n' "$(cq "$u")"; for h in "$@"; do printf 'header = %s\n' "$(cq "$h")"; done
+        printf 'write-out = "\\n%%{http_code}"\n'; } | cap 10 curl -sS -m 10 -K - 2>/dev/null)
+  QRC=$? QCODE=${o##*$'\n'} QBODY=${o%$'\n'*}
+}
+# qpost <url> <json> <header...>: one POST with a JSON body (U138; Cloud Code quota is POST). Same promise as qget:
+# url, headers and body go to curl on stdin, never argv.
+qpost() {
+  local u=$1 d=$2 h o
+  shift 2
+  o=$({ printf 'url = %s\n' "$(cq "$u")"; for h in "$@"; do printf 'header = %s\n' "$(cq "$h")"; done
+        printf 'data = %s\n' "$(cq "$d")"
         printf 'write-out = "\\n%%{http_code}"\n'; } | cap 10 curl -sS -m 10 -K - 2>/dev/null)
   QRC=$? QCODE=${o##*$'\n'} QBODY=${o%$'\n'*}
 }
@@ -1625,6 +1646,8 @@ qsrc() {
       security find-generic-password -s "$kcname" >/dev/null 2>&1 && kok=1
       [ -f "$f" ] || [ $kok = 1 ] || return 3 ;;
     openrouter) security find-generic-password -s "$KC" -a openrouter-api-key >/dev/null 2>&1 || return 3 ;;
+    # U138: the Gemini/Antigravity CLI login, same file the Google CLIs write (no Keychain, no refresh by us).
+    antigravity) f=$HOME/.gemini/oauth_creds.json; [ -f "$f" ] || return 3 ;;
   esac
   # R83 U51: one try per quota.minutes, six intervals after a 429; a permit source is tried again on --keychain.
   if [ -n "$p" ] && ! { [ $n = claude ] && [ "$KCF" = 1 ] && [ "$(jq -r .state <<< "$p")" = permit ]; }; then
@@ -1650,12 +1673,21 @@ qsrc() {
       hdr=("Authorization: Bearer $tok" "anthropic-beta: oauth-2025-04-20" "anthropic-version: 2023-06-01") ;;
     openrouter) tok=$(security find-generic-password -s "$KC" -a openrouter-api-key -w 2>/dev/null); [ -n "$tok" ] || s=login
       hdr=("Authorization: Bearer $tok") ;;
+    antigravity) IFS=$'\t' read -r tok exp < <(jq -r '[(.access_token // ""),
+        ((.expiry // .expires_at // 0) | if type == "string" then (try fromdateiso8601 catch 0)
+          else (if . > 100000000000 then (. / 1000 | floor) else . end) end)] | @tsv' "$f" 2>/dev/null)
+      if [ -n "$tok" ] && [ "${exp:-0}" -gt 0 ] && [ "${exp:-0}" -le "$NOW" ]; then s=login; fi
+      [ -n "$tok" ] || s=login
+      hdr=("Authorization: Bearer $tok" "Content-Type: application/json") ;;
   esac
   if [ $s = ok ]; then
-    qget "$(qapi $n)" "${hdr[@]}"
+    if [ "$n" = antigravity ]; then qpost "$(qapi $n)" '{}' "${hdr[@]}"; else qget "$(qapi $n)" "${hdr[@]}"; fi
     case $QRC:$QCODE in
       0:200) r=$(jq -c "$QJQ$(qparse $n)" <<< "$QBODY" 2>/dev/null) || { s=error e=shape r=null; } ;;
-      0:401 | 0:403) s=login ;;
+      0:401) s=login ;;
+      # U138: Cloud Code answers 403 SUBSCRIPTION_REQUIRED when the account has no licence for the quota API
+      # (seen on the owner's account 10-12). Keep it a visible error, not a silent login prompt.
+      0:403) if [ "$n" = antigravity ]; then s=error e="http 403"; else s=login; fi ;;
       0:429) s=error e="http 429" rt=$((NOW + 6 * QMIN * 60)) ;;
       0:*) s=error e="http $QCODE" ;;
       28:* | 124:* | 142:*) s=error e=timeout ;;

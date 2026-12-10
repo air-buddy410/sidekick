@@ -81,7 +81,8 @@ New in 1.3:
   host. `queue.waitMinutes` 0 turns the queue off: a full worker sends the job to the host, as in 1.2.
 - `claim` does not queue. It exits 1 at once when the worker is full, or when a queued `run` is next in line for the
   free slot. Each refusal is written to `state/claim-busy.log`. `claim --wait` waits in the queue like `run`.
-- `sidekick quota`: model quota left on the Codex, Claude Code and OpenRouter logins of each Mac, read only, every
+- `sidekick quota`: model quota left on the Codex, Claude Code, OpenRouter and Antigravity (Google Cloud Code) logins of
+  each Mac, read only, every
   `quota.minutes` (default 5). A Telegram message is sent when what is left in a window drops below `quota.lowPct`
   percent (default 10). `quota set openrouter` stores an OpenRouter key in the Keychain. `quota.claudeConfigDir`
   points at a Claude Code config folder other than `~/.claude`.
