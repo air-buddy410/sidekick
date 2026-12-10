@@ -868,3 +868,17 @@ di folder review bersama (di luar repo); QR di 5 PNG siap terbaca Vision.
 - Kebijakan ini berlaku untuk semua peran, termasuk worker. Bila worker perlu menu-bar saja, itu kunci config baru —
   bukan perilaku bawaan yang berbeda diam-diam.
 - Jejak: PRD U131/AC112, TRD §19.10/T-57.05, BSD §12.9, AFD S25, IPD T106.
+
+## 25. D-49: Satu papan untuk iPad dan desktop; Segarkan yang terlihat bekerja (U132, U133)
+
+- Tata letak lebar bukan "mode desktop": tidak ada tombol pengalih, tidak ada preferensi tersimpan, tidak ada
+  parameter URL. Lebar layar adalah satu-satunya penentu, jadi tidak ada keadaan yang bisa tertinggal atau saling
+  bertentangan. Ponsel tetap mendapat tab karena empat kolom selebar ±90 px tidak terbaca.
+- Di layar lebar kolom memakai latar dan garis yang sama seperti sekarang; tidak ada warna, ikon, atau kerangka
+  baru. Jarak antar kolom 16 px supaya empat kolom muat di lebar 1280 px tanpa mengubah ukuran huruf.
+- Segarkan tidak menambah spanduk "sedang memuat" atau pesan "selesai". Yang berubah hanya datanya, dan ia boleh
+  berbeda dari tampilan sebelumnya — itu memang tujuannya. Tombolnya duduk di toolbar jendela bersama judul halaman
+  yang sudah ada; tidak ada tombol kedua di halaman.
+- Status: diimplementasikan 10-12; lihat T-58.01/T-58.02 untuk bukti tata letak. Review Leo atas tata letak lebar
+  belum ada; kalau ia meminta perubahan rupa, ubah CSS-nya saja tanpa menyentuh semantik.
+- Jejak: PRD U132/U133/AC113–AC114, TRD §19.11/T-58, BSD §12.10, AFD S26, IPD T107.

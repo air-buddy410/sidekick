@@ -546,7 +546,7 @@ struct Problem: Equatable {
   }
   var hostTitle: String { status?.host?.kind ?? String(localized: "Host") }
 
-  func refresh() async {
+  func refresh(force: Bool = false) async {
     if let demo { if status == nil { status = Demo.status(demo) }; role = status?.role ?? "host"; history = Demo.history(demo); checkedAt = Demo.now; if quota == nil { await loadQuota() }; if health.isEmpty { await loadHealth() }; if update == nil { await loadUpdate() }; return }
     if let d = try? Data(contentsOf: Paths.config),
        let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
@@ -566,13 +566,13 @@ struct Problem: Equatable {
     history = JobRecord.parse((try? String(contentsOf: Paths.jobs, encoding: .utf8)) ?? "")
     for w in workers { if let l = w.link { lastLink[w.name] = l } }
     notify()
-    await loadBoard(direct: false)
+    await loadBoard(direct: force, fresh: force)
     // A25: the worker app reads its own quota every quota.minutes, which also writes ~/.sidekick/quota.json for the host
     if role != "worker" { await loadHealth() }   // state/health/*.json, written by watch; small files
     // U77: every poll the worker app lets the CLI decide disablesleep; the first one also clears a crash leftover (R90)
     if role == "worker" { await loadAwake() }
     holdAwake(role == "worker" ? awakeHolds(keepAwake: keepAwake, ac: awake?.ac, jobs: awake?.jobs) : [])
-    if role == "worker" ? now.timeIntervalSince(quotaAt) >= Double(quotaMinutes * 60) : board?.quota != nil {
+    if force || (role == "worker" ? now.timeIntervalSince(quotaAt) >= Double(quotaMinutes * 60) : board?.quota != nil) {
       quotaAt = now; await loadQuota()
     }
     await loadUpdate()   // A44: the file every poll; the app's own check at most hourly, the CLI's gate once a day

@@ -45,6 +45,10 @@ struct MainWindow: View {
       }
     }
     .navigationTitle(Text((page ?? .ringkasan).title))
+    .toolbar {   // U132: satu tombol Segarkan untuk semua halaman, dan ia benar-benar membaca ulang
+      Button { Task { await store.refresh(force: true) } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+        .keyboardShortcut("r")
+    }
     .frame(minWidth: 1180, minHeight: 560)  // topology rows need about 480 pt next to the host column; height follows content (DBD §5)
     .modifier(HideToolbarTitle())
     .onChange(of: store.openSettings) { page = .pengaturan }   // ⌘, while this window is open
@@ -108,9 +112,6 @@ struct Overview: View {
       }
     }
     .background(t.canvas)
-    .toolbar {
-      Button { Task { await store.refresh() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }.keyboardShortcut("r")
-    }
   }
 
   private func toggle(_ w: Worker, _ on: Bool) { if on { store.setWorker(w, on: true) } else { releasing = w; focus = 200 } }

@@ -2361,3 +2361,30 @@ Ini bukan uji dua Mac, pengukuran latensi, build rilis, atau review desain.
 - T-57.04 `open` menolak membuka bundle sesudah undo → keluar 0 dan satu baris saran (belum ada tes; jalankan manual sekali).
 - T-57.05 (manual, belum) U130/U131 di dua Mac: saklar login menghasilkan agen yang membuka app sesudah login,
   dan klik ikon Dock membuka Ringkasan. Belum dijalankan.
+
+### 19.11 Papan lebar di web dan Segarkan app (U132, U133; 10-12)
+
+**Kontrak desain (AFD S26, DBD D-49, BSD §12.10, IPD T107)**
+
+- Satu ambang, satu tata letak: `matchMedia('(min-width: 1000px)')`. Tidak ada deteksi perangkat, parameter URL,
+  atau kunci config. Perubahan lebar memicu `render()` sekali, bukan muat ulang halaman; data yang sudah ada dipakai.
+- Di atas ambang semua kolom tampil dan bar tab tidak dirender sama sekali (`if (!wide())`), bukan disembunyikan
+  dengan CSS saja — supaya tidak ada kontrol tab yang tak terlihat tapi masih bisa difokus.
+- Semantik aksesibilitas ikut berganti: `role=region` + `aria-labelledby` judul kolom saat lebar, `role=tabpanel`
+  + `aria-labelledby` tab saat sempit. Jangan biarkan panel menunjuk tab yang tidak ada.
+- Segarkan = `refresh(force: true)`. Ia melewati salinan papan di disk supaya hasilnya bisa berbeda dari tampilan
+  sebelumnya, dan memuat ulang kuota di luar jadwal `quota.minutes`. Jangan tambahkan panggilan `watch --once` atau
+  permintaan jaringan baru: yang dibaca ulang adalah data lokal.
+- Tombol ada di toolbar jendela, bukan halaman, supaya arti dan letaknya sama di semua halaman. Tidak ada spanduk,
+  dialog, atau notifikasi "sudah diperbarui".
+
+**Status implementasi (10-12)**
+
+- `cli/web/index.html` (+16/−3): `wide()`, CSS `@media (min-width:1000px)`, bar tab bersyarat, `select()` aman,
+  pendengar `change` di `boot()`.
+- `app/Sources/Model.swift`: `refresh(force:)`; `app/Sources/Window.swift`: toolbar pindah ke `MainWindow`.
+- T-58.01 (diukur 10-12, peramban 1280×900): empat kolom tampil (lebar 292 px masing-masing), `document.querySelectorAll('.tabs').length` = 0.
+- T-58.02 (diukur 10-12, peramban 390×844): bar tab ada, hanya `col-decide` tampil, `aria-label` tab terbaca.
+- T-58.03 (belum): putar iPad / ubah lebar jendela → gambar ulang tanpa muat ulang. Logika ada, uji manual belum.
+- T-58.04 (belum): klik Segarkan di app → panggilan `sidekick board --json` baru. Belum ada tes otomatis; buktinya
+  baru build + selftest 671 string + dua suite CLI hijau.

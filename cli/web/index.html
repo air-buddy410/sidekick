@@ -120,6 +120,12 @@ section{margin-top:24px}
 /* columns */
 .cols{display:grid;gap:24px;margin-top:8px}
 @media (min-width:960px){.cols .list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* U132: iPad and desktop show the whole board: four columns side by side, no tab bar. Phone keeps the tabs. */
+@media (min-width:1000px){
+  .cols{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .cols .list{grid-template-columns:minmax(0,1fr)}
+  .col[hidden]{display:block}
+}
 .col{margin-top:16px;min-width:0}
 .col[hidden]{display:none}
 .col>.sh{padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:12px}
@@ -502,6 +508,8 @@ function setLang(l) {
   LANG = l; S = T[LANG]; document.documentElement.lang = l;
 }
 const COLS = ['decide', 'working', 'done', 'stuck'];
+// U132: iPad (landscape) and desktop show the four columns side by side; the phone keeps the tab segments.
+const wide = () => matchMedia('(min-width: 1000px)').matches;
 const NS = 'http://www.w3.org/2000/svg';
 document.documentElement.lang = LANG;
 
@@ -876,11 +884,11 @@ function build() {
     sess.map(s => { const u = tgURL(s.link); return h('div', {class: 'strip'}, sym('s-clock', 'c-warn', 14, 14),
       h('span', {class: 'grow'}, S.sess.row(str(s.profile), str(s.title), int(Number(s.messages) || 0))),
       u ? h('a', {class: 'btn link', href: u, target: '_blank', rel: 'noopener'}, S.act.telegram) : null); })));
-  out.push(h('div', {class: 'sticky'}, tl));
+  if (!wide()) out.push(h('div', {class: 'sticky'}, tl));   // U132: no tab bar when every column is on screen
 
   // Columns
   out.push(h('div', {class: 'cols'}, COLS.map(k => {
-    return h('section', {class: 'col', id: 'col-' + k, role: 'tabpanel', 'aria-labelledby': 'tab-' + k, tabindex: '0', 'data-k': 'p-' + k, hidden: k !== tab},
+    return h('section', {class: 'col', id: 'col-' + k, role: wide() ? 'region' : 'tabpanel', 'aria-labelledby': wide() ? 'h-' + k : 'tab-' + k, tabindex: '0', 'data-k': 'p-' + k, hidden: !wide() && k !== tab},
       h('h2', {class: 'sh', id: 'h-' + k}, state(k), h('span', {class: 't'}, S.col[k]), h('span', {class: 'meta'}, by[k].length)),
       colBody(k, by[k]), k === 'working' ? queueList() : null);
   })));
@@ -928,7 +936,8 @@ function select(k, focus) {
   tab = k;
   for (const c of COLS) {
     const b = document.getElementById('tab-' + c), p = document.getElementById('col-' + c);
-    b.setAttribute('aria-selected', String(c === k)); b.tabIndex = c === k ? 0 : -1; p.hidden = c !== k;
+    if (b) { b.setAttribute('aria-selected', String(c === k)); b.tabIndex = c === k ? 0 : -1; }
+    if (p) p.hidden = !wide() && c !== k;
   }
   if (focus) document.getElementById('tab-' + k).focus();
 }
@@ -1179,6 +1188,7 @@ async function boot() {
   } else auth = false; // no login server: the v1.0 read-only page
   await refresh();
   setInterval(refresh, 30000);
+  matchMedia('(min-width: 1000px)').addEventListener('change', () => { if (data) render(); });   // U132: rotate or resize, same board
 }
 boot();
 </script>

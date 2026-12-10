@@ -724,3 +724,20 @@ Alur U131: peluncuran app (Dock, Cmd-Tab, menu bar) → tanpa jendela; klik ikon
 
 Rujukan: PRD U129–U131/AC110–AC112, TRD §19.10, BSD §12.8/§12.9, IPD T106. Diimplementasikan 10-12; U129 punya
 dua butir tes di `cli/tests/cli.sh`, U130/U131 hanya bukti build dan pengukuran manual.
+
+## 29. S26: Papan lebar di web dan Segarkan app (v1.4)
+
+Alur U132: papan web dibuka dari HP, iPad, atau desktop → lebar layar menentukan tata letak → HP memakai tab,
+iPad/desktop memakai empat kolom sejajar. Alur U133: tombol Segarkan di toolbar jendela app (semua halaman) atau
+⌘R → status, papan, kuota, dan pembaruan dibaca ulang → tampilan berganti tanpa dialog.
+
+| Keadaan | Tampilan dan langkah pengguna |
+|---|---|
+| HP (lebar <1000 px) | Bar tab empat segmen seperti sekarang; satu kolom terlihat; tab bisa dipilih dengan jari dan papan ketik. |
+| iPad lanskap atau desktop (≥1000 px) | Empat kolom sejajar, tanpa bar tab; semua kartu terlihat sekaligus; tidak ada saklar mode. |
+| Layar diputar atau jendela diubah | Tata letak berganti sendiri tanpa memuat ulang halaman; posisi gulir dan saringan yang ada dipertahankan. |
+| Halaman tanpa login atau salinan worker | Tata letak sama; hanya aksi (jawab, saklar, tutup) yang tetap tidak ada. |
+| Segarkan ditekan saat papan belum berubah | Papan dibaca ulang dari CLI; bila hasilnya sama, tampilan tidak berkedip dan tidak ada dialog "sudah diperbarui". |
+| Segarkan ditekan saat CLI gagal | Baris galat papan yang ada dipakai; tidak ada jendela baru. |
+
+Rujukan: PRD U132/U133/AC113–AC114, TRD §19.11/T-58, BSD §12.10, DBD D-49, IPD T107.

@@ -1058,3 +1058,15 @@ Kontrak target. Contoh sintetis (potongan snapshot host):
 - Ikon Dock: `Info.plist` tetap `LSUIElement = true`; `applicationDidFinishLaunching` meminta `.regular`, jadi app
   masuk Dock dan Cmd-Tab sementara ikon menu bar tetap. `applicationShouldHandleReopen` membuka Ringkasan bila tidak
   ada jendela terlihat. Berlaku semua peran; `shortcut:` kebijakan ini global sampai ada kunci config untuk worker.
+
+### 12.10 Papan lebar di halaman web dan Segarkan app (v1.4 U132, U133)
+
+- Halaman web (`cli/web/index.html`): `matchMedia('(min-width: 1000px)')` menentukan tata letak. Lebar ≥1000 px:
+  `.cols` empat kolom, bar tab tidak dibuat, tiap kolom `role=region` dengan `aria-labelledby` judulnya sendiri.
+  Lebar <1000 px: `role=tabpanel` dan tab seperti sebelumnya. `select()` tidak menyentuh tab yang tidak ada.
+  Tidak ada perubahan format `board.json`; tata letak hanya pembacaan.
+- `Store.refresh(force:)`: tanpa argumen perilakunya sama seperti dulu. `force: true` (dari tombol Segarkan dan ⌘R)
+  memanggil `loadBoard(direct: true, fresh: true)` — lewati salinan `state/board.json` dan panggil `sidekick board --json`
+  — serta memuat ulang kuota tanpa menunggu `quota.minutes`. Pembaruan (`update.json`) tetap dibaca tiap poll.
+- Tombol Segarkan berada di toolbar `MainWindow` (semua halaman); toolbar halaman Ringkasan dihapus supaya tidak ada
+  dua tombol dengan arti berbeda.

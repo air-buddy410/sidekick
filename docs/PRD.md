@@ -1610,7 +1610,10 @@ Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
 | U131 | A | Build tetap agen (`LSUIElement`) sehingga mulai tanpa jendela; app meminta kebijakan app biasa sehingga muncul di Dock dan Cmd-Tab, dan klik ikon Dock saat tidak ada jendela membuka Ringkasan. Rincian: §43.10. | wajib |
 
 ### 43.5 Lingkup
-- Masuk: U110 sampai U131 (U125 lewat K37, U126 lewat K38, U127 lewat K39, U128 tambahan pemilik 09-12), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
+| U132 | A | Papan web menampilkan keempat kolom berdampingan pada layar ≥1000 px CSS (iPad lanskap, desktop) tanpa bar tab; HP tetap memakai tab. Satu tata letak, tanpa saklar per perangkat; berubah sendiri saat layar diputar atau diubah ukurannya. Rincian: §43.11. | wajib |
+| U133 | A | Tombol Segarkan (⌘R) ada di semua halaman app dan benar-benar membaca ulang: status, papan (langsung ke CLI, bukan salinan di disk), kuota, dan pembaruan. Sebelumnya tombol hanya ada di Ringkasan dan membaca salinan papan yang sama. Rincian: §43.11. | wajib |
+
+- Masuk: U110 sampai U133 (U125 lewat K37, U126 lewat K38, U127 lewat K39, U128 tambahan pemilik 09-12; U132/U133 tambahan pemilik 10-12), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
 - Di luar: memindahkan sesi agen atau gateway ke worker; aksi apa pun dari worker (jawab, tutup, saklar, kirim
   job); menghentikan atau memindahkan proses berat yang sedang jalan; membagi beban ke host menurut angka
   (host tetap hanya dipakai saat semua worker mati); mengirim variabel lingkungan atau rahasia ke worker; kirim
@@ -1683,6 +1686,12 @@ Dengan tiruan, di `cli/tests/cli.sh` dan selftest app, kecuali disebut lain. Uji
 - AC112 (U131; diukur pada build terpasang 10-12): app terdaftar sebagai app biasa (Dock dan Cmd-Tab) dengan ikon
   menu bar tetap; meluncurkan app tidak membuka jendela (0 jendela); `open` kedua — jalur yang sama dengan klik
   ikon Dock — membuka Ringkasan.
+- AC113 (U132; diukur di peramban 10-12): pada lebar 1280 px keempat kolom papan tampil berdampingan (masing-masing
+  ±292 px) dan tidak ada bar tab; pada 390 px bar tab ada dan hanya satu kolom terlihat. Salinan worker dan halaman
+  tanpa login memakai tata letak yang sama. Memutar atau mengubah lebar layar menggambar ulang tanpa muat ulang.
+- AC114 (U133): tombol Segarkan tampil di setiap halaman app dan berjalan dengan ⌘R; menekannya memanggil
+  `sidekick board --json` langsung (bukan `state/board.json` yang sama) dan memuat ulang kuota tanpa menunggu
+  `quota.minutes`. Belum ada tes otomatis untuk klik; bukti sekarang = build + selftest, uji klik manual menyusul.
 
 ### 43.7 Temuan penyusun yang mengubah rancangan (rincian TRD §19.2)
 1. Karena temuan 10, butir A di web berarti menambah angka dan job ke bagian yang sudah ada; di app berarti bagian
@@ -1746,3 +1755,17 @@ tetap di TRD/BSD, bukan keputusan pemilik.
   Berlaku untuk semua peran, termasuk worker; bila worker perlu menu-bar saja, tambahkan kunci config nanti.
 - Jejak: TRD §19.10, AFD S25, DBD D-47/D-48, BSD §12.8/§12.9, IPD T106. Diimplementasikan 10-12 (`f5f9419`,
   `ff50293`) untuk U129/U130 dan `117e61c` untuk U131; U128b (nama bot dan chat) di `10c3025`.
+
+### 43.11 Papan lebar di web dan Segarkan yang membaca ulang (U132, U133; ditambahkan pemilik 10-12)
+- Tujuan: papan bisa dipakai dari iPad atau desktop saat jauh, dan tombol Segarkan di app tidak lagi terasa mati.
+- U132: ambang satu arah 1000 px CSS. Di atas ambang: empat kolom sejajar, bar tab tidak dirender, judul kolom
+  menjadi judul bagian. Di bawah ambang: tab seperti sekarang. Tidak ada pilihan tema atau saklar "mode desktop",
+  tidak ada parameter URL, dan tidak ada deteksi perangkat selain lebar layar; memutar iPad atau mengubah lebar
+  jendela menggambar ulang tanpa memuat ulang halaman. Tata letak ini dipakai juga oleh salinan worker dan
+  halaman tanpa login karena isinya sama, hanya izin aksinya yang berbeda.
+- U133: Segarkan = baca ulang sekarang. Ia memakai jalur papan langsung ke CLI (`board --json`) alih-alih membaca
+  salinan `state/board.json` yang ditulis `watch` tiap siklus, sehingga hasilnya bisa berbeda dari tampilan
+  sebelumnya; kuota juga dimuat ulang tanpa menunggu `quota.minutes`, dan pembaruan ikut diperiksa. Tombolnya
+  pindah dari halaman Ringkasan ke jendela, jadi semua halaman memilikinya. Tidak ada notifikasi, jendela, atau
+  tombol kedua; ⌘R tetap jalan.
+- Jejak: TRD §19.11, AFD S26, DBD D-49, BSD §12.10, IPD T107.
