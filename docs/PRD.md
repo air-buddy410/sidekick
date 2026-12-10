@@ -1617,7 +1617,9 @@ Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
 
 | U135 | A | Hanya satu tombol Segarkan di app: satu item toolbar jendela, sama di semua halaman. Tombol Refresh milik halaman Papan dan Kuota dihapus karena fungsinya sama; perintah `Refresh` di panel menu bar tetap satu-satunya jalan saat tidak ada jendela terbuka. | wajib |
 
-- Masuk: U110 sampai U135 (U125 lewat K37, U126 lewat K38, U127 lewat K39, U128 tambahan pemilik 09-12; U132/U133 tambahan pemilik 10-12), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
+| U136 | A | Halaman Alat tidak lagi menaruh tombol di toolbar: `Compare again` pindah ke dalam halaman, di baris judul, sehingga toolbar jendela hanya punya satu tombol Segarkan di semua halaman. | wajib |
+
+- Masuk: U110 sampai U136 (U125 lewat K37, U126 lewat K38, U127 lewat K39, U128 tambahan pemilik 09-12; U132/U133 tambahan pemilik 10-12), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
 - Di luar: memindahkan sesi agen atau gateway ke worker; aksi apa pun dari worker (jawab, tutup, saklar, kirim
   job); menghentikan atau memindahkan proses berat yang sedang jalan; membagi beban ke host menurut angka
   (host tetap hanya dipakai saat semua worker mati); mengirim variabel lingkungan atau rahasia ke worker; kirim
@@ -1779,6 +1781,9 @@ tetap di TRD/BSD, bukan keputusan pemilik.
   sebelumnya; kuota juga dimuat ulang tanpa menunggu `quota.minutes`, dan pembaruan ikut diperiksa. Tombolnya
   pindah dari halaman Ringkasan ke jendela, jadi semua halaman memilikinya. Tidak ada notifikasi, jendela, atau
   tombol kedua; ⌘R tetap jalan.
+- U136: halaman Alat punya aksi sendiri (`Compare again` = membandingkan versi alat antara host dan worker). Aksi
+  itu tidak digabung ke Segarkan karena artinya berbeda, tetapi dipindah dari toolbar ke baris judul halaman, supaya
+  di toolbar tidak ada dua ikon panah yang tampak sama.
 - U135: satu tombol. Sebelumnya halaman Papan dan Kuota masing-masing menambah tombol Segarkan sendiri ke toolbar
   jendela, sehingga di halaman itu terlihat dua tombol dengan arti yang mirip. Keduanya dihapus; yang tinggal satu
   tombol jendela yang membaca papan **dan** kuota sekaligus.

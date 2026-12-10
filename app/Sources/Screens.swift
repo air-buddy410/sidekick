@@ -149,6 +149,9 @@ struct ToolsPage: View {
         HStack(spacing: 12) {
           Text("Tools").font(.system(size: 22, weight: .semibold)).foregroundStyle(t.text)
           Spacer()
+          // U136: compare lives in the page, so the window toolbar keeps exactly one refresh control
+          Button { Task { await load() } } label: { Label("Compare again", systemImage: "arrow.clockwise") }
+            .disabled(loading || live.running)
           if let w = current, w.missing != nil, count(w) > 0 {
             Button { sync(w.name) } label: {
               ZStack {
@@ -207,9 +210,6 @@ struct ToolsPage: View {
       .padding(24)
     }
     .background(t.canvas)
-    .toolbar {
-      Button { Task { await load() } } label: { Label("Compare again", systemImage: "arrow.clockwise") }.keyboardShortcut("r").disabled(loading || live.running)
-    }
     .task { if report == nil { await load() } }
   }
 

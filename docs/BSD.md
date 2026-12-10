@@ -1070,7 +1070,8 @@ Kontrak target. Contoh sintetis (potongan snapshot host):
   — serta memuat ulang kuota tanpa menunggu `quota.minutes`. Pembaruan (`update.json`) tetap dibaca tiap poll.
 - Tombol Segarkan berada di toolbar `MainWindow` (semua halaman); toolbar halaman Ringkasan, Papan (`Board.swift`)
   dan Kuota (`Quota.swift`) dihapus supaya tidak ada dua tombol dengan arti berbeda (U135). Satu tombol membaca
-  papan **dan** kuota. Halaman Papan/Kuota tetap punya pemuat 60 dtk sendiri untuk saat `watch` mati.
+  papan **dan** kuota. Halaman Papan/Kuota tetap punya pemuat 60 dtk sendiri untuk saat `watch` mati. Halaman Alat
+  (U136) memindahkan `Compare again` ke baris judul halaman; toolbar tetap satu tombol.
 - U134: selama `refresh(force:)` berjalan tombol diganti `ProgressView` (roda berputar) dan `refreshNow()` menolak
   klik kedua; lama tampil paling sedikit 0,6 dtk. Sesudahnya `refreshedNote` = `Checked <jam>` (kunci terjemahan
   yang sudah ada) tampil 2,5 dtk di atas isi jendela dan diumumkan lewat `AccessibilityNotification.Announcement`.

@@ -740,6 +740,7 @@ iPad/desktop memakai empat kolom sejajar. Alur U133: tombol Segarkan di toolbar 
 | Segarkan ditekan saat papan belum berubah | Papan dibaca ulang dari CLI; bila hasilnya sama, tampilan tidak berkedip dan tidak ada dialog "sudah diperbarui". |
 | Segarkan ditekan saat CLI gagal | Baris galat papan yang ada dipakai; tidak ada jendela baru. |
 | Halaman Papan atau Kuota | Tidak ada tombol Segarkan kedua; satu tombol di toolbar jendela melakukan papan dan kuota sekaligus. |
+| Halaman Alat | `Compare again` duduk di baris judul halaman; toolbar hanya punya Segarkan. |
 | Segarkan sedang bekerja | Tombol berganti roda berputar di tempatnya; klik berikutnya diabaikan; isi tidak berkedip. |
 | Segarkan selesai | Satu baris `Dicek 19:04` muncul di atas isi ±2,5 dtk lalu hilang; pembaca layar mengumumkannya sekali. |
 

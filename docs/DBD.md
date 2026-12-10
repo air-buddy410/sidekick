@@ -883,6 +883,8 @@ di folder review bersama (di luar repo); QR di 5 PNG siap terbaca Vision.
   `Dicek HH:MM` memakai kunci yang sudah ada, tinggi 12 pt, kapsul `raised` bergaris `line`, muncul di tengah-atas
   isi jendela dan hilang sendiri. Tidak ada dialog, bunyi, spanduk tetap, atau notifikasi sistem. Percobaan kedua
   saat masih bekerja diabaikan, bukan diantrekan.
+- U136: aksi khusus halaman (mis. `Compare again` di Alat) ditaruh di baris judul halaman, bukan di toolbar, supaya
+  toolbar selalu satu tombol. Labelnya tetap teks + ikon, bukan ikon-saja.
 - U135 (satu tombol): jangan menaruh tombol Segarkan di halaman mana pun; toolbar jendela adalah satu-satunya tempat.
   Bila kelak halaman butuh memuat ulang hal yang tidak dicakup tombol jendela, tambahkan ke `refresh(force:)`,
   bukan tombol baru.
