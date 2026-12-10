@@ -1605,9 +1605,12 @@ Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
 | U127 | K39 | Log satu job `sidekick run` (`state/logs/<id>.log`) berhenti tumbuh di 50 MB; terminal tetap menerima semua keluaran; sesudah batas, satu baris penanda lalu 1 MB terakhir tiap aliran (stdout/stderr) ditulis saat job selesai | wajib |
 | U126 | K38 | Panduan buka papan dari HP di README EN/ID, dan tombol "Buka di HP" di Pengaturan app host: QR alamat `.ts.net` dari `tailscale serve status` saat halaman menjawab; tanpa Tailscale, serve belum aktif, atau laporan latar mati = sebab + jalan keluar (perintah serve), tanpa QR; app tidak menjalankan `tailscale serve` | wajib |
 | U128 | K40 | Papan host menandai sesi Hermes lokal dengan `source='telegram'`, `ended_at IS NULL`, aktivitas dalam 2 hari terakhir, dan `message_count > 300`. Temukan semua profil secara dinamis. Tampilkan profil, nama sesi bila ada, jumlah pesan, dan tautan asli bila terbukti. Gunakan papan yang ada; data ini tidak ikut ke worker atau web tanpa login. Rincian dan batas: §43.9. | wajib |
+| U129 | A | Tombol `Back to the old version…` di Pengaturan app host (bukan worker) hanya tampil saat `<bundle>.old` ada; satu konfirmasi, lalu app menjalankan `sidekick update back` dengan tahap dan hasil yang sama seperti pasang. Perintah CLI-nya menjadikan `.old` app sekarang, membuang app yang lebih baru, membuka ulang app, dan keluar 4 bila tidak ada app lama. Rincian: §43.10. | wajib |
+| U130 | A | Saklar `Open Sidekick at login` tetap memakai item login macOS; bila macOS menolak (build ad-hoc: `Invalid argument`), Sidekick menulis agen login per pengguna yang membuka app saat login, menyebutnya sekali di baris bantuan, dan menghapusnya saat saklar dimatikan. Rincian: §43.10. | wajib |
+| U131 | A | Build tetap agen (`LSUIElement`) sehingga mulai tanpa jendela; app meminta kebijakan app biasa sehingga muncul di Dock dan Cmd-Tab, dan klik ikon Dock saat tidak ada jendela membuka Ringkasan. Rincian: §43.10. | wajib |
 
 ### 43.5 Lingkup
-- Masuk: U110 sampai U128 (U125 lewat K37, U126 lewat K38, U127 lewat K39, U128 tambahan pemilik 09-12), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
+- Masuk: U110 sampai U131 (U125 lewat K37, U126 lewat K38, U127 lewat K39, U128 tambahan pemilik 09-12), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
 - Di luar: memindahkan sesi agen atau gateway ke worker; aksi apa pun dari worker (jawab, tutup, saklar, kirim
   job); menghentikan atau memindahkan proses berat yang sedang jalan; membagi beban ke host menurut angka
   (host tetap hanya dipakai saat semua worker mati); mengirim variabel lingkungan atau rahasia ke worker; kirim
@@ -1668,6 +1671,18 @@ Dengan tiruan, di `cli/tests/cli.sh` dan selftest app, kecuali disebut lain. Uji
   tautan yang tidak ada, tidak terbukti, atau tidak valid tidak tampil. Tanpa sumber, bagian hilang; satu DB gagal
   tidak menghilangkan profil sehat atau isi papan lain. Verifikasi baca-saja dan ketiadaan data fitur di salinan
   serta payload worker/publik. Matriks sintetis: TRD §19.9 T-56.
+- AC110 (U129; dijalankan 10-12): dengan app dan `.old` di folder sementara, `update back` menjadikan `.old` app
+  sekarang (versi dibaca dari `Info.plist`-nya), membuang app yang lebih baru, dan keluar 0; tanpa `.old` keluar 4
+  dan app tidak berubah; `.old` tanpa versi terbaca keluar 1 tanpa perubahan; `open` yang menolak hanya dicatat,
+  bukan menggagalkan undo. Di app, tombol hanya tampil di host dan saat `.old` ada; tahap dibaca dari log yang sama.
+  Bukti sintetis: dua butir U129 di `cli/tests/cli.sh`.
+- AC111 (U130; manual 10-12): pada build ad-hoc, menyalakan `Open Sidekick at login` menulis
+  `~/Library/LaunchAgents/io.github.sidekick.login.plist` yang lolos `plutil -lint`, berisi `RunAtLoad` dan satu
+  argv `open -a <bundle>`; mematikannya menghapus berkas itu; status saklar = item login aktif atau agen ada;
+  bila macOS menunggu persetujuan dan agen belum ada, baris bantuan menyebut System Settings > General > Login Items.
+- AC112 (U131; diukur pada build terpasang 10-12): app terdaftar sebagai app biasa (Dock dan Cmd-Tab) dengan ikon
+  menu bar tetap; meluncurkan app tidak membuka jendela (0 jendela); `open` kedua — jalur yang sama dengan klik
+  ikon Dock — membuka Ringkasan.
 
 ### 43.7 Temuan penyusun yang mengubah rancangan (rincian TRD §19.2)
 1. Karena temuan 10, butir A di web berarti menambah angka dan job ke bagian yang sudah ada; di app berarti bagian
@@ -1714,3 +1729,20 @@ tetap di TRD/BSD, bukan keputusan pemilik.
   perluas allow-list worker atau sertakan sesi maupun metadata baru fitur ini dalam salinan/payload worker atau publik.
 - Jejak: TRD §19.9/T-56, AFD S24, DBD D-46, BSD §12.7, IPD T105. Diimplementasikan 09-12 (`t_c84abc82`);
   T-56 lulus di suite sintetis `cli/tests/v14.sh`. Uji dua Mac dan review desain Leo belum.
+
+### 43.10 Kembali ke versi lama, item login, dan ikon Dock (U129–U131; ditambahkan pemilik 10-12)
+- Tujuan: pemilik bisa membatalkan satu pasang versi yang baru tanpa Terminal, tetap dapat jalan buka-saat-login
+  walau build belum ditandatangani, dan menemukan Sidekick dari Dock seperti app biasa.
+- U129: undo satu langkah saja, hanya ke `<bundle>.old` yang ditinggalkan pemasang atau pengirim app terakhir.
+  App yang lebih baru dibuang (bisa diunduh lagi). Tanpa jaringan, tanpa riwayat versi, dan tidak menyentuh config,
+  data, atau job. Tanpa app lama perintah keluar 4 dan tidak mengubah apa pun; `.old` tanpa versi terbaca ditolak
+  lebih dulu (keluar 1) supaya kegagalan tidak setengah jalan. Bila app yang dijalankan sesudah undo menolak dibuka,
+  perintah tetap berhasil dan menyebut cara membuka sendiri.
+- U130: item login resmi macOS tetap pilihan pertama. Agen login hanya cadangan untuk build ad-hoc yang ditolak
+  macOS: satu berkas per pengguna, satu argv `open -a <bundle>` dengan `RunAtLoad`, tanpa `KeepAlive`, tanpa daemon,
+  tanpa `watch`, dan tanpa permintaan sandi. Saklar mati = item login dilepas dan berkas agen dihapus.
+- U131: bundle tetap agen supaya mulai tanpa jendela; app meminta kebijakan app biasa saat mulai sehingga muncul di
+  Dock dan Cmd-Tab sementara ikon menu bar tetap. Tanpa lencana, item menu baru, atau jendela kedua.
+  Berlaku untuk semua peran, termasuk worker; bila worker perlu menu-bar saja, tambahkan kunci config nanti.
+- Jejak: TRD §19.10, AFD S25, DBD D-47/D-48, BSD §12.8/§12.9, IPD T106. Diimplementasikan 10-12 (`f5f9419`,
+  `ff50293`) untuk U129/U130 dan `117e61c` untuk U131; U128b (nama bot dan chat) di `10c3025`.

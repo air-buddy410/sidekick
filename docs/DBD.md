@@ -843,3 +843,28 @@ di folder review bersama (di luar repo); QR di 5 PNG siap terbaca Vision.
   komponen, letak, hierarki, atau perilaku responsif baru. Review Leo belum tersedia karena limit handoff, jadi
   rupa ini belum disahkan Leo; perubahan rupa substantif berikutnya tetap menunggu review itu.
 - Jejak: PRD K40/U128/AC109, TRD §19.9/T-56 (dijalankan 09-12), BSD §12.7, IPD T105.
+
+## 23. D-47: Konfirmasi kembali ke versi lama (U129)
+
+- Pakai pola dialog konfirmasi dan pola tombol sekunder yang sudah ada di Pengaturan; tidak ada tombol merah
+  destruktif baru, ikon peringatan, atau spanduk tetap. Undo menghapus app yang lebih baru, bukan data, jadi nadanya
+  tenang: satu kalimat isi (app ditutup dan dibuka lagi versi lama, app baru dihapus) dan dua pilihan `Go back` /
+  batal.
+- Tombol `Back to the old version…` hanya muncul saat `.old` ada dan hanya di host. Jangan tampilkan tombol mati
+  atau keterangan "tidak tersedia"; ketiadaan tombol sudah cukup.
+- Progres memakai pembaca tahap yang sama dengan pasang (`Going back…`), bukan dialog progres kedua. Hasil memakai
+  baris hasil/catatan yang ada; tidak ada notifikasi sistem baru.
+- Label dan dialog diterjemahkan (ID) lewat jalur string yang ada; jangan menambah string Inggris di dalam kode.
+- Jejak: PRD U129/AC110, TRD §19.10/T-57, BSD §12.8, AFD S25, IPD T106.
+
+## 24. D-48: Ikon Dock dan pembukaan ulang (U131)
+
+- Sidekick tampil sebagai app biasa di Dock dan Cmd-Tab, dengan ikon menu bar tetap. Tidak ada lencana angka,
+  menu Dock tambahan, atau jendela pembuka saat login; peluncuran tetap tanpa jendela.
+- Klik ikon Dock atau `open` kedua saat tidak ada jendela membuka Ringkasan — satu-satunya jendela yang sudah ada.
+  Jangan menambah halaman Ringkasan kedua atau mengubah ukuran jendela.
+- Rupa ikon mengikuti aset yang sudah disahkan (sumber sama dengan ikon menu bar); perubahan rupa ikon berikutnya
+  menunggu review Leo seperti bagian lain.
+- Kebijakan ini berlaku untuk semua peran, termasuk worker. Bila worker perlu menu-bar saja, itu kunci config baru —
+  bukan perilaku bawaan yang berbeda diam-diam.
+- Jejak: PRD U131/AC112, TRD §19.10/T-57.05, BSD §12.9, AFD S25, IPD T106.

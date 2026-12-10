@@ -699,3 +699,28 @@ ada. Gunakan area catatan papan (DBD D-46). Tidak ada peran, halaman, kartu, per
 
 Rujukan: PRD K40/U128/AC109, TRD §19.9/T-56, BSD §12.7, IPD T105. Alur ini diimplementasikan 09-12 (t_c84abc82);
 T-56 dijalankan `cli/tests/v14.sh`. Uji dua Mac dan review desain Leo belum.
+
+## 28. S25: Kembali ke versi lama, item login, ikon Dock (v1.4)
+
+Alur U129: Pengaturan (S6 pada host) → tombol `Back to the old version…` hanya bila `<bundle>.old` ada → dialog
+`Go back to the old Sidekick?` → `Go back` → app menjalankan `sidekick update back`, menampilkan tahap `Going back…`
+dari log yang sama seperti pasang, lalu keadaan akhir (berhasil atau galat) di baris yang sudah ada.
+Alur U130: Pengaturan → saklar `Open Sidekick at login` → item login macOS, atau agen login bila macOS menolak.
+Alur U131: peluncuran app (Dock, Cmd-Tab, menu bar) → tanpa jendela; klik ikon Dock saat tidak ada jendela → Ringkasan.
+
+| Keadaan | Tampilan dan langkah pengguna |
+|---|---|
+| `.old` tidak ada (belum pernah memasang versi baru) | Tombol undo tidak tampil. Tidak ada keterangan tambahan; pasang versi baru dulu. |
+| Undo berjalan | Tahap `Going back…` dengan pola tahap pasang yang ada; batal = hentikan proses (perintah tidak punya tahap batal, jadi tidak ada tombol batal baru). |
+| Undo berhasil | Baris hasil menyebut versi lama yang sekarang dipakai dan bahwa app yang lebih baru dihapus. App ditutup lalu dibuka lagi versi lama. |
+| Undo gagal: tidak ada app lama | Baris galat dari perintah (keluar 4); app sekarang tidak berubah. |
+| Undo gagal: berkas tidak terbaca atau pemindahan gagal | Baris galat; app yang sekarang tetap atau dikembalikan. |
+| Item login diterima macOS | Saklar menyala; baris bantuan kosong. |
+| Item login ditolak (build ad-hoc) | Saklar menyala lewat agen login; satu baris: `macOS refused the login item, so Sidekick registered a login agent instead.` |
+| macOS menunggu persetujuan dan belum ada agen | Baris bantuan menyebut System Settings > General > Login Items. |
+| App dibuka dari Dock saat ada jendela | Tidak ada perubahan fokus jendela; jendela yang ada tetap di depan. |
+| App dibuka dari Dock saat tidak ada jendela | Ringkasan tampil. |
+| Ruang sempit atau pembaca layar | Tombol dan saklar memakai pola kontrol yang ada dengan label utuh; tidak ada tombol ikon-saja baru. Detail: D-47, D-48. |
+
+Rujukan: PRD U129–U131/AC110–AC112, TRD §19.10, BSD §12.8/§12.9, IPD T106. Diimplementasikan 10-12; U129 punya
+dua butir tes di `cli/tests/cli.sh`, U130/U131 hanya bukti build dan pengukuran manual.

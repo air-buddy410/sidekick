@@ -2327,3 +2327,37 @@ masih terbuka, tidak diarsipkan/disembunyikan, berisi 301 pesan, dan `last_activ
 
 Matriks ini dijalankan 09-12 oleh `cli/tests/v14.sh` dengan HOME dan DB sintetis serta jam tetap; semua baris lulus.
 Ini bukan uji dua Mac, pengukuran latensi, build rilis, atau review desain.
+
+### 19.10 Kembali ke versi lama, item login cadangan, ikon Dock (U129–U131; 10-12)
+
+**Kontrak desain (AFD S25, DBD D-47/D-48, BSD §12.8/§12.9, IPD T106)**
+
+- Undo satu langkah. Sumber kebenaran = keberadaan `<bundle>.old`. Periksa app sekarang ada, `.old` ada, dan
+  `CFBundleShortVersionString` `.old` terbaca **sebelum** memindahkan apa pun; gagal di tahap periksa tidak boleh
+  meninggalkan app setengah tertukar. Pemindahan memakai dua `mv` dengan pemulihan bila langkah kedua gagal.
+  App yang lebih baru dihapus, bukan diarsipkan: unduhan ulang adalah jalan pulang.
+- Urutan app berjalan: quit → tunggu (≤15 dtk, `pgrep -x Sidekick`) → `open`. Kode keluar `open` tidak boleh
+  menentukan hasil; undo yang berhasil tetap 0 dan hanya menulis satu baris saran. Tanpa app berjalan tidak ada
+  quit/open sama sekali.
+- Jalur app memakai perintah CLI yang sama (bukan kode Swift kedua), menulis keluaran ke log `update.log` yang
+  sudah dibaca pembaca tahap A46, dan memakai tahap `Going back…`. Tombol hanya untuk host dan hanya saat `.old` ada;
+  worker tidak menampilkan tombol.
+- Item login: coba `SMAppService.mainApp.register()` dulu; cadangan agen login hanya setelah galat. Berkas agen
+  ditulis atomik dengan nama tetap; `unregister()` dan hapus berkas keduanya dijalankan saat saklar mati, dan status
+  saklar membaca dua sumber (item login atau berkas agen). Tidak ada daemon, `KeepAlive`, atau `watch` dari agen itu.
+- Ikon Dock: `LSUIElement` tetap `true` supaya peluncuran tidak membuka jendela; kebijakan `.regular` diminta sesudah
+  peluncuran, dan `applicationShouldHandleReopen` membuka Ringkasan hanya bila tidak ada jendela terlihat. Tidak ada
+  lencana, item menu, atau jendela tambahan. Kebijakan berlaku untuk semua peran sampai ada kunci config.
+
+**Status implementasi (10-12)**
+
+- `update_back()` di `cli/sidekick` (§12.8), tombol dan dialog di `app/Sources/Update.swift`; tes `cli/tests/cli.sh`:
+  undo berhasil dengan app 1.3.7 dan `.old`/`.new` hilang, lalu tanpa `.old` keluar 4 dan app tidak berubah.
+- `app/Sources/Screens.swift` (U130) dan `app/Sources/App.swift` (U131). Keduanya hanya di app, tanpa perintah CLI;
+  bukti = `app/build.sh` (selftest + string ID lengkap) dan pengukuran pada build terpasang nomor 13–14.
+- T-57.01 `update back` dengan `.old` bertanda 1.3.7 dan app 1.3.9 → app jadi 1.3.7, `.old` dan `.new` tidak ada, keluar 0.
+- T-57.02 `update back` tanpa `.old` → keluar 4, versi app tidak berubah.
+- T-57.03 `update back` dengan `.old` tanpa `Info.plist` terbaca → keluar 1, app tidak berubah (belum ada tes; jalankan manual sekali).
+- T-57.04 `open` menolak membuka bundle sesudah undo → keluar 0 dan satu baris saran (belum ada tes; jalankan manual sekali).
+- T-57.05 (manual, belum) U130/U131 di dua Mac: saklar login menghasilkan agen yang membuka app sesudah login,
+  dan klik ikon Dock membuka Ringkasan. Belum dijalankan.

@@ -1032,3 +1032,29 @@ Kontrak target. Contoh sintetis (potongan snapshot host):
   `~/.sidekick/board.json`, payload SSH dan salinan web publik tidak membawa kunci `sessions` maupun nilai atau
   metadata baru fitur ini. Allow-list worker BSD §12.3 tetap; jangan menyalin nilai tersebut melalui field lain.
 - Jejak: PRD K40/U128/AC109, TRD T-56 (dijalankan 09-12), AFD S24, DBD D-46, IPD T105.
+
+### 12.8 `sidekick update back` (v1.4 U129)
+
+- Perintah: `sidekick update back`, tanpa opsi. Undo satu langkah ke `<bundle>.old` yang ditinggalkan pemasang
+  (`update`) atau pengirim app (`push app`) terakhir. `<bundle>` = app yang sedang berjalan atau `/Applications/Sidekick.app`.
+- Kode keluar: 0 = undo selesai; 1 = tidak ada app, `.old` tanpa `CFBundleShortVersionString` terbaca, atau
+  pemindahan gagal (app dikembalikan); 4 = tidak ada `<bundle>.old`.
+- Langkah dan log (`~/Library/Logs/Sidekick/update.log`, log yang sama dengan `update`): `going back: Sidekick <kini> to <lama>`;
+  buang sisa `<bundle>.new`; app sekarang → `<bundle>.new`; `<bundle>.old` → app (gagal → app lama dikembalikan, keluar 1);
+  `<bundle>.new` dihapus; `now Sidekick <lama>; the newer app was removed`.
+- App yang sedang jalan: `osascript -e 'quit app "Sidekick"'`, ditunggu paling lama 15 dtk, lalu `open <bundle>`.
+  `open` yang menolak hanya menulis satu baris saran; perintah tetap keluar 0.
+- Sisi app: tombol `Back to the old version…` di Pengaturan (hanya peran host, hanya saat `<bundle>.old` ada),
+  dialog `Go back to the old Sidekick?` → `Go back`, tahap `Going back…`; keluaran dibaca dari log yang sama (A46).
+
+### 12.9 Item login cadangan dan ikon Dock (v1.4 U130, U131)
+
+- Item login: `SMAppService.mainApp.register()` tetap dicoba lebih dulu. Bila menolak (build ad-hoc memberi
+  `Invalid argument`; galat lain diperlakukan sama), Sidekick menulis `~/Library/LaunchAgents/io.github.sidekick.login.plist`:
+  `Label = io.github.sidekick.login`, `ProgramArguments = [/usr/bin/open, -a, <bundle>]`, `RunAtLoad = true`,
+  tanpa `KeepAlive`. Saklar mati: `unregister()` lalu hapus berkas itu. Status saklar = `SMAppService` aktif
+  **atau** berkas agen ada. Catatan sekali: `macOS refused the login item, so Sidekick registered a login agent instead.`
+  Menunggu persetujuan macOS tanpa agen: `macOS is waiting for your approval in System Settings > General > Login Items.`
+- Ikon Dock: `Info.plist` tetap `LSUIElement = true`; `applicationDidFinishLaunching` meminta `.regular`, jadi app
+  masuk Dock dan Cmd-Tab sementara ikon menu bar tetap. `applicationShouldHandleReopen` membuka Ringkasan bila tidak
+  ada jendela terlihat. Berlaku semua peran; `shortcut:` kebijakan ini global sampai ada kunci config untuk worker.
