@@ -441,9 +441,9 @@ Pemetaan dari jawaban provider (`[USUL]` U66: hanya field ini yang diteruskan):
 | Field | `codex` (HASIL-SPIKE, terlihat) | `claude` (terlihat 02-12 pada satu akun; TRD T-24) |
 |---|---|---|
 | `plan` | `plan_type` | null |
-| `windows[].name` | dari `limit_window_seconds`: 18000 = `5h`, 604800 = `7d`, nilai lain ditulis dalam jam | `five_hour` = `5h`, `seven_day` = `7d`, `seven_day_<model>` = `7d <model>`; jendela yang bernilai null dilewati |
-| `usedPct` | `used_percent` | `utilization` (skala 0–100) |
-| `resetAt` | `reset_at` (epoch) | `resets_at` (ISO 8601 UTC) |
+| `windows[].name` | dari `limit_window_seconds`: 18000 = `5h`, 604800 = `7d`, nilai lain ditulis dalam jam | `limits[]` (10-12, dipakai lebih dulu): `five_hour` = `5h`, `weekly_all` = `7d`, `weekly_scoped` = `7d <nama model>`; tanpa `limits`, pakai `five_hour`/`seven_day`/`seven_day_{opus,sonnet,cowork,oauth_apps}` (`seven_day_breakdown` diabaikan karena tidak punya `utilization`) |
+| `usedPct` | `used_percent` | `percent_precise` atau `percent` dari `limits[]`; tanpa `limits`: `utilization` (skala 0–100) |
+| `resetAt` | `reset_at` (epoch) | `resets_at` (ISO 8601 UTC, juga `+00:00`) |
 | `limited` | `rate_limit.limit_reached` | null |
 | `credits.balance` | `credits.balance` (teks angka) | null |
 Tidak diteruskan: email, id akun dan id pengguna, `model_usage`, `rate_limit_upsell`, `spend_control`, `limits[]`,

@@ -770,9 +770,12 @@ Butir uji:
   Bentuk jawaban: `utilization` berskala 0–100 (ada juga `utilization_precise`); `resets_at` ISO 8601 UTC;
   `expiresAt` di kredensial = epoch milidetik. Pada akun uji `five_hour` null, `seven_day` terisi, dan
   `seven_day_<model>` null: jendela yang null dilewati. `limits[]` berisi `weekly_all` dan `weekly_scoped` (persen,
-  tingkat, waktu reset); `extra_usage.is_enabled` false; banyak kunci lain bernilai null. Pemetaan tetap tiga
-  jendela dasar (BSD §9.2), sisanya tidak diteruskan (U66). Belum terlihat: jendela 5 jam yang terisi, dan jawaban
-  saat ditanya terlalu sering.
+  tingkat, waktu reset); `extra_usage.is_enabled` false; banyak kunci lain bernilai null. U137 (payload 10-12):
+  `five_hour` null, `seven_day_breakdown` objek tanpa `utilization`, dan `limits[]` berperingkat selalu ada —
+  pemetaan jendela memakai `limits[]` lebih dulu (`percent_precise`, `scope.model.display_name`) dan hanya jatuh ke
+  `five_hour`/`seven_day` bila `limits` kosong; `seven_day_breakdown` diabaikan. Sebelum U137 pemetaan lama
+  berhenti di `shape` pada payload seperti ini. Sisanya tidak diteruskan (U66). Belum terlihat: jendela 5 jam yang
+  terisi, dan jawaban saat ditanya terlalu sering.
   Masa berlaku (lanjutan uji, 02-12 malam; dasar K26): token akses login terpisah itu kedaluwarsa ±8 jam sesudah
   login. Sesudah lewat, perintah status login CLI itu dijalankan di folder config yang sama; ia tidak memanggil
   model. Hasilnya: masih tercatat masuk, dengan masa login ±4 minggu sejak login, tetapi `expiresAt` token akses

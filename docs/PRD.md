@@ -1619,7 +1619,9 @@ Temuan penyusun (07-12, ±17:00 WITA; rincian TRD §19.2):
 
 | U136 | A | Halaman Alat tidak lagi menaruh tombol di toolbar: `Compare again` pindah ke dalam halaman, di baris judul, sehingga toolbar jendela hanya punya satu tombol Segarkan di semua halaman. | wajib |
 
-- Masuk: U110 sampai U136 (U125 lewat K37, U126 lewat K38, U127 lewat K39, U128 tambahan pemilik 09-12; U132/U133 tambahan pemilik 10-12), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
+| U137 | A | Kuota Claude memakai `limits[]` dari jawaban provider (jendela per `kind` + nama model) dan mengabaikan `seven_day_breakdown`; payload 10-12 (`five_hour` null) tidak lagi berakhir di `shape`. | wajib |
+
+- Masuk: U110 sampai U137 (U125 lewat K37, U126 lewat K38, U127 lewat K39, U128 tambahan pemilik 09-12; U132/U133 tambahan pemilik 10-12), di rilis v1.4.0. Kunci config, field, berkas, dan perintah barunya: BSD §12.
 - Di luar: memindahkan sesi agen atau gateway ke worker; aksi apa pun dari worker (jawab, tutup, saklar, kirim
   job); menghentikan atau memindahkan proses berat yang sedang jalan; membagi beban ke host menurut angka
   (host tetap hanya dipakai saat semua worker mati); mengirim variabel lingkungan atau rahasia ke worker; kirim
@@ -1701,10 +1703,14 @@ Dengan tiruan, di `cli/tests/cli.sh` dan selftest app, kecuali disebut lain. Uji
 - AC115 (U134; build 16): selama `refresh(force:)` berjalan, toolbar menampilkan roda berputar dan tombol tidak bisa
   ditekan lagi; sesudah selesai satu baris `Dicek HH:MM` tampil ±2,5 dtk lalu hilang. Waktu kerja yang <0,6 dtk
   diperpanjang supaya perubahan tetap terlihat. Belum ada tes otomatis; bukti = build + selftest, uji lihat manual.
-- AC116 (U135): tiap jendela app menampilkan tepat satu tombol Segarkan; halaman Papan dan Kuota tidak lagi punya
-  tombol sendiri. Halaman Papan tetap memuat ulang sendiri tiap 60 dtk bila `watch` mati; halaman Kuota sama.
-  Bukti: satu-satunya tombol berlabel `Refresh` di `app/Sources` ada di `Window.swift`; satu lagi berikon sama di
-  halaman Alat berlabel `Compare again` dan itu memang aksi lain (membandingkan versi alat), bukan Segarkan.
+- AC116 (U135): tiap jendela app menampilkan tepat satu tombol Segarkan; halaman Papan, Kuota, dan Alat tidak lagi
+  punya tombol toolbar sendiri (Papan/Kuota tetap memuat ulang tiap 60 dtk bila `watch` mati). Satu-satunya tombol
+  berlabel `Refresh` di `app/Sources` ada di `Window.swift`; ikon yang sama di halaman Alat berlabel `Compare again`
+  dan itu aksi lain (membandingkan versi alat), kini di baris judul halaman.
+- AC117 (U137; diukur 10-12 pada akun pemilik): kuota Claude menampilkan jendela `7d` dan `7d <model>` dari
+  `limits[]` dengan persen terpakai dan waktu reset; `seven_day_breakdown` tidak muncul; tidak ada kunci mentah
+  provider di `state/quota.json`. Bila `limits` tidak ada, pemetaan lama (`five_hour`/`seven_day`) tetap dipakai.
+  Bukti: `state/board.json` → `claude ok [7d 100%, 7d fable 100%]`, butir tes U137 di `cli/tests/cli.sh`.
 
 ### 43.7 Temuan penyusun yang mengubah rancangan (rincian TRD §19.2)
 1. Karena temuan 10, butir A di web berarti menambah angka dan job ke bagian yang sudah ada; di app berarti bagian

@@ -859,6 +859,13 @@ t "A28 --keychain reads the item once, Keychain token is newer: claude ok" eval 
 t "A28 --keychain turns quota.keychain on" [ "$(plutil -extract quota.keychain raw -o - "$CQ")" = true ]
 t "BSD 9.2 claude map: utilization, resets_at to local ISO, null kept; limits and extra_usage dropped" eval '[ "$(jq -c ".machines[0].sources[] | select(.name == \"claude\") | [.windows[] | [.usedPct, .resetAt]]" "$T/q4.json")" = "[[20,\"$(iso8 $((E0 + 3600)))\"],[50.5,null],[5,\"$(iso8 $((E0 + 86400)))\"]]" ] && ! grep -q "extra_usage\|limits" "$QS/quota.json"'
 t "AC47 claude: GET with bearer, beta and version headers" grep -qx "GET /api/oauth/usage Authorization anthropic-beta anthropic-version" "$QR/requests"
+# U137: the live payload (10-12) has five_hour null, a seven_day_breakdown object without utilization, and limits[]
+cp "$QR/claude.json" "$T/claude.old"
+printf '{"five_hour":null,"seven_day":{"utilization":100.0,"resets_at":"%s"},"seven_day_breakdown":{"as_of":"x","rows":[],"window_started_at":"y"},"limits":[{"kind":"weekly_all","percent":100,"percent_precise":100.0,"resets_at":"%s","is_active":true},{"kind":"weekly_scoped","percent":40,"resets_at":null,"scope":{"model":{"display_name":"Fable"}},"is_active":false}]}' \
+  "$(iso8 $((E0 + 2 * 86400)))" "$(iso8 $((E0 + 2 * 86400)))" > "$QR/claude.json"
+rm -f "$QS/quota.json"; skq quota --json > "$T/qreal.json"
+t "U137 claude live shape: limits become 7d and 7d fable, seven_day_breakdown ignored" [ "$(jq -c '.machines[0].sources[] | select(.name == "claude") | [.state, [.windows[] | [.name, .usedPct]]]' "$T/qreal.json")" = '[["ok",[["7d",100],["7d fable",40]]]' ]
+cp "$T/claude.old" "$QR/claude.json"
 printf '{"claudeAiOauth":{"accessToken":"%s","expiresAt":%s000}}' "$TOKK" $((E0 - 120)) > "$KCC"
 rm -f "$QS/quota.json"; n=$(grep -c oauth "$QR/requests"); skq quota --json > "$T/q5.json"
 t "AC44 both expired: login and no request (U52)" eval '[ "$(jq -r ".machines[0].sources[] | select(.name == \"claude\") | .state" "$T/q5.json")" = login ] && [ "$(grep -c oauth "$QR/requests")" = "$n" ]'

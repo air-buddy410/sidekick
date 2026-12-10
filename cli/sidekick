@@ -1567,14 +1567,28 @@ qparse() {
               usedPct: .used_percent, resetAt: (.reset_at | if type == "number" then liso else null end)}],
          credits: ((.credits.balance? // null) | if type == "string" then (try tonumber catch null) elif type == "number" then . else null end
            | if . == null then null else {balance: .} end)}' ;;
-    # Mapping from 9router's code, never seen live (TRD T-24): only five_hour, seven_day, seven_day_<model>.
-    claude) echo 'if type != "object" or ((has("five_hour") or has("seven_day")) | not) then error("shape") else . end
-      | {plan: null, limited: null, credits: null,
-         windows: ([to_entries[] | select(.key | test("^(five_hour|seven_day|seven_day_.+)$")) | select(.value != null)
-           | if (.value.utilization? | type) != "number" then error("shape") else . end
-           | {name: (if .key == "five_hour" then "5h" elif .key == "seven_day" then "7d" else "7d \(.key[10:])" end),
-              usedPct: .value.utilization, resetAt: (.value.resets_at | if type == "string" then (try (ep | liso) catch null) else null end)}]
-           | sort_by([.name != "5h", .name != "7d", .name]))}' ;;
+    # U137: the live payload (seen 10-12) carries `limits[]` with percent per window and a `seven_day_breakdown`
+    # object that has no utilization. limits win; the old five_hour/seven_day objects are the fallback.
+    claude) echo 'if type != "object" or ((has("five_hour") or has("seven_day") or has("limits")) | not) then error("shape") else . end
+      | ([.limits[]? | select(type == "object") | select(((.percent_precise // .percent) | type) == "number")]) as $lim
+      | {plan: null, credits: null,
+         limited: (.seven_day.locked_reason | if type == "string" then true else null end),
+         windows: ((if ($lim | length) > 0 then
+             [$lim[] | {name: (if (.kind // "") == "five_hour" then "5h"
+                              elif (.kind // "") == "weekly_all" then "7d"
+                              elif (.kind // "") == "weekly_scoped" then "7d " + ((.scope.model.display_name // "scoped") | ascii_downcase)
+                              else "7d " + (.kind // "limit") end),
+                       usedPct: (.percent_precise // .percent),
+                       resetAt: (.resets_at | if type == "string" then (try (ep | liso) catch null) else null end)}]
+           else
+             [to_entries[]
+              | select(.key == "five_hour" or .key == "seven_day" or (.key | test("^seven_day_(opus|sonnet|cowork|oauth_apps)$")))
+              | select(.value != null)
+              | if (.value.utilization? | type) != "number" then error("shape") else . end
+              | {name: (if .key == "five_hour" then "5h" elif .key == "seven_day" then "7d" else "7d " + (.key | sub("^seven_day_"; "")) end),
+                 usedPct: .value.utilization,
+                 resetAt: (.value.resets_at | if type == "string" then (try (ep | liso) catch null) else null end)}]
+           end) | sort_by([.name != "5h", .name != "7d", .name]))}' ;;
     # shortcut: field from OpenRouter's public docs, not yet seen with a real key (TRD T-28); recheck after T-28.
     openrouter) echo 'if (.data | type) != "object" then error("shape") else . end
       | {plan: null, limited: null, windows: [], credits: (.data.limit_remaining | if type == "number" then {balance: .} else null end)}' ;;
