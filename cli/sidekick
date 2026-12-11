@@ -1162,6 +1162,7 @@ src_sidekick() {
 }
 
 # kanban list --json has no block_kind (spec §7), so the database is read directly.
+# scheduled = parked until a time, nothing for the owner to do: shown in Working with reason scheduled (no fifth column).
 src_hermes_kanban() {
   local db="$HOME/.hermes/kanban.db"
   [ -f "$db" ] || return 3
@@ -1169,7 +1170,7 @@ src_hermes_kanban() {
   # query fails, the v1.0 query runs and cards show without actions.
   local q0="select id, title, assignee, status, block_kind, created_at, started_at, completed_at, last_heartbeat_at,
       (select max(e.created_at) from task_events e where e.task_id = t.id and e.kind = 'blocked') blocked_at" \
-    w="from tasks t where status in ('running', 'blocked') or (status = 'done' and completed_at >= $DAY0)" rows
+    w="from tasks t where status in ('running', 'blocked', 'scheduled') or (status = 'done' and completed_at >= $DAY0)" rows
   rows=$(sq "$db" "$q0,
       (select json_extract(e.payload, '\$.reason') from task_events e where e.task_id = t.id and e.kind = 'blocked'
         order by e.id desc limit 1) ask,
@@ -1193,6 +1194,7 @@ src_hermes_kanban() {
            + (if .block_kind == "needs_input" then {state: "decide", reason: "needs_input"} else {state: "stuck", reason: "blocked"} end)
          elif .status == "running" then ((.last_heartbeat_at // .started_at // .created_at) as $h
            | if $now - $h > 600 then {state: "stuck", reason: "silent", t: $h} else {state: "working", t: (.started_at // .created_at)} end)
+         elif .status == "scheduled" then {state: "working", reason: "scheduled", t: (.created_at // .started_at)}
          else {state: "done", t: .completed_at} end)
     | card("hermes-kanban"; "Hermes"))'
 }

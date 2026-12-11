@@ -447,7 +447,8 @@ sqlite3 "$KD" "create table tasks (id, title, assignee, status, block_kind, crea
    ('t_blk', 'No API key', 'backend', 'blocked', 'transient', $((N - 900)), null, null, null),
    ('t_par', 'Parent', 'backend', 'blocked', 'needs_input', $((N - 900)), null, null, null),
    ('t_kid', 'Child', 'backend', 'running', null, $((N - 900)), null, null, $((N - 30))),
-   ('t_run', 'Busy', 'backend', 'running', null, $((N - 300)), null, null, $((N - 30)));
+   ('t_run', 'Busy', 'backend', 'running', null, $((N - 300)), null, null, $((N - 30))),
+   ('t_sch', 'Parked until later', 'backend', 'scheduled', null, $((N - 300)), null, null, null);
   insert into task_events (task_id, kind, payload, created_at) values
    ('t_ask', 'blocked', '{\"reason\":\"Palette A or B?\"}', $((N - 700))),
    ('t_ans', 'blocked', '{\"reason\":\"Font?\"}', $((N - 700))), ('t_old', 'blocked', null, $((N - 29 * 86400)));
@@ -460,6 +461,7 @@ kc() { jq -c --arg i "hermes-kanban:$1" ".cards[] | select(.id == \$i) | $2" <<<
 t "v1.2 board: ask from the last blocked event, actions answer+close" [ "$(kc t_ask '[.ask, .actions, .answered]')" = '["Palette A or B?",["answer","close"],false]' ]
 t "v1.2 board: owner comment after the block = answered, actions resume+close" [ "$(kc t_ans '[.answered, .actions]')" = '[true,["resume","close"]]' ]
 t "v1.2 board: other block = resume+close; running = no actions" [ "$(kc t_blk .actions)$(kc t_run .actions)" = '["resume","close"][]' ]
+t "v1.4 board: a scheduled card waits in Working, no actions" [ "$(kc t_sch '[.state, .reason, .actions]')" = '["working","scheduled",[]]' ]
 t "v1.2 board: stale after board.staleDays" [ "$(kc t_old .stale)$(kc t_ask .stale)" = truefalse ]
 t "v1.2 board: chat link only for a bot in board.bots" [ "$(kc t_ask .chat)$(kc t_blk .chat)" = '"https://t.me/design_test_bot?text=t_ask%20"null' ]
 b=$(HOME="$KH" SIDEKICK_CONFIG="$T/c6.json" SIDEKICK_HERMES_PATHS="$T/none" PATH="/usr/bin:/bin:/usr/sbin:/sbin" "$SK" board --json 2>/dev/null)

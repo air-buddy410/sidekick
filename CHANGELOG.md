@@ -3,6 +3,14 @@
 What changed in each Sidekick release. Requirement and test identifiers (U, AC, T) point into `docs/`.
 Earlier releases are on the [Releases](https://github.com/air-buddy410/sidekick/releases) page.
 
+## Unreleased
+
+### Fixed
+
+- **Scheduled Hermes tasks are no longer invisible**: a task parked with `kanban_schedule` used to fall outside the
+  board query. It now sits in Working with the reason `scheduled` (no fifth column; nothing to answer). The due time
+  is not shown yet.
+
 ## 1.4.0 — 2026-12-10
 
 ### Added
