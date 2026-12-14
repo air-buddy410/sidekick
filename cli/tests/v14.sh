@@ -263,9 +263,10 @@ jq --arg p "$D/proj" '.auto.projects = {($p): ["npm te*st"]}' "$T/ca.json" > "$T
 t "U118 wildcard inside a word: exit 2" [ $rc = 2 ]
 jq '.auto.projects = {"/etc": ["npm test"]}' "$T/ca.json" > "$T/cb.json"; SIDEKICK_CONFIG="$T/cb.json" "$SK" auto on > /dev/null 2>&1; rc=$?
 t "U118 project outside dataRoot: exit 2" [ $rc = 2 ]
-mv "$T/bin/blender" "$T/blender.x"; out=$("$SK" auto on 2>&1); rc=$?
+# own PATH: a real blender elsewhere on the machine must not stand in for the one removed here
+PB="$SH:$T/bin:/usr/bin:/bin:/usr/sbin:/sbin"; mv "$T/bin/blender" "$T/blender.x"; out=$(PATH="$PB" "$SK" auto on 2>&1); rc=$?
 t "U118 a program not found: warned, skipped, the rest on; status says missing" \
-  eval '[ $rc = 0 ] && grep -q blender <<< "$out" && [ -e "$SH/.on" ] && [ "$("$SK" auto status --json | jq -r ".shims[] | select(.name == \"blender\") | .state")" = missing ]'
+  eval '[ $rc = 0 ] && grep -q blender <<< "$out" && [ -e "$SH/.on" ] && [ "$(PATH="$PB" "$SK" auto status --json | jq -r ".shims[] | select(.name == \"blender\") | .state")" = missing ]'
 mv "$T/blender.x" "$T/bin/blender"; "$SK" auto off > /dev/null
 export PATH="$P0"; unset SIDEKICK_CONFIG
 # --- T96/T97 tampilan (t_eca80f9b): no screen exists for `auto status` or the weekly report (AFD §24, A59), so the
