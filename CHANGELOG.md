@@ -3,10 +3,15 @@
 What changed in each Sidekick release. Requirement and test identifiers (U, AC, T) point into `docs/`.
 Earlier releases are on the [Releases](https://github.com/air-buddy410/sidekick/releases) page.
 
-## Unreleased
+## 1.4.1 — 2026-12-14
 
 ### Fixed
 
+- **Test Thunderbolt alias** (U139): the Test button now uses the saved cable address and looks it up again over the
+  LAN when it is stale, the way `run` and `check` do. Before, it failed on a live cable because the link-local
+  address changes on every replug.
+- **Faster board**: the Board and Machines pages and the phone page re-read their files every 5 s while `watch` runs
+  (the CLI path stays at 60 s; quota is unchanged). The Refresh button stays.
 - **Scheduled Hermes tasks are no longer invisible**: a task parked with `kanban_schedule` used to fall outside the
   board query. It now sits in Working with the reason `scheduled` (no fifth column; nothing to answer). The due time
   is not shown yet.
