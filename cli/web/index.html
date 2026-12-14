@@ -1187,7 +1187,7 @@ async function boot() {
     if (s && s.user) auth = {user: s.user, csrf: s.csrf}; else { showLogin(); return; }
   } else auth = false; // no login server: the v1.0 read-only page
   await refresh();
-  setInterval(refresh, 30000);
+  setInterval(refresh, 5000);   // U139: board.json is a static file; the watch loop sets the real pace
   matchMedia('(min-width: 1000px)').addEventListener('change', () => { if (data) render(); });   // U132: rotate or resize, same board
 }
 boot();

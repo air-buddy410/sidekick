@@ -3168,8 +3168,20 @@ cmd_auto() {
 
 cmd_ssh_test() {
   [ $# = 1 ] || usage
-  local e
-  if e=$(ssh "${SSHO[@]}" "$1" true 2>&1); then printf '{"alias":%s,"ok":true,"error":null,"fix":null}\n' "$(js "$1")"; return 0; fi
+  local e i o=""
+  # A cable alias has no fixed HostName (link-local, changes on replug): test it the way the app does, with the
+  # saved address, and rediscover it once over LAN if that one is stale. Plain aliases skip this.
+  if (load_conf) >/dev/null 2>&1; then
+    load_conf
+    for ((i = 0; i < NW; i++)); do
+      [ "$(cfg "workers.$i.cable")" = "$1" ] || continue
+      o=$(cat "$ST/cable/$(wname "$i")" 2>/dev/null)
+      ssh "${SSHO[@]}" ${o:+-o HostName=$o} "$1" true >/dev/null 2>&1 || {
+        W_HOST=$(cfg "workers.$i.lan"); recable "$i" && o=$(cat "$ST/cable/$(wname "$i")"); }
+      break
+    done
+  fi
+  if e=$(ssh "${SSHO[@]}" ${o:+-o HostName=$o} "$1" true 2>&1); then printf '{"alias":%s,"ok":true,"error":null,"fix":null}\n' "$(js "$1")"; return 0; fi
   printf '{"alias":%s,"ok":false,"error":%s,"fix":%s}\n' "$(js "$1")" "$(js "$(printf '%s\n' "$e" | tr -d '\r' | grep . | tail -1)")" "$(js "$(sshfix "$1" "$1" "$e")")"
   return 1
 }

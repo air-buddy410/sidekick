@@ -196,7 +196,8 @@ struct BoardPage: View {
       Text("\(c.agent ?? "") · \(c.title ?? "") · waiting \(fmtDays((store.board?.ts ?? .now).timeIntervalSince(c.since ?? .now))). The task is archived in Hermes. Sidekick can't undo this.")
     }
     // R34: without `watch` the app asks the CLI itself, only while this tab is on screen; redrawn every 60 s (TRD)
-    .task { while !Task.isCancelled { await store.loadBoard(direct: true); try? await Task.sleep(for: .seconds(60)) } }
+    // U139: with `watch` running this is a file read, so it follows board.json every 5 s; the CLI path stays at 60 s
+    .task { while !Task.isCancelled { await store.loadBoard(direct: true); try? await Task.sleep(for: .seconds(store.reportRunning ? 5 : 60)) } }
     // U135: no second Refresh here; the window toolbar has the one button (board + quota in one go)
   }
 

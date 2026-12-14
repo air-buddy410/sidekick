@@ -240,7 +240,8 @@ struct WorkersPage: View {
       .padding(24)
     }
     .background(t.canvas)
-    .task { while !Task.isCancelled { await store.loadHealth(stats: true); try? await Task.sleep(for: .seconds(60)) } }
+    // U139: health files every 5 s (a file read); `stats` runs the CLI, so only every 12th pass (60 s)
+    .task { var n = 0; while !Task.isCancelled { await store.loadHealth(stats: n % 12 == 0); n += 1; try? await Task.sleep(for: .seconds(5)) } }
   }
 }
 

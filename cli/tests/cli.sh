@@ -139,6 +139,12 @@ t "SIDEKICK_CONFIG points doctor at a draft" [ "$(plutil -extract ok raw -o - "$
 t "ssh-test ok" [ $rc = 0 -a "$(plutil -extract ok raw -o - "$T/st.json")" = true ]
 touch "$FAKE_ROOT/w1.down"; "$SK" ssh-test w1 > "$T/st.json"; rc=$?; mv "$FAKE_ROOT/w1.down" "$T/w1.was-down"
 t "ssh-test down gives a user fix" [ $rc = 1 -a "$(plutil -extract fix raw -o - "$T/st.json" | cut -c1-6)" = "(user)" ]
+# U139: a cable alias has no HostName of its own; the test uses the saved Thunderbolt address like run/check do
+jq '.workers[0].cable = "w1c"' "$C" > "$T/c.cable" && cp "$C" "$T/c.nocable" && cp "$T/c.cable" "$C"
+mkdir -p "$SIDEKICK_HOME/state/cable"; echo 169.254.1.1 > "$SIDEKICK_HOME/state/cable/w1"; touch "$FAKE_ROOT/w1c.noresolve"
+"$SK" ssh-test w1c > "$T/st.json"; rc=$?
+t "ssh-test on a cable alias uses the saved Thunderbolt address" [ $rc = 0 -a "$(plutil -extract ok raw -o - "$T/st.json")" = true ]
+rm -f "$FAKE_ROOT/w1c.noresolve" "$SIDEKICK_HOME/state/cable/w1"; cp "$T/c.nocable" "$C"
 "$SK" switch w2 off >/dev/null
 t "tools --json: one entry per worker, off has no list" [ "$("$SK" tools --json | jq -c '[.workers[] | [.name, (.missing | type)]]')" = '[["w1","object"],["w2","null"]]' ]
 "$SK" switch w2 on >/dev/null
