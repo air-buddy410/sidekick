@@ -422,10 +422,10 @@ t "AC14 fixture databases unchanged (sha256)" [ "$(dbsum)" = "$sum0" ]
 jq '.board.exclude = ["hermes-chat:secret", "antigravity"]' "$SIDEKICK_HOME/config.json" > "$T/c3.json"
 b=$(HOME="$B" SIDEKICK_CONFIG="$T/c3.json" "$SK" board --json 2>/dev/null)
 t "U15 board.exclude drops a source and one agent, keeps the rest" eval '[ -z "$(st hermes-chat:secret/s_talk)$(st antigravity:ag000001)" -a -n "$(st hermes-chat:p1/s_talk)" ]'
-echo garbage > "$B/.local/share/opencode/opencode.db"; echo 3 > "$FAKE_ROOT/orca.sleep"
+echo garbage > "$B/.local/share/opencode/opencode.db"; echo 20 > "$FAKE_ROOT/orca.sleep"
 s0=$(date +%s); b=$(HOME="$B" SIDEKICK_BOARD_TIMEOUT=1 "$SK" board --json 2>/dev/null); rc=$?; s1=$(date +%s)
 t "AC14 broken and hung sources fail softly, the rest still show" eval '[ $rc = 0 ] && jq -e "(.sources[] | select(.name == \"opencode\") | .ok == false and (.error | length) > 0) and (.sources[] | select(.name == \"orca\") | .error == \"timed out after 1 s\") and ([.cards[] | select(.source == \"hermes-kanban\")] | length) == 6" <<< "$b" >/dev/null'
-t "R33 a hung source costs its timeout, not more" [ $((s1 - s0)) -le 3 ]
+t "R33 a hung source costs its timeout, not more" [ $((s1 - s0)) -le 10 ]   # the source sleeps 20 s: a slow runner passes, a missing timeout does not
 rm -f "$FAKE_ROOT/orca.sleep"; rm -rf "$B/.gemini" "$B/.codex"
 t "a source not on this Mac is left out of sources[]" eval '! bd | jq -e ".sources[] | select(.name == \"antigravity\" or .name == \"codex\")" >/dev/null'
 rm -f "$SIDEKICK_HOME/state/board.json"; HOME="$B" "$SK" watch --once >/dev/null 2>&1
