@@ -3,6 +3,13 @@
 What changed in each Sidekick release. Requirement and test identifiers (U, AC, T) point into `docs/`.
 Earlier releases are on the [Releases](https://github.com/air-buddy410/sidekick/releases) page.
 
+## 1.4.2 — 2026-12-14
+
+### Fixed
+
+- **Board refresh is 20 s, not 60 s** (U140): `watch` rewrote `board.json` at most once a minute, so the 5 s page
+  reads of 1.4.1 mostly saw old data. It now rewrites after 20 s (about 2.5 s of work each time).
+
 ## 1.4.1 — 2026-12-14
 
 ### Fixed

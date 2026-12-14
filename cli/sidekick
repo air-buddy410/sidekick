@@ -2,7 +2,7 @@
 # sidekick: run heavy jobs on a worker Mac, fall back to the host Mac. Contract: docs/BSD.md.
 # Plain bash 3.2 + macOS built-ins (ssh, rsync, plutil, caffeinate; jq for doctor/mcp). No dependencies.
 set -u
-VERSION=1.4.1
+VERSION=1.4.2
 # readlink -f: installs symlink the CLI into ~/.local/bin, and web/index.html lives next to the real file.
 SELF=$(readlink -f "$0")
 # cap <secs> <cmd...>: /usr/bin/timeout is new in macOS 27.2; older systems get perl's alarm (exit 142 instead of 124).
@@ -2801,11 +2801,11 @@ watch_once() {
   fi
   # A44 U81: the daily update check, detached like quota (AC19); --auto keeps it to one GET a day and obeys update.auto
   ("$SELF" update --check --auto > /dev/null 2>> "$ST/watch/update.err" &)
-  # R32: board.json every 60 s, written whole then renamed so the app and the web page never read half a file.
+  # R32/U140: board.json every 20 s (was 60), written whole then renamed so the app and the web page never read half a file.
   # U112: and at once when the machine summary changes (who is up/on, slots, queue, job ids); numbers alone wait.
   hv=$(watch_heavy 2>> "$ST/watch/heavy.err") || hv='[]'
   k=$(jq -c --argjson h "$hv" '[.workers[]? | [.name, .switch, .reason, .running, .waiting]] + [[.jobs[]? | .id] | sort] + [[$h[].pgid]]' <<< "$st" 2>/dev/null)
-  if [ "$k" != "$(cat "$ST/watch/machines-key" 2>/dev/null)" ] || [ $(($(date +%s) - $(stat -f %m "$ST/board.json" 2>/dev/null || echo 0))) -ge 60 ]; then
+  if [ "$k" != "$(cat "$ST/watch/machines-key" 2>/dev/null)" ] || [ $(($(date +%s) - $(stat -f %m "$ST/board.json" 2>/dev/null || echo 0))) -ge 20 ]; then
     printf '%s\n' "$k" > "$ST/watch/machines-key"
     # usage: null without 9router; a failed read keeps the board and marks the panel unavailable (AC17).
     u=null; [ -f "$HOME/.9router/db/data.sqlite" ] && { u=$(usage_json 2> "$ST/watch/usage.err") \

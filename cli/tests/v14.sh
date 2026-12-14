@@ -46,8 +46,8 @@ t "U112 watch writes machines[] into board.json" [ "$(jq '.machines | length' "$
 "$SK" switch w2 off > /dev/null; "$SK" watch --once > /dev/null 2>&1
 t "U112 a worker going off is written within the same minute" [ "$(jq -r '.machines[2].up' "$BJ")" = off ]
 m0=$(stat -f %m "$BJ"); touch -t 202001010000 "$BJ"; cp "$BJ" "$T/bj0"; touch -t 202001010000 "$T/bj0"; touch -r "$T/bj0" "$BJ"
-"$SK" watch --once > /dev/null 2>&1   # 60 s passed (mtime 2020): the periodic write still happens
-t "U112 periodic 60 s write kept" [ "$(stat -f %m "$BJ")" -gt "$(stat -f %m "$T/bj0")" ]
+"$SK" watch --once > /dev/null 2>&1   # 20 s passed (mtime 2020): the periodic write still happens
+t "U112 periodic 20 s write kept" [ "$(stat -f %m "$BJ")" -gt "$(stat -f %m "$T/bj0")" ]
 touch -t "$(date -v-10S +%Y%m%d%H%M.%S)" "$BJ"; m1=$(stat -f %m "$BJ")
 "$SK" watch --once > /dev/null 2>&1   # nothing changed, 10 s old: left alone
 t "U112 no change within 60 s: board.json not rewritten" [ "$(stat -f %m "$BJ")" = "$m1" ]
