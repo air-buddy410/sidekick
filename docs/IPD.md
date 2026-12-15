@@ -969,3 +969,16 @@ retensi/atribusi interval dan jalur web worker yang diperjelas audit harus dihit
 - Rilis: `Info.plist` 1.4.3 build 24, `VERSION` CLI 1.4.3, `tools/release.sh`, tag `v1.4.3`, GitHub release.
 - Jalan mundur: `sidekick update back` (U129) ke 1.4.2, atau pasang aset rilis v1.4.2. Tidak ada state atau config
   yang berubah, jadi kembali tidak perlu migrasi.
+
+## v1.4.4 (15-12): sub-agent omp dan worker Kanban, tugas T110 (PRD K42)
+| ID | Tugas | Kebutuhan | Status |
+|---|---|---|---|
+| T110 | `omp_subs` + `src_omp`, serah hitungan ke kartu Orca dan pengecualian diam di `board_json`, `kanban_subs` + `src_hermes_kanban`, tes AC120/AC121, tes kunci MCP | U142, U143 | selesai 15-12 |
+
+### Pengujian v1.4.4
+- `cli/tests/cli.sh`: AC120 dan AC121 lulus; suite lengkap lulus (lihat catatan rilis di folder job).
+- Data nyata 15-12 (baca-saja): pemetaan id tugas Kanban cocok untuk 9/9 sesi worker historis (16 sub-agent).
+  Saat rilis tidak ada omp atau worker Kanban yang sedang memakai sub-agent, jadi bukti tampil live belum ada.
+
+### Rilis dan jalan mundur v1.4.4
+- Sama dengan v1.4.3: `Info.plist` 1.4.4 build 25, `VERSION` 1.4.4, tag `v1.4.4`. Jalan mundur `sidekick update back`.

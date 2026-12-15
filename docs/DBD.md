@@ -896,4 +896,5 @@ di folder review bersama (di luar repo); QR di 5 PNG siap terbaca Vision.
 - Teks biasa di baris waktu, pemisah `·` yang sama, warna teks sekunder; tanpa ikon, lencana, atau baris baru,
   supaya tinggi kartu tidak berubah. Bahasa Indonesia tanpa jamak ("8 sub-agent"); Inggris memakai variasi plural
   ("1 sub-agent", "8 sub-agents"). Ikut dibacakan VoiceOver lewat label kartu yang sudah ada.
+- 1.4.4: label yang sama dipakai di kartu Kanban, omp, dan Orca; tidak ada rupa baru.
 - Status: pilihan maintainer 15-12, belum ditinjau desainer.

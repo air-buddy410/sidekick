@@ -2,7 +2,7 @@
 # sidekick: run heavy jobs on a worker Mac, fall back to the host Mac. Contract: docs/BSD.md.
 # Plain bash 3.2 + macOS built-ins (ssh, rsync, plutil, caffeinate; jq for doctor/mcp). No dependencies.
 set -u
-VERSION=1.4.3
+VERSION=1.4.4
 # readlink -f: installs symlink the CLI into ~/.local/bin, and web/index.html lives next to the real file.
 SELF=$(readlink -f "$0")
 # cap <secs> <cmd...>: /usr/bin/timeout is new in macOS 27.2; older systems get perl's alarm (exit 142 instead of 124).
@@ -1161,6 +1161,23 @@ src_sidekick() {
     | map(card("sidekick"; "Sidekick"))' "$ST/jobs.jsonl"
 }
 
+# U143: busy sub-agents of Kanban workers, {"t_x": n}. A worker is a Hermes session with source kanban whose prompt
+# holds "# Kanban task t_x" (any workspace kind; a preloaded skill can come before it); busy = as hermes-chat (U141). Best effort:
+# a state.db that cannot be read adds nothing and says nothing, so the Kanban source never fails because of it.
+kanban_subs() {
+  local f
+  for f in "$HOME/.hermes/state.db" "$HOME/.hermes/profiles"/*/state.db; do
+    [ -f "$f" ] || continue
+    sq "$f" "with w as (select session_id, timestamp from messages where id > (select max(id) from messages) - 3000),
+      r as (select session_id sid from w group by session_id having max(timestamp) > $NOW - 600)
+      select (select substr(m.content, instr(m.content, '# Kanban task t_'), 60) from messages m where m.session_id = k.parent_session_id
+        and m.role = 'user' and instr(m.content, '# Kanban task t_') > 0 order by m.id limit 1) head, count(*) n
+      from sessions k join r on r.sid = k.id join sessions p on p.id = k.parent_session_id
+      where k.source = 'subagent' and k.ended_at is null and p.source = 'kanban' group by k.parent_session_id" 2>/dev/null || :
+  done | jq -cs 'add // [] | map(.n as $n | (.head // "") | capture("^# Kanban task (?<t>t_[a-z0-9]{1,32})")? | {t, n: $n})
+    | reduce .[] as $x ({}; .[$x.t] += $x.n)' 2>/dev/null || echo '{}'
+}
+
 # kanban list --json has no block_kind (spec §7), so the database is read directly.
 # scheduled = parked until a time, nothing for the owner to do: shown in Working with reason scheduled (no fifth column).
 src_hermes_kanban() {
@@ -1176,12 +1193,13 @@ src_hermes_kanban() {
         order by e.id desc limit 1) ask,
       (select max(c.created_at) from task_comments c where c.task_id = t.id and c.author = 'owner') answered_at $w" 2>/dev/null) \
     || rows=$(sq "$db" "$q0 $w") || return 1
-  local hk=false bots
+  local hk=false bots ks
   hermes_bin > /dev/null && hk=true
+  ks=$(kanban_subs); [ -n "$ks" ] || ks='{}'
   bots=$(jq -c '.board.bots // {}' "$CONF" 2>/dev/null) || bots='{}'
   printf '%s' "$rows" \
-  | jq -c --argjson now "$NOW" --argjson hk "$hk" --argjson bots "$bots" --argjson sd "$(cfg board.staleDays || echo 7)" "$BJQ"'
-    map((.answered_at != null and .answered_at >= (.blocked_at // 0)) as $ans
+  | jq -c --argjson now "$NOW" --argjson hk "$hk" --argjson bots "$bots" --argjson ks "$ks" --argjson sd "$(cfg board.staleDays || echo 7)" "$BJQ"'
+    map(. as $row | (.answered_at != null and .answered_at >= (.blocked_at // 0)) as $ans
       | (if ($hk | not) or .status != "blocked" then []
          elif .block_kind == "needs_input" then (if $ans then ["resume", "close"] else ["answer", "close"] end)
          else ["resume", "close"] end) as $act
@@ -1196,7 +1214,7 @@ src_hermes_kanban() {
            | if $now - $h > 600 then {state: "stuck", reason: "silent", t: $h} else {state: "working", t: (.started_at // .created_at)} end)
          elif .status == "scheduled" then {state: "working", reason: "scheduled", t: (.created_at // .started_at)}
          else {state: "done", t: .completed_at} end)
-    | card("hermes-kanban"; "Hermes"))'
+    | card("hermes-kanban"; "Hermes") + (if ($ks[$row.id] // 0) > 0 then {subs: $ks[$row.id]} else {} end))'
 }
 
 src_orca() {
@@ -1308,11 +1326,22 @@ src_claude_code() {
 }
 
 # omp writes no asking tool into its transcript (spec §7), so it is never "decide" outside Orca.
+# U142: an omp task (sub-agent) writes <session>/<Name>.jsonl, a nested one a folder deeper; changes.jsonl is the file
+# log, not a task. Busy = written in the last 10 minutes and its last line is not a final answer or session_exit.
+omp_subs() {
+  [ -d "$1" ] || { echo 0; return; }
+  find "$1" -name '*.jsonl' ! -name changes.jsonl -mmin -10 | while IFS= read -r x; do
+    tail -n 1 "$x" | jq -e 'select(.customType == "session_exit" or (.type == "message" and .message.role == "assistant"
+      and (.message.stopReason | IN("stop", "aborted", "error", "length"))))' > /dev/null 2>&1 || echo
+  done | wc -l | tr -d ' '
+}
+
 src_omp() {
-  local d="$HOME/.omp/agent/sessions" f
+  local d="$HOME/.omp/agent/sessions" f n
   [ -d "$d" ] || return 3
   find "$d" -mindepth 2 -maxdepth 2 -name '*.jsonl' -mtime -1 | while IFS= read -r f; do
-    { head -n 2 "$f"; tail -n 300 "$f"; } | jq -nRc --argjson day0 "$DAY0" "$BJQ"'[inputs | fromjson? | objects] as $r
+    n=$(omp_subs "${f%.jsonl}")
+    { head -n 2 "$f"; tail -n 300 "$f"; } | jq -nRc --argjson day0 "$DAY0" --argjson n "${n:-0}" "$BJQ"'[inputs | fromjson? | objects] as $r
       | ([$r[] | select(.type == "session")] | first) as $s | select($s != null)
       | ([$r[] | select(.type == "title") | .title | select(. != "")] | last) as $title
       | ([$r[] | select(.type == "message")] | last) as $l | select($l != null)
@@ -1321,7 +1350,7 @@ src_omp() {
         + (if $l.message.role == "assistant" and ($l.message.stopReason | IN("stop", "aborted", "error", "length")) then
              (if $lt >= $day0 then {state: "done"} else empty end)
            else {state: "working"} end)
-      | card("omp"; "omp")'
+      | card("omp"; "omp") + (if $n > 0 then {subs: $n} else {} end)'
   done | jq -cs .
 }
 
@@ -1422,10 +1451,14 @@ board_json() {
   jq -sc --arg ts "$(now)" --arg lang "$(lang)" --argjson sd "$(cfg board.staleDays || echo 7)" --argjson wm "$(qmin)" --argjson now "$NOW" --argjson ex "$ex" --argjson mh "$mh" --argjson prev "$prev" --argjson sess "$sess" '
     [.[].cards[]] as $all
     | [$all[] | select(.source == "orca" and .state != "done") | ._dir | strings] as $od
+    | [$all[] | select(.source != "orca" and (.subs // 0) > 0 and (._dir | type) == "string") | {d: ._dir, n: .subs}] as $sb
     | [$all[] | . as $c
        | select((.source | IN("claude-code", "omp", "codex", "opencode")) and ($od | any(. == $c._dir)) | not)
        | select($ex | any(. == $c.source or . == "\($c.source):\($c.agent)") | not)
-       | if .state == "working" and ._last != null and $now - ._last > 7200 then .state = "stuck" | .reason = "silent" else . end
+       # U142: the dropped transcript was this Orca agent, so its busy sub-agents count here
+       | if .source == "orca" and .state != "done" then ([$sb[] | select(.d == $c._dir) | .n] | add) as $n
+           | (if $n then .subs = $n else . end) else . end
+       | if .state == "working" and ._last != null and $now - ._last > 7200 and (.subs // 0) == 0 then .state = "stuck" | .reason = "silent" else . end
        | del(._last, ._dir)] as $cards
     | {ts: $ts, lang: $lang, staleDays: $sd, waitMinutes: $wm, host: $mh.host,
        sessions: $sess,

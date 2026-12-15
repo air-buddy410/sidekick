@@ -1084,10 +1084,18 @@ Kontrak target. Contoh sintetis (potongan snapshot host):
 
 ### 12.11 `subs` di kartu `hermes-chat` (v1.4.3 U141)
 
-- Field opsional `subs` (bilangan bulat ≥1), hanya di kartu `source: "hermes-chat"`. Tidak ada field = 0 sub-agent.
+- Field opsional `subs` (bilangan bulat ≥1) di kartu `hermes-chat` (1.4.3), `hermes-kanban`, `omp`, dan `orca`
+  (1.4.4). Tidak ada field = 0 sub-agent.
   App dan halaman 1.4.2 ke bawah mengabaikannya; `board.json` tetap `version` yang sama.
 - Sumber: `state.db` profil yang sama, tabel `sessions` dengan `source = 'subagent'`, `ended_at IS NULL`, dan
   `parent_session_id` = id sesi kartu, yang punya pesan lebih baru dari `NOW - 600` di jendela 3000 pesan terbaru.
   Yang keluar hanya hitungan; judul dan isi sesi sub-agent tidak meninggalkan DB. Dibuka baca-saja (`sq`).
+- 1.4.4 `hermes-kanban`: sesi `subagent` aktif (aturan di atas) yang induknya `source = 'kanban'`; id tugas dari
+  pesan user pertama induk yang memuat `# Kanban task t_…` (`instr`, karena skill yang dimuat bisa mendahuluinya).
+  Butuh kolom `messages.content`. `kanban.db` tidak disentuh untuk ini.
+- 1.4.4 `omp`: berkas `*.jsonl` di `<berkas sesi tanpa .jsonl>/` (semua kedalaman, kecuali `changes.jsonl`),
+  `mtime` < 10 mnt, baris terakhir bukan `stopReason` stop/aborted/error/length atau `customType: session_exit`.
+  Hanya baris terakhir yang dibaca. Kartu `orca` (bukan done) menerima jumlah `subs` transkrip yang dibuang karena
+  `_dir` sama.
 - `state/board-worker.json`: allow-list kartu bertambah `subs`.
 - Tidak ada tabel, berkas state, atau kunci config baru.

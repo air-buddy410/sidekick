@@ -2408,3 +2408,17 @@ Ini bukan uji dua Mac, pengukuran latensi, build rilis, atau review desain.
 - Batas yang diketahui: induk yang dikompresi saat sub-agent masih jalan sudah `ended_at`, jadi hitungannya tidak
   pindah ke sesi lanjutannya (perbaikan: ikuti rantai `parent_session_id` sesi induk). Sub-agent milik worker Kanban
   tidak tampil (PRD §44, TERBUKA).
+
+### 19.13 Sub-agent omp dan worker Kanban (U142, U143; 15-12)
+- `omp_subs <folder sesi>`: `find -mmin -10` atas `*.jsonl` kecuali `changes.jsonl`, lalu `tail -n 1 | jq -e` per
+  berkas; hanya berkas yang baru ditulis yang dibaca, jadi biayanya sebanding dengan tugas aktif, bukan riwayat.
+  Baris terakhir yang bukan JSON (sedang ditulis) dihitung aktif.
+- `board_json`: `$sb` = `{d: _dir, n: subs}` dari kartu bukan Orca; kartu Orca bukan done menjumlahkan `$sb` dengan
+  `_dir` sama sebelum `_dir` dihapus. Pengecekan diam 2 jam melewati kartu dengan `subs` ≥1, karena induk omp tidak
+  menulis selama menunggu tugasnya.
+- `kanban_subs`: satu query per `state.db`, jendela 3000 pesan seperti `src_hermes_chat`; subquery `instr` hanya
+  untuk induk kanban yang punya sub-agent aktif. Galat `sq` dibuang (stderr adaptor tampil sebagai `error` sumber).
+- Bukti data 15-12 (baca-saja): pada riwayat satu profil, 16 sub-agent worker Kanban dari 9 sesi; header di awal
+  prompt hanya cocok 6 sesi (12 sub-agent) karena 3 prompt diawali skill; dengan `instr` 9 sesi, 16 sub-agent.
+- Tes kunci MCP (`locks released after MCP timeout`) diubah ke "tidak ada pemegang hidup" dengan tunggu ≤5 dtk:
+  kunci = symlink pid dan `locked()` menganggap pid mati bebas. CI gagal 2/2 di `1b64443` dengan cek folder kosong.

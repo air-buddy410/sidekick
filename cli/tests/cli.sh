@@ -267,7 +267,11 @@ t "MCP refusal says why and exit 3" eval "has 4 'outside dataRoot' && has 4 'exi
 
 t "MCP run timeout" has 5 'timed out after 1s'
 t "MCP bad arguments -> -32602" [ "$(r 6 .error.code)" = -32602 ]
-t "locks released after MCP timeout" [ -z "$(ls -A "$SIDEKICK_HOME/state/lock")" ]
+# A lock is a pid symlink and a dead pid's link counts as free (locked()), so "released" = no live holder. CI failed
+# 2/2 on 1b64443 with the old empty-folder check; poll 5 s for the killed job's trap on a slow runner.
+live_lock() { local l; for l in "$SIDEKICK_HOME/state/lock"/*; do [ -L "$l" ] && kill -0 "$(readlink "$l")" 2>/dev/null && return 0; done; return 1; }
+no_live_lock() { local i; for i in 1 2 3 4 5 6 7 8 9 10; do live_lock || return 0; sleep 0.5; done; return 1; }
+t "locks released after MCP timeout" no_live_lock
 
 # T13 notify (AC10-AC12, R24-R26, R31): fake Telegram = fake-bin/curl, fake Keychain = fake-bin/security.
 W="$SIDEKICK_HOME/state/watch"
@@ -384,6 +388,13 @@ for p in p1 secret; do sqlite3 "$B/.hermes/profiles/$p/state.db" "create table s
    ('s_talk', 'user', null, null, $((N - 60))), ('s_cron', 'assistant', null, null, $((N - 30))),
    ('s_lead', 'assistant', null, null, $((N - 2000))), ('s_k1', 'assistant', null, null, $((N - 90))),
    ('s_k2', 'assistant', null, null, $((N - 60))), ('s_k3', 'assistant', null, null, $((N - 8000)))"; done
+# U143: a Kanban worker (p1 only) whose prompt starts with a preloaded skill, then the task header; one busy sub-agent.
+sqlite3 "$B/.hermes/profiles/p1/state.db" "alter table messages add column content;
+  insert into sessions values ('s_kw', 'kanban', null, 'Add tests', $((N - 900)), null, null),
+   ('s_kws', 'subagent', null, 'Sub of worker', $((N - 300)), null, 's_kw');
+  insert into messages (session_id, role, content, timestamp) values
+   ('s_kw', 'user', '[IMPORTANT: skill preloaded] # Kanban task t_run: Add tests', $((N - 900))),
+   ('s_kws', 'assistant', null, $((N - 45)))"
 cc="$B/.claude/projects/-w-docs"
 { echo '{"type":"custom-title","customTitle":"<script>alert(1)</script> \"; rm -rf ~"}'
   echo "{\"type\":\"assistant\",\"sessionId\":\"cc-ask\",\"cwd\":\"/w/docs\",\"timestamp\":\"$(iso $((N - 600)))\",\"message\":{\"stop_reason\":\"tool_use\",\"content\":[{\"type\":\"tool_use\",\"name\":\"AskUserQuestion\",\"id\":\"q1\"}]}}"; } > "$cc/cc-ask.jsonl"
@@ -395,6 +406,13 @@ printf '%s\n' '{"type":"title","title":""}' "{\"type\":\"session\",\"id\":\"omp-
   "{\"type\":\"message\",\"timestamp\":\"$(iso $((N - 20)))\",\"message\":{\"role\":\"assistant\",\"stopReason\":\"toolUse\"}}" > "$om/a.jsonl"
 printf '%s\n' '{"type":"title","title":"Fix button spacing"}' "{\"type\":\"session\",\"id\":\"omp-solo\",\"cwd\":\"/w/solo\",\"timestamp\":\"$(iso $((N - 300)))\"}" \
   "{\"type\":\"message\",\"timestamp\":\"$(iso $((N - 20)))\",\"message\":{\"role\":\"toolResult\"}}" > "$om/b.jsonl"
+# U142: omp tasks of the Orca-owned session a: two busy (one nested), one finished, one session_exit, one old, the file log.
+mkdir -p "$om/a/Pages" "$om/b"; busy='{"type":"message","message":{"role":"assistant","stopReason":"toolUse"}}'
+echo "$busy" > "$om/a/Review.jsonl"; echo "$busy" > "$om/a/Pages/Pages.Inv.jsonl"; echo "$busy" > "$om/a/changes.jsonl"
+echo '{"type":"message","message":{"role":"assistant","stopReason":"stop"}}' > "$om/a/Done.jsonl"
+echo '{"type":"custom","customType":"session_exit"}' > "$om/a/Exit.jsonl"
+echo "$busy" > "$om/a/Old.jsonl"; touch -t "$(date -v-60M +%Y%m%d%H%M)" "$om/a/Old.jsonl"
+echo "$busy" > "$om/b/Lint.jsonl"
 printf '%s\n' "{\"type\":\"session_meta\",\"timestamp\":\"$(iso $((N - 300)))\",\"payload\":{\"id\":\"cx-1\",\"cwd\":\"/w/billing\"}}" \
   "{\"type\":\"event_msg\",\"timestamp\":\"$(iso $((N - 290)))\",\"payload\":{\"type\":\"user_message\",\"message\":\"Refactor billing\"}}" \
   "{\"type\":\"event_msg\",\"timestamp\":\"$(iso $((N - 280)))\",\"payload\":{\"type\":\"task_started\"}}" > "$B/.codex/sessions/2026/11/29/rollout-cx-1.jsonl"
@@ -420,6 +438,8 @@ t "AC14 orca waiting -> decide with worktree activate" eval '[ "$(st orca:o-1)" 
 t "spec §7 omp transcript inside an Orca folder is dropped, the other stays" eval '[ -z "$(st omp:omp-orca)" -a "$(st omp:omp-solo)" = "working null" ]'
 t "AC14 hermes chat: open clarify decide (continued session too), talk working, cron hidden" eval '[ "$(st hermes-chat:p1/s_ask)" = "decide needs_input" -a "$(st hermes-chat:p1/s_talk)" = "working null" -a -z "$(st hermes-chat:p1/s_quiet)$(st hermes-chat:p1/s_cron)" ]'
 sb() { jq -r --arg i "$1" '.cards[] | select(.id == $i) | .subs' <<< "$b"; }
+t "U142 omp tasks: busy ones (nested too) count, done/exit/old/changes do not; an Orca-owned session's go to the Orca card" eval '[ "$(sb orca:o-1)" = 2 -a "$(sb omp:omp-solo)" = 1 -a -z "$(st omp:omp-orca)" ]'
+t "U143 Kanban worker sub-agent counts on its task card, the worker session gets no chat card" eval '[ "$(sb hermes-kanban:t_run)" = 1 -a "$(sb hermes-kanban:t_dec)" = null -a -z "$(st hermes-chat:p1/s_kw)" ]'
 t "U141 sub-agents: busy one counts on its quiet parent, ended and stale ones do not, no card of their own" eval '[ "$(st hermes-chat:p1/s_lead)" = "working null" -a "$(sb hermes-chat:p1/s_lead)" = 1 -a "$(sb hermes-chat:p1/s_talk)" = null -a -z "$(st hermes-chat:p1/s_k1)" ]'
 t "AC14 claude: unanswered AskUserQuestion decide, end_turn done, 2 h silent stuck" eval '[ "$(st claude-code:cc-ask)" = "decide needs_input" -a "$(st claude-code:cc-done)" = "done null" -a "$(st claude-code:cc-sil)" = "stuck silent" ]'
 t "AC14 codex task_started working, opencode running question decide, child session hidden" eval '[ "$(st codex:cx-1)" = "working null" -a "$(st opencode:oc-ask)" = "decide needs_input" -a "$(st opencode:oc-done)" = "done null" -a -z "$(st opencode:oc-kid)" ]'

@@ -3,6 +3,7 @@
 - Pemilik: pemilik proyek · Penyusun: maintainer
 - Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); cara rilis v1.3 diputuskan pemilik 03-12 (K27: dirilis dengan tidur worker mati secara bawaan); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, 1.3.2 pada 04-12 (susulan di §37); bagian v1.3.3 (§38): pembaruan app disetujui pemilik 04-12 (K28), Q46–Q55 dijawab pemilik 04-12 (K29), DBD D-37 dijawab sebagian oleh desainer 04-12 (DBD §19); warna kuota (§39) disetujui pemilik 04-12 (K30), Q56 dan Q57 belum dijawab pemilik, DBD D-38 dijawab desainer 04-12; v1.3.3 dan 1.3.4 dirilis 04-12 (susulan di §40); bagian v1.3.5 (§41): dua usulan disetujui pemilik 04-12 (K31), butir lainnya usul penyusun, Q58 sampai Q65 dijawab maintainer atas izin umum pemilik (K32, 05-12), Q66 dan DBD D-39 terbuka, belum ada kode; sesudah itu, 05-12: v1.3.5 dibangun dan dirilis (tag pada `25fa62c`) dan diuji nyata pada hari yang sama; bagian v1.3.6 (§42): satu perbaikan tidur worker disetujui pemilik 05-12 (K33), Q67 dijawab pemilik 05-12 dan perbaikan itu diperluas ke setiap pelepasan di baterai dengan lid tertutup (K34), belum dirilis; sesudah itu, 05-12: v1.3.6 dirilis (tag pada `55525a4`); bagian v1.4 (§43): lingkup lima butir disetujui pemilik 07-12 (K35); Q68–Q73 dijawab pemilik pada 07-12 ±18:3x WITA (K36); rincian teknis tetap usul penyusun sampai ringkasan disetujui; DBD D-40–D-43 terbuka; belum ada kode
 - Susulan 15-12: bagian v1.4.3 (§44): K41 disetujui pemilik 15-12 ("gas"); sub-agent Kanban TERBUKA. Bagian ini ditulis Claude Opus 5.5.
+- Susulan 15-12: bagian v1.4.4 (§45): K42 disetujui pemilik 15-12 ("gas"), menutup sub-agent Kanban yang TERBUKA di §44. Ditulis Claude Opus 5.5.
 - Disusun bersama agen LLM (Claude Fable 5.2); keputusan tetap dari pemilik.
 
 ## 1. Masalah
@@ -1818,9 +1819,28 @@ tetap di TRD/BSD, bukan keputusan pemilik.
   `subs` ≥1 tampil di Bekerja walau induknya sendiri diam. Sub-agent tidak pernah menjadi kartu sendiri. App dan
   web menulis "· N sub-agent" di baris waktu kartu; salinan papan di worker ikut membawa `subs`.
 - Di luar lingkup: sub-agent milik worker Kanban (induknya sesi `kanban`; perlu pemetaan sesi ke tugas; TERBUKA,
-  pemutus: pemilik); daftar tugas kedua di luar Kanban (usul penyusun: tidak dibuat, supaya tidak ada dua sumber
+  pemutus: pemilik; diputuskan K42, lihat §45); daftar tugas kedua di luar Kanban (usul penyusun: tidak dibuat, supaya tidak ada dua sumber
   kebenaran); nama atau isi tugas tiap sub-agent.
 - AC119 (U141): fixture `cli/tests/cli.sh`, induk diam 2000 dtk dengan satu sub-agent aktif, satu sub-agent yang
   `ended_at`-nya terisi, dan satu sub-agent basi: kartu induk `working` dengan `subs` = 1, kartu tanpa sub-agent
   tidak punya `subs`, sesi sub-agent tidak punya kartu. Bukti live di IPD T109.
 - Jejak: TRD §19.12, AFD §30, DBD §26 (D-50), BSD §12.11, IPD T109.
+
+## 45. v1.4.4 (15-12): sub-agent omp dan worker Kanban (K42)
+- K42 (15-12) Penyusun melaporkan sub-agent omp (tugas `task`) dan sub-agent worker Kanban belum terhitung, lalu
+  mengusulkan pola U141 untuk keduanya. Pemilik: "gas".
+- Masalah (diukur 15-12): omp menyimpan tugas sub-agent sebagai `<sesi>/<Nama>.jsonl` (bersarang satu folder lebih
+  dalam), sedangkan adaptor hanya membaca berkas sesi teratas; 9 berkas tugas dalam 7 hari. Worker Kanban adalah sesi
+  Hermes `source='kanban'`; sub-agentnya tidak punya kartu dan tidak dihitung (16 sesi historis pada satu profil).
+- U142 (wajib): berkas tugas omp di folder sesi (semua kedalaman, kecuali `changes.jsonl`) yang ditulis dalam 10
+  menit terakhir dan baris terakhirnya bukan jawaban akhir (`stopReason` stop/aborted/error/length) atau
+  `session_exit` dihitung sebagai `subs` kartu omp. Kartu omp yang dibuang karena folder Orca yang sama (spec §7)
+  menyerahkan hitungannya ke kartu Orca itu. Kartu `working` dengan `subs` ≥1 tidak dinyatakan diam (2 jam).
+- U143 (wajib): sub-agent aktif (aturan U141) yang induknya sesi `kanban` dihitung pada kartu tugas Kanban yang
+  id-nya ada di prompt worker (`# Kanban task t_…`, boleh didahului skill yang dimuat). Gagal membaca `state.db`
+  tidak menggagalkan sumber Kanban; hitungan hilang saja.
+- Di luar lingkup: nama/isi tugas sub-agent; sub-agent Claude Code, Codex, OpenCode.
+- AC120 (U142) dan AC121 (U143): fixture `cli/tests/cli.sh`; omp: dua tugas aktif (satu bersarang) dihitung, tugas
+  selesai, `session_exit`, basi, dan `changes.jsonl` tidak; hitungan sesi milik Orca pindah ke kartu Orca. Kanban:
+  satu sub-agent aktif pada `t_run`, prompt diawali skill; sesi worker tidak menjadi kartu chat.
+- Jejak: TRD §19.13, AFD §30, DBD §26, BSD §12.11, IPD T110.

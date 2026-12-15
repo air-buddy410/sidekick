@@ -3,6 +3,18 @@
 What changed in each Sidekick release. Requirement and test identifiers (U, AC, T) point into `docs/`.
 Earlier releases are on the [Releases](https://github.com/air-buddy410/sidekick/releases) page.
 
+## 1.4.4 — 2026-12-15
+
+### Fixed
+
+- **omp sub-agents are counted** (U142): omp `task` runs write their own transcript inside the session folder, which
+  the board never read. Busy ones now show on the omp card, or on the Orca card when Orca runs that omp session. A
+  card waiting on sub-agents for more than 2 hours is no longer marked silent.
+- **Kanban worker sub-agents are counted** (U143): sub-agents started by a Hermes Kanban worker show on that task's
+  card. The task id is found even when a preloaded skill comes before the task header in the worker's prompt.
+- A CLI test that checked for an empty lock folder after an MCP timeout now checks that no live process holds a lock,
+  which is what the lock code means by "released". It failed on GitHub's runner for 1.4.3.
+
 ## 1.4.3 — 2026-12-15
 
 ### Fixed

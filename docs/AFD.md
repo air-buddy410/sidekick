@@ -752,3 +752,5 @@ Rujukan: PRD U132/U133/AC113–AC114, TRD §19.11/T-58, BSD §12.10, DBD D-49, I
 - Sub-agent selesai: hitungan turun saat `ended_at` terisi, atau paling lambat 10 menit sesudah pesan terakhirnya,
   ditambah satu siklus `watch` (20 dtk). Hitungan 0 = bagian `· N sub-agent` hilang; kartu mengikuti aturan lama.
 - Tidak ada aksi baru; klik kartu tetap seperti kartu chat biasa.
+- 1.4.4: label yang sama di kartu tugas Kanban (sub-agent worker), kartu omp, dan kartu Orca yang menjalankan omp
+  (tugas `task`). Kartu Orca/omp yang menunggu tugas lebih dari 2 jam tetap di Bekerja selama hitungannya ≥1.
