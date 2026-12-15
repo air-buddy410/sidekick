@@ -2,6 +2,7 @@
 
 - Pemilik: pemilik proyek · Penyusun: maintainer
 - Versi 1.3 · 2026-12-01 · Status: draft 1.3; lingkup v1.0 disetujui pemilik (K9); v1.1 disetujui lewat ringkasan (K15); v1.2 dirilis 01-12; bagian v1.3 (§30–§36): Q27, Q28, Q29, Q30, dan Q32 dijawab pemilik 01-12 (K20), Q43 dan Q44 pada hari yang sama (K21), rincian `claim` dan batasan job CI disetujui (K22), Q31, Q33–Q35, dan Q37–Q41 lewat K23, empat usulan dan dua pilihan desain lewat K24 (02-12), tidur worker lewat K25 (02-12, mengganti sebagian K23); Q45 dijawab pemilik 02-12 (K26); cara rilis v1.3 diputuskan pemilik 03-12 (K27: dirilis dengan tidur worker mati secara bawaan); Q36 dijawab desainer 02-12 kecuali D-36 (DBD §14), usulan yang tidak ditanyakan belum ditinjau pemilik; v1.3.0 dirilis 03-12, 1.3.1 pada 03-12, 1.3.2 pada 04-12 (susulan di §37); bagian v1.3.3 (§38): pembaruan app disetujui pemilik 04-12 (K28), Q46–Q55 dijawab pemilik 04-12 (K29), DBD D-37 dijawab sebagian oleh desainer 04-12 (DBD §19); warna kuota (§39) disetujui pemilik 04-12 (K30), Q56 dan Q57 belum dijawab pemilik, DBD D-38 dijawab desainer 04-12; v1.3.3 dan 1.3.4 dirilis 04-12 (susulan di §40); bagian v1.3.5 (§41): dua usulan disetujui pemilik 04-12 (K31), butir lainnya usul penyusun, Q58 sampai Q65 dijawab maintainer atas izin umum pemilik (K32, 05-12), Q66 dan DBD D-39 terbuka, belum ada kode; sesudah itu, 05-12: v1.3.5 dibangun dan dirilis (tag pada `25fa62c`) dan diuji nyata pada hari yang sama; bagian v1.3.6 (§42): satu perbaikan tidur worker disetujui pemilik 05-12 (K33), Q67 dijawab pemilik 05-12 dan perbaikan itu diperluas ke setiap pelepasan di baterai dengan lid tertutup (K34), belum dirilis; sesudah itu, 05-12: v1.3.6 dirilis (tag pada `55525a4`); bagian v1.4 (§43): lingkup lima butir disetujui pemilik 07-12 (K35); Q68–Q73 dijawab pemilik pada 07-12 ±18:3x WITA (K36); rincian teknis tetap usul penyusun sampai ringkasan disetujui; DBD D-40–D-43 terbuka; belum ada kode
+- Susulan 15-12: bagian v1.4.3 (§44): K41 disetujui pemilik 15-12 ("gas"); sub-agent Kanban TERBUKA. Bagian ini ditulis Claude Opus 5.5.
 - Disusun bersama agen LLM (Claude Fable 5.2); keputusan tetap dari pemilik.
 
 ## 1. Masalah
@@ -1804,3 +1805,22 @@ tetap di TRD/BSD, bukan keputusan pemilik.
   sudah dipakai panel menu bar) tampil singkat di atas isi. Tidak ada dialog, spanduk tetap, bunyi, atau notifikasi
   sistem. Dua klik beruntun tidak memulai dua pembacaan.
 - Jejak: TRD §19.11, AFD S26, DBD D-49, BSD §12.10, IPD T107.
+
+## 44. v1.4.3 (15-12): sub-agent Hermes terlihat di kartu induknya (K41)
+- K41 (15-12) Pemilik bertanya: "sub agent yang kerja itu tidak bisa terlihat di sidekick?" dan "kita tidak ada todo
+  list dan lain” ya? kanban list atau apa gt?". Penyusun mengusulkan jumlah sub-agent aktif ditempel ke kartu chat
+  induknya (bukan kartu sendiri) dan Kanban tetap satu-satunya daftar tugas tim. Pemilik: "gas".
+- Masalah (diukur 15-12, 11:49 dan 12:01 WITA): adaptor `hermes-chat` membuang sesi `source='subagent'`. Satu bot
+  menjalankan 8–9 sub-agent dari satu chat. Chat induk tidak menulis pesan lebih dari 10 menit karena menunggu
+  `delegate_task`, jadi papan 1.4.2 tidak menampilkan bot itu sama sekali.
+- U141 (wajib): sesi `subagent` dengan `ended_at` kosong dan pesan dalam 10 menit terakhir (jendela 3000 pesan yang
+  sama dengan kartu chat AC14) dihitung pada kartu chat induknya (`parent_session_id`) sebagai field `subs`. Induk dengan
+  `subs` ≥1 tampil di Bekerja walau induknya sendiri diam. Sub-agent tidak pernah menjadi kartu sendiri. App dan
+  web menulis "· N sub-agent" di baris waktu kartu; salinan papan di worker ikut membawa `subs`.
+- Di luar lingkup: sub-agent milik worker Kanban (induknya sesi `kanban`; perlu pemetaan sesi ke tugas; TERBUKA,
+  pemutus: pemilik); daftar tugas kedua di luar Kanban (usul penyusun: tidak dibuat, supaya tidak ada dua sumber
+  kebenaran); nama atau isi tugas tiap sub-agent.
+- AC119 (U141): fixture `cli/tests/cli.sh`, induk diam 2000 dtk dengan satu sub-agent aktif, satu sub-agent yang
+  `ended_at`-nya terisi, dan satu sub-agent basi: kartu induk `working` dengan `subs` = 1, kartu tanpa sub-agent
+  tidak punya `subs`, sesi sub-agent tidak punya kartu. Bukti live di IPD T109.
+- Jejak: TRD §19.12, AFD §30, DBD §26 (D-50), BSD §12.11, IPD T109.

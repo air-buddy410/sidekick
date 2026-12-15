@@ -3,6 +3,15 @@
 What changed in each Sidekick release. Requirement and test identifiers (U, AC, T) point into `docs/`.
 Earlier releases are on the [Releases](https://github.com/air-buddy410/sidekick/releases) page.
 
+## 1.4.3 — 2026-12-15
+
+### Fixed
+
+- **Hermes sub-agents are visible** (U141): a chat that hands work to sub-agents shows how many are busy on its card
+  ("since 11:06 · 8 sub-agents"), and stays in Working while it waits on them. Before, sub-agents were filtered out,
+  and a chat quiet for 10 minutes while its sub-agents worked fell off the board. Sub-agents get no card of their own.
+  Sub-agents started by a Kanban worker are not counted yet.
+
 ## 1.4.2 — 2026-12-14
 
 ### Fixed

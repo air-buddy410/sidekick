@@ -355,7 +355,7 @@ const T = {
     col: {decide: 'Needs your decision', working: 'Working', done: 'Done today', stuck: 'Stuck or missed'},
     jump: {decide: 'Decide', working: 'Working', done: 'Done', stuck: 'Stuck'},
     empty: {decide: 'Nothing is waiting for you.', working: 'No agent or job is working.', done: 'Nothing finished today yet.', stuck: 'Nothing is stuck.'},
-    waiting: d => `waiting ${d}`, since: t => `since ${t}`, doneAt: t => `done ${t}`, scheduled: () => 'scheduled',
+    waiting: d => `waiting ${d}`, since: t => `since ${t}`, doneAt: t => `done ${t}`, scheduled: () => 'scheduled', subs: n => n === 1 ? '1 sub-agent' : `${n} sub-agents`,
     failed: c => `Failed · exit ${c}`, blocked: t => `Blocked since ${t}`, silent: t => `No news since ${t}`,
     more: n => `Show ${n} more from today`,
     srcFail: (s, t) => t ? `${s} not readable since ${t}` : `${s} not readable`, srcTitle: {'hermes-chat': 'Hermes chat'},
@@ -431,7 +431,7 @@ const T = {
     col: {decide: 'Perlu keputusanmu', working: 'Sedang kerja', done: 'Selesai hari ini', stuck: 'Macet atau terlewat'},
     jump: {decide: 'Keputusan', working: 'Kerja', done: 'Selesai', stuck: 'Macet'},
     empty: {decide: 'Tidak ada yang menunggumu.', working: 'Tidak ada agen atau job yang sedang kerja.', done: 'Belum ada yang selesai hari ini.', stuck: 'Tidak ada yang macet.'},
-    waiting: d => `menunggu ${d}`, since: t => `sejak ${t}`, doneAt: t => `selesai ${t}`, scheduled: () => 'terjadwal',
+    waiting: d => `menunggu ${d}`, since: t => `sejak ${t}`, doneAt: t => `selesai ${t}`, scheduled: () => 'terjadwal', subs: n => `${n} sub-agent`,
     failed: c => `Gagal · kode ${c}`, blocked: t => `Diblokir sejak ${t}`, silent: t => `Tanpa kabar sejak ${t}`,
     more: n => `Tampilkan ${n} lainnya hari ini`,
     srcFail: (s, t) => t ? `${s} tidak terbaca sejak ${t}` : `${s} tidak terbaca`, srcTitle: {'hermes-chat': 'Chat Hermes'},
@@ -699,7 +699,8 @@ function card(c, showMachine) {
   return h('li', {class: 'card'},
     h('p', {class: 'r1'}, h('span', {class: 'a'}, str(c.agent)), h('span', {class: 'h'}, str(c.harness))),
     h('p', {class: sk ? 'r2 mono' : 'r2'}, str(c.title)),
-    h('p', {class: 'r3'}, showMachine ? [dev(kindOf(c.machine), 18, 12), h('span', {}, mTitle(c.machine)), h('span', {'aria-hidden': 'true'}, '·')] : null, when(c)),
+    h('p', {class: 'r3'}, showMachine ? [dev(kindOf(c.machine), 18, 12), h('span', {}, mTitle(c.machine)), h('span', {'aria-hidden': 'true'}, '·')] : null, when(c),
+      c.subs > 0 ? [h('span', {'aria-hidden': 'true'}, '·'), h('span', {}, S.subs(c.subs))] : null), // U141
     (acts.length || c.chat) && data.readOnly !== true ? actionRow(c) : null); // D-42b: no action row on a worker copy
 }
 

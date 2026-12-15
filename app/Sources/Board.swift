@@ -9,6 +9,7 @@ struct Board: Decodable {
     var id: String, source: String, harness: String, agent: String?, machine: String?, title: String?, state: String
     var since: Date?, reason: String?, exit: Int?, open: [String]?
     var ask: String?, answered: Bool?, actions: [String]?, stale: Bool?, chat: String?   // v1.2 BSD 8.2, Hermes Kanban only
+    var subs: Int?   // U141 (BSD 12.11): busy sub-agents of a Hermes chat
     var acts: [String] { actions ?? [] }
     /// Answer or Resume, never both (BSD 8.2).
     var main: String? { acts.contains("answer") ? "answer" : acts.contains("resume") ? "resume" : nil }
@@ -472,7 +473,8 @@ struct BoardPage: View {
   }
 
   private func cardView(_ c: Board.Card, _ b: Board, _ t: T, machine: Bool, ask: Bool = false) -> some View {
-    let (w, wc) = when(c, b), sk = c.source == "sidekick"
+    let (w0, wc) = when(c, b), sk = c.source == "sidekick"
+    let w = (c.subs ?? 0) > 0 ? w0 + " · " + String(localized: "\(c.subs!) sub-agents") : w0
     let a11y = ([c.agent, c.harness, c.title] + (machine ? [b.title(c.machine)] : []) + [w]).compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     return CardBox(t: t, openable: c.open != nil, focused: focus == c.id) {
       VStack(alignment: .leading, spacing: 6) {

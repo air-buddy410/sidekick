@@ -1081,3 +1081,13 @@ Kontrak target. Contoh sintetis (potongan snapshot host):
   klik kedua; lama tampil paling sedikit 0,6 dtk. Sesudahnya `refreshedNote` = `Checked <jam>` (kunci terjemahan
   yang sudah ada) tampil 2,5 dtk di atas isi jendela dan diumumkan lewat `AccessibilityNotification.Announcement`.
   Baris itu `accessibilityHidden` supaya tidak dibaca dua kali.
+
+### 12.11 `subs` di kartu `hermes-chat` (v1.4.3 U141)
+
+- Field opsional `subs` (bilangan bulat ≥1), hanya di kartu `source: "hermes-chat"`. Tidak ada field = 0 sub-agent.
+  App dan halaman 1.4.2 ke bawah mengabaikannya; `board.json` tetap `version` yang sama.
+- Sumber: `state.db` profil yang sama, tabel `sessions` dengan `source = 'subagent'`, `ended_at IS NULL`, dan
+  `parent_session_id` = id sesi kartu, yang punya pesan lebih baru dari `NOW - 600` di jendela 3000 pesan terbaru.
+  Yang keluar hanya hitungan; judul dan isi sesi sub-agent tidak meninggalkan DB. Dibuka baca-saja (`sq`).
+- `state/board-worker.json`: allow-list kartu bertambah `subs`.
+- Tidak ada tabel, berkas state, atau kunci config baru.

@@ -323,6 +323,9 @@ ID |= {"Back to the old version…": "Kembali ke versi lama…",
        "Going back…": "Sedang kembali…",
        "macOS refused the login item, so Sidekick registered a login agent instead.":
          "macOS menolak item login, jadi Sidekick mendaftarkan agen login sebagai gantinya."}
+# v1.4.3 U141: busy sub-agents on a Hermes chat card.
+ID |= {"%lld sub-agents": "%lld sub-agent"}
+PLURAL_EN |= {"%lld sub-agents": ("%lld sub-agent", "%lld sub-agents")}
 d = json.loads(P.read_text())
 missing = []
 for k, v in d["strings"].items():

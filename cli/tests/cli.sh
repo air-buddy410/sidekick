@@ -373,12 +373,17 @@ for p in p1 secret; do sqlite3 "$B/.hermes/profiles/$p/state.db" "create table s
   insert into sessions values ('s_ask', 'telegram', 'Owner', 'Asks a question', $((N - 900)), null, 's_prev'),
    ('s_talk', 'telegram', 'Owner', 'Talking now', $((N - 900)), null, null),
    ('s_quiet', 'telegram', 'Owner', 'Answered long ago', $((N - 9000)), null, null),
-   ('s_cron', 'cron', null, 'A cron run', $((N - 60)), null, null);
+   ('s_cron', 'cron', null, 'A cron run', $((N - 60)), null, null),
+   ('s_lead', 'telegram', 'Owner', 'Delegates work', $((N - 3000)), null, null),
+   ('s_k1', 'subagent', null, 'Sub busy', $((N - 600)), null, 's_lead'), ('s_k2', 'subagent', null, 'Sub ended', $((N - 600)), $((N - 30)), 's_lead'),
+   ('s_k3', 'subagent', null, 'Sub stale', $((N - 9000)), null, 's_lead');
   insert into messages (session_id, role, tool_calls, tool_call_id, timestamp) values
    ('s_ask', 'assistant', '[{\"id\":\"c1\",\"function\":{\"name\":\"clarify\"}}]', null, $((N - 3000))),
    ('s_quiet', 'assistant', '[{\"id\":\"c2\",\"function\":{\"name\":\"clarify\"}}]', null, $((N - 5000))),
    ('s_quiet', 'tool', null, 'c2', $((N - 4900))),
-   ('s_talk', 'user', null, null, $((N - 60))), ('s_cron', 'assistant', null, null, $((N - 30)))"; done
+   ('s_talk', 'user', null, null, $((N - 60))), ('s_cron', 'assistant', null, null, $((N - 30))),
+   ('s_lead', 'assistant', null, null, $((N - 2000))), ('s_k1', 'assistant', null, null, $((N - 90))),
+   ('s_k2', 'assistant', null, null, $((N - 60))), ('s_k3', 'assistant', null, null, $((N - 8000)))"; done
 cc="$B/.claude/projects/-w-docs"
 { echo '{"type":"custom-title","customTitle":"<script>alert(1)</script> \"; rm -rf ~"}'
   echo "{\"type\":\"assistant\",\"sessionId\":\"cc-ask\",\"cwd\":\"/w/docs\",\"timestamp\":\"$(iso $((N - 600)))\",\"message\":{\"stop_reason\":\"tool_use\",\"content\":[{\"type\":\"tool_use\",\"name\":\"AskUserQuestion\",\"id\":\"q1\"}]}}"; } > "$cc/cc-ask.jsonl"
@@ -414,6 +419,8 @@ t "U9 decide: oldest first, before every other state" eval '[ "$(jq -r ".cards[0
 t "AC14 orca waiting -> decide with worktree activate" eval '[ "$(st orca:o-1)" = "decide needs_input" ] && jq -e ".cards[] | select(.id == \"orca:o-1\") | .open[2] == \"activate\"" <<< "$b" >/dev/null'
 t "spec §7 omp transcript inside an Orca folder is dropped, the other stays" eval '[ -z "$(st omp:omp-orca)" -a "$(st omp:omp-solo)" = "working null" ]'
 t "AC14 hermes chat: open clarify decide (continued session too), talk working, cron hidden" eval '[ "$(st hermes-chat:p1/s_ask)" = "decide needs_input" -a "$(st hermes-chat:p1/s_talk)" = "working null" -a -z "$(st hermes-chat:p1/s_quiet)$(st hermes-chat:p1/s_cron)" ]'
+sb() { jq -r --arg i "$1" '.cards[] | select(.id == $i) | .subs' <<< "$b"; }
+t "U141 sub-agents: busy one counts on its quiet parent, ended and stale ones do not, no card of their own" eval '[ "$(st hermes-chat:p1/s_lead)" = "working null" -a "$(sb hermes-chat:p1/s_lead)" = 1 -a "$(sb hermes-chat:p1/s_talk)" = null -a -z "$(st hermes-chat:p1/s_k1)" ]'
 t "AC14 claude: unanswered AskUserQuestion decide, end_turn done, 2 h silent stuck" eval '[ "$(st claude-code:cc-ask)" = "decide needs_input" -a "$(st claude-code:cc-done)" = "done null" -a "$(st claude-code:cc-sil)" = "stuck silent" ]'
 t "AC14 codex task_started working, opencode running question decide, child session hidden" eval '[ "$(st codex:cx-1)" = "working null" -a "$(st opencode:oc-ask)" = "decide needs_input" -a "$(st opencode:oc-done)" = "done null" -a -z "$(st opencode:oc-kid)" ]'
 t "AC14 antigravity: fresh conversation file = working" [ "$(st antigravity:ag000001)" = "working null" ]

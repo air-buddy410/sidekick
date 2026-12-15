@@ -891,3 +891,9 @@ di folder review bersama (di luar repo); QR di 5 PNG siap terbaca Vision.
 - Status: diimplementasikan 10-12; lihat T-58.01/T-58.02 untuk bukti tata letak. Review Leo atas tata letak lebar
   belum ada; kalau ia meminta perubahan rupa, ubah CSS-nya saja tanpa menyentuh semantik.
 - Jejak: PRD U132/U133/AC113–AC114, TRD §19.11/T-58, BSD §12.10, AFD S26, IPD T107.
+
+## 26. D-50: Hitungan sub-agent di kartu (U141)
+- Teks biasa di baris waktu, pemisah `·` yang sama, warna teks sekunder; tanpa ikon, lencana, atau baris baru,
+  supaya tinggi kartu tidak berubah. Bahasa Indonesia tanpa jamak ("8 sub-agent"); Inggris memakai variasi plural
+  ("1 sub-agent", "8 sub-agents"). Ikut dibacakan VoiceOver lewat label kartu yang sudah ada.
+- Status: pilihan maintainer 15-12, belum ditinjau desainer.

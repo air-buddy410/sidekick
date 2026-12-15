@@ -2,7 +2,7 @@
 # sidekick: run heavy jobs on a worker Mac, fall back to the host Mac. Contract: docs/BSD.md.
 # Plain bash 3.2 + macOS built-ins (ssh, rsync, plutil, caffeinate; jq for doctor/mcp). No dependencies.
 set -u
-VERSION=1.4.2
+VERSION=1.4.3
 # readlink -f: installs symlink the CLI into ~/.local/bin, and web/index.html lives next to the real file.
 SELF=$(readlink -f "$0")
 # cap <secs> <cmd...>: /usr/bin/timeout is new in macOS 27.2; older systems get perl's alarm (exit 142 instead of 124).
@@ -1215,6 +1215,8 @@ src_orca() {
 # Chat sessions: decide = a clarify call with no tool answer yet; working = a message in the last 10 minutes.
 # Kanban has its own adaptor; subagent, cron and tool sessions are no one's chat. A session continued after
 # compression has a parent, so parent_session_id is no filter here.
+# U141: a sub-agent with a message in the last 10 minutes counts on its parent's card (`subs`) and keeps that card
+# in Working while the parent itself is quiet (it waits on delegate_task). An open ended_at alone proves nothing (stale rows).
 # Only the newest 3000 messages per profile are read (spec §7: 0.9 s for 13 profiles; a time scan took 12.8 s).
 src_hermes_chat() {
   local f p o dbs=()
@@ -1229,14 +1231,16 @@ src_hermes_chat() {
         where a.role = 'assistant' and a.tool_calls like '%clarify%' and json_extract(c.value, '\$.function.name') = 'clarify'),
       open_asks as (select sid, min(ts) ts from asks
         where not exists (select 1 from w r where r.session_id = asks.sid and r.tool_call_id = asks.cid) group by sid),
-      recent as (select session_id sid, max(timestamp) last from w group by session_id having last > $NOW - 600)
-      select s.id, coalesce(s.title, s.display_name, s.source) title, s.started_at, r.last, o.ts ask
-      from sessions s left join recent r on r.sid = s.id left join open_asks o on o.sid = s.id
-      where (r.sid is not null or o.sid is not null) and s.ended_at is null
+      recent as (select session_id sid, max(timestamp) last from w group by session_id having last > $NOW - 600),
+      subs as (select k.parent_session_id sid, count(*) n from sessions k join recent r on r.sid = k.id
+        where k.source = 'subagent' and k.ended_at is null group by k.parent_session_id)
+      select s.id, coalesce(s.title, s.display_name, s.source) title, s.started_at, r.last, o.ts ask, b.n subs
+      from sessions s left join recent r on r.sid = s.id left join open_asks o on o.sid = s.id left join subs b on b.sid = s.id
+      where (r.sid is not null or o.sid is not null or b.sid is not null) and s.ended_at is null
         and s.source not in ('kanban', 'subagent', 'cron', 'tool')") || { echo "profile $p: state.db unreadable" >&2; continue; }
-    jq -c --arg p "$p" "$BJQ"'map({id: "\($p)/\(.id)", agent: $p, title}
+    jq -c --arg p "$p" "$BJQ"'map(. as $r | ({id: "\($p)/\(.id)", agent: $p, title}
       + (if .ask then {state: "decide", reason: "needs_input", t: .ask} else {state: "working", t: .started_at, last: .last} end)
-      | card("hermes-chat"; "Hermes"))' <<< "$o"
+      | card("hermes-chat"; "Hermes")) + (if ($r.subs // 0) > 0 then {subs: $r.subs} else {} end))' <<< "$o"
   done | jq -cs 'add // []'
 }
 
@@ -2752,7 +2756,7 @@ board_worker() {
       | keep(["ts", "lang", "staleDays", "waitMinutes", "host", "sources", "cards", "workers", "queue", "machinesAt", "machines"])
       | .host |= keep(["title", "kind"])
       | .sources |= each(["name", "ok", "error", "cards", "since"])
-      | .cards = (.cards[:$n] | each(["id", "source", "harness", "agent", "machine", "title", "state", "since", "reason", "exit"]))
+      | .cards = (.cards[:$n] | each(["id", "source", "harness", "agent", "machine", "title", "state", "since", "reason", "exit", "subs"]))
       | .workers |= each(["name", "title", "kind", "switch", "reason", "path", "busy", "running", "maxJobs", "waiting", "up"])
       | .queue |= each(["id", "kind", "label", "cmd", "workers", "since", "pos"])
       | .machines |= (each(["name", "title", "kind", "role", "up", "switch", "reason", "path", "latencyMs", "iface", "since",

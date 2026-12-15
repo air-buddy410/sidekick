@@ -953,3 +953,19 @@ desainer ada. T99 butuh pemilik hadir untuk T-50 dan T-52. Angka naik dari ±49 
 5–12 menambah kerja nyata: batas ukuran/pencabutan papan worker, pemulihan shim, semantik `week`, dan kolom `ps`.
 Ini estimasi awal Run 2b, bukan estimasi baru yang disahkan audit: opt-in per proyek, batas waktu kiriman,
 retensi/atribusi interval dan jalur web worker yang diperjelas audit harus dihitung ulang sebelum jadwal dikunci.
+
+## v1.4.3 (15-12): sub-agent di kartu induk, tugas T109 (PRD K41)
+| ID | Tugas | Kebutuhan | Status |
+|---|---|---|---|
+| T109 | `src_hermes_chat` menghitung sub-agent aktif ke kartu induk (`subs`), allow-list worker, label app (`Board.swift`, `strings-id.py`) dan web (`index.html`), tes AC119 | U141 | selesai 15-12 |
+
+### Pengujian v1.4.3
+- `cli/tests/cli.sh`: AC119 lulus (fixture induk diam + tiga sub-agent).
+- Live 15-12 12:01 WITA, `board --json` pada data nyata host: 1.4.2 = bot yang sedang mendelegasikan tidak punya
+  kartu; 1.4.3 = kartu chat induknya `working`, `subs` 8.
+- `app/build.sh`: `selftest ok`, terjemahan id lengkap. Halaman web: `node --check` atas skripnya.
+
+### Rilis dan jalan mundur v1.4.3
+- Rilis: `Info.plist` 1.4.3 build 24, `VERSION` CLI 1.4.3, `tools/release.sh`, tag `v1.4.3`, GitHub release.
+- Jalan mundur: `sidekick update back` (U129) ke 1.4.2, atau pasang aset rilis v1.4.2. Tidak ada state atau config
+  yang berubah, jadi kembali tidak perlu migrasi.

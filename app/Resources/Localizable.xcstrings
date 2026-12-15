@@ -779,6 +779,34 @@
         }
       }
     },
+    "%lld sub-agents": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sub-agent"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sub-agents"
+                }
+              }
+            }
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sub-agent"
+          }
+        }
+      }
+    },
     "%lld things to look at": {
       "localizations": {
         "id": {

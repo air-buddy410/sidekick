@@ -745,3 +745,10 @@ iPad/desktop memakai empat kolom sejajar. Alur U133: tombol Segarkan di toolbar 
 | Segarkan selesai | Satu baris `Dicek 19:04` muncul di atas isi ±2,5 dtk lalu hilang; pembaca layar mengumumkannya sekali. |
 
 Rujukan: PRD U132/U133/AC113–AC114, TRD §19.11/T-58, BSD §12.10, DBD D-49, IPD T107.
+
+## 30. S27: Sub-agent di kartu chat Hermes (v1.4.3, U141)
+- Papan (app, web host, salinan worker): kartu chat Hermes di Bekerja, baris 3 = `sejak HH:MM · N sub-agent`.
+- Induk diam (menunggu `delegate_task`) tetapi sub-agent masih menulis: kartu tetap di Bekerja dengan jam mulai sesi.
+- Sub-agent selesai: hitungan turun saat `ended_at` terisi, atau paling lambat 10 menit sesudah pesan terakhirnya,
+  ditambah satu siklus `watch` (20 dtk). Hitungan 0 = bagian `· N sub-agent` hilang; kartu mengikuti aturan lama.
+- Tidak ada aksi baru; klik kartu tetap seperti kartu chat biasa.

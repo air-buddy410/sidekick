@@ -2397,3 +2397,14 @@ Ini bukan uji dua Mac, pengukuran latensi, build rilis, atau review desain.
   baru build + selftest 671 string + dua suite CLI hijau.
 - T-58.05 (U134, belum): klik Segarkan → roda berputar ≥0,6 dtk, tombol tidak bisa ditekan dua kali, baris
   `Dicek HH:MM` tampil lalu hilang; pembaca layar mengumumkan sekali. Logika ada di `refreshNow()`; uji lihat manual belum.
+
+### 19.12 Sub-agent di kartu chat induk (U141; 15-12)
+- `src_hermes_chat`: CTE baru `subs` = `sessions` bersumber `subagent`, `ended_at IS NULL`, di-join ke `recent`
+  (sesi dengan pesan > `NOW-600`), dikelompokkan per `parent_session_id`. Kartu terpilih kalau punya pesan baru,
+  pertanyaan `clarify` terbuka, **atau** `subs` ≥1. jq menambah `{subs}` hanya bila >0.
+- Kenapa ke induk, bukan kartu sendiri: satu profil sudah punya 225 sesi sub-agent; satu kartu per sub-agent membanjiri
+  kolom Bekerja. Kenapa recency, bukan `ended_at` saja: ada sesi sub-agent 23-11 yang masih `ended_at` kosong.
+- Kinerja: satu CTE di atas `recent` (≤3000 baris per profil), tanpa pindaian tabel `messages` tambahan.
+- Batas yang diketahui: induk yang dikompresi saat sub-agent masih jalan sudah `ended_at`, jadi hitungannya tidak
+  pindah ke sesi lanjutannya (perbaikan: ikuti rantai `parent_session_id` sesi induk). Sub-agent milik worker Kanban
+  tidak tampil (PRD §44, TERBUKA).
