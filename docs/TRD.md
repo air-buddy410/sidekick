@@ -2422,3 +2422,10 @@ Ini bukan uji dua Mac, pengukuran latensi, build rilis, atau review desain.
   prompt hanya cocok 6 sesi (12 sub-agent) karena 3 prompt diawali skill; dengan `instr` 9 sesi, 16 sub-agent.
 - Tes kunci MCP (`locks released after MCP timeout`) diubah ke "tidak ada pemegang hidup" dengan tunggu ≤5 dtk:
   kunci = symlink pid dan `locked()` menganggap pid mati bebas. CI gagal 2/2 di `1b64443` dengan cek folder kosong.
+
+### 19.14 Owner command tanpa path (U144; 17-12)
+- `own` di `CLEAN_SH`: sesudah `" (owner command: …)"` dibuang, hanya entri berawalan `/` yang dihitung ke
+  `outside known caches`. Label tanpa path (`brew cleanup`, Mole 1.76) adalah catatan langkah Mole sendiri, bukan
+  path, jadi tidak bisa dibandingkan dengan daftar cache mana pun. Daftar izin path tidak berubah.
+- Tes AC122: baris `brew cleanup (owner command: 15.3MB)` di `extra` lolos (exit 0); `$CH/Documents
+  (owner command: rogue)` tetap exit 1 "outside known caches".

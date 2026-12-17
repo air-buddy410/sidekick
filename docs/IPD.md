@@ -982,3 +982,16 @@ retensi/atribusi interval dan jalur web worker yang diperjelas audit harus dihit
 
 ### Rilis dan jalan mundur v1.4.4
 - Sama dengan v1.4.3: `Info.plist` 1.4.4 build 25, `VERSION` 1.4.4, tag `v1.4.4`. Jalan mundur `sidekick update back`.
+
+## v1.4.5 (17-12): clean tidak gagal karena `brew cleanup`, tugas T111 (PRD K43)
+| ID | Tugas | Kebutuhan | Status |
+|---|---|---|---|
+| T111 | `own` di `CLEAN_SH` melewati owner command tanpa path; tes AC122; versi 1.4.5 build 26 | U144 | selesai 17-12 |
+
+### Pengujian v1.4.5
+- `cli/tests/cli.sh`: AC122 lulus; suite lengkap lulus (lihat catatan rilis di folder job).
+- Bukti asal: log Mole MacBook 17-12 14:26 mencatat `REMOVED brew cleanup (owner command: 15.3MB)` pada sesi clean
+  yang berakhir exit 1 di Sidekick padahal `mo clean` selesai (117 item, 1,35 GB).
+
+### Rilis dan jalan mundur v1.4.5
+- Sama dengan v1.4.4: `Info.plist` 1.4.5 build 26, `VERSION` 1.4.5, tag `v1.4.5`. Jalan mundur `sidekick update back`.

@@ -1844,3 +1844,15 @@ tetap di TRD/BSD, bukan keputusan pemilik.
   selesai, `session_exit`, basi, dan `changes.jsonl` tidak; hitungan sesi milik Orca pindah ke kartu Orca. Kanban:
   satu sub-agent aktif pada `t_run`, prompt diawali skill; sesi worker tidak menjadi kartu chat.
 - Jejak: TRD §19.13, AFD §30, DBD §26, BSD §12.11, IPD T110.
+
+## 46. v1.4.5 (17-12): clean tidak gagal karena `brew cleanup` (K43)
+- K43 (17-12) Pemilik melihat banyak run Sidekick gagal. Analisis 22 dari 139 run hari itu (15,8%): 3 di antaranya
+  `sidekick: clean` di MacBook, padahal `mo clean` berhasil (1,35 GB, 117 item).
+- Masalah (log 17-12): Mole 1.76 mencatat `REMOVED brew cleanup (owner command: 15.3MB)` tanpa path; penjaga
+  `own` menghitung label itu "1 path(s) outside known caches" → `clean run` exit 1 walau bersih-bersih sukses.
+- U144 (wajib): owner command yang tidak menyebut path (teks setelah "REMOVED " tidak berawalan `/`) tidak dihitung
+  sebagai path di luar cache. Path nyata di luar daftar cache (mis. `~/Documents`) tetap gagal seperti sebelumnya.
+- Di luar lingkup: daftar cache yang diizinkan; pesan galat; perilaku Mole saat pembersihan berjalan.
+- AC122 (U144): fixture `cli/tests/cli.sh` — `brew cleanup (owner command: 15.3MB)` lolos, `$CH/Documents
+  (owner command: rogue)` tetap exit 1.
+- Jejak: TRD §19.14, IPD T111.

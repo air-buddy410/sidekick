@@ -3,6 +3,15 @@
 What changed in each Sidekick release. Requirement and test identifiers (U, AC, T) point into `docs/`.
 Earlier releases are on the [Releases](https://github.com/air-buddy410/sidekick/releases) page.
 
+## 1.4.5 — 2026-12-17
+
+### Fixed
+
+- **Clean no longer fails on `brew cleanup`** (U144): Mole 1.76 logs `REMOVED brew cleanup (owner command: 15.3MB)`
+  without a path, and the guard counted it as a removal outside known caches, so an automatic clean on the MacBook
+  did its work (1.35 GB freed) and was recorded as failed. Owner commands that name no path are skipped; real
+  paths outside the cache list still fail.
+
 ## 1.4.4 — 2026-12-15
 
 ### Fixed

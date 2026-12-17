@@ -2,7 +2,7 @@
 # sidekick: run heavy jobs on a worker Mac, fall back to the host Mac. Contract: docs/BSD.md.
 # Plain bash 3.2 + macOS built-ins (ssh, rsync, plutil, caffeinate; jq for doctor/mcp). No dependencies.
 set -u
-VERSION=1.4.4
+VERSION=1.4.5
 # readlink -f: installs symlink the CLI into ~/.local/bin, and web/index.html lives next to the real file.
 SELF=$(readlink -f "$0")
 # cap <secs> <cmd...>: /usr/bin/timeout is new in macOS 27.2; older systems get perl's alarm (exit 142 instead of 124).
@@ -967,6 +967,7 @@ f1=$(free); printf 'freed\t%s\nfree\t%s\n' "$(( f1 > f0 ? f1 - f0 : 0 ))" "$f1"
 # Anything Mole removed that the dry run did not list is reported, so a divergence is never silent.
 # Mole 1.75+ also runs owner cache commands (npm/uv/gh cache, logged "(owner command: …)") that no dry run lists;
 # those are the tool's own cache cleanup under ~/.npm, ~/.cache, ~/Library/Caches and the pnpm store, so they are counted, not failed.
+# Owner commands that name no path (brew cleanup, Mole 1.76) are logs of the tool's own steps, not paths: skipped by the ^/ check.
 un=$(tail -n +$((o0 + 1)) "$O" 2>/dev/null | awk -F' REMOVED ' 'NF > 1 && !/\(owner command: [^)]*\)$/ {p = $2; sub(/ \([^)]*\)$/, "", p); print p}' \
   | awk -F'\t' -v H="$HOME" 'NR == FNR {if ($3 == "auto") {l[$1] = 1; d = $1; sub(/\/[^\/]*$/, "", d); pd[d] = 1}; next}
       {ok = 0; for (x in l) if ($0 == x || index($0, x "/") == 1) {ok = 1; break}
@@ -974,7 +975,7 @@ un=$(tail -n +$((o0 + 1)) "$O" 2>/dev/null | awk -F' REMOVED ' 'NF > 1 && !/\(ow
        d = $0; sub(/\/[^\/]*$/, "", d); if (!ok && (d in pd) && (index($0, H "/Library/") == 1 || index($0, H "/.") == 1)) ok = 1
        if (!ok) print}' \
   <(printf '%s\n' "$list") - | grep -c .)
-own=$(tail -n +$((o0 + 1)) "$O" 2>/dev/null | awk -F' REMOVED ' 'NF > 1 && /\(owner command: [^)]*\)$/ {p = $2; sub(/ \([^)]*\)$/, "", p); print p}' \
+own=$(tail -n +$((o0 + 1)) "$O" 2>/dev/null | awk -F' REMOVED ' 'NF > 1 && /\(owner command: [^)]*\)$/ {p = $2; sub(/ \(owner command: [^)]*\)$/, "", p); if (p ~ /^\//) print p}' \
   | grep -cvE "^($HOME/\.npm|$HOME/\.cache/[^/]+|$HOME/Library/Caches/[^/]+|$HOME/Library/pnpm/store(/[^/]+)?)$")
 [ "$own" = 0 ] || fail "Mole owner command removed $own path(s) outside known caches; see $O"
 [ "$un" = 0 ] || fail "Mole removed $un path(s) the dry run did not list; see $O"
